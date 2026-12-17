@@ -46,7 +46,7 @@ function intervalText(market) {
 function header() {
   const { data:d, view }=ctx
   const m=d.market
-  const source=m?.symbol??'Account'
+  const source=view==='risk'||view==='journal'?'Account':m?.symbol??'Account'
   const links=views.map((key,i)=>`${i===0?'<h2>Research</h2>':i===2?'<h2>Portfolio</h2>':i===4?'<h2>Practice</h2>':''}
     <a href="#${key}" ${key===view?'aria-current="page"':''}>${icon(key,20)}${names[key]}</a>`).join('')
   if(!el('rail').querySelector('nav')) el('rail').innerHTML=`<div class="brand"><img alt="" src="./app/mark.svg" width="36" height="36">HolyGrail ${small('menu','Close menu','close')}</div>
@@ -65,7 +65,7 @@ function header() {
   const key=JSON.stringify([source,d.demo,Boolean(current)])
   if (key!==el('topbar').dataset.key) el('topbar').innerHTML=`${small('menu','Open navigation','menu')}
     <button class="asset" data-action="source" aria-label="Select dataset. Current ${escape(source)}">
-      <span class="asset-symbol">${icon(m?.symbol.startsWith('BTC')?'btc':m?.symbol.includes('XAU')?'gold':'stack',20)}</span>
+      <span class="asset-symbol">${icon(source.startsWith('BTC')?'btc':source.includes('XAU')?'gold':'stack',20)}</span>
       ${escape(source)} ${icon('down',15)}</button>
       ${badge(d.demo?'Synthetic data':'Local files',d.demo?'sample':'positive')}
     <span class="spacer"></span>
@@ -83,7 +83,12 @@ function header() {
 
 function refreshChart() {
   const node=document.querySelector('.plot')
-  if (node && current) plot(node,chartData(ctx,current))
+  if (!node || !current) return
+  const openRow = id => {
+    const i=current.rows.findIndex(r=>r.id===id)
+    if(i>=0) openDialog(dialog,'detail',ctx,current,i)
+  }
+  plot(node,chartData(ctx,current),['lab','signals'].includes(ctx.view)?openRow:null)
 }
 function render(focus='') {
   let html
@@ -268,7 +273,11 @@ document.addEventListener('click',event=>{
   if(target.closest('nav a')&&!el('backdrop').hidden) menu(false)
 })
 dialog.addEventListener('submit',event=>load(event).catch(problem))
-dialog.addEventListener('close',()=>{generation++;dialog.replaceChildren()})
+dialog.addEventListener('close',()=>{
+  if(dialog.open) return
+  generation++
+  dialog.replaceChildren()
+})
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!el('backdrop').hidden)menu(false)})
 window.addEventListener('hashchange',()=>{
   if(!views.includes(location.hash.slice(1))) return

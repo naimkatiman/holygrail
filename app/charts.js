@@ -59,13 +59,14 @@ function shape(points,key,x,y,width) {
   return path.join('')
 }
 
-export function plot(el,data) {
+export function plot(el,data,openRow=null) {
   if (!el) return
   const { points, lines, format, levels } = data
   if (!points.length) {
     el.innerHTML='<p class="empty">No scored outcomes. Review the unscored rows or adjust the input period.</p>'
     el.onpointermove=null
     el.onkeydown=null
+    el.onclick=null
     return
   }
   const width=Math.max(230,el.clientWidth), height=Math.max(170,el.clientHeight)
@@ -135,10 +136,23 @@ export function plot(el,data) {
     box.style.left=Math.max(0,Math.min(width-box.offsetWidth,x(index)>width/2?x(index)-box.offsetWidth-12:x(index)+12))+'px'
   }
   const hide=()=>{ ruler.hidden=box.hidden=true }
-  el.onpointermove=e=>show(Math.round((e.clientX-el.getBoundingClientRect().left-left)/unit-(candle?0.5:0)))
+  const point=e=>Math.round((e.clientX-el.getBoundingClientRect().left-left)/unit-(candle?0.5:0))
+  el.onpointermove=e=>show(point(e))
+  const inspect=()=>{
+    if(openRow && points[index].id!=null) {
+      hide()
+      openRow(points[index].id)
+    }
+  }
+  if(openRow) el.setAttribute('aria-label','Use arrows to inspect results. Press Enter or select a point to open the signal.')
+  el.onclick=e=>{show(point(e));inspect()}
   el.onpointerleave=el.onblur=hide
   el.onkeydown=e=>{
     if(e.key==='Escape') hide()
+    if(e.key==='Enter' && openRow) {
+      e.preventDefault()
+      if(!e.repeat) inspect()
+    }
     if(e.key==='ArrowLeft'||e.key==='ArrowRight') {e.preventDefault();show(index+(e.key==='ArrowLeft'?-1:1))}
   }
 }
