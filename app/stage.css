@@ -102,3 +102,44 @@
 @media print {
  .stage .plot-panel { background:#0e302c !important; print-color-adjust:exact }
 }
+.stage .cutaway .plot { height:clamp(254px,21vw,365px); margin-bottom:7px }
+.stage .cutaway .card-head { flex-wrap:wrap }
+.stage .plot-panel .terms { font-size:14px; margin-top:7px; line-height:1.8 }
+.stage .plot-panel .terms b { font-size:15px }
+.plot.depth>svg path[fill],.plot.depth>svg circle { visibility:hidden }
+.relief { width:100%; height:100%; inset:0; position:absolute; pointer-events:none }
+.depth-tools { display:flex; margin:3px var(--pad) 9px; gap:16px; align-items:center; font-size:12px; color:#cce2d7 }
+.depth-tools span { display:flex; align-items:center; gap:6px }
+.depth-tools span:before { width:10px; height:10px; content:""; border-radius:3px; background:#4dd7a7 }
+.depth-tools .key-cost:before { background:#efac5d }
+.depth-tools label { display:flex; align-items:center; margin-left:auto; gap:10px }
+.depth-tools [data-tilt] { width:92px; --pct:0% }
+.depth-tools [data-tilt]::-webkit-slider-thumb { border:2px solid #beffda; background:#2d7c67 }
+.depth-tools [data-tilt]::-webkit-slider-runnable-track { background:#5d807a }
+.fallback .depth-tools { display:none }
+@media(max-width:660px){
+  .stage .cutaway .plot { height:clamp(194px,26svh,240px) }
+  .stage .cutaway .segmented button,.stage .plot-panel .segmented button { padding-inline:8px }
+  .stage .plot-panel .terms,.stage .plot-panel .terms b { font-size:12px; line-height:1.65 }
+  .stage .cutaway .depth-tools { gap:12px; font-size:11px }
+  .depth-tools [data-tilt] { width:62px }
+}
+@media(max-width:390px){
+  .stage .plot-panel .segmented button { padding-inline:6px }
+  .stage .cutaway .card-head { gap:6px }
+  .stage .plot-panel h2 { font-size:13px }
+  .stage .plot-panel .terms span:before { display:none }
+  .stage .plot-panel .terms span { padding-left:0 }
+}
+@media print {
+  .depth-tools,.relief { display:none }
+  .plot.depth>svg path[fill],.plot.depth>svg circle { visibility:visible }
+}
+
+.stage .terms small { display:block; text-align:right; color:#f8cb92; line-height:1.5; font-size:13px }
+.stage .cutaway .terms { margin-top:0 }
+.stage .cutaway .plot text { font-size:12px }
+@media(max-width:660px){
+  .stage .terms small { font-size:12px }
+  .stage .cutaway .terms { margin-top:0 }
+}

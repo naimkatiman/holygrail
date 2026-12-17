@@ -1,3 +1,4 @@
+import { showRelief } from './relief.js'
 import { day, time, exact, price, multiple, amount, percent, escape } from './ui.js'
 
 export const colors = { teal:'#087b64', blue:'#7384b7', red:'#c35342', gold:'#a57110' }
@@ -59,7 +60,7 @@ function shape(points,key,x,y,width) {
   return path.join('')
 }
 
-export function plot(el,data,openRow=null) {
+export function plot(el,data,openRow=null,spatial=false) {
   if (!el) return
   const { points, lines, format, levels } = data
   if (!points.length) {
@@ -82,7 +83,8 @@ export function plot(el,data,openRow=null) {
   const stride=[1,1.5,2,2.5,3,4,5,6,8,10].find(n=>n*magnitude>=rough)*magnitude
   const min=Math.floor(low/stride)*stride, max=Math.ceil(high/stride)*stride || (min===0?stride:0)
   const axis=(candle?Math.min(100,Math.max(52,price(high).length*7.3+10)):format==='r'?43:56)
-  const left=axis, right=width-13, top=13, bottom=height-30, size=right-left
+  const depth=spatial?Math.min(54,width*0.067,height*0.2):0
+  const left=axis+depth*0.43, right=width-13, top=13+depth*0.72, bottom=height-30, size=right-left
   const unit=size/(points.length-(candle?0:1)||1)
   const x=i=>left+(i+(candle?0.5:0))*unit
   const y=v=>bottom-(v-min)/(max-min||1)*(bottom-top)
@@ -124,6 +126,7 @@ export function plot(el,data,openRow=null) {
     }
   }
   el.innerHTML=svg.join('')+'</svg><div class="cross" hidden></div><div class="tooltip" aria-live="polite" hidden></div>'
+  if(spatial) showRelief(el,{width,height,points,x,y,depth})
   const box=el.querySelector('.tooltip'), ruler=el.querySelector('.cross')
   let index=points.length-1
   const show=i=>{

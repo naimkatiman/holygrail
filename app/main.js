@@ -1,3 +1,4 @@
+import { releaseRelief } from './relief.js'
 import { defaults } from '../lib/proof.js'
 import { analyze, available, loadFiles, views } from '../lib/workspace.js'
 import { decode, FILE_LIMIT } from '../lib/files.js'
@@ -21,7 +22,7 @@ function inputById(id) {
 const titles = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA', risk:'CopyRisk', replay:'MarketReplay' }
 const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
 const ctx = {
-  data:example(), view:hashView(), controls:null, chart:'result', page:0, filter:'all', query:'', flagged:false,
+  data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
   practice:null, playing:false, speed:1, practiceStop:30, practiceReward:1.5, advanced:false
 }
 let current, timer, notice, generation=0
@@ -86,12 +87,13 @@ function header() {
 
 function refreshChart() {
   const node=document.querySelector('.plot')
+  releaseRelief()
   if (!node || !current) return
   const openRow = id => {
     const i=current.rows.findIndex(r=>r.id===id)
     if(i>=0) openDialog(dialog,'detail',ctx,current,i)
   }
-  plot(node,chartData(ctx,current),['lab','signals'].includes(ctx.view)?openRow:null)
+  plot(node,chartData(ctx,current),['lab','signals'].includes(ctx.view)?openRow:null,ctx.chart==='3d')
 }
 function render(focus='') {
   let html
@@ -121,7 +123,7 @@ function stop() {
   ctx.playing=false
 }
 function clearFilters() {
-  Object.assign(ctx,{filter:'all',query:'',flagged:false,page:0,chart:'result'})
+  Object.assign(ctx,{filter:'all',query:'',flagged:false,page:0,chart:'3d'})
 }
 function replace(data) {
   generation++
@@ -314,7 +316,7 @@ document.addEventListener('input',event=>{
     inputById('query').focus({preventScroll:true})
     inputById('query').setSelectionRange(pos,pos)
   }
-  if(input.type==='range') {
+  if(input.type==='range' && input.dataset.field) {
     input.style.setProperty('--pct',100*(+input.value-Number(input.min))/(+input.max-Number(input.min))+'%')
     input.parentElement.querySelector('output').textContent=input.value+input.dataset.unit
   }
