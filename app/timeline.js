@@ -32,8 +32,8 @@ export function evidenceWindow(row,market,limit=38) {
 export function timeline(row,market) {
   const bars=evidenceWindow(row,market)
   if (!bars.length) return ''
-  const max=Math.max(row.target,row.stop,...bars.map(b=>b.h))
-  const min=Math.min(row.target,row.stop,...bars.map(b=>b.l))
+  const max=Math.max(row.exit??row.planned,row.target,row.stop,...bars.map(b=>b.h))
+  const min=Math.min(row.exit??row.planned,row.target,row.stop,...bars.map(b=>b.l))
   const y=v=>15+(max-v)*162/(max-min||1)
   const x=i=>18+384*(i+0.5)/bars.length
   const high=row.dir===1?row.target:row.stop, low=row.dir===1?row.stop:row.target
@@ -53,6 +53,10 @@ export function timeline(row,market) {
   const last=bars.at(-1)
   const stage=entered===-1?'':`<path d="M${x(entered)} 3V186" stroke="#ffd083" stroke-width="1" stroke-dasharray="4 3"/>
     <path d="M${x(entered)-6} 3h12l-6 8Z" fill="#ffd083"/>`
+  const exit=Number.isFinite(row.exit)?`<g class="exit-mark" pointer-events="none">
+    <circle cx="${x(bars.length-1)}" cy="${y(row.exit)}" r="7" fill="#0b2420" stroke="white" stroke-width="2.5"/>
+    <circle cx="${x(bars.length-1)}" cy="${y(row.exit)}" r="2.3" fill="white"/>
+    </g>`:''
   const cursor=`<rect id="trace-cursor" x="${x(bars.length-1)-w}" width="${2*w}" y="0" height="192" fill="white" opacity="0.09" rx="4" data-radius="${w}"/>`
   const note=bars.some(b=>b.group)?'Grouped midpoint candles':market.step?'Midpoint at close':'Midpoint ticks'
   return `<section class="trace">
@@ -62,9 +66,9 @@ export function timeline(row,market) {
       <div>Target<b>${price(row.target)}</b></div>
     </div>
     <svg viewBox="0 0 420 192" preserveAspectRatio="none" role="img" aria-label="Price path with stop, planned entry and target">
-      ${levelLines}${cursor}${candles}${stage}
+      ${levelLines}${cursor}${candles}${stage}${exit}
     </svg>
-    <div class="trace-labels"><span>${note}</span>${entered>=0?'<span class="entry-key">Entry bucket</span>':''}</div>
+    <div class="trace-labels"><span>${note}</span>${exit?'<span class="exit-key">Exit midpoint</span>':''}${entered>=0?'<span class="entry-key">Entry bucket</span>':''}</div>
     <div class="trace-readout"><output for="trace-at">${stamp(through(last))} UTC · ${price(last.c)}</output>
       ${bars.length>1?`<input id="trace-at" type="range" aria-label="Inspect price observation" min="0" max="${bars.length-1}" value="${bars.length-1}" step="1">`:''}
     </div>

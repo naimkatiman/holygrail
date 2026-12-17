@@ -1,3 +1,4 @@
+import { bindSignalMap } from './outcome-map.js'
 import { connectDial } from './dial.js'
 import { releaseRelief } from './relief.js'
 import { defaults, verifySignals } from '../lib/proof.js'
@@ -121,6 +122,7 @@ function render(focus='') {
   el('content').innerHTML=html
   refreshChart()
   connectDial()
+  bindSignalMap()
   if (focus) el(focus)?.focus({preventScroll:true})
 }
 function stop() {
@@ -154,6 +156,7 @@ function drawLedger() {
   const box=document.querySelector('.ledger')
   if(!box) return render()
   box.outerHTML=ledger(ctx,current)
+  bindSignalMap()
 }
 function menu(show) {
   el('backdrop').hidden=!show
@@ -278,6 +281,17 @@ async function action(btn) {
     render()
     const active=document.querySelector('button[aria-pressed="true"]')
     if(active instanceof HTMLElement) active.focus({preventScroll:true})
+    return
+  }
+  if(a==='outcomes') {
+    ctx.page=0;ctx.filter=key;ctx.query='';drawLedger()
+    const active=document.querySelector('.map-filters [aria-pressed=true]')
+    if(active instanceof HTMLElement) active.focus({preventScroll:true})
+    return
+  }
+  if(a==='inspect-tile') {
+    const selected=document.querySelector('.trade-tile[aria-current]')
+    if(selected) openDialog(dialog,'detail',ctx,current,Number(selected.getAttribute('data-row')))
     return
   }
   if(a==='unscored') {

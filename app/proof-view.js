@@ -1,3 +1,4 @@
+import { signalMap, bucket, lossRun } from './outcome-map.js'
 import { timeline } from './timeline.js'
 import { icon, option, small, card, metric, tr, statsTable, badge, note, escape, price, tone, percent, stamp, exact, multiple } from './ui.js'
 import { frame } from './charts.js'
@@ -103,13 +104,15 @@ export function pager(ctx,n) {
 
 export function ledger(ctx,r) {
   const {filter,query}=ctx
-  const list=r.rows.map((item,index)=>({item,index})).reverse().filter(({item:x})=>{
-    const include=filter==='all'||(filter==='unscored'?x.net==null:filter==='wins'?x.net>0:filter==='losses'?x.net<0:x.state===filter)
+  const run=lossRun(r.rows)
+  const ordered=filter==='streak'?[...run]:r.rows.map((item,index)=>({item,index}))
+  const list=ordered.reverse().filter(({item:x})=>{
+    const include=filter==='streak'||filter==='all'||bucket(x)===filter||x.state===filter
     return include && (x.id+' '+x.symbol).toLowerCase().includes(query.toLowerCase().trim())
   })
   ctx.page=Math.max(0,Math.min(ctx.page,Math.ceil(list.length/10)-1))
   const rows=list.slice(10*ctx.page,10*ctx.page+10).map(({item:x,index})=>`<tr data-row="${index}">
-    <td><button class="id-btn" data-action="detail" data-index="${index}">${escape(x.id)}</button></td>
+    <td><button class="id-btn" data-action="detail" data-index="${index}"><span>${escape(x.id)}</span><small class="ledger-stamp">${stamp(x.t)}</small></button></td>
     <td>${stamp(x.t)}</td><td>${escape(x.symbol)}</td>
     <td>${direction(x.dir)}</td><td>${resultBadge(x)}</td><td>${multiple(x.gross)}</td>
     <td>${multiple(x.cost==null?null:-x.cost)}</td>
@@ -117,8 +120,9 @@ export function ledger(ctx,r) {
   const table=statsTable(['Signal','Published · UTC','Market','Side','Outcome','Gross','Costs','Net',''],rows)
   const search=`<div class="table-controls"><label class="search">${icon('search',16)}
     <input id="query" type="search" aria-label="Search signal ID or market" placeholder="Search signals" maxlength="60" value="${escape(query)}"></label>
-    <select id="filter" aria-label="Filter outcomes">${[['all','All outcomes'],['wins','Profitable'],['losses','Losses'],['unscored','Unscored'],['target','Target'],['stop','Stopped'],['time','Time exit']].map(([k,v])=>option(k,v,filter)).join('')}</select></div>`
-  return card('Signal ledger', (rows?table:'<p class="empty">No matching signals.</p>') +pager(ctx,list.length), search,'ledger')
+    <select id="filter" aria-label="Filter outcomes">${[['all','All outcomes'],['wins','Profitable'],['losses','Losses'],['flat','Flat'],['streak','Longest losing run'],['unscored','Unscored'],['target','Target'],['stop','Stopped'],['time','Time exit']].map(([k,v])=>option(k,v,filter)).join('')}</select></div>`
+  const details=card('Signal ledger',(rows?table:'<p class="empty">No matching signals.</p>')+pager(ctx,list.length),search,'entries')
+  return '<div class="ledger">'+signalMap(ctx,r.rows,list,run)+details+'</div>'
 }
 
 export function direction(dir) {
