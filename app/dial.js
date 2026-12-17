@@ -1,4 +1,5 @@
-import { BufferGeometry, CanvasTexture, DirectionalLight, EquirectangularReflectionMapping, Float32BufferAttribute, Group, HemisphereLight, Mesh, MeshStandardMaterial, OrthographicCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from '../lib/three.js'
+import { studio } from './studio.js'
+import { BufferGeometry, CanvasTexture, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight, Mesh, MeshStandardMaterial, OrthographicCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from '../lib/three.js'
 import { dialMaterials, dialMeshes } from '../lib/dial-model.js'
 
 let device
@@ -8,22 +9,6 @@ export function dialValue(x,y) {
   if (Math.hypot(x,y)<0.12) return null
   const radians=Math.atan2(x,-y)
   return Math.round(200*Math.max(0,Math.min(1,0.5+radians/(1.5*Math.PI))))/10
-}
-
-function studio() {
-  const stage=document.createElement('canvas')
-  stage.width=512;stage.height=256
-  const c=stage.getContext('2d')
-  c.fillStyle='#202630'
-  c.fillRect(0,0,512,256)
-  for(const [x,y,w,h,color] of [[0,0,512,80,'#bbb8ad'],[0,202,512,54,'#3c4751'],[85,46,43,115,'#fffbe7'],[181,80,88,30,'#fff3cd'],[246,60,21,102,'#fffbda'],[299,117,28,81,'#dec9a7'],[369,73,39,120,'#ffebb3'],[420,87,43,83,'#fffdfa']]){
-    c.fillStyle=String(color)
-    c.fillRect(+x,+y,+w,+h)
-  }
-  const env=new CanvasTexture(stage)
-  env.mapping=EquirectangularReflectionMapping
-  env.colorSpace=SRGBColorSpace
-  return env
 }
 
 function finishMesh(item,g,m) {

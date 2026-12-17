@@ -1,0 +1,72 @@
+.vault { display:grid; grid-template-columns:minmax(0,1.28fr) minmax(290px,1fr) }
+.vault-model { display:grid; gap:0; align-items:center; color:#ecfff5; min-width:0; padding:18px var(--pad);
+ background:radial-gradient(ellipse at 51% 35%,#1c514b,#0a2828 78%) }
+.vault-model header,.vault-date,.observation { display:flex; gap:10px; justify-content:space-between; align-items:center }
+.vault .segmented { background:#091f1d; border:1px solid #68898188 }
+.vault .segmented button { min-height:31px; color:#c1ded6 }
+.vault .segmented button[aria-pressed=true] { background:#325951; color:white }
+.vault-pair { width:min(100%,510px); aspect-ratio:11/6.4; margin:4px auto 0; position:relative }
+.vault-pair canvas { width:100%; height:100%; position:absolute; inset:0; cursor:grab; touch-action:pan-y;
+  filter:drop-shadow(1px 7px 8px #06161c6b) }
+.vault-pair canvas:active { cursor:grabbing }
+.vault-pair.signed canvas { display:none }
+.vault-flat { position:absolute; inset:14px 0 18px 0; background:repeating-linear-gradient(0deg,#d2fbe61c 0 1px,transparent 1px 20%) }
+.vault-flat i { position:absolute; width:23%; left:14%; background:linear-gradient(#ffdc8d,#986321); border-radius:5px }
+.vault-flat i+i { left:63%; background:linear-gradient(#7af5c9,#0b846b) }
+.vault-flat span { position:absolute; width:100%; height:1px; background:#b4ccbe }
+.vault-prices { width:min(100%,510px); margin:auto; display:grid; grid-template-columns:1fr 1fr; text-align:center }
+.vault-prices>div { display:grid; min-width:0; padding-inline:4px; color:#f7d194; font-size:13px }
+.vault-prices>div+div { color:#8deccb }
+.vault-prices b { color:white; font-size:clamp(19px,1.75vw,26px); line-height:1.25; letter-spacing:-.03em; overflow-wrap:anywhere }
+.vault-model :focus-visible { outline-color:#eddd91; outline-offset:2px }
+.observation { margin-top:16px; width:100% }
+.observation button { background:#2b5049; min-width:36px; height:36px }
+.observation input[type=range]::-webkit-slider-runnable-track { background:linear-gradient(to right,#a4efd0 var(--pct),#537970 var(--pct)) }
+.observation input[type=range]::-webkit-slider-thumb { border-color:#bdebd9; background:#103a31 }
+.vault-date { justify-content:center; color:#d2e5dd; font-size:12px; margin-top:6px }
+.vault-review { display:flex; flex-direction:column; justify-content:space-between; gap:20px; padding:clamp(20px,2.4vw,35px); min-width:0 }
+.vault-review h2 { font-size:17px }
+#floating { display:block; font-size:clamp(33px,3vw,47px); letter-spacing:-.04em; overflow-wrap:anywhere }
+.vault-review dl { padding:0 }
+.vault-shortcuts { display:grid; grid-template-columns:1fr 1fr; gap:6px }
+.vault-shortcuts button { font-size:12px; font-weight:600; background:#edf4ef; border-radius:7px; padding:10px 5px; color:#2d534b }
+.vault-shortcuts button[aria-pressed=true] { color:white; background:#195c50 }
+[data-snapshot] { color:var(--jade); min-height:30px; text-decoration:underline; text-underline-offset:2px }
+@media(max-width:760px) {
+ .vault { grid-template-columns:minmax(0,1fr) }
+ .vault-model { padding-block:12px }
+ .vault-pair { width:min(95%,322px) }
+ .vault-prices b { font-size:18px }
+ .vault-date { margin-top:3px }
+ .observation { margin-top:8px }
+ .vault-review { gap:12px; padding:15px }
+ .vault-review dl div { padding-block:5px }
+ .vault-review h2 { font-size:16px }
+ .vault-review small { font-size:12px }
+ #floating { font-size:26px }
+}
+.vault-review .observed { display:block; color:#365d51; font-size:13px; font-weight:600; margin-block:6px 2px }
+.delta-rule { position:absolute; left:50%; z-index:1; width:14px; border-block:2px solid white; transform:translateX(-50%); pointer-events:none }
+.delta-rule:before { content:""; position:absolute; left:6px; height:100%; border-left:2px solid white }
+.delta-rule b { position:absolute; top:calc(100% + 6px); left:50%; transform:translateX(-50%); border-radius:6px; font-size:13px;
+  padding:2px 6px; background:#092725; color:#fff3d0; white-space:nowrap; box-shadow:0 1px 3px #05130e40 }
+.delta-rule.above b { top:auto; bottom:calc(100% + 6px) }
+.signed .delta-rule { display:none }
+@media(max-width:760px) {
+  .vault-review .observed { font-size:12px; margin:0 }
+  .vault-review .amount-line { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 12px }
+  .vault-review .amount-line small { flex-basis:100% }
+  .delta-rule b { font-size:11px; padding:2px 4px }
+}
+
+.loss-track { display:grid; flex:1; position:relative; min-width:0 }
+.loss-track svg { width:calc(100% - 14px); margin-inline:7px; height:29px; pointer-events:none }
+.loss-track:has(svg)::before { content:""; position:absolute; left:calc(7px + (100% - 14px)*var(--index)); height:39px; border-left:1px solid #fff; pointer-events:none }
+.loss-track input[type=range] { position:relative; margin:-4px 0 0; width:100% }
+.vault-review .coincide { margin-top:-9px; font-size:12px; color:#545641 }
+.vault-review .coincide:empty { display:none }
+@media(max-width:760px) {
+  .loss-track svg { height:23px }
+  .loss-track:has(svg)::before { height:32px }
+  .vault-review .coincide { margin-top:-5px }
+}
