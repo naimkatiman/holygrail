@@ -1,3 +1,4 @@
+import { candleScene } from './candle-scene.js'
 import { showRelief } from './relief.js'
 import { day, time, exact, price, multiple, amount, percent, escape } from './ui.js'
 
@@ -9,7 +10,7 @@ export function chartData(ctx,r) {
   if (ctx.view === 'replay') {
     const n=r.cursor
     return { points:ctx.data.market.bars.slice(Math.max(0,n-55),n), format:'candle',
-      lines:[], levels:r.position?.signal }
+      lines:[], levels:r.position?.signal, fill:r.position?.entry, step:ctx.data.market.step }
   }
   if (ctx.view === 'risk') {
     return { points:r.series, format:'pct',lines:[['equity','Equity',colors.teal],['balance','Balance',colors.blue]] }
@@ -65,10 +66,18 @@ export function canExtrude(data) {
     data.points.every(p=>Number.isFinite(p.net)&&Number.isFinite(p.gross))
 }
 
-export function plot(el,data,openRow=null,spatial=false) {
+export function plot(el,data,openRow=null,spatial=false,practice=null) {
   spatial=spatial&&canExtrude(data)
   if (!el) return
-  const { points, lines, format, levels } = data
+  const { lines, format, levels } = data
+  const sizeLimit=practice?.candles??(el.clientWidth<500?24:55)
+  const points=practice?data.points.slice(-sizeLimit):data.points
+  if(practice) {
+    const picker=el.closest('.practice-desk').querySelector('#desk-window')
+    const counts=[12,24,55].filter(n=>n===55||n<data.points.length)
+    picker.innerHTML=counts.map(n=>'<option value="'+n+'"'+(Math.min(data.points.length,n)===points.length?' selected':'')+'>Last '+Math.min(data.points.length,n)+'</option>').join('')
+    picker.disabled=counts.length<2
+  }
   if (!points.length) {
     el.innerHTML='<p class="empty">No scored outcomes. Review the unscored rows or adjust the input period.</p>'
     el.onpointermove=null
@@ -84,13 +93,18 @@ export function plot(el,data,openRow=null,spatial=false) {
     low=Math.min(low,p[key]); high=Math.max(high,p[key])
   }
   if (levels) { low=Math.min(low,levels.stop,levels.target); high=Math.max(high,levels.stop,levels.target) }
+  if(candle&&low===high) {
+    const padding=Math.abs(low)*.0005 || .01
+    low-=padding
+    high+=padding
+  }
   const rough=(high-low || (candle ? 0.01 : 1))/5
   const magnitude=10**Math.floor(Math.log10(rough))
   const stride=[1,1.5,2,2.5,3,4,5,6,8,10].find(n=>n*magnitude>=rough)*magnitude
   const min=Math.floor(low/stride)*stride, max=Math.ceil(high/stride)*stride || (min===0?stride:0)
   const axis=(candle?Math.min(100,Math.max(52,price(high).length*7.3+10)):format==='r'?43:56)
   const depth=spatial?Math.min(54,width*0.067,height*0.2):0
-  const left=axis, right=width-13, top=13, bottom=height-30, size=right-left
+  const left=axis, right=width-(levels&&candle?52:13), top=13, bottom=height-30, size=right-left
   const unit=size/(points.length-(candle?0:1)||1)
   const x=i=>left+(i+(candle?0.5:0))*unit
   const y=v=>bottom-(v-min)/(max-min||1)*(bottom-top)
@@ -109,14 +123,24 @@ export function plot(el,data,openRow=null,spatial=false) {
     svg.push('<text x="'+x(index)+'" y="'+(height-6)+'" text-anchor="'+(i===0?'start':i===ticks-1?'end':'middle')+'">'+label+'</text>')
   }
   if (candle) {
+    if(practice&&!data.step){
+      svg.push('<path d="'+shape(points,'c',x,y,size)+'" stroke="#9ddbcf" stroke-width="1.5" fill="none"/>')
+    }
     points.forEach((p,i)=>{
-      const ink=p.c>=p.o?colors.teal:colors.red
-      const w=Math.max(1,unit*0.65)
-      svg.push('<path d="M'+x(i)+' '+y(p.h)+'V'+y(p.l)+'" stroke="'+ink+'"/><rect x="'+(x(i)-w/2)+'" width="'+w+
+      const ink=p.c>=p.o?'#64e2b5':'#ff976f'
+      const w=Math.min(36,Math.max(1,unit*0.65))
+      svg.push('<path d="M'+x(i)+' '+y(p.h)+'V'+y(p.l)+'" stroke="'+ink+'"/><rect class="candle-body" x="'+(x(i)-w/2)+'" width="'+w+
         '" height="'+Math.max(1,Math.abs(y(p.c)-y(p.o)))+'" y="'+y(Math.max(p.c,p.o))+'" rx="0.8" fill="'+ink+'"/>')
     })
-    if(levels) for(const [label,level,color] of [['SL',levels.stop,colors.red],['TP',levels.target,colors.teal]]) {
-      svg.push('<path d="M'+left+' '+y(level)+'H'+right+'" stroke="'+color+'" stroke-dasharray="5 4"/><text x="'+(left+3)+'" y="'+(y(level)-3)+'">'+label+'</text>')
+    const close=points.at(-1).c
+    svg.push('<path d="M'+left+' '+y(close)+'H'+right+'" stroke="#c6e0d9" opacity=".6" stroke-dasharray="2 5"/>')
+    const tags=levels?[['Stop',levels.stop,'#ff906e'],['Target',levels.target,'#7ef5cf'],['Entry',data.fill,'#ffd884']]:[]
+    tags.sort((a,b)=>y(a[1])-y(b[1]))
+    let labelY=0
+    for(const [i,[label,level,color]] of tags.entries()) {
+      if(!Number.isFinite(level))continue
+      labelY=Math.min(bottom+4-(tags.length-i-1)*16,Math.max(labelY+16,y(level)+4))
+      svg.push('<path d="M'+left+' '+y(level)+'H'+right+'" stroke="'+color+'" stroke-dasharray="5 4"/><text class="price-label" style="fill:'+color+'" x="'+(right+5)+'" y="'+labelY+'">'+label+'</text>')
     }
   } else {
     for(let j=lines.length-1;j>=0;j--) {
@@ -132,19 +156,22 @@ export function plot(el,data,openRow=null,spatial=false) {
     }
   }
   el.innerHTML=svg.join('')+'</svg><div class="cross" hidden></div><div class="tooltip" aria-live="polite" hidden></div>'
+  const highlight=candle&&practice?candleScene(el,{width,height,points,x,y,unit},practice):null
   if(spatial) showRelief(el,{width,height,points,x,y,depth})
   const box=el.querySelector('.tooltip'), ruler=el.querySelector('.cross')
   let index=points.length-1
   const show=i=>{
     index=Math.max(0,Math.min(points.length-1,i))
     const p=points[index]
-    box.innerHTML='<b>'+escape(exact(p.t).slice(0,19))+' UTC</b>'+(candle?['o','h','l','c'].map(k=>k.toUpperCase()+' '+price(p[k])).join(' · '):
+    highlight?.(index)
+    const when=candle&&data.step?'Open · ':''
+    box.innerHTML='<b>'+when+escape(exact(p.t).replace('.000',''))+'</b>'+(candle?['o','h','l','c'].map(k=>k.toUpperCase()+' '+price(p[k])).join(' · '):
       lines.map(([key,name])=>'<div>'+name+' <strong>'+formats[format](p[key])+'</strong></div>').join(''))
     ruler.hidden=box.hidden=false
     ruler.style.left=x(index)+'px'
     box.style.left=Math.max(0,Math.min(width-box.offsetWidth,x(index)>width/2?x(index)-box.offsetWidth-12:x(index)+12))+'px'
   }
-  const hide=()=>{ ruler.hidden=box.hidden=true }
+  const hide=()=>{ ruler.hidden=box.hidden=true; highlight?.(-1) }
   const point=e=>Math.round((e.clientX-el.getBoundingClientRect().left-left)/unit-(candle?0.5:0))
   el.onpointermove=e=>show(point(e))
   const inspect=()=>{

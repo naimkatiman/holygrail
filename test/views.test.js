@@ -5,7 +5,8 @@ import { begin } from '../lib/practice.js'
 import { analyze } from '../lib/workspace.js'
 import { defaults } from '../lib/proof.js'
 import { resultPanel, ledger, strategyControls, research, detail } from '../app/proof-view.js'
-import { trader, risk, replay } from '../app/portfolio-view.js'
+import { trader, risk } from '../app/portfolio-view.js'
+import { replay } from '../app/desk.js'
 
 const data=example()
 const ctx={data,view:'signals',controls:{costs:defaults,rule:'import',fraction:0.3,riskPct:1},page:0,filter:'all',query:'',chart:'result',speed:1,practiceStop:30,practiceReward:1.5}

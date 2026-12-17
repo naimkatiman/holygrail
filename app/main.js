@@ -1,3 +1,4 @@
+import { clearCandles } from './candle-scene.js'
 import { connectRecovery } from './recovery.js'
 import { connectVault } from './vault.js'
 import { connectPattern } from './position-review.js'
@@ -18,7 +19,8 @@ import { report, checkReport, rowCSV } from '../lib/reports.js'
 import { escape, icon, small, button, names, badge, date } from './ui.js'
 import { chartData, plot } from './charts.js'
 import { ledger, research, resultPanel, strategyControls } from './proof-view.js'
-import { replay, risk, trader } from './portfolio-view.js'
+import { risk, trader } from './portfolio-view.js'
+import { replay, orderRuler } from './desk.js'
 import { openDialog, fields, requirements, syncImport } from './dialogs.js'
 import { checkFiles, verificationResult } from './record-view.js'
 
@@ -33,7 +35,7 @@ const titles = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA',
 const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
 const ctx = {
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
-  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'week', pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
+  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'week', pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1,orderExpanded:false,flatPractice:false,candles:null, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
 }
 let current, timer, notice, generation=0
 
@@ -93,19 +95,22 @@ function header() {
   const count={ journal:d.trades.length+' positions',risk:d.equity.length+' snapshots',replay:'Practice session',
     signals:d.signals.length+' signals', lab:(current?.rows?.length??0)+' candidates' }[view]
   const sub=[names[view]===titles[view]?'':names[view],count,!['journal','risk'].includes(view)&&m?intervalText(m):'','UTC'].filter(Boolean)
-  const period=rows?.length?`<span class="period">${icon('calendar',16)} ${date(rows[0].t)} – ${date(rows.at(-1).t)}</span>`:''
+  const last=view==='replay'&&ctx.practice?ctx.practice.cursor-1:rows?.length-1
+  const start=rows?.length?date(rows[0].t):'',end=rows?.length?date(rows[last].t):''
+  const period=start?`<span class="period">${icon('calendar',16)} ${start}${end===start?'':' – '+end}</span>`:''
   el('heading').innerHTML=`<div><h1><span class="phone-brand">HolyGrail</span>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}</div></div>${period}`
 }
 
 function refreshChart(r=current) {
   const node=document.querySelector('.plot')
   releaseRelief()
+  clearCandles()
   if (!node || !r) return
   const openRow = id => {
     const i=current.rows.findIndex(r=>r.id===id)
     if(i>=0) openDialog(dialog,'detail',ctx,current,i)
   }
-  plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,ctx.chart==='3d')
+  plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,ctx.chart==='3d',ctx.view==='replay'?ctx:null)
 }
 function labPanel(r) {
   const modes=[['cost','Cost surface','lab'],['periods','Holdout','history'],['paths','Stress','bars']]
@@ -142,6 +147,11 @@ function render(focus='') {
   connectPattern(ctx,current,render)
   connectVault(ctx,current)
   connectRecovery(ctx,current,render)
+  const plan=document.querySelector('.plan-order')
+  if(plan instanceof HTMLDetailsElement){
+    plan.open=matchMedia('(min-width:851px)').matches||ctx.orderExpanded
+    plan.ontoggle=()=>{if(plan.isConnected&&matchMedia('(max-width:850px)').matches)ctx.orderExpanded=plan.open}
+  }
   bindSignalMap()
   mountLandscape(ctx,current,costs=>{
     if(!ctx.comparison) ctx.comparison={costs:{...ctx.controls.costs},n:current.summary.n,net:current.summary.net}
@@ -184,6 +194,8 @@ function replace(data) {
   ctx.practiceStop=30
   ctx.practiceReward=1.5
   ctx.speed=1
+  ctx.orderExpanded=false
+  ctx.candles=null
   if (!available(data)[ctx.view]) {
     ctx.view=views.find(k=>available(data)[k])
     history.replaceState(null,'','#'+ctx.view)
@@ -198,6 +210,7 @@ function drawLedger() {
   bindSignalMap()
 }
 function menu(show) {
+  if(show)pausePractice()
   el('backdrop').hidden=!show
   el('rail').classList.toggle('open',show)
   el('shell').inert=show
@@ -265,18 +278,30 @@ function download(name,content,type) {
 }
 const activeReport=()=>report(ctx.view,ctx.data,ctx.controls,ctx.practice)
 
+function pausePractice(){
+  if(!ctx.playing)return
+  stop()
+  render('desk-play')
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pausePractice()})
+window.addEventListener('pagehide',pausePractice)
+
 function practice(order) {
+  const focused=document.activeElement
+  const focus=focused instanceof HTMLElement && focused.closest('.practice-desk')?focused.id:''
   const previous=ctx.practice.history.length
   ctx.practice=advance(ctx.practice,ctx.data.market,order,{...ctx.controls.costs,stopBps:ctx.practiceStop,reward:ctx.practiceReward})
   if(ctx.practice.history.length>previous) { ctx.page=0;stop() }
-  if(ctx.practice.cursor===ctx.data.market.bars.length) stop()
-  render()
+  const done=ctx.practice.cursor===ctx.data.market.bars.length
+  if(done)stop()
+  render(done?'desk-restart':focus&&!['desk-buy','desk-sell'].includes(focus)?focus:'desk-step')
 }
 function play() {
-  if(ctx.playing) {stop();render();return}
+  if(ctx.playing)return pausePractice()
   ctx.playing=true
-  render()
+  render('desk-play')
   timer=setInterval(()=>{
+    if(document.hidden||dialog.open||!el('backdrop').hidden)return pausePractice()
     try {practice('next')} catch(e) {stop();problem(e)}
   },1000/ctx.speed)
 }
@@ -458,6 +483,11 @@ document.addEventListener('input',event=>{
     if(input.dataset.field==='fraction' && el('periods')){
       el('periods').querySelector('.era-result').innerHTML=splitContent(current.rows,Number(input.value)/100)
     }
+    const ruler=el('content').querySelector('.order-ruler')
+    if(ruler&&input.dataset.field.startsWith('practice')){
+      const last=ctx.data.market.bars[ctx.practice.cursor-1]
+      ruler.innerHTML=orderRuler(last.c,+inputById('ctrl-practiceStop').value,+inputById('ctrl-practiceReward').value)
+    }
     compareCost(input)
   }
 })
@@ -482,6 +512,11 @@ async function change(input) {
   if(input.id==='risk-size')render('risk-size')
   if(input.id==='filter') {ctx.page=0;ctx.filter=input.value;drawLedger();el('filter').focus({preventScroll:true})}
   if(input.id==='flagged') {ctx.page=0;ctx.flagged=input.checked;render('flagged')}
+  if(input.id==='desk-window') {
+    stop()
+    ctx.candles=+input.value
+    render('desk-window')
+  }
   if(input.id==='speed') {ctx.speed=+input.value;if(ctx.playing){stop();play()}}
   if(input.id==='rule') {ctx.controls.rule=input.value;clearFilters();render('rule')}
   if(input.id==='check-report'&&input.files[0]) {
@@ -496,6 +531,8 @@ async function change(input) {
 document.addEventListener('change',event=>change(event.target).catch(problem))
 window.addEventListener('resize',()=>{
   if(window.innerWidth>=960&&!el('backdrop').hidden)menu(false)
+  const plan=document.querySelector('.plan-order')
+  if(plan instanceof HTMLDetailsElement)plan.open=window.innerWidth>850||ctx.orderExpanded
   refreshChart()
 })
 window.addEventListener('beforeprint',()=>refreshChart())
