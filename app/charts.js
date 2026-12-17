@@ -60,7 +60,13 @@ function shape(points,key,x,y,width) {
   return path.join('')
 }
 
+export function canExtrude(data) {
+  return data.format==='r' && data.lines.length===2 && data.points.length>1 &&
+    data.points.every(p=>Number.isFinite(p.net)&&Number.isFinite(p.gross))
+}
+
 export function plot(el,data,openRow=null,spatial=false) {
+  spatial=spatial&&canExtrude(data)
   if (!el) return
   const { points, lines, format, levels } = data
   if (!points.length) {

@@ -20,3 +20,5 @@ Past mistakes
 2026-12-18. A slow startup could request the navigation mark after the browser signaled network idle. Put the image in the original document and embed it in offline builds. Check requests while dragging, restoring and printing.
 
 2026-12-18. A signal inspector must label a closing price with its actual close time, not the start of the candle. Keep only the opening observation at an opening fill and replay the boundary cases in test/timeline.test.js.
+
+2026-12-18. A global 3D preference sent journal, account and practice prices to a mesh requiring gross and net R. Enforce the chart format and finite two-edge data before extrusion. Test every top-level view with real WebGL and forced fallback.
