@@ -64,6 +64,6 @@ Before interpreting a chart
 
 The included examples use artificial paths. No result establishes a profitable strategy, a safe account, an independently verified publication time or actual fills. This is research software. Past and simulated outcomes cannot predict future returns.
 
-[File formats and methodology](docs/methodology.md) · [How to contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Original Sculta dial and Three.js graphics](docs/graphics.md) · [File formats and methodology](docs/methodology.md) · [How to contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 Run the test suite with npm test. The license covers this software. Third-party datasets and user files keep their own terms.
