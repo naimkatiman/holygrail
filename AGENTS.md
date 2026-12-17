@@ -18,3 +18,5 @@ Past mistakes
 2026-12-18. Enter on a plotted signal could activate the newly focused close button. Cancel default activation before opening the dialog. Check arrow, Enter, Escape and pointer selection in the same browser session.
 
 2026-12-18. A slow startup could request the navigation mark after the browser signaled network idle. Put the image in the original document and embed it in offline builds. Check requests while dragging, restoring and printing.
+
+2026-12-18. A signal inspector must label a closing price with its actual close time, not the start of the candle. Keep only the opening observation at an opening fill and replay the boundary cases in test/timeline.test.js.

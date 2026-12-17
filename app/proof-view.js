@@ -1,3 +1,4 @@
+import { timeline } from './timeline.js'
 import { icon, option, small, card, metric, tr, statsTable, badge, note, escape, price, tone, percent, stamp, exact, multiple } from './ui.js'
 import { frame } from './charts.js'
 import { explanations } from '../lib/proof.js'
@@ -124,14 +125,37 @@ export function direction(dir) {
   return `<span class="side ${dir===1?'up':'down'}">${icon(dir===1?'trend':'drop',15)}${dir===1?'Buy':'Sell'}</span>`
 }
 
-export function detail(x) {
+export function detail(x,market=null) {
   const entries=[['Published',exact(x.t)],['Eligible from',exact(x.ready)],['Expiry',exact(x.end)],
     ['Planned entry',price(x.planned)],['Stop',price(x.stop)],['Target',price(x.target)],
     ['Entry bucket',exact(x.entryAt)],['Entry midpoint',price(x.entry)],['Resolved',exact(x.at)],['Exit midpoint',price(x.exit)],
     ['Gross result',multiple(x.gross)],['Spread',multiple(x.spread,false)],['Slippage and fees',multiple(x.charges,false)],['Net result',multiple(x.net)]]
-  return `<div class="row">${direction(x.dir)} ${escape(x.symbol)} · ${x.kind} ${resultBadge(x)}</div>
-    <p>${explanations[x.state]}</p><dl>${entries.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`+
-    note('An entry bucket marks the start of a candle or a quote time. The file cannot prove the fill you received from a broker.')
+  const chart=timeline(x,market)
+  const outcome=x.net==null?'Unscored':multiple(x.net)
+  const fills=x.entry==null?'':`<div class="fill-route">
+    <div>Entry midpoint<b>${price(x.entry)}</b><small>${stamp(x.entryAt)} UTC</small></div>
+    ${icon('arrow',22)}
+    <div>Exit midpoint<b>${price(x.exit)}</b><small>${x.exit==null?'Unresolved':stamp(x.at)+' UTC'}</small></div>
+  </div>`
+  return `<article class="inspect">
+    <div class="inspect-head">
+      <div class="row">${direction(x.dir)} <strong>${escape(x.symbol)}</strong> ${resultBadge(x)}</div>
+      <div><span>Net result</span><strong class="${tone(x.net)}">${outcome}</strong></div>
+    </div>
+    ${fills}
+    ${chart}
+    <div class="conclusion">${icon('info',16)}<span>${explanations[x.state]}</span></div>
+    ${x.net==null?'':`<div class="fill-equation">
+      <span>Gross <b>${multiple(x.gross)}</b></span>
+      <span>Spread <b>${multiple(-x.spread)}</b></span>
+      <span>Slip + fees <b>${multiple(-x.charges)}</b></span>
+      <span>Net <b class="${tone(x.net)}">${multiple(x.net)}</b></span>
+    </div>`}
+    <small class="fill-limit">Modeled from quotes. Broker fills are unverified.</small>
+    <details class="raw-detail"><summary>Exact prices and times ${icon('down',16)}</summary>
+      <dl>${entries.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+      ${note('An entry bucket is the start of a candle or a tick timestamp. Quotes alone cannot establish a broker fill. Times are UTC.')}
+    </details></article>`
 }
 
 export function strategyControls(ctx) {
