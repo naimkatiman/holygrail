@@ -27,3 +27,12 @@ test('portfolio and practice pages use separate evidence',()=>{
   assert.match(m,/Practice order/)
   assert.doesNotMatch(j+c+m,/undefined|NaN|Infinity/)
 })
+
+test('cost changes are labelled and can be restored even without a new score',()=>{
+  const r=analyze('signals',data)
+  const scope={...ctx,comparison:{net:r.summary.net+1,n:r.summary.n,costs:defaults}}
+  assert.match(resultPanel(scope,r),/Down 1.00R/)
+  const blank=resultPanel(scope,{...r,summary:{...r.summary,n:0,net:0}})
+  assert.match(blank,/undo-costs/)
+  assert.doesNotMatch(blank,/Down [0-9]/)
+})

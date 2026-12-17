@@ -16,3 +16,5 @@ Past mistakes
 2026-12-18. Check every relevant level in a candle spanning eligibility. Exclude unrelated markets and edits from the holdout boundary. A depleted account cannot resume a linked return through a deposit. Confirm all cases with test/evidence.test.js.
 
 2026-12-18. Enter on a plotted signal could activate the newly focused close button. Cancel default activation before opening the dialog. Check arrow, Enter, Escape and pointer selection in the same browser session.
+
+2026-12-18. A slow startup could request the navigation mark after the browser signaled network idle. Put the image in the original document and embed it in offline builds. Check requests while dragging, restoring and printing.

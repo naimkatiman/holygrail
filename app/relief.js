@@ -76,62 +76,57 @@ export function reliefSamples(points, pixels) {
   return [...samples].sort((a,b)=>a-b)
 }
 
-function reliefGeometry(data) {
+// The two data edges stay on the same front-plane axes at every angle.
+// Orthographic projection of the back edge is y + depth * sin(angle).
+// Lower the bevel base by that exact amount to keep the cap at gross R.
+export function cutDepth(netY,grossY,depth,angle) {
+  const size=Math.min(depth,Math.max(0,grossY-netY)*1.2)
+  return { size, inset:size*Math.sin(angle*Math.PI/180) }
+}
+
+function reliefGeometry(data,degrees) {
   const {width,height,points,x,y,depth}=data
   const verts=[], colors=[]
-  const base=height-y(0)
+  const base=height/2-y(0)
   const indices=reliefSamples(points,width)
-  const jade=palette('#32d7ab'),ink=palette('#073e3e'),shadow=palette('#092822')
-  const loss=palette('#ee806e'),amber=palette('#ec9847'),bronze=palette('#93521e')
-  const mint=palette('#aaffdb'),sun=palette('#ffe9a9'),steel=palette('#275750'),shine=palette('#7fa399')
-  function vertex(p,color) {
-    verts.push(...p)
-    colors.push(color.r,color.g,color.b)
+  const ink=palette('#063635'),jade=palette('#29bd98'),mint=palette('#acffda')
+  const scarlet=palette('#ee806e'),blood=palette('#4b2b2b')
+  const amber=palette('#edaa55'),bronze=palette('#874819'),sun=palette('#ffe7a7')
+  const boundaries=new Map()
+  for(const i of indices) {
+    const net=height/2-y(points[i].net), gross=height/2-y(points[i].gross)
+    const {size,inset}=cutDepth(net,gross,depth,degrees)
+    const xx=x(i)-width/2
+    const rim=f=>[xx,gross-inset,-size*f]
+    boundaries.set(i,{net:[xx,net,0],gross:[xx,gross,0],rim,zero:[xx,base,0]})
   }
+  function vertex(p,color) { verts.push(...p);colors.push(color.r,color.g,color.b) }
   function face(a,b,c,d,front,back=front) {
     vertex(a,front);vertex(b,front);vertex(c,back)
     vertex(c,back);vertex(d,back);vertex(a,front)
   }
-  const spot=(i,key,z=0,offset=0)=>[x(i)-width/2-z*0.43,height-y(points[i][key])-height/2+offset,-z]
-  const zero=(i,z=0)=>[x(i)-width/2-z*0.43,base-height/2,-z]
-  const rib=width<440?0.28:0.5
-  const strip=(a,b,key,w,col)=>{
-    const l=spot(a,key,0,w),r=spot(b,key,0,w),l2=spot(a,key,0,-w),r2=spot(b,key,0,-w)
-    for(const p of [l,r,l2,r2])p[2]=0.35
-    face(l,r,r2,l2,col)
+  function line(a,b,w,col) {
+    const edge=(p,d)=>[p[0],p[1]+d,0.35]
+    face(edge(a,w),edge(b,w),edge(b,-w),edge(a,-w),col)
   }
   for(let j=1;j<indices.length;j++){
-    const i=indices[j-1],k=indices[j]
+    const i=indices[j-1],k=indices[j],a=boundaries.get(i),b=boundaries.get(k)
     const negative=points[k].net<0
-    const polarity=negative?loss:jade
-    const slope=Math.atan2(y(points[i].gross)-y(points[k].gross),x(k)-x(i))
-    const light=0.68+0.28*Math.sin(1.3*slope+0.44)
-    const body=polarity.clone().multiplyScalar(0.48+0.13*(j%2))
-    const fee=amber.clone().lerp(bronze,0.28+0.19*(j%2))
-    const positiveCost=points[k].gross-points[k].net>1e-9
-    const crown=steel.clone().multiplyScalar(light)
-    const topTint=shine.clone().multiplyScalar(light)
-    // Draw the two cut faces down to zero, with their actual heights unchanged.
-    face(zero(i),zero(k),spot(k,'net'),spot(i,'net'),negative?shadow:ink,body)
-    if(positiveCost) face(spot(i,'net'),spot(k,'net'),spot(k,'gross'),spot(i,'gross'),fee,amber)
-    // Machine the top into a bevel and a satin face.
-    const hi=topTint
-    const shading=steel.clone().multiplyScalar(0.55*light)
-    for(const [a,b,c,d] of [[0,0.045,hi,shading],[0.045,0.37,shading,crown],[0.37,0.41,crown,topTint],[0.41,0.95,shading,crown],[0.95,1,crown,hi]]) {
-      face(spot(i,'gross',depth*a),spot(k,'gross',depth*a),spot(k,'gross',depth*b),spot(i,'gross',depth*b),c,d)
-    }
-    if(x(k)-x(i)>1.65) {
-      const front=zero(i)
-      const hi=spot(i,'net')
-      const right=p=>[p[0]+rib,p[1],0.12]
-      face(front,right(front),right(hi),hi,shadow,ink)
-    }
-    if(j===indices.length-1){
-      face(zero(k),zero(k,depth),spot(k,'net',depth),spot(k,'net'),ink,body)
-      if(positiveCost) face(spot(k,'net'),spot(k,'net',depth),spot(k,'gross',depth),spot(k,'gross'),bronze,amber)
-    }
-    strip(i,k,'gross',0.75,positiveCost?sun:mint)
-    strip(i,k,'net',1.2,negative?loss:mint)
+    const slope=Math.atan2(b.gross[1]-a.gross[1],b.gross[0]-a.gross[0])
+    const light=0.64+0.31*Math.sin(1.18*slope+degrees*Math.PI/140)
+    const body=(negative?scarlet:jade).clone().multiplyScalar(0.5+light*0.24)
+    const fee=amber.clone().lerp(bronze,0.32+0.16*(1-light))
+    const below=p=>p.net[1]<base?[p.net[0],Math.min(base,p.gross[1]),-depth-1]:p.net
+    const from=below(a), to=below(b)
+    face(a.zero,b.zero,to,from,negative?blood:ink,body)
+    face(a.net,b.net,b.rim(0),a.rim(0),fee,amber)
+    const lit=amber.clone().lerp(sun,light)
+    const shade=amber.clone().multiplyScalar(light*0.7)
+    face(a.rim(0),b.rim(0),b.rim(0.08),a.rim(0.08),sun,lit)
+    face(a.rim(0.08),b.rim(0.08),b.rim(0.93),a.rim(0.93),lit,shade)
+    face(a.rim(0.93),b.rim(0.93),b.rim(1),a.rim(1),shade,lit)
+    line(a.gross,b.gross,0.85,sun)
+    line(a.net,b.net,1.25,negative?scarlet:mint)
   }
   const geometry=new BufferGeometry()
   geometry.setAttribute('position',new Float32BufferAttribute(verts,3))
@@ -142,7 +137,12 @@ function reliefGeometry(data) {
 export function tilt(degrees) {
   angle=Math.max(0,Math.min(45,degrees))
   if(!drawing||disabled)return
-  const {scene,camera,surface}=drawing
+  const {scene,camera,surface,data}=drawing
+  if (drawing.angle!==angle) {
+    surface.geometry.dispose()
+    surface.geometry=reliefGeometry(data,angle)
+    drawing.angle=angle
+  }
   const radians=angle*Math.PI/180
   surface.rotation.x=radians
   surface.scale.y=1/Math.cos(radians)
@@ -157,9 +157,9 @@ export function showRelief(el,data) {
     renderer.setSize(w,h,false)
     const scene=new Scene(), camera=new OrthographicCamera(-w/2,w/2,h/2,-h/2,0.1,1600)
     camera.translateZ(600)
-    const surface=new Mesh(reliefGeometry(data),new MeshBasicMaterial({vertexColors:true,side:DoubleSide}))
+    const surface=new Mesh(reliefGeometry(data,angle),new MeshBasicMaterial({vertexColors:true,side:DoubleSide}))
     scene.add(surface)
-    drawing={scene,camera,surface}
+    drawing={scene,camera,surface,data,angle}
     tilt(angle)
     const slider=el.closest('.panel').querySelector('[data-tilt]')
     slider.value=angle

@@ -106,7 +106,9 @@
 .stage .cutaway .card-head { flex-wrap:wrap }
 .stage .plot-panel .terms { font-size:14px; margin-top:7px; line-height:1.8 }
 .stage .plot-panel .terms b { font-size:15px }
-.plot.depth>svg path[fill],.plot.depth>svg circle { visibility:hidden }
+.plot.depth>svg path[fill] { visibility:hidden }
+.plot.depth>svg { position:relative; pointer-events:none }
+.plot.depth>svg path:not([fill]) { opacity:.25 }
 .relief { width:100%; height:100%; inset:0; position:absolute; pointer-events:none }
 .depth-tools { display:flex; margin:3px var(--pad) 9px; gap:16px; align-items:center; font-size:12px; color:#cce2d7 }
 .depth-tools span { display:flex; align-items:center; gap:6px }
@@ -142,4 +144,48 @@
 @media(max-width:660px){
   .stage .terms small { font-size:12px }
   .stage .cutaway .terms { margin-top:0 }
+}
+.compare-net { display:flex; align-items:center; justify-content:space-between; margin:4px var(--pad) 0;
+  padding:10px 13px; background:#f0f7f4; border-radius:10px; min-height:62px; color:#355849; gap:7px }
+.compare-net strong { display:block; font-size:21px; line-height:1.15; letter-spacing:-.025em }
+.compare-net small { display:block; line-height:1.4 }
+.compare-net button { min-height:36px; min-width:80px; background:white; border:1px solid #cadbd5; color:#18584c; font-size:12px; font-weight:620 }
+.compare-net.idle { justify-content:flex-start; background:#eff6f3; font-size:13px; color:#446156 }
+.stage .cost-total { align-items:center; border-top:0; margin-top:6px; padding:0; background:transparent }
+.stage .cost-total b { font-weight:650; color:#34574e }
+.stage .model-more { border-top:1px solid #e3eae6; padding-top:9px }
+.stage .model .model-body { padding-bottom:16px }
+.stage .plot.depth>svg path:not([fill]) { opacity:.24 }
+.stage .terms small { font-weight:620 }
+@media(max-width:790px){
+ .compare-net { min-height:46px; margin-top:0 }
+ .compare-net:not(.idle)>div { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px }
+ .compare-net strong { font-size:17px }
+ .stage .model .model-body { padding-top:9px }
+ .stage .cost-total { grid-column:1/-1 }
+}
+@media(max-width:660px){
+ .stage .model .card-head { min-height:45px; padding-block:7px }
+ .stage .plot { margin-bottom:2px }
+ .stage .model .model-body { gap:5px 14px }
+ .stage .cutaway .plot { height:clamp(185px,25svh,214px) }
+ .stage .terms small { font-size:12px }
+}
+
+.stage .compare-net b,.stage .compare-net strong { overflow-wrap:anywhere }
+.stage .compare-net div { min-width:0 }
+.stage .cutaway .terms b { white-space:nowrap }
+.stage .cutaway .terms { flex-shrink:0 }
+@media (max-width:470px) {
+  .stage .equation { flex-wrap:wrap }
+  .stage .cutaway .terms { max-width:100%; flex-shrink:1 }
+  .stage .cutaway .terms b { white-space:normal; overflow-wrap:anywhere; text-align:right }
+}
+
+.stage input[type=range]:focus-visible { outline-offset:-2px; border-radius:7px }
+.stage .compare-net:not(.idle) { background:#f4f7f5; border:1px solid #dfe7e2 }
+.stage .compare-net strong { font-size:18px; letter-spacing:-.03em }
+@media(max-width:660px) {
+  .stage .compare-net strong { font-size:15px }
+  .stage .model input[type=range] { margin-block:2px }
 }

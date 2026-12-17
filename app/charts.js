@@ -84,7 +84,7 @@ export function plot(el,data,openRow=null,spatial=false) {
   const min=Math.floor(low/stride)*stride, max=Math.ceil(high/stride)*stride || (min===0?stride:0)
   const axis=(candle?Math.min(100,Math.max(52,price(high).length*7.3+10)):format==='r'?43:56)
   const depth=spatial?Math.min(54,width*0.067,height*0.2):0
-  const left=axis+depth*0.43, right=width-13, top=13+depth*0.72, bottom=height-30, size=right-left
+  const left=axis, right=width-13, top=13, bottom=height-30, size=right-left
   const unit=size/(points.length-(candle?0:1)||1)
   const x=i=>left+(i+(candle?0.5:0))*unit
   const y=v=>bottom-(v-min)/(max-min||1)*(bottom-top)

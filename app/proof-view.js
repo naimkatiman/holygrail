@@ -42,10 +42,24 @@ export function slider(key,label,min,max,step,value,unit='') {
   </div>`
 }
 
+function compareBar(ctx,s) {
+  const ref=ctx.comparison
+  if(!ref) return `<div class="compare-net idle">${icon('settings',15)} <span>Move a slider to compare</span></div>`
+  const delta=s.net-ref.net
+  const changed=ref.n!==s.n
+  const comparison=!ref.n||!s.n?'Scored results changed':delta===0?'No change':(delta>0?'Up ':'Down ')+multiple(Math.abs(delta),false)
+  const baseline=ref.n?'From '+multiple(ref.net):'No initial score'
+  return `<div class="compare-net" aria-live="polite">
+    <div><strong class="${ref.n&&s.n?tone(delta):''}">${comparison}</strong>
+    <small>${baseline}${changed?' · scored '+ref.n+' → '+s.n:''}</small></div>
+    <button type="button" data-action="undo-costs" title="Restore the original assumptions">${icon('reset',14)} Restore</button>
+  </div>`
+}
+
 export function model(ctx,r) {
   const { spread, slip, delay, fee, minutes, gap } = ctx.controls.costs
   const ticks = !ctx.data.market.step
-  const body = `<div class="model-body">
+  const body = `${compareBar(ctx,r.summary)}<div class="model-body">
     ${ticks ? note('Uses recorded bid and ask quotes.') : slider('spread','Spread',0,20,0.1,spread,' bps')}
     ${slider('slip','Slippage per side',0,10,0.1,slip,' bps')}
     ${slider('delay','Entry delay',0,ticks?120:1800,ticks?1:30,delay,' s')}
@@ -55,8 +69,8 @@ export function model(ctx,r) {
       ${slider('minutes','Holding limit',1,1440,1,minutes,' min')}
       ${ticks?slider('gap','Max tick gap',1,900,1,gap,' s'):''}
       <p class="helper">1 bp = 0.01%. Prices use the first observation at or after the delay. An explicit signal expiry overrides the holding limit.</p>
-    </details></div>
-    <div class="cost-total">Modeled costs <b>${r.summary.n?multiple(-r.summary.cost):'–'}</b></div>`
+    </details>
+    <div class="cost-total">Modeled costs <b>${r.summary.n?multiple(-r.summary.cost):'–'}</b></div></div>`
   return card('Execution model',body,small('reset-costs','Reset assumptions','reset'),'model')
 }
 

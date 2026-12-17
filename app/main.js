@@ -1,5 +1,6 @@
 import { releaseRelief } from './relief.js'
-import { defaults } from '../lib/proof.js'
+import { defaults, verifySignals } from '../lib/proof.js'
+import { summary } from '../lib/research.js'
 import { analyze, available, loadFiles, views } from '../lib/workspace.js'
 import { decode, FILE_LIMIT } from '../lib/files.js'
 import { example, template } from '../lib/examples.js'
@@ -23,7 +24,7 @@ const titles = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA',
 const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
 const ctx = {
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
-  practice:null, playing:false, speed:1, practiceStop:30, practiceReward:1.5, advanced:false
+  practice:null, playing:false, speed:1, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
 }
 let current, timer, notice, generation=0
 
@@ -50,14 +51,16 @@ function header() {
   const source=view==='risk'||view==='journal'?'Account':m?.symbol??'Account'
   const links=views.map((key,i)=>`${i===0?'<h2>Research</h2>':i===2?'<h2>Portfolio</h2>':i===4?'<h2>Practice</h2>':''}
     <a href="#${key}" ${key===view?'aria-current="page"':''}>${icon(key,20)}${names[key]}</a>`).join('')
-  if(!el('rail').querySelector('nav')) el('rail').innerHTML=`<div class="brand"><img alt="" src="./app/mark.svg" width="36" height="36">HolyGrail ${small('menu','Close menu','close')}</div>
-    <nav aria-label="Tools">${links}</nav>
+  if(!el('rail').querySelector('nav')) {
+    el('rail').querySelector('.brand').insertAdjacentHTML('beforeend',small('menu','Close menu','close'))
+    el('rail').insertAdjacentHTML('beforeend',`<nav aria-label="Tools">${links}</nav>
     <div class="rail-bottom">
       ${button('records','Public records','signals','rail-link')}
       ${button('guide','Research guide','book','rail-link')}
       ${button('clear','Clear workspace','trash','rail-link')}
       <div class="privacy">${icon('lock',16)}<div><b>Local only</b><small>Files stay on this device</small></div></div>
-    </div>`
+    </div>`)
+  }
   for(const link of el('rail').querySelectorAll('nav a')) {
     if(link.getAttribute('href')==='#'+view) link.setAttribute('aria-current','page')
     else link.removeAttribute('aria-current')
@@ -85,15 +88,15 @@ function header() {
   el('heading').innerHTML=`<div><h1><span class="phone-brand">HolyGrail</span>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}</div></div>${period}`
 }
 
-function refreshChart() {
+function refreshChart(r=current) {
   const node=document.querySelector('.plot')
   releaseRelief()
-  if (!node || !current) return
+  if (!node || !r) return
   const openRow = id => {
     const i=current.rows.findIndex(r=>r.id===id)
     if(i>=0) openDialog(dialog,'detail',ctx,current,i)
   }
-  plot(node,chartData(ctx,current),['lab','signals'].includes(ctx.view)?openRow:null,ctx.chart==='3d')
+  plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,ctx.chart==='3d')
 }
 function render(focus='') {
   let html
@@ -123,6 +126,7 @@ function stop() {
   ctx.playing=false
 }
 function clearFilters() {
+  ctx.comparison=null
   Object.assign(ctx,{filter:'all',query:'',flagged:false,page:0,chart:'3d'})
 }
 function replace(data) {
@@ -252,7 +256,8 @@ async function action(btn) {
   if(a==='save') return download('holygrail-'+ctx.view+'.json',JSON.stringify(await activeReport(),null,2),'application/json')
   if(a==='rows') return download('holygrail-results.csv',rowCSV(current.rows),'text/csv')
   if(a==='print') {dialog.close();window.print();return}
-  if(a==='reset-costs') {ctx.controls.costs={...defaults};ctx.page=0;return render()}
+  if(a==='undo-costs') return restoreCost()
+  if(a==='reset-costs') {ctx.comparison=null;ctx.controls.costs={...defaults};ctx.page=0;return render()}
   if(a==='chart') {
     ctx.chart=key
     render()
@@ -306,6 +311,39 @@ window.addEventListener('hashchange',()=>{
   render('page')
   window.scrollTo(0,0)
 })
+let pendingCost=0
+function compareCost(input) {
+  const key=input.dataset.field
+  if(!current?.rows || !['signals','lab'].includes(ctx.view) || !(key in defaults)) return
+  if (!ctx.comparison) ctx.comparison={costs:{...ctx.controls.costs},n:current.summary.n,net:current.summary.net}
+  cancelAnimationFrame(pendingCost)
+  pendingCost=requestAnimationFrame(()=>{
+    if(!input.isConnected)return
+    const costs={...ctx.controls.costs,[key]:+input.value}
+    try {
+      // Only replay one price path during a drag. Stress simulations and the
+      // full tables are recomputed on commit and never feed this measurement.
+      const rows=verifySignals(current.inputs,ctx.data.market,costs)
+      const trial={...current,rows,summary:summary(rows)}
+      const template=document.createElement('template')
+      template.innerHTML=resultPanel(ctx,trial)
+      for (const q of ['.equation','.cost-total','.chart-foot','.metrics','.compare-net']) {
+        const original=document.querySelector(q), fresh=template.content.querySelector(q)
+        if (original&&fresh) original.replaceWith(fresh)
+      }
+      refreshChart(trial)
+    } catch (err) {problem(err)}
+  })
+}
+
+function restoreCost() {
+  cancelAnimationFrame(pendingCost)
+  if(ctx.comparison) ctx.controls.costs=ctx.comparison.costs
+  ctx.comparison=null
+  ctx.page=0
+  render()
+}
+
 document.addEventListener('input',event=>{
   const input=event.target
   if (!(input instanceof HTMLInputElement)) return
@@ -319,6 +357,7 @@ document.addEventListener('input',event=>{
   if(input.type==='range' && input.dataset.field) {
     input.style.setProperty('--pct',100*(+input.value-Number(input.min))/(+input.max-Number(input.min))+'%')
     input.parentElement.querySelector('output').textContent=input.value+input.dataset.unit
+    compareCost(input)
   }
 })
 async function change(input) {
@@ -330,6 +369,8 @@ async function change(input) {
   }
   const key=input.dataset.field
   if(key) {
+    cancelAnimationFrame(pendingCost)
+    if (!(key in defaults)) ctx.comparison=null
     ctx.advanced=Boolean(document.querySelector('.model-more[open]'))
     if (key in defaults) ctx.controls.costs[key]=+input.value
     else if(key.startsWith('practice')) ctx[key]=+input.value
@@ -354,6 +395,6 @@ window.addEventListener('resize',()=>{
   if(window.innerWidth>=960&&!el('backdrop').hidden)menu(false)
   refreshChart()
 })
-window.addEventListener('beforeprint',refreshChart)
-window.addEventListener('afterprint',refreshChart)
+window.addEventListener('beforeprint',()=>refreshChart())
+window.addEventListener('afterprint',()=>refreshChart())
 replace(ctx.data)
