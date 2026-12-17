@@ -23,4 +23,14 @@ Use hand-calculated fixtures for both directions, ambiguous candles, edited reco
 
 Scope
 
-Self-approved for local work on 17 December 2026. The user selected all five tools. Shared parsing and scoring keep the modules consistent. The initial focus is gold and Bitcoin. Release decisions are recorded separately from calculated results.
+All five tools share the same data contracts. The initial examples use artificial gold and Bitcoin series. Source checks accept existing public record formats without bundling third-party market prices.
+
+Implementation log
+
+- 17 December 2026. Added statement and price input, SignalProof, the research lab, two portfolio views and forward-only practice. Verified both synthetic markets through the same import readers as local files.
+- 18 December 2026. Added offline distribution and standalone checks for published archives. Verified public counts and modeled cost arithmetic, with the sample limitations in docs/verification.md.
+- 18 December 2026. Browser tests exercised desktop and mobile imports, edited records, report comparison, navigation, practice controls and clearing the workspace. Corrected partial-bar timing, account depletion and holdout selection.
+
+Release checks
+
+Build and test the source archive independently. Confirm the standalone file matches a clean build. Inspect repository history for unintended files and private identifiers before distribution.
