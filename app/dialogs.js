@@ -1,5 +1,6 @@
 import { names, icon, button, note, small, escape, option, badge } from './ui.js'
 import { detail } from './proof-view.js'
+import { recordsForm } from './record-view.js'
 
 export const fields = {
   prices:['Price history','Midpoint OHLC candles or bid/ask ticks. CSV, TSV or MT5 text.','.csv,.tsv,.txt'],
@@ -37,6 +38,7 @@ function importForm(view) {
 
 export function dialogContent(action,ctx,r,index) {
   switch(action) {
+    case 'records':return ['Public records',recordsForm]
     case 'import':return ['Import data',importForm(ctx.view)]
     case 'detail':return ['Signal '+escape(r.rows[index].id),detail(r.rows[index])]
     case 'source':return ['Choose a dataset',`<p>Switching datasets clears the current files and practice session. Export a report first if you need a record.</p>

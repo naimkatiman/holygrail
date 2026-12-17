@@ -143,5 +143,9 @@ input::file-selector-button { border:none; background:var(--pale); color:#075c48
 .settings-grid input { margin-top:5px; width:100% }
 .problem,.success { padding:12px; border-radius:9px; margin-top:12px; background:#ffefed; color:var(--negative) }
 .success { background:var(--pale); color:var(--positive) }
+#verification { overflow-wrap:anywhere }
+#verification h3,#records-form .settings-grid { margin-block:16px }
+#verification dd { min-width:0; text-align:left }
+#records-form input { margin-top:5px }
 #toast { position:fixed; right:18px; bottom:18px; max-width:calc(100vw - 36px); padding:14px 18px; background:#143832;
   color:white; font-size:14px; border-radius:10px; box-shadow:0 6px 28px #12352e28; z-index:12 }

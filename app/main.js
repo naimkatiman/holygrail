@@ -9,6 +9,7 @@ import { chartData, plot } from './charts.js'
 import { ledger, research, resultPanel, strategyControls } from './proof-view.js'
 import { replay, risk, trader } from './portfolio-view.js'
 import { openDialog, fields, requirements } from './dialogs.js'
+import { checkFiles, verificationResult } from './record-view.js'
 
 const el = id => document.getElementById(id)
 const dialog = document.querySelector('dialog')
@@ -51,6 +52,7 @@ function header() {
   if(!el('rail').querySelector('nav')) el('rail').innerHTML=`<div class="brand"><img alt="" src="./app/mark.svg" width="36" height="36">HolyGrail ${small('menu','Close menu','close')}</div>
     <nav aria-label="Tools">${links}</nav>
     <div class="rail-bottom">
+      ${button('records','Public records','signals','rail-link')}
       ${button('guide','Research guide','book','rail-link')}
       ${button('clear','Clear workspace','trash','rail-link')}
       <div class="privacy">${icon('lock',16)}<div><b>Local only</b><small>Files stay on this device</small></div></div>
@@ -155,6 +157,24 @@ async function load(event) {
   const submit=form.querySelector('[type="submit"]')
   submit.disabled=true
   try {
+    if (form.id==='records-form') {
+      const selected=Array.from(inputById('records-files').files)
+      const out=el('verification')
+      el('problem').textContent=''
+      el('problem').className=''
+      out.replaceChildren()
+      if (selected.length>501 || selected.reduce((n,file)=>n+file.size,0)>FILE_LIMIT) throw Error('Limit the combined check to 24 MiB.')
+      const files=[]
+      for(const file of selected) {
+        const text=await textFile(file)
+        try {files.push(JSON.parse(text))} catch {throw Error('Choose valid JSON exports.')}
+      }
+      const result=await checkFiles(files,form.elements.pair.value.trim().toUpperCase(),form.elements.month.value)
+      if (generation!==key || !dialog.open) return
+      out.innerHTML=verificationResult(result)
+      out.scrollIntoView({block:'nearest'})
+      return
+    }
     const options={offset:+form.elements.offset.value,interval:+form.elements.interval.value*1000,symbol:form.elements.symbol.value}
     const files={}
     for(const kind of Object.keys(fields)) {
