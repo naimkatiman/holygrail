@@ -44,7 +44,7 @@ export const multiple = (n, sign=true) => !Number.isFinite(n) ? '–' : (sign &&
 export const percent = n => !Number.isFinite(n) ? '–' : (n*100).toFixed(1) + '%'
 export const tone = n => n > 0 ? 'up' : n < 0 ? 'down' : ''
 const dateFormat = new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',timeZone:'UTC'})
-const dateLong = new Intl.DateTimeFormat('en-US',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
+const dateLong = new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'})
 export const day = t => dateFormat.format(t)
 export const date = t => dateLong.format(t)
 export const time = t => new Date(t).toISOString().slice(11,16)
@@ -74,7 +74,7 @@ function spark(values) {
   return '<svg class="spark" viewBox="0 0 64 26" aria-hidden="true"><path d="'+path+'" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 }
 export function statsTable(headers,body) {
-  return '<div class="table-scroll"><table><thead><tr>'+headers.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'
+  return '<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable results"><table><thead><tr>'+headers.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'
 }
 export const tr = cells => '<tr>'+cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>'
 export const note = text => '<div class="note">'+icon('info',16)+'<span>'+text+'</span></div>'

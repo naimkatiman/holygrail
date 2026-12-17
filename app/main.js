@@ -1,0 +1,306 @@
+import { defaults } from '../lib/proof.js'
+import { analyze, available, loadFiles, views } from '../lib/workspace.js'
+import { decode, FILE_LIMIT } from '../lib/files.js'
+import { example, template } from '../lib/examples.js'
+import { advance, begin } from '../lib/practice.js'
+import { report, checkReport, rowCSV } from '../lib/reports.js'
+import { escape, icon, small, button, names, badge, date } from './ui.js'
+import { chartData, plot } from './charts.js'
+import { ledger, research, resultPanel, strategyControls } from './proof-view.js'
+import { replay, risk, trader } from './portfolio-view.js'
+import { openDialog, fields, requirements } from './dialogs.js'
+
+const el = id => document.getElementById(id)
+const dialog = document.querySelector('dialog')
+function inputById(id) {
+  const input=el(id)
+  if (!(input instanceof HTMLInputElement)) throw Error('Missing input '+id)
+  return input
+}
+const titles = { signals:'Signal performance', lab:'Strategy Lab', journal:'TraderDNA', risk:'CopyRisk', replay:'MarketReplay' }
+const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
+const ctx = {
+  data:example(), view:hashView(), controls:null, chart:'result', page:0, filter:'all', query:'', flagged:false,
+  practice:null, playing:false, speed:1, practiceStop:30, practiceReward:1.5, advanced:false
+}
+let current, timer, notice, generation=0
+
+function toast(message) {
+  clearTimeout(notice)
+  el('toast').textContent=message
+  el('toast').hidden=false
+  notice=setTimeout(()=>{el('toast').hidden=true},4500)
+}
+function problem(err) {
+  if (dialog.open && el('problem')) {
+    el('problem').textContent=err.message
+    el('problem').className='problem'
+    el('problem').scrollIntoView({block:'nearest'})
+  } else toast(err.message)
+}
+function intervalText(market) {
+  if (!market.step) return 'Bid/ask ticks'
+  return (market.step%60000?market.step/1000+'s':market.step/60000+'m')+' candles'
+}
+function header() {
+  const { data:d, view }=ctx
+  const m=d.market
+  const source=m?.symbol??'Account'
+  const links=views.map((key,i)=>`${i===0?'<h2>Research</h2>':i===2?'<h2>Portfolio</h2>':i===4?'<h2>Practice</h2>':''}
+    <a href="#${key}" ${key===view?'aria-current="page"':''}>${icon(key,20)}${names[key]}</a>`).join('')
+  if(!el('rail').querySelector('nav')) el('rail').innerHTML=`<div class="brand"><img alt="" src="./app/mark.svg" width="36" height="36">HolyGrail ${small('menu','Close menu','close')}</div>
+    <nav aria-label="Tools">${links}</nav>
+    <div class="rail-bottom">
+      ${button('guide','Research guide','book','rail-link')}
+      ${button('clear','Clear workspace','trash','rail-link')}
+      <div class="privacy">${icon('lock',16)}<div><b>Local only</b><small>Files stay on this device</small></div></div>
+    </div>`
+  for(const link of el('rail').querySelectorAll('nav a')) {
+    if(link.getAttribute('href')==='#'+view) link.setAttribute('aria-current','page')
+    else link.removeAttribute('aria-current')
+  }
+  el('rail').querySelector('button[data-action="clear"]').toggleAttribute('hidden',d.demo)
+  const key=JSON.stringify([source,d.demo,Boolean(current)])
+  if (key!==el('topbar').dataset.key) el('topbar').innerHTML=`${small('menu','Open navigation','menu')}
+    <button class="asset" data-action="source" aria-label="Select dataset. Current ${escape(source)}">
+      <span class="asset-symbol">${icon(m?.symbol.startsWith('BTC')?'btc':m?.symbol.includes('XAU')?'gold':'stack',20)}</span>
+      ${escape(source)} ${icon('down',15)}</button>
+      ${badge(d.demo?'Synthetic data':'Local files',d.demo?'sample':'positive')}
+    <span class="spacer"></span>
+    <button class="btn" data-action="import" aria-label="Import data">${icon('import')}<span>Import data</span></button>
+    <button class="btn primary" data-action="export" aria-label="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export report</span></button>`
+  el('topbar').dataset.key=key
+  document.title=names[view]+' · HolyGrail'
+  const rows=view==='journal'?d.trades:view==='risk'?d.equity:m?.bars
+  const count={ journal:d.trades.length+' positions',risk:d.equity.length+' snapshots',replay:'Practice session',
+    signals:d.signals.length+' signals', lab:(current?.rows?.length??0)+' candidates' }[view]
+  const sub=[names[view]===titles[view]?'':names[view],count,!['journal','risk'].includes(view)&&m?intervalText(m):'','UTC'].filter(Boolean)
+  const period=rows?.length?`<span class="period">${icon('calendar',16)} ${date(rows[0].t)} – ${date(rows.at(-1).t)}</span>`:''
+  el('heading').innerHTML=`<div><h1>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}</div></div>${period}`
+}
+
+function refreshChart() {
+  const node=document.querySelector('.plot')
+  if (node && current) plot(node,chartData(ctx,current))
+}
+function render(focus='') {
+  let html
+  current=null
+  if (!available(ctx.data)[ctx.view]) {
+    html=`<section class="panel intro">${icon(ctx.view,34)}<h2>${names[ctx.view]} needs data</h2><p>${requirements[ctx.view]}</p>${button('import','Import data','import','btn primary')} ${button('source','Try a sample','stack')}</section>`
+  } else {
+    try {
+      current=analyze(ctx.view,ctx.data,ctx.controls,ctx.practice)
+      if (ctx.view==='signals'||ctx.view==='lab') {
+        html=(ctx.view==='lab'?strategyControls(ctx):'')+resultPanel(ctx,current)+
+          (ctx.view==='lab'?research(current):'')+ledger(ctx,current)
+      } else html=({journal:trader,risk,replay})[ctx.view](ctx,current)
+    } catch(err) {
+      current=null
+      stop()
+      html=(ctx.view==='lab'?strategyControls(ctx):'')+`<section role="alert" class="panel intro"><p>${escape(err.message)}</p>${button('import','Change data','import')}</section>`
+    }
+  }
+  header()
+  el('content').innerHTML=html
+  refreshChart()
+  if (focus) el(focus)?.focus({preventScroll:true})
+}
+function stop() {
+  clearInterval(timer)
+  ctx.playing=false
+}
+function clearFilters() {
+  Object.assign(ctx,{filter:'all',query:'',flagged:false,page:0,chart:'result'})
+}
+function replace(data) {
+  generation++
+  dialog.close()
+  stop()
+  clearFilters()
+  ctx.data=data
+  ctx.controls={costs:{...defaults},rule:data.signals.length?'import':'breakout',length:12,reward:1.5,stopBps:30,riskPct:1,fraction:0.3}
+  ctx.practice=data.market?begin(data.market):null
+  ctx.advanced=false
+  ctx.practiceStop=30
+  ctx.practiceReward=1.5
+  ctx.speed=1
+  if (!available(data)[ctx.view]) {
+    ctx.view=views.find(k=>available(data)[k])
+    history.replaceState(null,'','#'+ctx.view)
+  }
+  render()
+  window.scrollTo(0,0)
+}
+function drawLedger() {
+  const box=document.querySelector('.ledger')
+  if(!box) return render()
+  box.outerHTML=ledger(ctx,current)
+}
+function menu(show) {
+  el('backdrop').hidden=!show
+  el('rail').classList.toggle('open',show)
+  el('shell').inert=show
+  if(show) el('rail').querySelector('button').focus()
+  else el('topbar').querySelector('button')?.focus({preventScroll:true})
+}
+async function textFile(file) {
+  if (file.size>FILE_LIMIT) throw Error('Limit each file to 24 MiB.')
+  return decode(await file.arrayBuffer())
+}
+async function load(event) {
+  event.preventDefault()
+  const form=event.target
+  const key=++generation
+  const submit=form.querySelector('[type="submit"]')
+  submit.disabled=true
+  try {
+    const options={offset:+form.elements.offset.value,interval:+form.elements.interval.value*1000,symbol:form.elements.symbol.value}
+    const files={}
+    for(const kind of Object.keys(fields)) {
+      const file=inputById('file-'+kind).files[0]
+      if(file) files[kind]=await textFile(file)
+    }
+    if (key!==generation||!dialog.open) return
+    const next=loadFiles(files,options)
+    if (next.signals.length) ctx.view='signals'
+    else if(next.market) ctx.view=next.market.step?'lab':'replay'
+    else ctx.view=next.trades.length?'journal':'risk'
+    history.replaceState(null,'','#'+ctx.view)
+    replace(next)
+    toast('Local files loaded. '+(next.skipped?next.skipped+' messages skipped.':''))
+  } finally { submit.disabled=false }
+}
+function download(name,content,type) {
+  const url=URL.createObjectURL(new Blob([content],{type}))
+  const link=document.createElement('a')
+  link.href=url
+  link.download=name
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
+const activeReport=()=>report(ctx.view,ctx.data,ctx.controls,ctx.practice)
+
+function practice(order) {
+  const previous=ctx.practice.history.length
+  ctx.practice=advance(ctx.practice,ctx.data.market,order,{...ctx.controls.costs,stopBps:ctx.practiceStop,reward:ctx.practiceReward})
+  if(ctx.practice.history.length>previous) { ctx.page=0;stop() }
+  if(ctx.practice.cursor===ctx.data.market.bars.length) stop()
+  render()
+}
+function play() {
+  if(ctx.playing) {stop();render();return}
+  ctx.playing=true
+  render()
+  timer=setInterval(()=>{
+    try {practice('next')} catch(e) {stop();problem(e)}
+  },1000/ctx.speed)
+}
+
+async function action(btn) {
+  const {action:a,key,index}=btn.dataset
+  if(a==='menu') return menu(el('backdrop').hidden)
+  if(!el('backdrop').hidden) menu(false)
+  if(a==='dismiss') {dialog.close();return}
+  if(a==='play') return play()
+  if(ctx.playing) {stop();render()}
+  if(a==='sample'||a==='confirm-clear') return replace(example(key||'XAUUSD'))
+  if(a==='template') return download('synthetic-'+key+'.csv',template(key),'text/csv')
+  if(a==='save') return download('holygrail-'+ctx.view+'.json',JSON.stringify(await activeReport(),null,2),'application/json')
+  if(a==='rows') return download('holygrail-results.csv',rowCSV(current.rows),'text/csv')
+  if(a==='print') {dialog.close();window.print();return}
+  if(a==='reset-costs') {ctx.controls.costs={...defaults};ctx.page=0;return render()}
+  if(a==='chart') {
+    ctx.chart=key
+    render()
+    const active=document.querySelector('button[aria-pressed="true"]')
+    if(active instanceof HTMLElement) active.focus({preventScroll:true})
+    return
+  }
+  if(a==='unscored') {
+    ctx.filter='unscored';ctx.query='';ctx.page=0;drawLedger()
+    document.querySelector('.ledger').scrollIntoView({block:'start'})
+    return
+  }
+  if(a==='prev'||a==='next') {
+    ctx.page=Math.max(0,ctx.page+(a==='next'?1:-1))
+    drawLedger()
+    return
+  }
+  if(a==='buy'||a==='sell'||a==='close-trade'||a==='step') return practice(a==='close-trade'?'close':a==='step'?'next':a)
+  if(a==='restart-confirm') {
+    const start=el('start-at')
+    if (!(start instanceof HTMLSelectElement)) throw Error('Select a starting point.')
+    const i=Math.max(1,Math.floor(ctx.data.market.bars.length*Number(start.value)/100))
+    ctx.practice=begin(ctx.data.market,i)
+    ctx.page=0;dialog.close();return render()
+  }
+  openDialog(dialog,a==='restart'?'reset-session':a,ctx,current,Number(index))
+}
+
+document.addEventListener('click',event=>{
+  if (!(event.target instanceof Element)) return
+  const target=event.target
+  const btn=target.closest('[data-action]')
+  if(btn) {action(btn).catch(problem);return}
+  const row=target.closest('[data-row]')
+  if(row) openDialog(dialog,'detail',ctx,current,Number(row.getAttribute('data-row')))
+  if(target.closest('nav a')&&!el('backdrop').hidden) menu(false)
+})
+dialog.addEventListener('submit',event=>load(event).catch(problem))
+dialog.addEventListener('close',()=>{generation++;dialog.replaceChildren()})
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!el('backdrop').hidden)menu(false)})
+window.addEventListener('hashchange',()=>{
+  if(!views.includes(location.hash.slice(1))) return
+  dialog.close()
+  stop()
+  clearFilters()
+  ctx.view=hashView()
+  render('page')
+  window.scrollTo(0,0)
+})
+document.addEventListener('input',event=>{
+  const input=event.target
+  if (!(input instanceof HTMLInputElement)) return
+  if(input.id==='query') {
+    ctx.query=input.value;ctx.page=0
+    const pos=input.selectionStart
+    drawLedger()
+    inputById('query').focus({preventScroll:true})
+    inputById('query').setSelectionRange(pos,pos)
+  }
+  if(input.type==='range') {
+    input.style.setProperty('--pct',100*(+input.value-Number(input.min))/(+input.max-Number(input.min))+'%')
+    input.parentElement.querySelector('output').textContent=input.value+input.dataset.unit
+  }
+})
+async function change(input) {
+  const key=input.dataset.field
+  if(key) {
+    ctx.advanced=Boolean(document.querySelector('.model-more[open]'))
+    if (key in defaults) ctx.controls.costs[key]=+input.value
+    else if(key.startsWith('practice')) ctx[key]=+input.value
+    else ctx.controls[key]=key==='fraction'?+input.value/100:+input.value
+    ctx.page=0;render(input.id)
+  }
+  if(input.id==='filter') {ctx.page=0;ctx.filter=input.value;drawLedger();el('filter').focus({preventScroll:true})}
+  if(input.id==='flagged') {ctx.page=0;ctx.flagged=input.checked;render('flagged')}
+  if(input.id==='speed') {ctx.speed=+input.value;if(ctx.playing){stop();play()}}
+  if(input.id==='rule') {ctx.controls.rule=input.value;clearFilters();render('rule')}
+  if(input.id==='check-report'&&input.files[0]) {
+    const key=generation
+    const state=await checkReport(await textFile(input.files[0]),await activeReport())
+    if(key!==generation||!dialog.open) return
+    el('problem').textContent=state.reason
+    el('problem').className=state.ok?'success':'problem'
+    el('problem').scrollIntoView({block:'nearest'})
+  }
+}
+document.addEventListener('change',event=>change(event.target).catch(problem))
+window.addEventListener('resize',()=>{
+  if(window.innerWidth>=960&&!el('backdrop').hidden)menu(false)
+  refreshChart()
+})
+window.addEventListener('beforeprint',refreshChart)
+window.addEventListener('afterprint',refreshChart)
+replace(ctx.data)

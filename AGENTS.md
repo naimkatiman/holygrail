@@ -9,4 +9,6 @@ Run npm test before a change and after each implementation step. Add a regressio
 Past mistakes
 -------------
 
-No recorded incidents at project creation.
+2026-12-17. A results table with no buttons was inaccessible to keyboard users on narrow screens. Give each scroll region a visible focus state. Check portfolio tables at phone widths.
+
+2026-12-17. Replacing navigation reloaded a static logo. Chrome also requested the icon on route changes. Keep the image mounted and embed the favicon. Observe the network from file selection through all views and clearing data.
