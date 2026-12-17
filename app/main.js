@@ -1,3 +1,4 @@
+import { connectPaths, pathSlot } from './paths.js'
 import { splitPanel,splitContent,connectDivider } from './periods.js'
 import { mountLandscape, landscapeSlot } from './landscape.js'
 import { bindSignalMap } from './outcome-map.js'
@@ -28,7 +29,7 @@ const titles = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA',
 const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
 const ctx = {
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
-  labPane:'cost', flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
+  labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
 }
 let current, timer, notice, generation=0
 
@@ -103,9 +104,9 @@ function refreshChart(r=current) {
   plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,ctx.chart==='3d')
 }
 function labPanel(r) {
-  const modes=[['cost','Cost surface','lab'],['periods','Holdout','history']]
+  const modes=[['cost','Cost surface','lab'],['periods','Holdout','history'],['paths','Stress','bars']]
   const tabs=modes.map(([key,label,ico])=>`<button id="mode-${key}" type="button" data-action="study" data-key="${key}" aria-pressed="${ctx.labPane===key}">${icon(ico,16)}${label}</button>`).join('')
-  const experiment=ctx.labPane==='cost'?landscapeSlot():splitPanel(r.rows,ctx.controls.fraction)
+  const experiment=ctx.labPane==='cost'?landscapeSlot():ctx.labPane==='periods'?splitPanel(r.rows,ctx.controls.fraction):pathSlot(r)
   return `<div class="lab-modes" role="group" aria-label="Research view">${tabs}</div>`+experiment+strategyControls(ctx)
 }
 
@@ -132,6 +133,7 @@ function render(focus='') {
   refreshChart()
   connectDial()
   connectDivider()
+  connectPaths(ctx,current)
   bindSignalMap()
   mountLandscape(ctx,current,costs=>{
     if(!ctx.comparison) ctx.comparison={costs:{...ctx.controls.costs},n:current.summary.n,net:current.summary.net}
@@ -158,6 +160,8 @@ function replace(data) {
   clearFilters()
   ctx.data=data
   ctx.labPane='cost'
+  ctx.rank=499
+  ctx.limit=15
   ctx.controls={costs:{...defaults},rule:data.signals.length?'import':'breakout',length:12,reward:1.5,stopBps:30,riskPct:1,fraction:0.3}
   ctx.practice=data.market?begin(data.market):null
   ctx.advanced=false
@@ -434,6 +438,7 @@ async function change(input) {
     else ctx.controls[key]=key==='fraction'?+input.value/100:+input.value
     ctx.page=0;render(input.id)
   }
+  if(input.id==='risk-size')render('risk-size')
   if(input.id==='filter') {ctx.page=0;ctx.filter=input.value;drawLedger();el('filter').focus({preventScroll:true})}
   if(input.id==='flagged') {ctx.page=0;ctx.flagged=input.checked;render('flagged')}
   if(input.id==='speed') {ctx.speed=+input.value;if(ctx.playing){stop();play()}}
