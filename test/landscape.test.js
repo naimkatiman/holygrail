@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { landscape, nearestScenario } from '../lib/landscape.js'
+import { landscape, nearestScenario, zeroBand } from '../lib/landscape.js'
 import { example } from '../lib/examples.js'
 import { verifySignals, defaults } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
@@ -33,4 +33,14 @@ test('large inputs disclose the limit without silently sampling fewer signals',(
   assert.ok(grid.reason)
   assert.equal(nearestScenario(grid,defaults),-1)
   assert.equal(grid.cells.length,0)
+})
+
+test('the break-even hint only brackets observed signs, with ties, gaps and reversals explicit',()=>{
+  function describe(avgs){return zeroBand({cells:avgs.map((avg,i)=>({avg,cost:2*i,j:0}))},{j:0})}
+  assert.match(describe([0.5,0.1,-0.1]),/2–4 bps/)
+  assert.match(describe([0.5,0,-0.1]),/2 bps/)
+  assert.match(describe([1,-1,1]),/Multiple/)
+  assert.match(describe([-1,null,1]),/Incomplete/)
+  assert.match(describe([1,1,1]),/positive/)
+  assert.match(describe([-1,-1,-1]),/negative/)
 })
