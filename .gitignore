@@ -8,6 +8,11 @@ coverage/
 *.xlsx
 *.xls
 *.htm
+*.html
+!index.html
+*.json
+!package.json
+*.xml
+*.txt
 *.zip
 local/
-!examples/*.csv
