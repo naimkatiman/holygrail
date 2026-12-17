@@ -1,3 +1,4 @@
+import { mountLandscape, landscapeSlot } from './landscape.js'
 import { bindSignalMap } from './outcome-map.js'
 import { connectDial } from './dial.js'
 import { releaseRelief } from './relief.js'
@@ -26,7 +27,7 @@ const titles = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA',
 const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
 const ctx = {
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
-  practice:null, playing:false, speed:1, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
+  flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
 }
 let current, timer, notice, generation=0
 
@@ -109,7 +110,7 @@ function render(focus='') {
     try {
       current=analyze(ctx.view,ctx.data,ctx.controls,ctx.practice)
       if (ctx.view==='signals'||ctx.view==='lab') {
-        html=(ctx.view==='lab'?strategyControls(ctx):'')+resultPanel(ctx,current)+
+        html=(ctx.view==='lab'?landscapeSlot()+strategyControls(ctx):'')+resultPanel(ctx,current)+
           (ctx.view==='lab'?research(current):'')+ledger(ctx,current)
       } else html=({journal:trader,risk,replay})[ctx.view](ctx,current)
     } catch(err) {
@@ -123,6 +124,13 @@ function render(focus='') {
   refreshChart()
   connectDial()
   bindSignalMap()
+  mountLandscape(ctx,current,costs=>{
+    if(!ctx.comparison) ctx.comparison={costs:{...ctx.controls.costs},n:current.summary.n,net:current.summary.net}
+    ctx.controls.costs=costs
+    ctx.page=0
+    render()
+    document.querySelector('.stage').scrollIntoView({block:'start'})
+  })
   if (focus) el(focus)?.focus({preventScroll:true})
 }
 function stop() {
@@ -130,6 +138,7 @@ function stop() {
   ctx.playing=false
 }
 function clearFilters() {
+  ctx.scenarioIndex=null
   ctx.comparison=null
   Object.assign(ctx,{filter:'all',query:'',flagged:false,page:0,chart:'3d'})
 }
@@ -399,6 +408,7 @@ async function change(input) {
   const key=input.dataset.field
   if(key) {
     cancelAnimationFrame(pendingCost)
+    ctx.scenarioIndex=null
     if (!(key in defaults)) ctx.comparison=null
     ctx.advanced=Boolean(document.querySelector('.model-more[open]'))
     if (key in defaults) ctx.controls.costs[key]=+input.value

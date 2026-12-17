@@ -66,10 +66,11 @@ function compareBar(ctx,s) {
 export function model(ctx,r) {
   const { spread, slip, delay, fee, minutes, gap } = ctx.controls.costs
   const ticks = !ctx.data.market.step
+  const delayMax=ticks?120:Math.max(1800,Math.min(86400,Math.floor(ctx.data.market.step*6/1000)))
   const body = `${compareBar(ctx,r.summary)}<div class="model-body">
     ${ticks ? note('Uses recorded bid and ask quotes.') : slider('spread','Spread',0,20,0.1,spread,' bps')}
     ${slider('slip','Slippage per side',0,10,0.1,slip,' bps')}
-    ${slider('delay','Entry delay',0,ticks?120:1800,ticks?1:30,delay,' s')}
+    ${slider('delay','Entry delay',0,delayMax,ticks||ctx.data.market.step%30000?1:30,delay,' s')}
     <details class="model-more" ${ctx.advanced?'open':''}>
       <summary>${icon('settings',16)} More assumptions ${icon('down',14)}</summary>
       ${slider('fee','Round-trip fee',0,20,0.1,fee,' bps')}
