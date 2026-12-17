@@ -12,3 +12,5 @@ Past mistakes
 2026-12-17. A results table with no buttons was inaccessible to keyboard users on narrow screens. Give each scroll region a visible focus state. Check portfolio tables at phone widths.
 
 2026-12-17. Replacing navigation reloaded a static logo. Chrome also requested the icon on route changes. Keep the image mounted and embed the favicon. Observe the network from file selection through all views and clearing data.
+
+2026-12-18. Check every relevant level in a candle spanning eligibility. Exclude unrelated markets and edits from the holdout boundary. A depleted account cannot resume a linked return through a deposit. Confirm all cases with test/evidence.test.js.
