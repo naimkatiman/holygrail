@@ -13,3 +13,5 @@ Maintainers can regenerate the pinned outputs with separately installed tools. S
 Omit --check to regenerate the dial. The script validates topology and places intermediate studio previews under dist/instrument. End users can use the committed output directly.
 
 The flat chart remains available with keyboard inspection. The spatial view places both data edges on the same numerical scale. The tilt changes how the cut face catches the light. No hidden practice observations enter the visible geometry.
+
+The original account comparison bars use models/ingot.sculta. Use node scripts/ingot.mjs --check with the same SCULTA_CLI to verify the 126-triangle asset. The bars represent a relative height at a single timestamp. They are not currency denominations or a claim about holdings.
