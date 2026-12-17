@@ -1,0 +1,60 @@
+import { readFile, stat } from 'node:fs/promises'
+import { parseArgs } from 'node:util'
+import { decode, FILE_LIMIT, number } from './lib/files.js'
+import { example } from './lib/examples.js'
+import { loadFiles, available } from './lib/workspace.js'
+import { report, checkReport } from './lib/reports.js'
+
+const usage = `HolyGrail · local research
+  node audit.js --demo XAUUSD
+  node audit.js --prices quotes.csv --signals ideas.csv
+  node audit.js --prices bars.csv --view lab --rule breakout
+  node audit.js --trades positions.htm --view journal
+  node audit.js --equity snapshots.csv --view risk
+
+Options
+  --view signals|lab|journal|risk  --demo XAUUSD|BTCUSDT
+  --symbol XAUUSD (files without symbols)  --offset 0 (minutes east of UTC)
+  --interval 0 (candle seconds, zero infers)  --gap 60 (tick seconds)
+  --delay 0 (seconds)  --minutes 240 (holding window)
+  --spread 1.2 --slip 0.4 --fee 0.5 (basis points)
+  --rule import|breakout|cross|reversion  --length 12 --stopBps 30 --reward 1.5
+  --fraction 0.3 (holdout)  --riskPct 1 (stress only)
+  --verify report.json  Compare with a saved report. A mismatch returns exit code 2.`
+
+async function file(path) {
+  const info = await stat(path)
+  if (!info.isFile() || info.size > FILE_LIMIT) throw Error('Choose a regular file up to 24 MiB.')
+  const bytes = await readFile(path)
+  return decode(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset + bytes.byteLength))
+}
+
+async function main() {
+  const kinds=['prices','signals','trades','equity']
+  const numeric=['offset','interval','gap','delay','minutes','spread','slip','fee','length','stopBps','reward','fraction','riskPct']
+  const keys=[...kinds,...numeric,'symbol','view','demo','rule','verify']
+  const options=Object.fromEntries(keys.map(k=>[k,{type:'string'}]))
+  options.help={type:'boolean',short:'h'}
+  const { values:v }=parseArgs({options,allowPositionals:false})
+  if (v.help) return console.log(usage)
+  if (v.demo && kinds.some(k=>v[k])) throw Error('Choose synthetic data or files.')
+  const params={}
+  for (const key of numeric) if (v[key]!==undefined) params[key]=number(v[key],key)
+  const files={}
+  for (const k of kinds) if (v[k]) files[k]=await file(v[k])
+  const data=v.demo ? example(v.demo) : loadFiles(files,{symbol:v.symbol,offset:params.offset,interval:(params.interval??0)*1000})
+  const view=v.view || Object.keys(available(data)).find(k=>available(data)[k])
+  if (!['signals','lab','journal','risk'].includes(view)) throw Error('Choose a supported report view. Practice requires the browser.')
+  if (v.rule && view!=='lab') throw Error('Use --view lab for built-in strategies.')
+  const costs={}
+  for (const key of ['spread','slip','fee','minutes','delay','gap']) if (key in params) costs[key]=params[key]
+  const controls={ ...params, costs, rule:v.rule ?? (data.signals.length ? 'import' : 'breakout') }
+  const doc=await report(view,data,controls)
+  if (v.verify) {
+    const check=await checkReport((await file(v.verify)).replace(/^\uFEFF/,''),doc)
+    console.log(check.reason)
+    if (!check.ok) process.exitCode=2
+  } else console.log(JSON.stringify(doc,null,2))
+}
+
+main().catch(err=>{console.error(err.message);process.exitCode=1})
