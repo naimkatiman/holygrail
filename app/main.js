@@ -1,3 +1,4 @@
+import { connectPattern } from './position-review.js'
 import { connectWeek } from './week.js'
 import { connectPaths, pathSlot } from './paths.js'
 import { splitPanel,splitContent,connectDivider } from './periods.js'
@@ -30,7 +31,7 @@ const titles = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA',
 const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
 const ctx = {
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
-  segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
+  journalMode:'week', pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
 }
 let current, timer, notice, generation=0
 
@@ -136,6 +137,7 @@ function render(focus='') {
   connectDivider()
   connectPaths(ctx,current)
   connectWeek(ctx,current,render)
+  connectPattern(ctx,current,render)
   bindSignalMap()
   mountLandscape(ctx,current,costs=>{
     if(!ctx.comparison) ctx.comparison={costs:{...ctx.controls.costs},n:current.summary.n,net:current.summary.net}
@@ -161,6 +163,8 @@ function replace(data) {
   dialog.close()
   stop()
   clearFilters()
+  ctx.journalMode='week'
+  ctx.pattern=ctx.record=null
   ctx.segment=null
   ctx.offset=0
   ctx.data=data
@@ -302,6 +306,20 @@ async function action(btn) {
   if(a==='rows') return download('holygrail-results.csv',rowCSV(current.rows),'text/csv')
   if(a==='print') {dialog.close();window.print();return}
   if(a==='increase'||a==='decrease') return nudge(a==='increase'?1:-1)
+  if(a==='journal-mode'){
+    ctx.journalMode=btn.dataset.journalMode
+    ctx.subset=null;ctx.page=0;ctx.flagged=false
+    render('journal-'+ctx.journalMode)
+    return
+  }
+  if(a==='inspect-position'){
+    ctx.journalMode='pattern'
+    ctx.pattern='all'
+    ctx.record=Number(index)
+    render('pattern')
+    el('pattern-panel').scrollIntoView({block:'center'})
+    return
+  }
   if(a==='all-positions') {
     ctx.subset=null;ctx.page=0;ctx.flagged=false
     render()

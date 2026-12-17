@@ -23,9 +23,15 @@ function face(week,selected,scale) {
     const fill=tileTint(c,scale)
     const [x,y]=ringPosition(6*c.day,67+18*c.slot)
     const mark=!c.items.length?'':c.net>0?'+':c.net<0?'−':'0'
+    const angle=c.day*360/7
+    const rotation=angle>90&&angle<270?angle+180:angle
+    const openHour=String(c.slot*4).padStart(2,'0')
+    const currentDay=c.day===Math.floor(selected/6)
+    const text=currentDay?openHour+' '+mark:mark
+    const transform=currentDay?`rotate(${rotation} ${x} ${y})`:''
     const cls=c.index===selected?'raised':''
     return `<g class="${cls}"><path class="week-sector" data-window="${c.index}" fill="${fill}" d="${sector(c.index)}"><title>${label}</title></path>
-      <text class="week-sign" x="${x}" y="${y+4.7}" text-anchor="middle">${mark}</text></g>`
+      <text class="week-sign" x="${x}" y="${y+4.7}" text-anchor="middle" transform="${transform}">${text}</text></g>`
   }).join('')
   const labels=days.map((d,i)=>{
     const [x,y]=ringPosition(6*i,186)

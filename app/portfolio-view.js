@@ -1,3 +1,4 @@
+import { patternPanel } from './position-review.js'
 import { weekPanel,filteredPositions } from './week.js'
 import { icon, small, button, badge, escape, price, metric, card, note, tone, percent, amount, multiple, stamp, statsTable, tr } from './ui.js'
 import { resultBadge, direction, pager, slider } from './proof-view.js'
@@ -5,6 +6,12 @@ import { frame, legend, chartData } from './charts.js'
 import { flagLabels } from '../lib/portfolio.js'
 
 export function trader(ctx,r) {
+  const pane=ctx.journalMode||'week'
+  const options=[['week','Trading week','clock'],['pattern','Trade sequence','bars']]
+  const switches='<div class="lab-modes journal-modes">'+options.map(([key,name,ico])=>
+    `<button type="button" data-journal-mode="${key}" data-action="journal-mode" id="journal-${key}"
+      aria-pressed="${key===pane}">${icon(ico,16)}${name}</button>`).join('')+'</div>'
+  const visual=pane==='pattern'?patternPanel(ctx,r):weekPanel(ctx,r.rows)
   const m = metric('Reported net',amount(r.net),'Account currency',tone(r.net))+
     metric('Win rate',percent(r.rate),r.wins+' of '+r.rows.length+' positions')+
     metric('Flagged positions',r.flagged,'Each counted once')+
@@ -21,11 +28,12 @@ export function trader(ctx,r) {
   const filter=label?`<div class="subset">${label}<button data-action="all-positions" type="button">All positions</button></div>`:''
   const rows=[...chosen].reverse().slice(ctx.page*10,ctx.page*10+10).map(x=>tr([
     stamp(x.open),stamp(x.t),escape(x.symbol),direction(x.dir),x.lots,
-    '<b class="'+tone(x.net)+'">'+amount(x.net)+'</b>',x.flags.map(key=>badge(flagLabels[key],'neutral')).join(' ')||'–'
+    '<b class="'+tone(x.net)+'">'+amount(x.net)+'</b>',x.flags.map(key=>badge(flagLabels[key],'neutral')).join(' ')||'–',
+    `<button class="review-position" type="button" data-action="inspect-position" data-index="${r.rows.indexOf(x)}" aria-label="Review position ${escape(x.id)}">Review</button>`
   ])).join('')
-  const table=card('Position journal',filter+(rows?statsTable(['Opened','Closed','Market','Side','Lots','Net','Flags'],rows):'<p class="empty">No matching positions.</p>')+pager(ctx,chosen.length),
+  const table=card('Position journal',filter+(rows?statsTable(['Opened','Closed','Market','Side','Lots','Net','Flags','Review'],rows):'<p class="empty">No matching positions.</p>')+pager(ctx,chosen.length),
     '<label class="checkbox"><input type="checkbox" id="flagged" '+(ctx.flagged?'checked':'')+'> Flagged only</label>','journal-table')
-  return weekPanel(ctx,r.rows)+`<div class="metrics">${m}</div><div class="pair">${graph+flags}</div>${sessions+table}`
+  return switches+visual+`<div class="metrics">${m}</div><div class="pair">${graph+flags}</div>${sessions+table}`
 }
 
 export function risk(ctx,r) {
