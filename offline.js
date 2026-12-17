@@ -20,7 +20,6 @@ function include(file) {
       const key=include(posix.join(posix.dirname(file),path))
       return "import "+bindings+" from '"+key+"'"
     })
-    .replaceAll('src="./app/mark.svg"','src="'+mark+'"')
     .replaceAll('href="./docs/methodology.md" target="_blank" rel="noopener"','href="'+docs+'" download="methodology.md"')
   if (/^import (?!\{[^\n]+ from 'hg\/)/m.test(source)) throw Error('Unsupported import in '+file)
   imports[name]=uri('text/javascript',source)
@@ -30,6 +29,7 @@ function include(file) {
 const start="import '"+include('app/main.js')+"'"
 const map=JSON.stringify({imports})
 const html=text('index.html')
+    .replaceAll('src="./app/mark.svg"','src="'+mark+'"')
   .replace('<html lang="en">',()=>'<html lang="en">\n<!--\n'+text('LICENSE')+'-->\n')
   .replace(/<link rel="stylesheet" href="\.\/(app\/[a-z-]+\.css)">/g,(_,file)=>'<style>'+text(file)+'</style>')
   .replace('<script type="module" src="./app/main.js"></script>',()=>
