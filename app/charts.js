@@ -1,0 +1,144 @@
+import { day, time, exact, price, multiple, amount, percent, escape } from './ui.js'
+
+export const colors = { teal:'#087b64', blue:'#7384b7', red:'#c35342', gold:'#a57110' }
+export const frame = '<div class="plot" tabindex="0" role="group" aria-label="Interactive chart. Use left and right arrow keys to inspect values."></div>'
+const formats = { r:v=>multiple(v,false), pct:percent, money:amount, candle:price }
+
+export function chartData(ctx,r) {
+  if (ctx.view === 'replay') {
+    const n=r.cursor
+    return { points:ctx.data.market.bars.slice(Math.max(0,n-55),n), format:'candle',
+      lines:[], levels:r.position?.signal }
+  }
+  if (ctx.view === 'risk') {
+    return { points:r.series, format:'pct',lines:[['equity','Equity',colors.teal],['balance','Balance',colors.blue]] }
+  }
+  if (ctx.view === 'journal') {
+    return { points:r.series, format:'money',lines:[['net','Net P&L',colors.teal]] }
+  }
+  const series=r.summary.series
+  if (!series.length) return { points:[], lines:[], format:'r' }
+  const points=[{t: Math.min(series[0].t,r.rows[0].t),net:0,gross:0,drawdown:0}, ...series]
+  if (ctx.chart === 'drawdown') return { points:points.map(p=>({...p, drawdown:-p.drawdown})),
+    format:'r', lines:[['drawdown','Drawdown',colors.red]] }
+  return { points,format:'r',lines:[['net','After costs',colors.teal],['gross','Before costs',colors.blue]] }
+}
+
+export function legend(data) {
+  return '<div class="legend">'+data.lines.map(([,name,color],i)=>
+    '<span><i class="'+(i?'dashed':'')+'" style="--ink:'+color+'"></i>'+name+'</span>').join('')+'</div>'
+}
+
+function axisLabel(v,format) {
+  if (format==='pct') return +(v*100).toPrecision(4)+'%'
+  if (format==='candle') return price(v)
+  const value = Math.abs(v)>9999 ? Intl.NumberFormat('en',{notation:'compact'}).format(v) : +v.toPrecision(4)
+  return value + (format==='r'?'R':'')
+}
+
+function shape(points,key,x,y,width) {
+  // Preserve both extremes in each horizontal bucket on a dense account curve.
+  const step = Math.max(1,Math.floor(points.length/width))
+  const path = []
+  let start=true
+  for(let i=0; i<points.length; i+=step) {
+    let min=i,max=i
+    for(let j=i+1;j<Math.min(i+step,points.length);j++) {
+      if (points[j][key]<points[min][key]) min=j
+      if (points[j][key]>points[max][key]) max=j
+    }
+    const end=Math.min(i+step,points.length)-1
+    const indices=step===1?[i]:[...new Set([i,Math.min(min,max),Math.max(min,max),end])]
+    for(const idx of indices) {
+      const value=points[idx][key]
+      if (!Number.isFinite(value)) { start=true;continue }
+      path.push((start?'M':'L')+x(idx).toFixed(2)+' '+y(value).toFixed(2))
+      start=false
+    }
+  }
+  return path.join('')
+}
+
+export function plot(el,data) {
+  if (!el) return
+  const { points, lines, format, levels } = data
+  if (!points.length) {
+    el.innerHTML='<p class="empty">No scored outcomes. Review the unscored rows or adjust the input period.</p>'
+    el.onpointermove=null
+    el.onkeydown=null
+    return
+  }
+  const width=Math.max(230,el.clientWidth), height=Math.max(170,el.clientHeight)
+  const candle=format==='candle'
+  const fields=candle?['h','l']:lines.map(line=>line[0])
+  let low=candle?Infinity:0, high=candle?-Infinity:0
+  for(const p of points) for(const key of fields) if (Number.isFinite(p[key])) {
+    low=Math.min(low,p[key]); high=Math.max(high,p[key])
+  }
+  if (levels) { low=Math.min(low,levels.stop,levels.target); high=Math.max(high,levels.stop,levels.target) }
+  const rough=(high-low || (candle ? 0.01 : 1))/5
+  const magnitude=10**Math.floor(Math.log10(rough))
+  const stride=[1,1.5,2,2.5,3,4,5,6,8,10].find(n=>n*magnitude>=rough)*magnitude
+  const min=Math.floor(low/stride)*stride, max=Math.ceil(high/stride)*stride || (min===0?stride:0)
+  const axis=(candle?Math.min(100,Math.max(52,price(high).length*7.3+10)):format==='r'?43:56)
+  const left=axis, right=width-13, top=13, bottom=height-30, size=right-left
+  const unit=size/(points.length-(candle?0:1)||1)
+  const x=i=>left+(i+(candle?0.5:0))*unit
+  const y=v=>bottom-(v-min)/(max-min||1)*(bottom-top)
+  const svg=['<svg width="100%" height="100%" viewBox="0 0 '+width+' '+height+'" aria-hidden="true">']
+  for(let n=0;n<=Math.round((max-min)/stride);n++){
+    let v=min+n*stride
+    if(Math.abs(v)<stride*1e-8) v=0
+    svg.push('<path d="M'+left+' '+y(v)+'H'+right+'" stroke="'+(v===0?'#c3d0cb':'#e4e9e7')+'" stroke-dasharray="'+(v===0?'none':'3 4')+'"/>',
+      '<text x="'+(left-9)+'" y="'+(y(v)+4)+'" text-anchor="end">'+axisLabel(v,format)+'</text>')
+  }
+  const ticks=Math.min(points.length,Math.max(2,Math.floor(size/86)))
+  const singleDay = points.at(-1).t-points[0].t<86400000
+  for(let i=0;i<ticks;i++) {
+    const index=Math.round(i*(points.length-1)/(ticks-1||1))
+    const label=singleDay?time(points[index].t):day(points[index].t)
+    svg.push('<text x="'+x(index)+'" y="'+(height-6)+'" text-anchor="'+(i===0?'start':i===ticks-1?'end':'middle')+'">'+label+'</text>')
+  }
+  if (candle) {
+    points.forEach((p,i)=>{
+      const ink=p.c>=p.o?colors.teal:colors.red
+      const w=Math.max(1,unit*0.65)
+      svg.push('<path d="M'+x(i)+' '+y(p.h)+'V'+y(p.l)+'" stroke="'+ink+'"/><rect x="'+(x(i)-w/2)+'" width="'+w+
+        '" height="'+Math.max(1,Math.abs(y(p.c)-y(p.o)))+'" y="'+y(Math.max(p.c,p.o))+'" rx="0.8" fill="'+ink+'"/>')
+    })
+    if(levels) for(const [label,level,color] of [['SL',levels.stop,colors.red],['TP',levels.target,colors.teal]]) {
+      svg.push('<path d="M'+left+' '+y(level)+'H'+right+'" stroke="'+color+'" stroke-dasharray="5 4"/><text x="'+(left+3)+'" y="'+(y(level)-3)+'">'+label+'</text>')
+    }
+  } else {
+    for(let j=lines.length-1;j>=0;j--) {
+      const [key,,color]=lines[j], path=shape(points,key,x,y,size)
+      if (!j && path && points.length>1 && points.every(p=>Number.isFinite(p[key]))) {
+        const base = y(0)
+        const reverse = key==='drawdown'
+        svg.push('<defs><linearGradient id="wash" x1="0" y1="'+(reverse?1:0)+'" x2="0" y2="'+(reverse?0:1)+'"><stop stop-color="'+color+'" stop-opacity="0.19"/><stop offset="1" stop-color="'+color+'" stop-opacity="0.015"/></linearGradient></defs>',
+          '<path d="'+path+'L'+right+' '+base+'L'+left+' '+base+'Z" fill="url(#wash)"/>')
+      }
+      svg.push('<path d="'+path+'" fill="none" stroke="'+color+'" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+(j?1.9:2.6)+'" stroke-dasharray="'+(j?'6 5':'none')+'"/>')
+      if(Number.isFinite(points.at(-1)[key])) svg.push('<circle cx="'+x(points.length-1)+'" cy="'+y(points.at(-1)[key])+'" r="4.5" fill="'+color+'" stroke="white" stroke-width="2"/>')
+    }
+  }
+  el.innerHTML=svg.join('')+'</svg><div class="cross" hidden></div><div class="tooltip" aria-live="polite" hidden></div>'
+  const box=el.querySelector('.tooltip'), ruler=el.querySelector('.cross')
+  let index=points.length-1
+  const show=i=>{
+    index=Math.max(0,Math.min(points.length-1,i))
+    const p=points[index]
+    box.innerHTML='<b>'+escape(exact(p.t).slice(0,19))+' UTC</b>'+(candle?['o','h','l','c'].map(k=>k.toUpperCase()+' '+price(p[k])).join(' · '):
+      lines.map(([key,name])=>'<div>'+name+' <strong>'+formats[format](p[key])+'</strong></div>').join(''))
+    ruler.hidden=box.hidden=false
+    ruler.style.left=x(index)+'px'
+    box.style.left=Math.max(0,Math.min(width-box.offsetWidth,x(index)>width/2?x(index)-box.offsetWidth-12:x(index)+12))+'px'
+  }
+  const hide=()=>{ ruler.hidden=box.hidden=true }
+  el.onpointermove=e=>show(Math.round((e.clientX-el.getBoundingClientRect().left-left)/unit-(candle?0.5:0)))
+  el.onpointerleave=el.onblur=hide
+  el.onkeydown=e=>{
+    if(e.key==='Escape') hide()
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight') {e.preventDefault();show(index+(e.key==='ArrowLeft'?-1:1))}
+  }
+}
