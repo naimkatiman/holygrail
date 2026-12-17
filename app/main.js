@@ -8,7 +8,7 @@ import { escape, icon, small, button, names, badge, date } from './ui.js'
 import { chartData, plot } from './charts.js'
 import { ledger, research, resultPanel, strategyControls } from './proof-view.js'
 import { replay, risk, trader } from './portfolio-view.js'
-import { openDialog, fields, requirements } from './dialogs.js'
+import { openDialog, fields, requirements, syncImport } from './dialogs.js'
 import { checkFiles, verificationResult } from './record-view.js'
 
 const el = id => document.getElementById(id)
@@ -184,14 +184,20 @@ async function load(event) {
       return
     }
     const options={offset:+form.elements.offset.value,interval:+form.elements.interval.value*1000,symbol:form.elements.symbol.value}
+    const route=form.querySelector('#use-case').value
     const files={}
     for(const kind of Object.keys(fields)) {
-      const file=inputById('file-'+kind).files[0]
+      const input=inputById('file-'+kind)
+      if(input.closest('[data-slot]').hasAttribute('hidden')) continue
+      const file=input.files[0]
       if(file) files[kind]=await textFile(file)
     }
     if (key!==generation||!dialog.open) return
+    if(route==='signals' && !files.signals) throw Error('Add signals and matching prices, or select Test a strategy to use prices alone.')
     const next=loadFiles(files,options)
-    if (next.signals.length) ctx.view='signals'
+    if(route==='lab' && !next.market?.step) throw Error('Choose candles to test a strategy. Use Practice for ticks.')
+    if (route!=='all') ctx.view=route
+    else if (next.signals.length) ctx.view='signals'
     else if(next.market) ctx.view=next.market.step?'lab':'replay'
     else ctx.view=next.trades.length?'journal':'risk'
     history.replaceState(null,'','#'+ctx.view)
@@ -233,6 +239,13 @@ async function action(btn) {
   if(a==='play') return play()
   if(ctx.playing) {stop();render()}
   if(a==='sample'||a==='confirm-clear') return replace(example(key||'XAUUSD'))
+  if(a==='remove-file') {
+    const input=inputById('file-'+key)
+    input.value=''
+    syncImport(input.form)
+    input.focus()
+    return
+  }
   if(a==='template') return download('synthetic-'+key+'.csv',template(key),'text/csv')
   if(a==='save') return download('holygrail-'+ctx.view+'.json',JSON.stringify(await activeReport(),null,2),'application/json')
   if(a==='rows') return download('holygrail-results.csv',rowCSV(current.rows),'text/csv')
@@ -307,6 +320,12 @@ document.addEventListener('input',event=>{
   }
 })
 async function change(input) {
+  if(input.id==='use-case'||input.id.startsWith('file-')) {
+    if(input.id.startsWith('file-') && input.closest('[data-slot]').hidden) {
+      input.form.querySelector('#use-case').value='all'
+    }
+    syncImport(input.form)
+  }
   const key=input.dataset.field
   if(key) {
     ctx.advanced=Boolean(document.querySelector('.model-more[open]'))

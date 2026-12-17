@@ -10,36 +10,80 @@ export const fields = {
 }
 export const requirements = {signals:'Add price history and signals for the same market.',lab:'Add candle history to test rules, or ticks and their signals.',journal:'Add an MT5 closed positions report or a trades CSV.',risk:'Add balance and equity observations with cash flows.',replay:'Add a price history file with at least two observations.'}
 
+const routes = {
+  signals:['Test my signals',['prices','signals']],
+  lab:['Test a strategy',['prices']],
+  replay:['Practice',['prices']],
+  journal:['Review trades',['trades']],
+  risk:['Check equity',['equity']],
+  all:['Mix files',['prices','signals','trades','equity']]
+}
+const symbols = {prices:'chart',signals:'signals',trades:'journal',equity:'risk'}
+const hints = {prices:'Midpoint bars or bid/ask ticks',signals:'Signal CSV or Telegram JSON',trades:'MT5 positions or trade CSV',equity:'Balance, equity and cash flows'}
+
 function importForm(view) {
-  const inputs = Object.entries(fields).map(([key,[title,help,accept]])=>`
-    <div class="file-input"><label for="file-${key}">${title}</label>
-      <span><button data-action="template" data-key="${key}" type="button">CSV</button>${key==='prices'?' · <button data-action="template" data-key="ticks" type="button">Ticks</button>':''}</span>
-      <small>${help}</small>
-      <input id="file-${key}" name="${key}" type="file" accept="${accept}"></div>`).join('')
+  const inputs=Object.entries(fields).map(([key,[title,,accept]])=>`
+    <section class="drop-slot" data-slot="${key}">
+      <label class="drop-zone">
+        <span class="file-icon">${icon(symbols[key],23)}</span>
+        <span class="file-label"><b>${title}</b><small>${hints[key]}</small></span>
+        <span class="pick">${icon('plus',20)}</span>
+        <input id="file-${key}" name="${key}" aria-label="Choose ${title.toLowerCase()}" type="file" accept="${accept}">
+      </label>
+      <div class="file-alt">
+        <button type="button" data-action="template" data-key="${key}">${icon('export',14)} CSV example</button>
+        ${key==='prices'?'<button data-action="template" data-key="ticks" type="button">Tick example</button>':''}
+        <button class="remove-file" data-action="remove-file" data-key="${key}" type="button" hidden>Remove</button>
+      </div>
+    </section>`).join('')
   return `<form id="import-form">
-    <p>${requirements[view]} Files are read in this tab. Loading replaces the whole workspace and clears practice history.</p>
-    ${inputs}
+    <div class="purpose"><label for="use-case">I want to</label>
+      <select id="use-case">${Object.entries(routes).map(([id,[label]])=>option(id,label,view)).join('')}</select></div>
+    <div class="drops">${inputs}</div>
     <details class="file-options"><summary>${icon('settings',16)} Clock and price settings ${icon('down',16)}</summary>
       <div class="settings-grid">
         <label>Symbol if missing<input name="symbol" type="text" placeholder="XAUUSD" maxlength="24"></label>
         <label>Local offset in minutes<input type="number" name="offset" value="0" min="-840" max="840" step="1"></label>
         <label>Bar length in seconds<input type="number" name="interval" value="0" min="0" max="2678400"></label>
       </div>
-      <p class="helper">Offset is minutes east of UTC. Use 480 for Kuala Lumpur. Explicit timezones take priority. A bar length of zero infers the interval. Supply fully populated tick rows. Convert bid-only bars to midpoints before importing.</p>
+      <p class="helper">Minutes east of UTC. Use 480 for Kuala Lumpur. Explicit timezones take priority. A bar length of zero infers the interval. Supply paired bid/ask ticks or midpoint candles.</p>
     </details>
-    <details><summary>Telegram format and limitations ${icon('down',16)}</summary>
-      <p>Use one exported chat with messages like <code>BUY XAUUSD @ 2500 SL 2490 TP 2520</code>. Limit and stop entries are supported. Replies, zones and multi-target posts are skipped. Edited signals stay unscored. An export cannot prove deleted posts or the time you saw a signal.</p>
+    <details class="telegram-help"><summary>Telegram format ${icon('down',16)}</summary>
+      <p>Use one exported chat. Example <code>BUY XAUUSD @ 2500 SL 2490 TP 2520</code>. Replies, zones and multiple targets are skipped. Edited signals remain unscored. Exports cannot prove deleted posts or receipt time.</p>
     </details>
-    <p class="helper">24 MiB per file. Use the CSV links for synthetic templates. Export sensitive work before replacing it.</p>
-    <div id="problem" role="alert"></div>
-    <div class="dialog-actions">${button('dismiss','Cancel')}<button type="submit" class="btn primary">Load workspace ${icon('arrow')}</button></div>
+    <div class="import-bottom">
+      <div id="problem" role="alert"></div>
+      <small class="safe-line">${icon('lock',14)} Only on this device · 24 MiB per file</small>
+      <div class="dialog-actions"><span class="file-tally" role="status"></span><button type="submit" class="btn primary">Load workspace ${icon('arrow')}</button></div>
+      <small>Replaces open data and practice history.</small>
+    </div>
     </form>`
+}
+
+export function syncImport(form) {
+  const mode=form.querySelector('#use-case').value
+  const needed=routes[mode][1]
+  let count=0
+  for(const key of Object.keys(fields)){
+    const slot=form.querySelector('[data-slot="'+key+'"]')
+    const file=slot.querySelector('input').files[0]
+    slot.hidden=!needed.includes(key)
+    slot.classList.toggle('selected',Boolean(file))
+    slot.querySelector('.remove-file').hidden=!file
+    slot.querySelector('small').textContent=file?file.name:hints[key]
+    slot.querySelector('.pick').innerHTML=icon(file?'check':'plus',20)
+    if (!slot.hidden && file) count++
+  }
+  form.querySelector('.telegram-help').hidden=!needed.includes('signals')
+  form.querySelector('.file-tally').textContent=mode==='all'?count+' selected':count+' of '+needed.length+' selected'
+  form.querySelector('#problem').textContent=''
+  form.querySelector('#problem').className=''
 }
 
 export function dialogContent(action,ctx,r,index) {
   switch(action) {
     case 'records':return ['Public records',recordsForm]
-    case 'import':return ['Import data',importForm(ctx.view)]
+    case 'import':return ['Use my data',importForm(ctx.view)]
     case 'detail':return ['Signal '+escape(r.rows[index].id),detail(r.rows[index])]
     case 'source':return ['Choose a dataset',`<p>Switching datasets clears the current files and practice session. Export a report first if you need a record.</p>
       <div class="choices">${['XAUUSD','BTCUSDT'].map((key,i)=>`<button data-action="sample" data-key="${key}">${icon(i?'btc':'gold',22)} <span>${key}<small>${i?'Bitcoin / Tether':'Gold / US dollar'} · Synthetic</small></span>${icon('right')}</button>`).join('')}
@@ -75,6 +119,7 @@ export function dialogContent(action,ctx,r,index) {
 export function openDialog(el,action,ctx,r,index) {
   const [title,contents]=dialogContent(action,ctx,r,index)
   el.innerHTML='<header><h2 id="dialog-title">'+title+'</h2>'+small('dismiss','Close window','close')+'</header><div class="dialog-body">'+contents+'</div>'
+  if(action==='import')syncImport(el.querySelector('form'))
   if (!el.open) el.showModal()
   el.scrollTop=0
   el.querySelector('.small').focus()
