@@ -1,0 +1,13 @@
+{
+  "name": "holygrail",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local trading research, signal verification and market replay",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node serve.js",
+    "test": "node --test",
+    "audit": "node audit.js"
+  }
+}
