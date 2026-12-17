@@ -30,6 +30,7 @@ function include(file) {
 const start="import '"+include('app/main.js')+"'"
 const map=JSON.stringify({imports})
 const html=text('index.html')
+  .replace('<html lang="en">',()=>'<html lang="en">\n<!--\n'+text('LICENSE')+'-->\n')
   .replace(/<link rel="stylesheet" href="\.\/(app\/[a-z-]+\.css)">/g,(_,file)=>'<style>'+text(file)+'</style>')
   .replace('<script type="module" src="./app/main.js"></script>',()=>
     '<script type="importmap">'+map+'</script>\n  <script type="module">'+start+'</script>')
