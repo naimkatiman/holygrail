@@ -1,3 +1,4 @@
+import { weekPanel,filteredPositions } from './week.js'
 import { icon, small, button, badge, escape, price, metric, card, note, tone, percent, amount, multiple, stamp, statsTable, tr } from './ui.js'
 import { resultBadge, direction, pager, slider } from './proof-view.js'
 import { frame, legend, chartData } from './charts.js'
@@ -15,14 +16,16 @@ export function trader(ctx,r) {
     '<p class="helper">Flags can overlap. A missing recorded stop does not establish intent.</p>',small('patterns','Explain patterns','info'))
   const sessions=card('Entry time · UTC',statsTable(['Entry window','Positions','Avg. net','Total net'],
     r.sessions.map(x=>tr([String(x.hour).padStart(2,'0')+':00 – '+String(x.hour+8).padStart(2,'0')+':00',x.n,amount(x.avg),x.n?amount(x.net):'–'])).join('')))
-  const chosen=ctx.flagged?r.rows.filter(x=>x.flags.length):r.rows
+  const {chosen:group,label}=filteredPositions(ctx,r)
+  const chosen=ctx.flagged?group.filter(x=>x.flags.length):group
+  const filter=label?`<div class="subset">${label}<button data-action="all-positions" type="button">All positions</button></div>`:''
   const rows=[...chosen].reverse().slice(ctx.page*10,ctx.page*10+10).map(x=>tr([
     stamp(x.open),stamp(x.t),escape(x.symbol),direction(x.dir),x.lots,
     '<b class="'+tone(x.net)+'">'+amount(x.net)+'</b>',x.flags.map(key=>badge(flagLabels[key],'neutral')).join(' ')||'–'
   ])).join('')
-  const table=card('Position journal',(rows?statsTable(['Opened','Closed','Market','Side','Lots','Net','Flags'],rows):'<p class="empty">No matching positions.</p>')+pager(ctx,chosen.length),
-    '<label class="checkbox"><input type="checkbox" id="flagged" '+(ctx.flagged?'checked':'')+'> Flagged only</label>')
-  return `<div class="metrics">${m}</div><div class="pair">${graph+flags}</div>${sessions+table}`
+  const table=card('Position journal',filter+(rows?statsTable(['Opened','Closed','Market','Side','Lots','Net','Flags'],rows):'<p class="empty">No matching positions.</p>')+pager(ctx,chosen.length),
+    '<label class="checkbox"><input type="checkbox" id="flagged" '+(ctx.flagged?'checked':'')+'> Flagged only</label>','journal-table')
+  return weekPanel(ctx,r.rows)+`<div class="metrics">${m}</div><div class="pair">${graph+flags}</div>${sessions+table}`
 }
 
 export function risk(ctx,r) {

@@ -1,3 +1,4 @@
+import { connectWeek } from './week.js'
 import { connectPaths, pathSlot } from './paths.js'
 import { splitPanel,splitContent,connectDivider } from './periods.js'
 import { mountLandscape, landscapeSlot } from './landscape.js'
@@ -29,7 +30,7 @@ const titles = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA',
 const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
 const ctx = {
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
-  labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
+  segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
 }
 let current, timer, notice, generation=0
 
@@ -134,6 +135,7 @@ function render(focus='') {
   connectDial()
   connectDivider()
   connectPaths(ctx,current)
+  connectWeek(ctx,current,render)
   bindSignalMap()
   mountLandscape(ctx,current,costs=>{
     if(!ctx.comparison) ctx.comparison={costs:{...ctx.controls.costs},n:current.summary.n,net:current.summary.net}
@@ -149,6 +151,7 @@ function stop() {
   ctx.playing=false
 }
 function clearFilters() {
+  ctx.subset=null
   ctx.scenarioIndex=null
   ctx.comparison=null
   Object.assign(ctx,{filter:'all',query:'',flagged:false,page:0,chart:'3d'})
@@ -158,6 +161,8 @@ function replace(data) {
   dialog.close()
   stop()
   clearFilters()
+  ctx.segment=null
+  ctx.offset=0
   ctx.data=data
   ctx.labPane='cost'
   ctx.rank=499
@@ -297,6 +302,12 @@ async function action(btn) {
   if(a==='rows') return download('holygrail-results.csv',rowCSV(current.rows),'text/csv')
   if(a==='print') {dialog.close();window.print();return}
   if(a==='increase'||a==='decrease') return nudge(a==='increase'?1:-1)
+  if(a==='all-positions') {
+    ctx.subset=null;ctx.page=0;ctx.flagged=false
+    render()
+    document.querySelector('.journal-table')?.scrollIntoView({block:'start'})
+    return
+  }
   if(a==='undo-costs') return restoreCost()
   if(a==='reset-costs') {ctx.comparison=null;ctx.controls.costs={...defaults};ctx.page=0;return render()}
   if(a==='study') {
