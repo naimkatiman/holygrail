@@ -1,0 +1,141 @@
+import { icon, option, small, card, metric, tr, statsTable, badge, note, escape, price, tone, percent, stamp, exact, multiple } from './ui.js'
+import { frame, legend, chartData } from './charts.js'
+import { explanations } from '../lib/proof.js'
+
+export const states = { target:'Target', stop:'Stopped', time:'Time exit', edited:'Edited', missing:'Missing', different:'Other market',
+  invalidated:'Invalidated', gap:'Data gap', missed:'Missed entry', overlap:'Overlap', ambiguous:'Ambiguous', expired:'Expired',
+  partial:'Partial', unfinished:'Unfinished', manual:'Manual', limit:'Time limit' }
+
+export function resultBadge(r) {
+  const cls = r.net == null ? 'neutral' : r.net < 0 ? 'negative' : r.net > 0 ? 'positive' : 'neutral'
+  return badge(states[r.state],cls)
+}
+
+function metrics(s) {
+  const n = s.n
+  const curve = s.series.filter((_,i) => i % Math.max(1,Math.ceil(n/28))===0)
+  const value = v => n ? v : '–'
+  return `<div class="metrics">
+    ${metric('Net result',value(multiple(s.net)),value(multiple(s.gross)+' before costs'),tone(s.net),curve.map(p=>p.net))}
+    ${metric('Win rate',percent(s.rate),s.wins+' of '+n+' scored signals')}
+    ${metric('Expectancy',multiple(s.avg),'Average per scored signal',tone(s.avg))}
+    ${metric('Max drawdown',value(multiple(-s.drawdown)),value(s.longest+' consecutive losses at worst'),'down',curve.map(p=>-p.drawdown))}
+  </div>`
+}
+
+export function slider(key,label,min,max,step,value,unit='') {
+  const pct=(value-min)/(max-min)*100
+  return `<div class="slider">
+    <label for="ctrl-${key}">${label}</label><output for="ctrl-${key}">${value}${unit}</output>
+    <input type="range" id="ctrl-${key}" data-field="${key}" data-unit="${unit}" style="--pct:${pct}%" min="${min}" max="${max}" step="${step}" value="${value}">
+  </div>`
+}
+
+export function model(ctx,r) {
+  const { spread, slip, delay, fee, minutes, gap } = ctx.controls.costs
+  const ticks = !ctx.data.market.step
+  const body = `<div class="model-body">
+    ${ticks ? note('Uses recorded bid and ask quotes.') : slider('spread','Spread',0,20,0.1,spread,' bps')}
+    ${slider('slip','Slippage per side',0,10,0.1,slip,' bps')}
+    ${slider('delay','Entry delay',0,ticks?120:1800,ticks?1:30,delay,' s')}
+    <details class="model-more" ${ctx.advanced?'open':''}>
+      <summary>${icon('settings',16)} More assumptions ${icon('down',14)}</summary>
+      ${slider('fee','Round-trip fee',0,20,0.1,fee,' bps')}
+      ${slider('minutes','Holding limit',1,1440,1,minutes,' min')}
+      ${ticks?slider('gap','Max tick gap',1,900,1,gap,' s'):''}
+      <p class="helper">1 bp = 0.01%. Prices use the first observation at or after the delay. An explicit signal expiry overrides the holding limit.</p>
+    </details></div>
+    <div class="cost-total">Modeled costs <b>${r.summary.n?multiple(-r.summary.cost):'–'}</b></div>`
+  return card('Execution model',body,small('reset-costs','Reset assumptions','reset'),'model')
+}
+
+export function resultPanel(ctx,r) {
+  const s=r.summary
+  const buttons=['result','drawdown'].map((k,i)=>`<button data-action="chart" data-key="${k}" aria-pressed="${ctx.chart===k}">${i?'Drawdown':'Result'}</button>`).join('')
+  const foot = `<div class="chart-foot"><span>${icon('check',15)} ${s.n} scored</span>
+    <button data-action="unscored">${icon('info',15)} ${s.total-s.n} unscored</button>
+    ${r.skipped ? `<span>${r.skipped} skipped messages</span>`:''}
+    <button class="push" data-action="units">What is R?</button></div>`
+  const plot = card(ctx.chart==='drawdown'?'Net drawdown':'Cumulative result',
+    legend(chartData(ctx,r))+frame+foot,`<div class="segmented">${buttons}</div>`,'plot-panel')
+  return metrics(s)+`<div class="pair">${plot}${model(ctx,r)}</div>`+
+    (s.n<30 ? note('Fewer than 30 scored signals. Treat these results as a small sample.'):'')
+}
+
+export function pager(ctx,n) {
+  const pages=Math.max(1,Math.ceil(n/10))
+  return `<div class="pages"><span>${n?ctx.page*10+1:0}–${Math.min(ctx.page*10+10,n)} of ${n}</span>
+    <button data-action="prev" class="small" aria-label="Previous page" ${ctx.page?'':'disabled'}>${icon('left',16)}</button>
+    <button data-action="next" class="small" aria-label="Next page" ${ctx.page+1<pages?'':'disabled'}>${icon('right',16)}</button></div>`
+}
+
+export function ledger(ctx,r) {
+  const {filter,query}=ctx
+  const list=r.rows.map((item,index)=>({item,index})).reverse().filter(({item:x})=>{
+    const include=filter==='all'||(filter==='unscored'?x.net==null:filter==='wins'?x.net>0:filter==='losses'?x.net<0:x.state===filter)
+    return include && (x.id+' '+x.symbol).toLowerCase().includes(query.toLowerCase().trim())
+  })
+  ctx.page=Math.max(0,Math.min(ctx.page,Math.ceil(list.length/10)-1))
+  const rows=list.slice(10*ctx.page,10*ctx.page+10).map(({item:x,index})=>`<tr data-row="${index}">
+    <td><button class="id-btn" data-action="detail" data-index="${index}">${escape(x.id)}</button></td>
+    <td>${stamp(x.t)}</td><td>${escape(x.symbol)}</td>
+    <td>${direction(x.dir)}</td><td>${resultBadge(x)}</td><td>${multiple(x.gross)}</td>
+    <td>${multiple(x.cost==null?null:-x.cost)}</td>
+    <td class="${tone(x.net)} emph">${multiple(x.net)}</td><td>${icon('right',16)}</td></tr>`).join('')
+  const table=statsTable(['Signal','Published · UTC','Market','Side','Outcome','Gross','Costs','Net',''],rows)
+  const search=`<div class="table-controls"><label class="search">${icon('search',16)}
+    <input id="query" type="search" aria-label="Search signal ID or market" placeholder="Search signals" maxlength="60" value="${escape(query)}"></label>
+    <select id="filter" aria-label="Filter outcomes">${[['all','All outcomes'],['wins','Profitable'],['losses','Losses'],['unscored','Unscored'],['target','Target'],['stop','Stopped'],['time','Time exit']].map(([k,v])=>option(k,v,filter)).join('')}</select></div>`
+  return card('Signal ledger', (rows?table:'<p class="empty">No matching signals.</p>') +pager(ctx,list.length), search,'ledger')
+}
+
+export function direction(dir) {
+  return `<span class="side ${dir===1?'up':'down'}">${icon(dir===1?'trend':'drop',15)}${dir===1?'Buy':'Sell'}</span>`
+}
+
+export function detail(x) {
+  const entries=[['Published',exact(x.t)],['Eligible from',exact(x.ready)],['Expiry',exact(x.end)],
+    ['Planned entry',price(x.planned)],['Stop',price(x.stop)],['Target',price(x.target)],
+    ['Entry bucket',exact(x.entryAt)],['Entry midpoint',price(x.entry)],['Resolved',exact(x.at)],['Exit midpoint',price(x.exit)],
+    ['Gross result',multiple(x.gross)],['Spread',multiple(x.spread,false)],['Slippage and fees',multiple(x.charges,false)],['Net result',multiple(x.net)]]
+  return `<div class="row">${direction(x.dir)} ${escape(x.symbol)} · ${x.kind} ${resultBadge(x)}</div>
+    <p>${explanations[x.state]}</p><dl>${entries.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`+
+    note('An entry bucket marks the start of a candle or a quote time. The file cannot prove the fill you received from a broker.')
+}
+
+export function strategyControls(ctx) {
+  const {rule,length,reward,stopBps,fraction,riskPct}=ctx.controls
+  const rules=[]
+  if(ctx.data.signals.length) rules.push(['import','Supplied signals'])
+  if(ctx.data.market.step) rules.push(['breakout','Range breakout'],['reversion','Fade breakout'],['cross','Mean crossover'])
+  const select=`<select id="rule" aria-label="Strategy rule">${rules.map(([k,v])=>option(k,v,rule)).join('')}</select>`
+  return `<section class="panel rules"><div class="card-head"><h2>Strategy rules</h2>${select}</div><div class="rule-fields">
+    ${rule!=='import'?slider('length','Lookback',3,50,1,length,' bars')+slider('stopBps','Stop distance',5,150,1,stopBps,' bps')+slider('reward','Target',0.5,5,0.1,reward,'R'):''}
+    ${slider('fraction','Later holdout',15,50,5,Math.round(fraction*100),'%')}
+    ${slider('riskPct','Stress risk per trade',0.1,5,0.1,riskPct,'%')}</div>
+    <p class="helper">${rule==='import'?'Reuses the current signals and execution settings.':rule==='cross'?'Enter after the close crosses the mean of previous closes.':
+      'Enter '+(rule==='reversion'?'against':'with')+' a close outside the previous high–low range.'} Adjusting a rule after you see the holdout makes the result exploratory.</p></section>`
+}
+
+export function research(r) {
+  const { split, stress, regimes, sensitivity }=r
+  const periods = [['Earlier',split.train],['Later',split.test]].map(([label,x])=>tr([label,x.n,percent(x.rate),multiple(x.avg)])).join('')
+  const a=card('Chronological holdout',statsTable(['Period','Scored','Wins','Avg. net'],periods)+
+    `<p class="helper">${split.cutoff==null?'No entries.':'Split at '+stamp(split.cutoff)+' UTC.'} ${split.purged} earlier outcomes excluded at the boundary.</p>`,
+    badge(split.status,'neutral'))
+  const b=card('Execution sensitivity',statsTable(['Costs and delay','Scored','Avg. net','Drawdown'],
+    sensitivity.map(x=>tr([x.name,x.n,multiple(x.avg),x.n?multiple(-x.drawdown):'–'])).join(''))+
+    '<p class="helper">The delayed case waits one extra bar or 30 seconds for ticks. Observed bid/ask spreads remain in every tick test.</p>')
+  const c=card('Prior market conditions',statsTable(['Regime','Scored','Wins','Avg. net'],
+    regimes.map(x=>tr([x.name,x.n,percent(x.rate),multiple(x.avg)])).join(''))+
+    '<p class="helper">Direction uses only the 20 moves before publication. Small groups can be unreliable.</p>')
+  const d=card('Drawdown stress',stress?`<dl>
+    <div><dt>Drawdown of at least 25%</dt><dd>${percent(stress.quarter)} of paths</dd></div>
+    <div><dt>Drawdown of at least 50%</dt><dd>${percent(stress.half)} of paths</dd></div>
+    <div><dt>Capital depleted</dt><dd>${percent(stress.zero)} of paths</dd></div>
+    <div><dt>Median simulated change</dt><dd>${percent(stress.median)}</dd></div>
+    <div><dt>5th to 95th percentile</dt><dd>${percent(stress.p05)} to ${percent(stress.p95)}</dd></div></dl>
+    <p class="helper">1,000 resampled paths of ${stress.horizon} sequential trades. Overlapping exposure and margin are excluded.</p>`:
+    '<p class="empty">At least 10 scored results are required.</p>',badge('Simulation','neutral'))
+  return `<div class="grid-two">${a+b+c+d}</div>`
+}
