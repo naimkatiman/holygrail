@@ -41,8 +41,8 @@ test('all receipts and the matching full archive are required',async()=>{
 test('cost provenance remains aligned, roundoff is bounded and month filters use UTC',()=>{
   const data={ count:2,ids:[1,2],t:[Date.UTC(2026,10,30),Date.UTC(2026,11,1)],cls:[0,0],classes:['metals'],
     grossR:[0.1,0.3],costR:[0.2,0.1],provenance:[
-      {id:1,pair:'XAUUSD',grossR:0.1001,modeledCostR:0.2,modeledNetR:-0.0999},
-      {id:2,pair:'XAUUSD',grossR:0.3,modeledCostR:0.1,modeledNetR:0.2}
+      {id:1,pair:'XAUUSD',signalTimestamp:Date.UTC(2026,10,30),grossR:0.1001,modeledCostR:0.2,modeledNetR:-0.0999},
+      {id:2,pair:'XAUUSD',signalTimestamp:Date.UTC(2026,11,1),grossR:0.3,modeledCostR:0.1,modeledNetR:0.2}
     ] }
   assert.equal(checkCosts(data).positivesBefore,2)
   assert.equal(checkCosts(data).positivesAfter,1)
@@ -50,6 +50,7 @@ test('cost provenance remains aligned, roundoff is bounded and month filters use
   assert.throws(()=>checkCosts(data,{month:'2026-14'}))
   assert.throws(()=>checkCosts(data,{pair:'XAGUSD'}))
   assert.throws(()=>checkCosts({...data,ids:[2,1]}))
+  assert.throws(()=>checkCosts({...data,t:[...data.t].reverse()}))
   assert.throws(()=>checkCosts({...data,costR:[9,1]}))
   data.provenance[0].modeledNetR=0.1
   assert.throws(()=>checkCosts(data))
