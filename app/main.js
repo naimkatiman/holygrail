@@ -1,3 +1,4 @@
+import { connectDial } from './dial.js'
 import { releaseRelief } from './relief.js'
 import { defaults, verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
@@ -119,6 +120,7 @@ function render(focus='') {
   header()
   el('content').innerHTML=html
   refreshChart()
+  connectDial()
   if (focus) el(focus)?.focus({preventScroll:true})
 }
 function stop() {
@@ -237,6 +239,18 @@ function play() {
   },1000/ctx.speed)
 }
 
+function nudge(direction) {
+  const input=inputById('ctrl-spread')
+  const before=input.value
+  if(direction>0) input.stepUp()
+  else input.stepDown()
+  if(input.value===before)return
+  input.dispatchEvent(new Event('input',{bubbles:true}))
+  input.dispatchEvent(new Event('change',{bubbles:true}))
+  const trigger=document.querySelector('[data-action="'+(direction>0?'increase':'decrease')+'"]')
+  if(trigger instanceof HTMLElement)trigger.focus({preventScroll:true})
+}
+
 async function action(btn) {
   const {action:a,key,index}=btn.dataset
   if(a==='menu') return menu(el('backdrop').hidden)
@@ -256,6 +270,7 @@ async function action(btn) {
   if(a==='save') return download('holygrail-'+ctx.view+'.json',JSON.stringify(await activeReport(),null,2),'application/json')
   if(a==='rows') return download('holygrail-results.csv',rowCSV(current.rows),'text/csv')
   if(a==='print') {dialog.close();window.print();return}
+  if(a==='increase'||a==='decrease') return nudge(a==='increase'?1:-1)
   if(a==='undo-costs') return restoreCost()
   if(a==='reset-costs') {ctx.comparison=null;ctx.controls.costs={...defaults};ctx.page=0;return render()}
   if(a==='chart') {
@@ -326,7 +341,7 @@ function compareCost(input) {
       const rows=verifySignals(current.inputs,ctx.data.market,costs)
       const trial={...current,rows,summary:summary(rows)}
       const template=document.createElement('template')
-      template.innerHTML=resultPanel(ctx,trial)
+      template.innerHTML=resultPanel({...ctx,controls:{...ctx.controls,costs}},trial)
       for (const q of ['.equation','.cost-total','.chart-foot','.metrics','.compare-net']) {
         const original=document.querySelector(q), fresh=template.content.querySelector(q)
         if (original&&fresh) original.replaceWith(fresh)

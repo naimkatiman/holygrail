@@ -38,21 +38,26 @@ export function slider(key,label,min,max,step,value,unit='') {
   const pct=(value-min)/(max-min)*100
   return `<div class="slider">
     <label for="ctrl-${key}">${label}</label><output for="ctrl-${key}">${value}${unit}</output>
+    ${key==='spread'?'<span class="fine"><button type="button" aria-label="Decrease spread by 0.1 bps" data-action="decrease">−</button><button type="button" aria-label="Increase spread by 0.1 bps" data-action="increase">+</button></span>':''}
     <input type="range" id="ctrl-${key}" data-field="${key}" data-unit="${unit}" style="--pct:${pct}%" min="${min}" max="${max}" step="${step}" value="${value}">
   </div>`
 }
 
 function compareBar(ctx,s) {
   const ref=ctx.comparison
-  if(!ref) return `<div class="compare-net idle">${icon('settings',15)} <span>Move a slider to compare</span></div>`
+  if(!ref) return `<div class="compare-net idle">${icon('settings',15)} <span>Adjust costs to compare</span></div>`
   const delta=s.net-ref.net
   const changed=ref.n!==s.n
   const comparison=!ref.n||!s.n?'Scored results changed':delta===0?'No change':(delta>0?'Up ':'Down ')+multiple(Math.abs(delta),false)
-  const baseline=ref.n?'From '+multiple(ref.net):'No initial score'
+  const oldSpread=ref.costs.spread
+  const latest=ctx.controls.costs.spread
+  const spreadChange=ctx.data.market.step && oldSpread!==latest
+  const spread=spreadChange?'Spread '+oldSpread+' → '+latest+' bps':'Assumptions changed'
+  const net=(ref.n?multiple(ref.net):'Unscored')+' → '+(s.n?multiple(s.net):'Unscored')
   return `<div class="compare-net" aria-live="polite">
     <div><strong class="${ref.n&&s.n?tone(delta):''}">${comparison}</strong>
-    <small>${baseline}${changed?' · scored '+ref.n+' → '+s.n:''}</small></div>
-    <button type="button" data-action="undo-costs" title="Restore the original assumptions">${icon('reset',14)} Restore</button>
+    <small>${spread}</small><small>${net}${changed?' · '+ref.n+' → '+s.n+' scored':''}</small></div>
+    <button type="button" data-action="undo-costs" title="Restore initial assumptions" aria-label="Restore initial assumptions${spreadChange?', including '+oldSpread+' bps spread':''}">${icon('reset',14)} Restore</button>
   </div>`
 }
 
