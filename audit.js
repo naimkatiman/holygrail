@@ -32,16 +32,20 @@ async function file(path) {
 async function main() {
   const kinds=['prices','signals','trades','equity']
   const numeric=['offset','interval','gap','delay','minutes','spread','slip','fee','length','stopBps','reward','fraction','riskPct']
-  const keys=[...kinds,...numeric,'symbol','view','demo','rule','verify']
-  const options=Object.fromEntries(keys.map(k=>[k,{type:'string'}]))
-  options.help={type:'boolean',short:'h'}
-  const { values:v }=parseArgs({options,allowPositionals:false})
+  const text=/** @type {const} */ ({type:'string',multiple:false})
+  const { values:v }=parseArgs({allowPositionals:false,options:{
+    help:{type:'boolean',short:'h'},
+    prices:text,signals:text,trades:text,equity:text,view:text,rule:text,symbol:text,demo:text,verify:text,
+    offset:text,interval:text,gap:text,delay:text,minutes:text,spread:text,slip:text,fee:text,
+    length:text,stopBps:text,reward:text,fraction:text,riskPct:text
+  }})
   if (v.help) return console.log(usage)
   if (v.demo && kinds.some(k=>v[k])) throw Error('Choose synthetic data or files.')
   const params={}
   for (const key of numeric) if (v[key]!==undefined) params[key]=number(v[key],key)
   const files={}
   for (const k of kinds) if (v[k]) files[k]=await file(v[k])
+  if (Array.isArray(v.demo) || Array.isArray(v.view) || Array.isArray(v.verify)) throw Error('Use one dataset and view per report.')
   const data=v.demo ? example(v.demo) : loadFiles(files,{symbol:v.symbol,offset:params.offset,interval:(params.interval??0)*1000})
   const view=v.view || Object.keys(available(data)).find(k=>available(data)[k])
   if (!['signals','lab','journal','risk'].includes(view)) throw Error('Choose a supported report view. Practice requires the browser.')

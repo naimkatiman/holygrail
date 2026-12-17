@@ -17,7 +17,7 @@ With --live the command reads only fixed public HTTPS sources, never local files
 const limit=24*1024*1024
 async function download(url) {
   const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(30000)})
-  if (!response.ok) throw Error('Public data unavailable (HTTP '+response.status+').')
+  if (!response.ok || !response.body) throw Error('Public data unavailable (HTTP '+response.status+').')
   if (Number(response.headers.get('content-length')) > limit) throw Error('Response exceeds 24 MiB.')
   const chunks=[]
   let size=0
