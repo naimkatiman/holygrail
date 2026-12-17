@@ -1,3 +1,4 @@
+import { splitPanel,splitContent,connectDivider } from './periods.js'
 import { mountLandscape, landscapeSlot } from './landscape.js'
 import { bindSignalMap } from './outcome-map.js'
 import { connectDial } from './dial.js'
@@ -27,7 +28,7 @@ const titles = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA',
 const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
 const ctx = {
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
-  flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
+  labPane:'cost', flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
 }
 let current, timer, notice, generation=0
 
@@ -101,6 +102,13 @@ function refreshChart(r=current) {
   }
   plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,ctx.chart==='3d')
 }
+function labPanel(r) {
+  const modes=[['cost','Cost surface','lab'],['periods','Holdout','history']]
+  const tabs=modes.map(([key,label,ico])=>`<button id="mode-${key}" type="button" data-action="study" data-key="${key}" aria-pressed="${ctx.labPane===key}">${icon(ico,16)}${label}</button>`).join('')
+  const experiment=ctx.labPane==='cost'?landscapeSlot():splitPanel(r.rows,ctx.controls.fraction)
+  return `<div class="lab-modes" role="group" aria-label="Research view">${tabs}</div>`+experiment+strategyControls(ctx)
+}
+
 function render(focus='') {
   let html
   current=null
@@ -110,7 +118,7 @@ function render(focus='') {
     try {
       current=analyze(ctx.view,ctx.data,ctx.controls,ctx.practice)
       if (ctx.view==='signals'||ctx.view==='lab') {
-        html=(ctx.view==='lab'?landscapeSlot()+strategyControls(ctx):'')+resultPanel(ctx,current)+
+        html=(ctx.view==='lab'?labPanel(current):'')+resultPanel(ctx,current)+
           (ctx.view==='lab'?research(current):'')+ledger(ctx,current)
       } else html=({journal:trader,risk,replay})[ctx.view](ctx,current)
     } catch(err) {
@@ -123,6 +131,7 @@ function render(focus='') {
   el('content').innerHTML=html
   refreshChart()
   connectDial()
+  connectDivider()
   bindSignalMap()
   mountLandscape(ctx,current,costs=>{
     if(!ctx.comparison) ctx.comparison={costs:{...ctx.controls.costs},n:current.summary.n,net:current.summary.net}
@@ -148,6 +157,7 @@ function replace(data) {
   stop()
   clearFilters()
   ctx.data=data
+  ctx.labPane='cost'
   ctx.controls={costs:{...defaults},rule:data.signals.length?'import':'breakout',length:12,reward:1.5,stopBps:30,riskPct:1,fraction:0.3}
   ctx.practice=data.market?begin(data.market):null
   ctx.advanced=false
@@ -285,10 +295,15 @@ async function action(btn) {
   if(a==='increase'||a==='decrease') return nudge(a==='increase'?1:-1)
   if(a==='undo-costs') return restoreCost()
   if(a==='reset-costs') {ctx.comparison=null;ctx.controls.costs={...defaults};ctx.page=0;return render()}
+  if(a==='study') {
+    ctx.labPane=key
+    render('mode-'+key)
+    return
+  }
   if(a==='chart') {
     ctx.chart=key
     render()
-    const active=document.querySelector('button[aria-pressed="true"]')
+    const active=document.querySelector('.plot-panel button[aria-pressed="true"]')
     if(active instanceof HTMLElement) active.focus({preventScroll:true})
     return
   }
@@ -395,6 +410,9 @@ document.addEventListener('input',event=>{
   if(input.type==='range' && input.dataset.field) {
     input.style.setProperty('--pct',100*(+input.value-Number(input.min))/(+input.max-Number(input.min))+'%')
     input.parentElement.querySelector('output').textContent=input.value+input.dataset.unit
+    if(input.dataset.field==='fraction' && el('periods')){
+      el('periods').querySelector('.era-result').innerHTML=splitContent(current.rows,Number(input.value)/100)
+    }
     compareCost(input)
   }
 })

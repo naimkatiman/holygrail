@@ -62,12 +62,16 @@ export function mountLandscape(ctx,r,apply) {
     active=index
     ctx.scenarioIndex=active
     const same=r.settings[grid.axis]===c.cost&&r.settings.delay===c.delay
-    q('.scenario-score').innerHTML='<strong class="'+(c.avg<0?'down':'up')+'">'+(c.n?multiple(c.avg):'Unscored')+
+    q('.scenario-score').innerHTML='<b class="scenario-label">Preview</b><strong class="'+(c.avg<0?'down':'up')+'">'+(c.n?multiple(c.avg):'Unscored')+
       '</strong><span>Avg. per signal · '+c.n+' of '+r.inputs.length+' scored</span>'+
       (c.n<30?'<small>Small sample</small>':'')
     q('[data-fee]').textContent=c.cost+' bps'
     q('[data-wait]').textContent=delayLabel(c.delay)
-    q('.zero-band').textContent=zeroBand(grid,c)+' at '+delayLabel(c.delay)
+    const band=zeroBand(grid,c)
+    const range=grid.cells.filter(p=>p.j===c.j)
+    const right=range.findIndex((p,i)=>i>0 && range[i-1].avg*p.avg<0)
+    const ends=right>0 && band.startsWith('Break-even')?'<small>'+multiple(range[right-1].avg)+' → '+multiple(range[right].avg)+'</small>':''
+    q('.zero-band').innerHTML=band+' at '+delayLabel(c.delay)+ends
     for (const [slider,value,text] of [[feeSlider,c.i,c.cost+' basis points'],[waitSlider,c.j,c.delay+' seconds']]) {
       slider.value=value
       slider.setAttribute('aria-valuetext',text)
