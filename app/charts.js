@@ -20,8 +20,8 @@ export function chartData(ctx,r) {
   if (!series.length) return { points:[], lines:[], format:'r' }
   const points=[{t: Math.min(series[0].t,r.rows[0].t),net:0,gross:0,drawdown:0}, ...series]
   if (ctx.chart === 'drawdown') return { points:points.map(p=>({...p, drawdown:-p.drawdown})),
-    format:'r', lines:[['drawdown','Drawdown',colors.red]] }
-  return { points,format:'r',lines:[['net','After costs',colors.teal],['gross','Before costs',colors.blue]] }
+    format:'r', lines:[['drawdown','Drawdown','#ff957d']] }
+  return { points,format:'r',lines:[['net','After costs','#88f2c3'],['gross','Before costs','#ffd292']] }
 }
 
 export function legend(data) {

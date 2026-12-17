@@ -18,7 +18,7 @@ function inputById(id) {
   if (!(input instanceof HTMLInputElement)) throw Error('Missing input '+id)
   return input
 }
-const titles = { signals:'Signal performance', lab:'Strategy Lab', journal:'TraderDNA', risk:'CopyRisk', replay:'MarketReplay' }
+const titles = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA', risk:'CopyRisk', replay:'MarketReplay' }
 const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
 const ctx = {
   data:example(), view:hashView(), controls:null, chart:'result', page:0, filter:'all', query:'', flagged:false,
@@ -62,15 +62,18 @@ function header() {
     else link.removeAttribute('aria-current')
   }
   el('rail').querySelector('button[data-action="clear"]').toggleAttribute('hidden',d.demo)
-  const key=JSON.stringify([source,d.demo,Boolean(current)])
+  document.body.dataset.view=view
+  const invite=view==='signals'?'Test my signals':view==='journal'?'Import trades':view==='risk'?'Import equity':'Import data'
+  const key=JSON.stringify([source,d.demo,Boolean(current),invite])
   if (key!==el('topbar').dataset.key) el('topbar').innerHTML=`${small('menu','Open navigation','menu')}
     <button class="asset" data-action="source" aria-label="Select dataset. Current ${escape(source)}">
       <span class="asset-symbol">${icon(source.startsWith('BTC')?'btc':source.includes('XAU')?'gold':'stack',20)}</span>
-      ${escape(source)} ${icon('down',15)}</button>
+      <b>${escape(source)}</b> ${icon('down',15)}
       ${badge(d.demo?'Synthetic data':'Local files',d.demo?'sample':'positive')}
+    </button>
     <span class="spacer"></span>
-    <button class="btn" data-action="import" aria-label="Import data">${icon('import')}<span>Import data</span></button>
-    <button class="btn primary" data-action="export" aria-label="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export report</span></button>`
+    <button class="btn" data-action="export" aria-label="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export</span></button>
+    <button class="btn primary" data-action="import">${icon('import')}<span>${invite}</span></button>`
   el('topbar').dataset.key=key
   document.title=names[view]+' · HolyGrail'
   const rows=view==='journal'?d.trades:view==='risk'?d.equity:m?.bars
@@ -78,7 +81,7 @@ function header() {
     signals:d.signals.length+' signals', lab:(current?.rows?.length??0)+' candidates' }[view]
   const sub=[names[view]===titles[view]?'':names[view],count,!['journal','risk'].includes(view)&&m?intervalText(m):'','UTC'].filter(Boolean)
   const period=rows?.length?`<span class="period">${icon('calendar',16)} ${date(rows[0].t)} – ${date(rows.at(-1).t)}</span>`:''
-  el('heading').innerHTML=`<div><h1>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}</div></div>${period}`
+  el('heading').innerHTML=`<div><h1><span class="phone-brand">HolyGrail</span>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}</div></div>${period}`
 }
 
 function refreshChart() {

@@ -1,5 +1,5 @@
 import { icon, option, small, card, metric, tr, statsTable, badge, note, escape, price, tone, percent, stamp, exact, multiple } from './ui.js'
-import { frame, legend, chartData } from './charts.js'
+import { frame } from './charts.js'
 import { explanations } from '../lib/proof.js'
 
 export const states = { target:'Target', stop:'Stopped', time:'Time exit', edited:'Edited', missing:'Missing', different:'Other market',
@@ -12,15 +12,25 @@ export function resultBadge(r) {
 }
 
 function metrics(s) {
-  const n = s.n
-  const curve = s.series.filter((_,i) => i % Math.max(1,Math.ceil(n/28))===0)
-  const value = v => n ? v : '–'
+  const curve = s.series.filter((_,i) => i % Math.max(1,Math.ceil(s.n/28))===0)
   return `<div class="metrics">
-    ${metric('Net result',value(multiple(s.net)),value(multiple(s.gross)+' before costs'),tone(s.net),curve.map(p=>p.net))}
-    ${metric('Win rate',percent(s.rate),s.wins+' of '+n+' scored signals')}
-    ${metric('Expectancy',multiple(s.avg),'Average per scored signal',tone(s.avg))}
-    ${metric('Max drawdown',value(multiple(-s.drawdown)),value(s.longest+' consecutive losses at worst'),'down',curve.map(p=>-p.drawdown))}
+    ${metric('Win rate',percent(s.rate),s.wins+' of '+s.n+' scored signals')}
+    ${metric('Expectancy',multiple(s.avg),'Per scored signal',tone(s.avg))}
+    ${metric('Max drawdown',s.n?multiple(-s.drawdown):'–','Peak to trough','down',curve.map(p=>-p.drawdown))}
+    ${metric('Longest losing run',s.n?String(s.longest):'–','Consecutive losses')}
   </div>`
+}
+
+function outcomeLine(ctx,s) {
+  const draw=ctx.chart==='drawdown'
+  const show=(n)=>s.n?multiple(n):'–'
+  return `<div class="equation">
+    <div class="headline"><span>${draw?'Deepest decline':'After costs'}</span>
+    <strong class="${draw||s.net<0?'coral':''}">${show(draw?-s.drawdown:s.net)}</strong></div>
+    <div class="terms">${draw?
+      `<span>Worst streak <b>${s.n?s.longest:'–'}</b></span>`:
+      `<span>Before costs <b>${show(s.gross)}</b></span><span>Trading costs <b>${show(-s.cost)}</b></span>`}
+    </div></div>`
 }
 
 export function slider(key,label,min,max,step,value,unit='') {
@@ -57,8 +67,8 @@ export function resultPanel(ctx,r) {
     ${r.skipped ? `<span>${r.skipped} skipped messages</span>`:''}
     <button class="push" data-action="units">What is R?</button></div>`
   const plot = card(ctx.chart==='drawdown'?'Net drawdown':'Cumulative result',
-    legend(chartData(ctx,r))+frame+foot,`<div class="segmented">${buttons}</div>`,'plot-panel')
-  return metrics(s)+`<div class="pair">${plot}${model(ctx,r)}</div>`+
+    outcomeLine(ctx,s)+frame+foot,`<div class="segmented">${buttons}</div>`,'plot-panel')
+  return `<div class="pair stage">${plot}${model(ctx,r)}</div>`+metrics(s)+
     (s.n<30 ? note('Fewer than 30 scored signals. Treat these results as a small sample.'):'')
 }
 
