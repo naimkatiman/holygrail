@@ -1,3 +1,4 @@
+import { connectRecovery } from './recovery.js'
 import { connectVault } from './vault.js'
 import { connectPattern } from './position-review.js'
 import { connectWeek } from './week.js'
@@ -32,7 +33,7 @@ const titles = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA',
 const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
 const ctx = {
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
-  snapshot:null,flatBalance:false,journalMode:'week', pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
+  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'week', pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
 }
 let current, timer, notice, generation=0
 
@@ -140,6 +141,7 @@ function render(focus='') {
   connectWeek(ctx,current,render)
   connectPattern(ctx,current,render)
   connectVault(ctx,current)
+  connectRecovery(ctx,current,render)
   bindSignalMap()
   mountLandscape(ctx,current,costs=>{
     if(!ctx.comparison) ctx.comparison={costs:{...ctx.controls.costs},n:current.summary.n,net:current.summary.net}
@@ -168,6 +170,8 @@ function replace(data) {
   ctx.journalMode='week'
   ctx.pattern=ctx.record=null
   ctx.snapshot=null
+  ctx.riskMode='balance'
+  ctx.episode=0
   ctx.segment=null
   ctx.offset=0
   ctx.data=data
@@ -309,6 +313,11 @@ async function action(btn) {
   if(a==='rows') return download('holygrail-results.csv',rowCSV(current.rows),'text/csv')
   if(a==='print') {dialog.close();window.print();return}
   if(a==='increase'||a==='decrease') return nudge(a==='increase'?1:-1)
+  if(a==='risk-mode'){
+    ctx.riskMode=btn.dataset.riskMode
+    render(btn.id)
+    return
+  }
   if(a==='journal-mode'){
     ctx.journalMode=btn.dataset.journalMode
     ctx.subset=null;ctx.page=0;ctx.flagged=false
