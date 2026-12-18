@@ -1,4 +1,4 @@
-HolyGrail contributor instructions
+TradingRail contributor instructions
 ===================================
 
 Read README.md and docs/methodology.md before changing calculations.
@@ -8,6 +8,8 @@ Run npm test before a change and after each implementation step. Add a regressio
 
 Past mistakes
 -------------
+
+2026-12-18. A stationary pointer could leave the previous tooltip visible when the keyboard changed the selected exit. Check Home, hover, ArrowRight and Enter together. Preserve the signal ID across compatible cost and chart changes and clear it on a new dataset.
 
 2026-12-17. A results table with no buttons was inaccessible to keyboard users on narrow screens. Give each scroll region a visible focus state. Check portfolio tables at phone widths.
 

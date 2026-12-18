@@ -105,6 +105,7 @@ function header() {
   el('heading').innerHTML=`<div><h1><span class="phone-brand">TradingRail</span>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}${privacy}</div></div><div class="view-tools">${period}${lite}</div>`
 }
 
+const exitSelection={id:null}
 function refreshChart(r=current) {
   const node=document.querySelector('.plot')
   releaseRelief()
@@ -114,7 +115,7 @@ function refreshChart(r=current) {
     const i=r.rows.findIndex(r=>r.id===id)
     if(i>=0) openDialog(dialog,'detail',ctx,r,i)
   }
-  plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,!ctx.lite&&ctx.chart==='3d',ctx.view==='replay'?ctx:null)
+  plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,!ctx.lite&&ctx.chart==='3d',ctx.view==='replay'?ctx:null,exitSelection)
 }
 function labPanel(r) {
   const modes=[['cost','Cost surface','lab'],['periods','Holdout','history'],['paths','Stress','bars']]
@@ -176,6 +177,7 @@ function stop() {
   ctx.playing=false
 }
 function clearFilters() {
+  exitSelection.id=null
   restoreExperiment(ctx)
   ctx.subset=null
   ctx.scenarioIndex=null

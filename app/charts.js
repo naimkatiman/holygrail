@@ -69,7 +69,7 @@ export function canExtrude(data) {
     data.points.every(p=>Number.isFinite(p.net)&&Number.isFinite(p.gross))
 }
 
-export function plot(el,data,openRow=null,spatial=false,practice=null) {
+export function plot(el,data,openRow=null,spatial=false,practice=null,selection=null) {
   spatial=spatial&&canExtrude(data)
   if (!el) return
   const { lines, format, levels } = data
@@ -221,7 +221,7 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
     details.title=name
   }
   const rail=showCosts&&el.closest('.plot-panel')?.querySelector('.rail-inspector input')
-  const sync=rail?bindRail(el,points,x,y,openRow):null
+  const sync=rail?bindRail(el,points,x,y,openRow,selection):null
   let index=rail?+rail.value:points.length-1
   const show=(i,commit=false)=>{
     index=Math.max(rail?1:0,Math.min(points.length-1,i))

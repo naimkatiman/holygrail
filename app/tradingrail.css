@@ -57,7 +57,7 @@ body:not(.lite) .workbench .drop-invite:hover { background:#223965 }
 @media screen and (min-width:900px) {
   body:not(.lite) .workbench .track-host { grid-column:2; grid-row:3; margin:0 26px }
   body:not(.lite) .workbench .plot-panel .depth-tools { grid-row:4; place-self:center end; margin:0 26px 0 0; z-index:1 }
-  body:not(.lite) .workbench .plot-panel:has(.depth-tools) .chart-foot { padding-right:180px; min-height:54px }
+  body:not(.lite) .workbench .plot-panel:has(.depth-tools) .chart-foot { padding-right:110px; min-height:54px }
   .workbench .depth-tools span { display:none }
   body:not(.lite) .workbench .cost-lab { align-self:center }
   body:not(.lite) .workbench .chart-foot { flex-wrap:wrap }
@@ -69,3 +69,26 @@ body:not(.lite) .workbench .drop-invite:hover { background:#223965 }
   body:not(.lite) .workbench .cutaway .plot { height:clamp(170px,22.2svh,230px) }
 }
 @media print { .track-host { display:none } }
+
+.stage .tilt-options { position:relative; margin-left:auto; color:#c3d4f6 }
+.stage .tilt-options summary { display:flex; gap:6px; align-items:center; min-height:36px; cursor:pointer; font-size:13px; list-style:none; padding:0 6px; border-radius:8px }
+.tilt-options summary::-webkit-details-marker { display:none }
+.stage .tilt-options summary:hover,.stage .tilt-options[open] summary { color:white; background:#284170 }
+.stage .tilt-options label { position:absolute; bottom:calc(100% + 4px); right:0; border:1px solid #647db2; z-index:5;
+  background:#0b1b38; border-radius:12px; padding:14px; box-shadow:0 7px 21px #02091c40 }
+.stage .depth-tools .tilt-options [data-tilt] { width:152px; height:30px }
+.stage .depth-tools [data-tilt]::-webkit-slider-thumb { border:3px solid #bdd4ff; background:#28477b }
+.stage .depth-tools [data-tilt]::-webkit-slider-runnable-track { background:#7394cc }
+.stage .model .has-knob label { color:#465b80 }
+.stage .chart-foot,.workbench .chart-foot button { font-size:13px }
+@media screen and (max-width:899px) {
+  body:not(.lite) .workbench .plot-panel .chart-foot { padding-block:4px; font-size:12px }
+  .workbench .chart-foot button { font-size:12px }
+  .workbench .plot-panel:has(.depth-tools):not(.fallback) .cost-lab { padding-right:8px }
+  .workbench .cost-lab #stress-costs { width:100%; min-height:40px }
+  .workbench .depth-tools { z-index:4 }
+  body:not(.lite) .workbench .model .has-knob { grid-template-columns:70px minmax(0,1fr) auto; padding-block:1px }
+  body:not(.lite) .workbench .model:has(.brass) .model-body { padding-top:0 }
+  .workbench .model .has-knob .brass { max-width:68px; align-self:center }
+  .workbench .model .has-knob #ctrl-spread { min-height:22px }
+}

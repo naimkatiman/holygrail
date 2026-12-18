@@ -5,14 +5,14 @@ export const railInspector = `<div class="rail-inspector" role="group" aria-labe
     <div class="rail-readout">
       <span><time><span class="rail-day"></span><span class="rail-clock"></span></time><b class="rail-index"></b></span>
       <span>Trade net <b class="rail-result"></b></span>
-      <span>Costs so far <b class="rail-cost"></b></span>
+      <span>Running net <b class="rail-total"></b></span>
     </div>
     <div class="rail-scrub">
       <button type="button" aria-label="Previous scored exit">${icon('left')}</button>
       <input aria-label="Scored exit" type="range" min="1" step="1">
       <button type="button" aria-label="Next scored exit">${icon('right')}</button>
     </div>
-    <button type="button" class="rail-open">Inspect ${icon('arrow',16)}</button>
+    <button type="button" class="rail-open">Inspect exit ${icon('arrow',16)}</button>
   </div>
 </div>`
 
@@ -33,11 +33,14 @@ function scrub(e) {
   } else if(drag.id===e.pointerId && Math.abs(e.clientX-drag.x)>5) drag.moved=true
 }
 
-export function bindRail(el,points,x,y,openRow) {
+export function bindRail(el,points,x,y,openRow,selection=null) {
   const rail=el.closest('.plot-panel').querySelector('.rail-inspector')
   const track=rail.querySelector('input'), inspect=rail.querySelector('.rail-open')
   const [prev,next]=rail.querySelectorAll('.rail-scrub button')
-  const last=points.length-1, initial=track.max?Math.min(+track.value,last):last
+  const last=points.length-1
+  const selected=selection?.id==null?-1:points.findIndex(p=>p.id===selection.id)
+  const initial=selected>0?selected:last
+  const tooltip=el.querySelector('.tooltip'), ruler=el.querySelector('.cross')
   track.max=String(last)
   const pin=document.createElement('span'), tag=el.querySelector('.cost-pin')
   pin.className='rail-pin'
@@ -48,26 +51,32 @@ export function bindRail(el,points,x,y,openRow) {
   function sync(i) {
     const p=points[i]
     if(!p?.order)return
-    const result=multiple(p.order.net), cost=multiple(p.cost,false)
+    if(selection)selection.id=p.id
+    const result=multiple(p.order.net), total=multiple(p.net), cost=multiple(p.cost,false)
     pin.style.left=x(i)+'px'
     pin.style.top=y(p.gross)+'px'
     pin.style.height=(y(p.net)-y(p.gross))+'px'
     if(tag)tag.hidden=i!==last
     track.value=i
     track.style.setProperty('--pct',(last===1?100:100*(i-1)/(last-1))+'%')
-    track.setAttribute('aria-valuetext',`Exit ${i} of ${last}, ${exact(p.t)}, trade net ${result}, costs so far ${cost}`)
+    track.setAttribute('aria-valuetext',`Exit ${i} of ${last}, ${exact(p.t)}, trade net ${result}, running net ${total}, costs so far ${cost}`)
     prev.disabled=i===1
     next.disabled=i===last
     rail.querySelector('.rail-day').textContent=day(p.t)
     rail.querySelector('.rail-clock').textContent=' · '+time(p.t)+' UTC'
     rail.querySelector('.rail-index').textContent=`Exit ${i} / ${last}`
     rail.querySelector('.rail-result').textContent=result
-    rail.querySelector('.rail-cost').textContent=cost
+    rail.querySelector('.rail-total').textContent=total
     inspect.title=inspect.ariaLabel='Inspect '+p.id
   }
-  track.oninput=()=>sync(+track.value)
+  function stepTo(i) {
+    // The slider can have focus with a stationary pointer still over the plot.
+    if(tooltip&&ruler)tooltip.hidden=ruler.hidden=true
+    sync(i)
+  }
+  track.oninput=()=>stepTo(+track.value)
   for(const button of [prev,next])button.onclick=()=>{
-    sync(+track.value+(button===prev?-1:1))
+    stepTo(+track.value+(button===prev?-1:1))
     if(button.disabled)track.focus({preventScroll:true})
   }
   inspect.onclick=()=>openRow(points[+track.value].id)
