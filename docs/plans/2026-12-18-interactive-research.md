@@ -38,3 +38,7 @@ Each numbered version will introduce a distinct interaction or visual treatment.
 Verification
 
 Check known numerical examples, synthetic and imported data, no post-load requests, hidden future observations, reduced motion, touch and keyboard use. Compare captures at 1440 by 960 and 390 by 844. Check extreme widths separately. The version tags are the source history. The accompanying HTML files are runnable copies.
+
+Release record
+
+The [version index](../releases.md) maps the 21 user-facing changes to runnable files and screenshots. V21 combines the cost chart with a reversible execution test. A changed gross result can be inspected by signal ID. The file shortcut populates the existing review form and leaves submission to the user. The standard and Lite views use the same research engine. Browser measurements concern task completion and rendering. No conversion analytics were collected.

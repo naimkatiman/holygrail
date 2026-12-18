@@ -1,24 +1,34 @@
 HolyGrail
 =========
 
-Would a published signal still have worked when you could act on it?
+[Open HolyGrail](https://naimkatiman.github.io/holygrail/) · [Use Lite without WebGL](https://naimkatiman.github.io/holygrail/?lite=1) · [Download V21 for offline use](https://github.com/naimkatiman/holygrail/releases/download/hg-v21/HolyGrail.html) · [Browse all 21 versions](docs/releases.md)
 
-HolyGrail is an open-source trading research workbench. Bring a price file and timestamped signals. Inspect the entry, the effect of costs and the reason each result counted. Run it locally without a broker login, API key or subscription.
+Would a published trade have worked at the price available when you could act?
 
-![SignalProof comparing results before and after costs on an artificial gold series](docs/signalproof.png)
+HolyGrail replays time-stamped signals against a price history. See the cost of execution, inspect a trade at its recorded time, or try a different assumption. The workbench runs in your browser with no broker login, API key or subscription. It places no orders.
 
-Run it
-------
+![SignalProof showing the cost of execution on synthetic gold data](docs/signalproof.png)
 
-Use Node.js 22.13 or newer. No package installation is required.
+Try the comparison
+------------------
+
+1. Open SignalProof. In the synthetic gold example, 126 of 128 signals have a score. The modeled gross of +57.35R becomes +44.75R after costs. One R is the planned entry-to-stop distance.
+2. Select Try 2× spread & slippage. The simulation changes the spread from 1.2 to 2.4 basis points and slippage from 0.4 to 0.8 basis points per side. Net becomes +36.69R. These numbers describe this example only.
+3. Open the comparison. Wider spreads move some simulated exits, so even the result before costs can change. Inspect the original and tested values for the same signal. Restore original returns to the prior settings.
+4. Choose Test my signals, or drop the price history and signals onto the chart. Review the file assignments and clock settings before submitting. The form includes example files. Clear workspace removes imported records from the app. If you change a selection as a file is being read, submit again to confirm the new set.
+
+How to run the source
+---------------------
+
+Use Node.js 22.13 or newer. The required browser modules are included. No package installation is required.
 
     npm start
 
-Open http://127.0.0.1:4173 in your browser. To make a portable copy, run the following command and open dist/HolyGrail.html in a modern browser. That file works offline.
+Open http://127.0.0.1:4173 in your browser. To build a self-contained copy, run the command below and open dist/HolyGrail.html.
 
     npm run build
 
-Start with the synthetic gold dataset. Raise the spread in Execution model, switch to Drawdown and inspect an individual signal. Select the market in the top bar to try Bitcoin. Import data offers downloadable sample files for every supported format. Clear workspace restores the synthetic example. No imported files are saved by the app.
+Lite uses flat charts throughout the workspace. It works with keyboard navigation, has a dated exit selector and skips WebGL initialization. To start in this mode, add ?lite=1 before the route fragment.
 
 Five tools
 ----------
@@ -36,7 +46,7 @@ Strategy Lab offers a range breakout, a breakout fade and a moving mean crossove
 Reproduce a result
 ------------------
 
-Use Export report to save aggregate JSON. The same view, data and parameters should reproduce the report. Detailed CSV and print views include individual outcomes. Review them before sharing.
+Save a PNG for a visual summary or choose Save JSON for a reproducible report. Counts only changes the image. The JSON retains the full aggregates and fingerprint. The same view, data and parameters should reproduce the report. Detailed CSV and print views include individual outcomes. Review them before sharing.
 
     node audit.js --demo XAUUSD
     node audit.js --prices quotes.csv --signals signals.csv
@@ -49,7 +59,7 @@ The verification command returns exit code 2 on a mismatch. Windows PowerShell u
 Check existing public records
 -----------------------------
 
-Use Public records in the sidebar with saved JSON exports. For a fresh read, these optional CLI commands contact the listed public services. They send no local files.
+Open Public records in the sidebar or phone menu. Try an edit to the synthetic archive or cost examples. Choose Check my files to use saved JSON exports. For a fresh read, these optional CLI commands contact the listed public services. They send no local files.
 
     node records.js clasig --live
     node records.js clasig --live --timing
@@ -64,6 +74,6 @@ Before interpreting a chart
 
 The included examples use artificial paths. No result establishes a profitable strategy, a safe account, an independently verified publication time or actual fills. This is research software. Past and simulated outcomes cannot predict future returns.
 
-[Original Sculta dial and Three.js graphics](docs/graphics.md) · [File formats and methodology](docs/methodology.md) · [How to contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Design brief](docs/PROMPT.md) · [Original Sculta models and Three.js graphics](docs/graphics.md) · [File formats and methodology](docs/methodology.md) · [How to contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 Run the test suite with npm test. The license covers this software. Third-party datasets and user files keep their own terms.

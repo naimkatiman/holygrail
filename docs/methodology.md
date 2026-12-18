@@ -61,6 +61,17 @@ SignalProof
 
 Cumulative results are summed by resolution order, starting at zero. Win rate counts strictly positive net results divided by scored results. Flat outcomes stay in the denominator. Drawdown is the largest peak-to-later-trough fall in cumulative net R. No scored result means no rate. Overlapping ideas share no capital constraint. This curve is not an account balance.
 
+Comparing execution assumptions
+-------------------------------
+
+The 2× test in SignalProof preserves the original settings and replays the full signal set. It doubles only the modeled spread on midpoint candles and the modeled slippage per side. Recorded bid and ask prices never change. Fees, delay, expiry and the holding limit stay fixed. When doubling exceeds a control's allowed range, the test is unavailable. This scenario is hypothetical. It does not establish a worst case.
+
+Each run recomputes the entry and exit quotes. A change in spread can move a stop to a different observation, cause a missed entry or change the midpoint corresponding to a target. The comparison pairs the same signal ID across both runs. Its exit-price and time counts compare signals scored in both runs. A coverage change is shown separately. Gross change plus cost effect equals net change before rounding. Cost effect is the original total cost less the tested cost.
+
+The chart uses one step per scored exit, ordered by resolution time. The horizontal distance between adjacent exits does not represent elapsed time. Before-cost and after-cost values use the same scale. The amber bracket measures their difference. On a chart point, the labeled signal's result is for that trade alone. The curves are cumulative.
+
+Restore original returns to the state before the test. Manually changing a tested input turns the scenario into a regular editable comparison. Switching tools ends a temporary test. Export captures the active assumptions.
+
 Strategy Lab
 ------------
 
@@ -82,7 +93,7 @@ CopyRisk links the ratio (current value minus end-of-interval external cash flow
 MarketReplay
 ------------
 
-The chart shows up to 55 of the revealed observations. An order uses the last revealed midpoint for planned risk and advances one step to attempt an entry. There is no additional entry delay in this mode. One position at a time is allowed. A manual close attempts the next open subject to earlier protective exits. Costs and the holding limit are frozen at entry. Unfinished attempts at the file boundary or the 10,000-observation practice limit receive no score. Restart discards practice history. Practice is local and unsynchronized.
+The chart shows up to 55 of the revealed observations. An order uses the last revealed midpoint for planned risk and advances one step to attempt an entry. There is no additional entry delay in this mode. One position at a time is allowed. A manual close attempts the next open subject to earlier protective exits. Costs and the holding limit are frozen at entry. Unfinished attempts at the file boundary or the 10,000-observation practice limit receive no score. Each completed attempt records its last known observation. The review never includes later candles, and an exit at the opening price reveals only that opening observation for the exit candle. Restart discards practice history. Practice is local and unsynchronized.
 
 Checking public records
 -----------------------
@@ -106,3 +117,12 @@ Sources
 - [OKX historical candles](https://www.okx.com/docs-v5/en/)
 - [JSON canonicalization](https://www.rfc-editor.org/rfc/rfc8785.html)
 - [Investor.gov guidance on performance claims](https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins-47)
+
+Report privacy
+--------------
+
+The PNG is a local picture of the selected summary. Counts only omits monetary amounts and returns. Even counts can disclose performance, so review the image before sharing. The picture does not include symbols, dates, order identifiers, source files or individual trade rows.
+
+The JSON is a separate reproducibility record. It always includes aggregate results and fingerprints, even when the preview says Counts only. It can also contain the market, configuration, group statistics and time bounds for the active tool. Choose the same files, view and controls when checking it. A matching fingerprint is evidence of agreement with the local calculation.
+
+Detailed CSV includes times and individual outcomes. Print and PDF use the visible workspace. Changing the image setting does not redact those formats.
