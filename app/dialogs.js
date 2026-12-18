@@ -96,7 +96,7 @@ export function dialogContent(action,ctx,r,index) {
     case 'source':return ['Choose a dataset',`<p>Switching datasets clears the current files and practice session. Export a report first if you need a record.</p>
       <div class="choices">${['XAUUSD','BTCUSDT'].map((key,i)=>`<button data-action="sample" data-key="${key}">${icon(i?'btc':'gold',22)} <span>${key}<small>${i?'Bitcoin / Tether':'Gold / US dollar'} · Synthetic</small></span>${icon('right')}</button>`).join('')}
       ${button('import','Import your files','import')}</div>`]
-    case 'patterns':return ['How we flag positions',`<p>Compare lots with the median of up to 20 positions in the same market closed before the next entry. At least five earlier positions are required.</p>
+    case 'patterns':return ['How we flag positions',`<p>Compare trade sizes with the median of up to 20 positions in the same market closed before the next entry. At least five earlier positions are required.</p>
       <p>The size flag means at least twice that median. A larger entry after loss needs at least 1.5 times the median and an entry within 15 minutes of a loss.</p>
       <p>No recorded stop means a supplied stop column is blank or zero. A missing column is unknown. These observations do not establish why someone traded.</p>`]
     case 'units':return ['Risk and costs',`<p>1R is the absolute distance between planned entry and stop. If entry is 100 and stop is 98, a favorable move of 3 is +1.5R before costs.</p>

@@ -22,7 +22,7 @@ export function updateTools(ctx) {
   const state={
     signals:ctx.data.signals.length+' signals',
     lab:(m?.bars.length||0).toLocaleString('en-US')+(m?.step?' candles':' ticks'),
-    journal:ctx.data.trades.length+' positions',
+    journal:ctx.data.trades.length+(ctx.data.broker?' deals':' positions'),
     risk:ctx.data.equity.length+' snapshots',
     replay:ctx.practice?.position?'Position open':n?n+' attempt'+(n===1?'':'s'):'Practice only'
   }

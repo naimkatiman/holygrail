@@ -17,7 +17,7 @@ export function chartData(ctx,r) {
     return { points:r.series, format:'pct',lines:[['equity','Equity',colors.teal],['balance','Balance',colors.blue]] }
   }
   if (ctx.view === 'journal') {
-    return { points:r.series, format:'money',lines:[['net','Net P&L',colors.teal]] }
+    return { points:r.series, format:'money',lines:[['net',ctx.data?.broker?'Settled P&L':'Net P&L',colors.teal]] }
   }
   const series=r.summary.series
   if (!series.length) return { points:[], lines:[], format:'r' }
