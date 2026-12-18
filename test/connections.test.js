@@ -64,6 +64,21 @@ test('the edge only serves local page assets and never forwards credentials or q
   assert.deepEqual(seen,['https://tradingrail.com/demo/','https://tradingrail.com/quotes/'])
 })
 
+test('anonymous visitors reach the quote board without credentials or a query relay',async()=>{
+  const origin='https://tradingrail.com'
+  const assets={fetch:async request=>{
+    assert.equal(request.url,origin+'/quotes/')
+    assert.deepEqual([...request.headers],[])
+    return new Response('board')
+  }}
+  const run=path=>withReference(new Request(origin+path),assets,null,()=>assert.fail('no server feed'))
+  const board=await run('/quotes/')
+  assert.equal(board.status,200)
+  assert.equal(await board.text(),'board')
+  assert.equal(board.headers.get('set-cookie'),null)
+  assert.equal((await run('/quotes?unused=yes')).headers.get('location'),origin+'/quotes/')
+})
+
 test('public pages have separate hashed scripts and the download permits no connection',async()=>{
   execFileSync(process.execPath,['online/build.js'])
   const read=file=>readFile(new URL('../dist/'+file,import.meta.url),'utf8')

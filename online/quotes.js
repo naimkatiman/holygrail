@@ -9,7 +9,11 @@ const icons = [
 ]
 const maxAge = 10000
 const quotes = new Map()
-let active = false, selected = 0, socket = null, subscribed = false
+function marketIndex(){
+  const index=symbols.indexOf(location.hash.slice(1).toUpperCase())
+  return index===-1?0:index
+}
+let active = true, selected = marketIndex(), socket = null, subscribed = false
 let failures = 0, retryAt = 0, opened = 0, received = 0, ping = 0
 let request = null, pullAfter = 0, timer
 const enabled = () => active && !document.hidden
@@ -23,10 +27,40 @@ const rows = symbols.map((symbol, i) => {
     icons[i] + '</svg>' + symbolLabel(i) + '</span><span class="method"></span><time></time></span>' +
     '<span class="values">' + ['Bid', 'Ask', 'Spread'].map(key =>
       '<span><small>' + key + '</small><b class="' + key.toLowerCase() + '"></b></span>').join('') + '</span>'
-  row.onclick = () => { selected = i; render() }
+  row.onclick = () => {
+    history.replaceState(null,'','#'+symbol)
+    selectMarket()
+  }
   $('markets').append(row)
   return row
 })
+
+function selectMarket(){
+  selected=marketIndex()
+  $('share-url').hidden=true
+  $('share-status').textContent=''
+  render()
+}
+window.addEventListener('hashchange',selectMarket)
+$('share').onclick=async()=>{
+  const symbol=symbols[selected]
+  const link=location.origin+'/quotes/#'+symbol
+  try{
+    await navigator.clipboard.writeText(link)
+    if(symbol===symbols[selected]){
+      $('share-url').hidden=true
+      $('share-status').textContent='Link copied'
+    }
+  }catch{
+    if(symbol!==symbols[selected])return
+    const field=$('share-url')
+    if(!(field instanceof HTMLInputElement))return
+    field.hidden=false
+    field.value=link
+    field.select()
+    $('share-status').textContent='Copy the selected link'
+  }
+}
 
 function ingest(q, method) {
   if (!symbols.includes(q?.symbol)) return
@@ -52,7 +86,7 @@ function ingest(q, method) {
 function render() {
   const now = Date.now()
   const retry = Math.max(1, Math.ceil((retryAt - now) / 1000))
-  const state = !active ? 'Disconnected' : document.hidden ? 'Paused' : subscribed ? 'Stream connected'
+  const state = !active ? 'Paused' : document.hidden ? 'Paused' : subscribed ? 'Stream connected'
     : socket ? 'Connecting…' : 'Retry in ' + retry + 's'
   if ($('state').textContent !== state) $('state').textContent = state
   $('state').dataset.mode = subscribed ? 'ready' : active ? 'waiting' : 'off'
@@ -70,7 +104,7 @@ function render() {
     const quote = enabled() && current?.history ? current : null
     row.setAttribute('aria-pressed', String(i === selected))
     const method = row.querySelector('.method')
-    method.textContent = !active ? 'Offline' : current?.status || quote?.method || 'Waiting'
+    method.textContent = !active ? 'Paused' : current?.status || quote?.method || 'Waiting'
     method.toggleAttribute('data-snapshot', quote?.method === 'Snapshot')
     const time = row.querySelector('time')
     const utc = quote ? new Date(quote.t).toISOString() : ''
@@ -98,7 +132,7 @@ function draw(quote) {
   $('peak').textContent = format(peak)
   $('origin').textContent = quote ? quote.method + ' · ' + quote.source + ' via BiQuote' : ''
   $('message').parentElement.hidden = !!quote
-  $('message').textContent = active ? 'Waiting for a fresh quote' : 'Connect to start measuring spreads'
+  $('message').textContent = active ? 'Waiting for a fresh quote' : 'Resume to measure spreads'
   const step = 600 / Math.max(18, values.length)
   $('bars').querySelector('g').replaceChildren(...values.map((value, i) => {
     const bar = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
@@ -207,6 +241,7 @@ function clearFeed() {
 $('start').onclick = () => { active = true; loop(); $('stop').focus() }
 $('stop').onclick = () => { active = false; clearFeed(); $('start').focus() }
 document.addEventListener('visibilitychange', () => document.hidden ? clearFeed() : loop())
-window.addEventListener('pagehide', () => { active = false; clearFeed() })
+window.addEventListener('pagehide', clearFeed)
+window.addEventListener('pageshow', e => { if(e.persisted)loop() })
 setInterval(loop, 500)
-render()
+loop()
