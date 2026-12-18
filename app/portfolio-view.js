@@ -1,5 +1,4 @@
 import { reviewPanel } from './trade-review.js'
-import { recoveryPanel } from './recovery.js'
 import { vaultPanel } from './vault.js'
 import { patternPanel } from './position-review.js'
 import { weekPanel,filteredPositions } from './week.js'
@@ -63,11 +62,5 @@ export function risk(ctx,r) {
   const table=card('Largest open losses',statsTable(['Time · UTC','Balance','Equity','Cash flow','Floating loss','Drawdown'],
     list.slice(10*ctx.page,10*ctx.page+10).map(x=>tr([`<button type="button" data-snapshot="${x.index}">${stamp(x.t)}</button>`,amount(x.raw.balance),amount(x.raw.equity),amount(x.raw.flow),amount(x.floating),percent(x.dd)])).join(''))+pager(ctx,list.length))
   const warning=r.lossOfCapital||r.unknownBalance?note('Capital reached zero or less, or an external flow exhausted the observed balance. Returns stop at that point.'):''
-  const pane=ctx.riskMode||'balance'
-  const modes=[['balance','Snapshot','stack'],['recovery','Recovery','trend']]
-  const switches='<div class="lab-modes journal-modes">'+modes.map(([key,name,ico])=>
-    `<button type="button" data-risk-mode="${key}" data-action="risk-mode" id="risk-${key}"
-      aria-pressed="${key===pane}">${icon(ico,16)}${name}</button>`).join('')+'</div>'
-  const visual=pane==='recovery'?recoveryPanel(ctx,r):vaultPanel(ctx,r)
-  return switches+visual+`<div class="metrics">${m}</div>${warning}<div class="pair">${graph+flags}</div>${table}`
+  return vaultPanel(ctx,r)+`<div class="risk-below" id="measures"><div class="metrics">${m}</div>${warning}<div class="pair">${graph+flags}</div>${table}</div>`
 }
