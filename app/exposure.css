@@ -245,3 +245,15 @@ body[data-view=market] .connections+#fx-save { margin-left:-10px }
  #fx-unpin { width:21px }
 }
 @media(max-width:460px) { #fx-pin svg { display:none } }
+#fx-focus { display:grid; place-items:center; width:32px; min-height:32px; color:var(--orchid) }
+#fx-theatre { max-width:none; width:min(96vw,1800px); max-height:96dvh; background:#14141f; color:#f7f6ff; padding:0 }
+#fx-theatre::backdrop { background:#07070ce6; backdrop-filter:blur(12px) }
+html:has(#fx-theatre[open]) { overflow:hidden }
+.screen-readout { display:none }
+#fx-theatre .screen-readout { display:flex; flex-wrap:wrap; gap:5px; align-items:center; justify-content:space-between; padding:4px 0 13px; color:#d8cdff; border-bottom:1px solid var(--divider); margin-bottom:6px }
+#fx-theatre .fx-interact .fx-scene { height:clamp(205px,calc(92dvh - 360px),890px) }
+@media(max-width:700px){
+ #fx-theatre .fx-interact .fx-scene { height:clamp(200px,calc(90dvh - 330px),480px) }
+ #fx-theatre .screen-readout { font-size:13px }
+ #fx-focus { width:27px }
+}

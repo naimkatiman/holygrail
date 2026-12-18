@@ -46,14 +46,17 @@ export function mountMarket(el,lite,save){
       </div>
       <div class="fx-rates"><span>Start <b id="fx-from"></b></span>${icon('arrow',16)}<span>End <b id="fx-to"></b></span></div>
     </div>
+    <dialog id="fx-theatre" aria-label="Expanded exposure chart"></dialog>
     <div class="fx-interact">
+      <div class="screen-readout"><b id="fx-detail"></b><span id="fx-value"></span></div>
       <div class="fx-head"><h2>Rolling exposure</h2><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list([1,5,10,20].map(n=>[n,n+'d']),'steps')}</div></div>
       <div class="fx-subline"><span id="fx-sample"></span><span class="ridge-key">1–20 intervals</span><button id="fx-pin" aria-pressed="false" aria-label="Pin this window for comparison" title="Pin this window for comparison">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3h12v3h-2l-3 7 2 4H6l2-4 3-7H9zM12 17v6"/></svg>Pin</button>
       <button id="fx-chart-mode" title="Switch chart view"></button><div class="fx-depth">
         <button id="orbit" aria-pressed="false" title="Rotate by dragging the chart or using arrow keys">${icon('reset',15)}Rotate</button>
         <button id="home-view" hidden>Reset</button>
-      </div></div>
+      </div><button id="fx-focus" title="Expand chart" aria-label="Expand chart">
+        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg></button></div>
       <div class="fx-scene" aria-hidden="true"><svg width="100%" height="100%"></svg><i></i><span class="fx-tag"></span></div>
       <div class="fx-axis"></div>
       <div class="fx-pinned" hidden><button id="fx-recall"></button><span id="fx-diff"></span><button id="fx-unpin" aria-label="Clear pinned date">${icon('close',16)}</button></div>
@@ -176,6 +179,23 @@ export function mountMarket(el,lite,save){
     showPin(periods[+time.value])
   }
   q('#fx-unpin').onclick=()=>{pin.click();pin.focus()}
+  const theatre=q('#fx-theatre'),panel=q('.fx-interact'),expand=q('#fx-focus')
+  const expandIcon=expand.innerHTML
+  expand.onclick=()=>{
+    if(theatre.open){theatre.close();return}
+    theatre.append(panel)
+    theatre.showModal()
+    expand.innerHTML=icon('close')
+    expand.setAttribute('aria-label',expand.title='Close expanded chart')
+    expand.focus({preventScroll:true})
+  }
+  theatre.onclose=()=>{
+    pause()
+    theatre.after(panel)
+    expand.innerHTML=expandIcon
+    expand.setAttribute('aria-label',expand.title='Expand chart')
+    expand.focus({preventScroll:true})
+  }
   const play=q('#fx-play')
   let timer
   function pause(){
@@ -193,7 +213,7 @@ export function mountMarket(el,lite,save){
     q('.fx-result').setAttribute('aria-live','off')
     if(+time.value===+time.max)point(0)
     timer=setInterval(()=>{
-      if(document.hidden||document.querySelector('dialog[open],.market-help[open]')){pause();return}
+      if(document.hidden||document.querySelector('dialog[open]:not(#fx-theatre),.market-help[open],body:has(#backdrop:not([hidden]))')){pause();return}
       point(+time.value+1,true)
       if(+time.value===+time.max)pause()
     },480)
@@ -212,6 +232,8 @@ export function mountMarket(el,lite,save){
     q('.fx-tag').classList.toggle('below',p.pnl<0)
     q('.fx-tag').textContent=date(p.end)+' · '+signed(100*p.change)+'%'
     write('pnl',signed(p.pnl))
+    write('detail',fx.pair+' · '+(fx.side===1?'Long':'Short')+' '+unit(fx.units))
+    write('value',date(p.start)+' – '+day(p.end)+' · '+signed(p.pnl)+' '+fx.pair.slice(-3))
     write('pct',signed(p.change*100)+'%')
     write('period',date(p.start)+' – '+date(p.end))
     q('.fx-path').innerHTML=holdingPath(daily,p,fx.side)
@@ -269,5 +291,5 @@ export function mountMarket(el,lite,save){
     save('tradingrail-'+fx.pair.replace('/','')+'-'+last+'.csv',csv.join('\r\n'),'text/csv')
   }
   update()
-  return ()=>{pause();scene?.destroy()}
+  return ()=>{pause();theatre.onclose=null;theatre.close();scene?.destroy()}
 }
