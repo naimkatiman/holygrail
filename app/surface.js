@@ -31,7 +31,7 @@ function relief(series) {
   const all=series.flat().filter(Number.isFinite)
   const min=Math.min(0,...all),span=(Math.max(0,...all)-min)||1
   const n=series[0].length-1,m=series.length-1
-  const x=t=>9.6*(t/n-.5), y=r=>2.25*((r-min)/span-.5), z=k=>2.7*(.5-k/m)
+  const x=t=>9.6*(t/n-.5), y=r=>2.25*((r-min)/span-.5), z=k=>3.6*(.5-k/m)
   const divisions=6,rows=4,positions=[],coords=[],indices=[],active=[]
   let prev=[]
   for(let i=0;i<=n*divisions;i++){
@@ -84,9 +84,9 @@ function relief(series) {
         float edge = 1. - max(0., dot(N, normalize(vec3(-.12,.55,.82))));
         vec3 base = mix(vec3(.055,.04,.20),vec3(.26,.15,.74),smoothstep(.02,.62,h));
         base = mix(base,vec3(.62,.60,1.),smoothstep(.68,1.,h));
-        base *= .52 + .53 * light;
-        base += vec3(.1,.06,.22)*edge*edge;
-        float crest = wire(grid.y*2.,1.05);
+        base *= .45 + .67 * light;
+        base += vec3(.18,.10,.30)*edge*edge;
+        float crest = wire(grid.y*2.,1.1);
         float cross = wire(grid.x,.95);
         vec3 ink = mix(vec3(.42,.29,.99),vec3(.85,.87,1.), h);
         base = mix(base,ink,crest*(.35+.45*h));
@@ -96,6 +96,44 @@ function relief(series) {
   }
   const scene=new Scene()
   scene.add(new Mesh(geometry,material))
+  const walls=[],windowUV=[]
+  function curtain(i,j) {
+    for(const [k,top] of [[i,1],[j,1],[j,0],[i,1],[j,0],[i,0]]) {
+      const height=positions[k*3+1]
+      walls.push(positions[k*3],top?height:-1.17,positions[k*3+2])
+      windowUV.push(coords[k*2]+coords[k*2+1],top)
+    }
+  }
+  for(let i=0,j=-1;i<coords.length/2;i++) {
+    if(coords[i*2+1]===0) {
+      if(j>=0)curtain(j,i)
+      j=i
+    }
+    if(coords[i*2]===n&&coords[i*2+1]>0)curtain(i-1,i)
+  }
+  const skirt=new BufferGeometry()
+  skirt.setAttribute('position',new Float32BufferAttribute(walls,3))
+  skirt.setAttribute('uv',new Float32BufferAttribute(windowUV,2))
+  const glass=new MeshBasicMaterial({side:DoubleSide,transparent:true,depthWrite:false})
+  glass.onBeforeCompile=shader=>{
+    shader.vertexShader=`
+      varying vec2 bands;
+      void main() {
+        bands=uv;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`
+    shader.fragmentShader=`
+      varying vec2 bands;
+      void main() {
+        float line=abs(fract(bands.x+.5)-.5);
+        float accent=1.-smoothstep(0.,fwidth(bands.x),line);
+        vec3 color=mix(vec3(.08,.045,.28),vec3(.32,.15,.93),pow(bands.y,2.));
+        gl_FragColor=vec4(color+vec3(.25)*accent,.64*bands.y);
+      }`
+  }
+  const face=new Mesh(skirt,glass)
+  face.renderOrder=1
+  scene.add(face)
   const floor=[]
   for(let i=0;i<=12;i++)floor.push(x(n*i/12),-1.17,z(0),x(n*i/12),-1.17,z(m))
   for(let i=0;i<=6;i++)floor.push(x(0),-1.17,z(m*i/6),x(n),-1.17,z(m*i/6))
@@ -104,7 +142,7 @@ function relief(series) {
   const ground=new LineBasicMaterial({color:0x898bda,transparent:true,opacity:.2})
   scene.add(new LineSegments(plane,ground))
   return {scene,active,divisions,release(){
-    geometry.dispose(); material.dispose(); plane.dispose(); ground.dispose()
+    geometry.dispose(); material.dispose(); plane.dispose(); ground.dispose(); skirt.dispose(); glass.dispose()
   }}
 }
 
@@ -136,7 +174,7 @@ export function landscape(host,series,onSelect) {
   function draw(){
     w=host.clientWidth;h=host.clientHeight
     if(!w||!h)return
-    const a=(yaw-12)*Math.PI/180,b=pitch*Math.PI/180
+    const a=(yaw-6)*Math.PI/180,b=pitch*Math.PI/180
     lens.position.set(16*Math.sin(a)*Math.cos(b),16*Math.sin(b),16*Math.cos(a)*Math.cos(b))
     lens.lookAt(0,0,0)
     lens.updateMatrixWorld()

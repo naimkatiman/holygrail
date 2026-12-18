@@ -45,8 +45,6 @@ body[data-view=market] :is(#rail,#tools) { background:#11121a }
 .pair-picker>.icon { pointer-events:none; margin-left:-20px; color:var(--fog) }
 .pair-picker option { background:#161820 }
 .fx-market .fx-switch button { flex:1; font-size:14px; font-weight:580; min-height:36px }
-.fx-market .fx-switch button:before { content:"↗"; margin-right:6px; font-size:17px }
-.fx-market .fx-switch button+button:before { content:"↘" }
 .fx-market .fx-switch button:first-child[aria-pressed=true] { color:var(--gain); background:#18342f }
 .fx-market .fx-switch button:last-child[aria-pressed=true] { color:var(--loss); background:#3c222a }
 .fx-board .fx-config { align-content:space-between; padding:26px; gap:21px }
@@ -78,15 +76,20 @@ body[data-view=market] #topbar .primary:hover { background:#d2c6ff }
 @media(max-width:959px){
   body[data-view=market] #page { padding-block:10px 90px }
 }
-.fx-scene.terrain>svg,.fx-scene.terrain>i { display:none }
-.fx-scene.terrain { height:clamp(290px,36svh,455px) }
+.fx-scene.fx-terrain>svg,.fx-scene.fx-terrain>i { display:none }
+.fx-scene.fx-terrain { height:clamp(290px,36svh,455px) }
 .fx-interact { min-width:0 }
 .fx-head .fx-switch button[aria-pressed=true] { background:var(--orchid); color:#191526 }
 .fx-head h2 { font-size:20px; letter-spacing:-.03em }
 .fx-board .fx-subline #fx-sample { display:flex; align-items:center; gap:8px }
 .fx-board .fx-subline #fx-sample:before { content:""; width:19px; height:2px; background:#a4ffef; border-radius:2px }
-.fx-scene.terrain .fx-tag { z-index:1; box-shadow:0 3px 12px #0003; background:#e1dcff }
+.fx-scene.fx-terrain .fx-tag { z-index:1; box-shadow:0 3px 12px #0003; background:#e1dcff }
 @media(max-width:820px){
- .fx-scene.terrain { height:clamp(190px,26svh,285px) }
+ .fx-scene.fx-terrain { height:clamp(190px,26svh,285px) }
  .fx-board .fx-head h2 { font-size:16px }
 }
+.fx-board .fx-scene canvas { background:transparent }
+.fx-board .fx-interact { background:radial-gradient(ellipse at 50% 48%,#292444 0,transparent 67%),#14141f; overflow:hidden }
+.fx-market .fx-switch button { display:flex; align-items:center; justify-content:center; gap:6px }
+.fx-board .fx-result>span b { color:#d7d7e2 }
+@media(max-width:420px) { .fx-market .fx-switch svg { display:none } }

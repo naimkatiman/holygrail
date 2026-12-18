@@ -12,7 +12,7 @@ const day=d=>date(d)+' '+d.slice(0,4)
 const signed=(n,dp=2)=>n.toLocaleString('en-US',{signDisplay:'exceptZero',minimumFractionDigits:dp,maximumFractionDigits:dp})
 const source='https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html'
 const link=`<a href="${source}" target="_blank" rel="noopener noreferrer">European Central Bank ${icon('arrow',14)}</a>`
-const list=(items,name)=>items.map(([value,title])=>`<button data-fx="${name}" value="${value}">${title}</button>`).join('')
+const list=(items,name)=>items.map(([value,title])=>`<button data-fx="${name}" value="${value}">${name==='side'?icon(+value===1?'trend':'drop',17):''}${title}</button>`).join('')
 
 export function mountMarket(el,lite,save){
   const data=document.querySelector('#ecb-fixings')
@@ -87,7 +87,7 @@ export function mountMarket(el,lite,save){
   })
   plot.addEventListener('flat',()=>{flat=true;update()})
   function makeScene(){
-    plot.classList.toggle('terrain',!flat)
+    plot.classList.toggle('fx-terrain',!flat)
     q('.fx-depth').hidden=flat
     if(!flat){
       try{
@@ -98,7 +98,7 @@ export function mountMarket(el,lite,save){
       }catch(error){
         console.warn('Switching to the flat exposure view.',error)
         flat=true
-        plot.classList.remove('terrain')
+        plot.classList.remove('fx-terrain')
       }
     }
     return referenceScene(plot,periods.map(p=>p.change),true,point,fx.limit/100)
