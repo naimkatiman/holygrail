@@ -1,3 +1,4 @@
+import { navigation,updateTools,toolKeys } from './navigation.js'
 import { clearCandles } from './candle-scene.js'
 import { connectRecovery } from './recovery.js'
 import { connectVault } from './vault.js'
@@ -60,11 +61,9 @@ function header() {
   const { data:d, view }=ctx
   const m=d.market
   const source=view==='risk'||view==='journal'?'Account':m?.symbol??'Account'
-  const links=views.map((key,i)=>`${i===0?'<h2>Research</h2>':i===2?'<h2>Portfolio</h2>':i===4?'<h2>Practice</h2>':''}
-    <a href="#${key}" ${key===view?'aria-current="page"':''}>${icon(key,20)}${names[key]}</a>`).join('')
   if(!el('rail').querySelector('nav')) {
     el('rail').querySelector('.brand').insertAdjacentHTML('beforeend',small('menu','Close menu','close'))
-    el('rail').insertAdjacentHTML('beforeend',`<nav aria-label="Tools">${links}</nav>
+    el('rail').insertAdjacentHTML('beforeend',`<nav aria-label="Tools">${navigation()}</nav>
     <div class="rail-bottom">
       ${button('records','Public records','signals','rail-link')}
       ${button('guide','Research guide','book','rail-link')}
@@ -72,10 +71,7 @@ function header() {
       <div class="privacy">${icon('lock',16)}<div><b>Local only</b><small>Files stay on this device</small></div></div>
     </div>`)
   }
-  for(const link of el('rail').querySelectorAll('nav a')) {
-    if(link.getAttribute('href')==='#'+view) link.setAttribute('aria-current','page')
-    else link.removeAttribute('aria-current')
-  }
+  updateTools(ctx)
   el('rail').querySelector('button[data-action="clear"]').toggleAttribute('hidden',d.demo)
   document.body.dataset.view=view
   const invite=view==='signals'?'Test my signals':view==='journal'?'Import trades':view==='risk'?'Import equity':'Import data'
@@ -416,8 +412,17 @@ document.addEventListener('click',event=>{
   if(btn) {action(btn).catch(problem);return}
   const row=target.closest('[data-row]')
   if(row) openDialog(dialog,'detail',ctx,current,Number(row.getAttribute('data-row')))
-  if(target.closest('nav a')&&!el('backdrop').hidden) menu(false)
+  const tool=target.closest('nav a[data-tool]')
+  if(tool){
+    if(!el('backdrop').hidden)menu(false)
+    if(tool.getAttribute('aria-current')==='page'){
+      event.preventDefault()
+      window.scrollTo(0,0)
+      el('page').focus({preventScroll:true})
+    }
+  }
 })
+document.addEventListener('keydown',toolKeys)
 dialog.addEventListener('submit',event=>load(event).catch(problem))
 dialog.addEventListener('close',()=>{
   if(dialog.open) return
