@@ -99,9 +99,6 @@ export function referenceScene(host,values,lite,select,limit) {
   }
   const control=host.closest('.fx-board').querySelector('.fx-depth')
   control.hidden=!gl
-  const knob=control.querySelector('input')
-  depth=Number(knob.value)
-  knob.oninput=()=>{depth=Number(knob.value);draw()}
   const pick=e=>{
     const i=Math.floor((e.clientX-host.getBoundingClientRect().left-left)/step)
     select(Math.min(values.length-1,Math.max(0,i)))
@@ -117,7 +114,7 @@ export function referenceScene(host,values,lite,select,limit) {
     point(i){if(i!==selected){selected=i;draw()}},
     destroy(){
       resize.disconnect()
-      knob.oninput=host.onpointerdown=host.onpointermove=null
+      host.onpointerdown=host.onpointermove=null
       if(mesh)mesh.geometry.dispose()
       mat.dispose()
       gl?.domElement.removeEventListener('webglcontextlost',lost)

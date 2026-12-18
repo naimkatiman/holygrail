@@ -93,3 +93,8 @@ body[data-view=market] #topbar .primary:hover { background:#d2c6ff }
 .fx-market .fx-switch button { display:flex; align-items:center; justify-content:center; gap:6px }
 .fx-board .fx-result>span b { color:#d7d7e2 }
 @media(max-width:420px) { .fx-market .fx-switch svg { display:none } }
+.fx-scene.rotating.fx-terrain { touch-action:none!important; cursor:grab }
+.fx-scene.rotating.fx-terrain:active { cursor:grabbing }
+.fx-depth button { display:flex; align-items:center; gap:6px; min-height:31px; color:var(--orchid); padding:4px 8px; font-size:13px; font-weight:500 }
+.fx-depth button[aria-pressed=true] { color:white; background:#453379 }
+.fx-depth { gap:1px }

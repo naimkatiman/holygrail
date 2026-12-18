@@ -49,7 +49,10 @@ export function mountMarket(el,lite,save){
     </div>
     <div class="fx-interact">
       <div class="fx-head"><h2>Rolling exposure</h2><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list([1,5,10,20].map(n=>[n,n+'d']),'steps')}</div></div>
-      <div class="fx-subline"><span id="fx-sample"></span><label class="fx-depth">Tilt <input aria-label="Tilt terrain" type="range" min="10" max="65" value="30"></label></div>
+      <div class="fx-subline"><span id="fx-sample"></span><div class="fx-depth">
+        <button id="orbit" aria-pressed="false" title="Rotate by dragging the chart or using arrow keys">${icon('reset',15)}Rotate</button>
+        <button id="home-view" hidden>Reset</button>
+      </div></div>
       <div class="fx-scene" aria-hidden="true"><svg width="100%" height="100%"></svg><i></i><span class="fx-tag"></span></div>
       <div class="fx-axis"></div>
       <div class="fx-scrub"><button aria-label="Earlier period">${icon('left')}</button><input id="fx-time" type="range" min="0" step="1" aria-label="Period ending"><button aria-label="Later period">${icon('right')}</button></div>
@@ -80,7 +83,37 @@ export function mountMarket(el,lite,save){
   pair.value=fx.pair
   let periods,scene,indices
   const plot=q('.fx-scene')
-  const knob=q('.fx-depth input')
+  const orbit=q('#orbit'), home=q('#home-view')
+  let yaw=0,pitch=30,rotating=false,origin
+  function orient(a,b){
+    yaw=Math.min(35,Math.max(-35,a))
+    pitch=Math.min(65,Math.max(10,b))
+    scene?.camera?.(yaw,pitch)
+    home.hidden=!yaw&&pitch===30
+  }
+  orbit.onclick=()=>{
+    rotating=!rotating
+    orbit.setAttribute('aria-pressed',String(rotating))
+    plot.classList.toggle('rotating',rotating)
+    orbit.lastChild.textContent=rotating?'Done':'Rotate'
+  }
+  orbit.onkeydown=e=>{
+    if(!rotating)return
+    const move={ArrowUp:[0,5],ArrowDown:[0,-5],ArrowRight:[5,0],ArrowLeft:[-5,0]}[e.key]
+    if(move){e.preventDefault();orient(yaw+move[0],pitch+move[1])}
+  }
+  home.onclick=()=>{orient(0,30);orbit.focus({preventScroll:true})}
+  plot.addEventListener('pointerdown',e=>{
+    if(flat||!rotating||!e.isPrimary)return
+    e.stopImmediatePropagation()
+    plot.setPointerCapture(e.pointerId)
+    origin=[e.clientX,e.clientY,yaw,pitch]
+  },true)
+  plot.addEventListener('pointermove',e=>{
+    if(flat||!rotating||!origin||!plot.hasPointerCapture(e.pointerId))return
+    e.stopImmediatePropagation()
+    orient(origin[2]+(e.clientX-origin[0])*.19,origin[3]+(e.clientY-origin[1])*.23)
+  },true)
   let flat=lite
   plot.addEventListener('probe',({detail:{x}})=>{
     q('.fx-tag').style.left=Math.max(0,Math.min(plot.clientWidth-116,x-58))+'px'
@@ -92,8 +125,7 @@ export function mountMarket(el,lite,save){
     if(!flat){
       try{
         const model=landscape(plot,horizons(rows,fx),point)
-        knob.oninput=()=>model.camera(0,+knob.value)
-        if(+knob.value!==30)knob.oninput()
+        if(yaw||pitch!==30)model.camera(yaw,pitch)
         return model
       }catch(error){
         console.warn('Switching to the flat exposure view.',error)
