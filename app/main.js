@@ -1,3 +1,5 @@
+import { mountMarket } from './reference-market.js'
+import { openSpread } from './spread-review.js'
 import { toggleExperiment,restoreExperiment,editExperiment,arrangeFiles } from './experiment.js'
 import { navigation,updateTools,toolKeys } from './navigation.js'
 import { clearCandles } from './candle-scene.js'
@@ -34,13 +36,13 @@ function inputById(id) {
   return input
 }
 const titles = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA', risk:'CopyRisk', replay:'MarketReplay' }
-const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
+const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'market'
 const ctx = {
   lite:new URLSearchParams(location.search).get('lite')==='1',
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
   snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'week', pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1,orderExpanded:false,flatPractice:false,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
 }
-let current, timer, notice, generation=0
+let closeMarket, current, timer, notice, generation=0
 
 function toast(message) {
   clearTimeout(notice)
@@ -78,6 +80,17 @@ function header() {
   el('rail').querySelector('button[data-action="clear"]').toggleAttribute('hidden',d.demo)
   document.body.dataset.view=view
   document.body.classList.toggle("lite",ctx.lite)
+  const lite=`<button type="button" id="lite" data-action="lite" aria-pressed="${ctx.lite}"
+    title="Use flat charts across the workspace without WebGL" aria-label="Lite view, use flat charts">
+    <i></i>Lite${ctx.lite?' on':''}</button>`
+  if(view==='market'){
+    el('topbar').dataset.key='market'
+    el('topbar').innerHTML=small('menu','Open navigation','menu')+'<b class="fx-brand">TradingRail</b><span class="fx-status">ECB history</span><span class="spacer"></span>'+lite+
+      '<button class="btn primary" data-action="import">'+icon('import')+'<span>Use my data</span></button>'
+    el('heading').innerHTML='<h1>FX exposure</h1><button class="fx-mt5" data-action="spread-review">'+icon('chart',18)+' MT5 spreads '+icon('arrow',16)+'</button>'
+    document.title='FX exposure · TradingRail'
+    return
+  }
   const invite=view==='signals'?'Test my signals':view==='journal'?'Import trades':view==='risk'?'Import equity':'Import data'
   const key=JSON.stringify([source,d.demo,Boolean(current),invite])
   if (key!==el('topbar').dataset.key) el('topbar').innerHTML=`${small('menu','Open navigation','menu')}
@@ -99,9 +112,6 @@ function header() {
   const start=rows?.length?date(rows[0].t):'',end=rows?.length?date(rows[last].t):''
   const period=start?`<span class="period">${icon('calendar',16)} ${start}${end===start?'':' – '+end}</span>`:''
   const privacy=view==='signals'?'<span class="on-device">'+icon('lock',13)+'Local only</span>':''
-  const lite=`<button type="button" id="lite" data-action="lite" aria-pressed="${ctx.lite}"
-    title="Use flat charts across the workspace without WebGL" aria-label="Lite view, use flat charts">
-    <i></i>Lite${ctx.lite?' on':''}</button>`
   el('heading').innerHTML=`<div><h1><span class="phone-brand">TradingRail</span>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}${privacy}</div></div><div class="view-tools">${period}${lite}</div>`
 }
 
@@ -127,6 +137,16 @@ function labPanel(r) {
 function render(focus='') {
   let html
   current=null
+  closeMarket?.()
+  closeMarket=null
+  if(ctx.view==='market'){
+    releaseRelief()
+    clearCandles()
+    header()
+    closeMarket=mountMarket(el('content'),ctx.lite,download)
+    if(focus)el(focus)?.focus({preventScroll:true})
+    return
+  }
   if (!available(ctx.data)[ctx.view]) {
     html=`<section class="panel intro">${icon(ctx.view,34)}<h2>${names[ctx.view]} needs data</h2><p>${requirements[ctx.view]}</p>${button('import','Import data','import','btn primary')} ${button('source','Try a sample','stack')}</section>`
   } else {
@@ -208,7 +228,7 @@ function replace(data) {
   ctx.speed=1
   ctx.orderExpanded=false
   ctx.candles=null
-  if (!available(data)[ctx.view]) {
+  if (ctx.view!=='market'&&!available(data)[ctx.view]) {
     ctx.view=views.find(k=>available(data)[k])
     history.replaceState(null,'','#'+ctx.view)
   }
@@ -394,6 +414,7 @@ async function action(btn) {
     render('lite')
     return
   }
+  if(a==='spread-review')return openSpread(dialog)
   if(a==='dismiss') {dialog.close();return}
   if(a==='play') return play()
   if(ctx.playing) {stop();render()}
@@ -536,7 +557,7 @@ dialog.addEventListener('close',()=>{
 })
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!el('backdrop').hidden)menu(false)})
 window.addEventListener('hashchange',()=>{
-  if(!views.includes(location.hash.slice(1))) return
+  if(location.hash&&location.hash!=='#market'&&!views.includes(location.hash.slice(1))) return
   dialog.close()
   stop()
   clearFilters()

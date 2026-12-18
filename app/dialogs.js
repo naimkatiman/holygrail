@@ -51,7 +51,7 @@ function importForm(view) {
         <label>Local offset in minutes<input type="number" name="offset" value="0" min="-840" max="840" step="1"></label>
         <label>Bar length in seconds<input type="number" name="interval" value="0" min="0" max="2678400"></label>
       </div>
-      <p class="helper">Minutes east of UTC. Use 480 for Kuala Lumpur. Explicit timezones take priority. A bar length of zero infers the interval. Supply paired bid/ask ticks or midpoint candles.</p>
+      <p class="helper">Minutes east of UTC. Use 480 for Kuala Lumpur. Explicit timezones take priority. A bar length of zero infers the interval. Supply paired bid/ask ticks or midpoint candles. For MT5 ticks, use the broker UTC offset and symbol. Each row needs both prices. Split files at clock changes.</p>
     </details>
     <details class="telegram-help"><summary>Telegram format ${icon('down',16)}</summary>
       <p>Use one exported chat. Example <code>BUY XAUUSD @ 2500 SL 2490 TP 2520</code>. Replies, zones and multiple targets are skipped. Edited signals remain unscored. Exports cannot prove deleted posts or receipt time.</p>
@@ -89,7 +89,7 @@ export function dialogContent(action,ctx,r,index) {
   switch(action) {
     case 'review-costs':return ['What changed?',impactPanel(ctx,r)]
     case 'records':return ['Public records',recordTour+recordsForm]
-    case 'import':return ['Use my data',importForm(ctx.view)]
+    case 'import':return ['Use my data',importForm(ctx.view==='market'?'all':ctx.view)]
     case 'review-attempt':return ['Practice review',attemptReview(r.history,index,ctx.data.market)]
     case 'detail':return ['Signal '+escape(r.rows[index].id),detail(r.rows[index],ctx.data.market)]
     case 'source':return ['Choose a dataset',`<p>Switching datasets clears the current files and practice session. Export a report first if you need a record.</p>
@@ -139,7 +139,7 @@ export function dialogContent(action,ctx,r,index) {
     case 'reset-session':return ['Restart practice?',`<p>Clear practice orders and conceal the future again. Imported files stay loaded.</p>
       <label>Start at<select id="start-at">${[10,25,50,75].map(n=>option(n,n+'% through history',25)).join('')}</select></label>
       <div class="dialog-actions">${button('dismiss','Cancel')}${button('restart-confirm','Restart','reset','btn primary')}</div>`]
-    case 'guide':return ['Research guide',`<p>Start with the synthetic example or import your own records. Synthetic data includes deliberate trends and losses and follows no exchange calendar.</p>
+    case 'guide':return ['Research guide',`<p>FX exposure uses dated ECB reference rates. MT5 spreads uses your own paired quotes. Other tools let you replace the labelled examples with local files. Synthetic data includes deliberate trends and losses and follows no exchange calendar.</p>
       ${Object.entries(names).map(([key,label])=>`<h3>${icon(key,17)} ${label}</h3><p>${requirements[key]}</p>`).join('')}
       <p>No broker account or keys are needed. The app stores no files after reload. Results are conditional simulations or summaries of user-supplied history. Past performance cannot predict future returns.</p>
       <a href="./docs/methodology.md" target="_blank" rel="noopener">Read the calculation methods ${icon('arrow',14)}</a>`]
