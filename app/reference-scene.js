@@ -1,49 +1,12 @@
-import { createStage, cove, ease, moved } from './stage-kit.js'
-import { BoxGeometry, BufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, ExtrudeGeometry, Shape, CylinderGeometry, Color, Vector3 } from '../lib/three.js'
+import { createStage, ease, moved } from './stage-kit.js'
+import { paint, phone, daylight, materials, bed, corners, blocks } from './clay-world.js'
+import { BoxGeometry, Mesh, ExtrudeGeometry, Shape, CylinderGeometry } from '../lib/three.js'
 
 // The exposure history as a clay model. Height is linear in the change of
 // each window and zero is the top edge of the plinth. Gains stand on it,
 // losses hang through it into the niche. Text states the value, this places it.
 const LENGTH=16,RISE=3.9,ROOF=.03,DROP=RISE+.22,BASE=.42,FRONT=.55,BACK=-2.1,WALL=-.14,MARGIN=.28,CAP=.36
 const FLOOR=-(DROP+BASE),SIDE=LENGTH/2+MARGIN+CAP,FACE=FRONT-.1
-const ink={gain:'#4d9c82',loss:'#c98466',deep:'#9c3f30',glaze:'#1a45cc',clay:'#f3f4f7',cord:'#1b2947'}
-const paint=Object.fromEntries(Object.entries(ink).map(([key,value])=>[key,new Color(value)]))
-const phone=size=>size.width<700
-
-// Corner template: each vertex knows its corner and its direction on the
-// fillet, so a block keeps one true edge radius at any size.
-function corners(segments){
-  const box=new BoxGeometry(1,1,1,segments,segments,segments)
-  const at=box.getAttribute('position'),half=.5/segments
-  const sign=new Float32Array(at.count*3),round=new Float32Array(at.count*3),v=new Vector3()
-  for(let i=0;i<at.count;i++){
-    v.fromBufferAttribute(at,i)
-    sign.set([Math.sign(v.x),Math.sign(v.y),Math.sign(v.z)],i*3)
-    v.set(v.x-Math.sign(v.x)*half,v.y-Math.sign(v.y)*half,v.z-Math.sign(v.z)*half).normalize()
-    round.set([v.x,v.y,v.z],i*3)
-  }
-  const index=Array.from(box.getIndex().array)
-  box.dispose()
-  return {sign,round,index,count:at.count}
-}
-function blocks(template,capacity){
-  const geometry=new BufferGeometry()
-  const position=new BufferAttribute(new Float32Array(capacity*template.count*3),3)
-  const normal=new BufferAttribute(new Float32Array(capacity*template.count*3),3)
-  const color=new BufferAttribute(new Float32Array(capacity*template.count*3),3)
-  const index=new Uint32Array(capacity*template.index.length)
-  for(let b=0;b<capacity;b++){
-    normal.array.set(template.round,b*template.count*3)
-    for(let k=0;k<template.index.length;k++)index[b*template.index.length+k]=template.index[k]+b*template.count
-  }
-  position.setUsage(DynamicDrawUsage)
-  color.setUsage(DynamicDrawUsage)
-  geometry.setAttribute('position',position)
-  geometry.setAttribute('normal',normal)
-  geometry.setAttribute('color',color)
-  geometry.setIndex(new BufferAttribute(index,1))
-  return geometry
-}
 // Writes one block. y runs from zero to the signed height.
 function shape(geometry,template,slot,b,fillet,tone){
   const position=geometry.getAttribute('position').array,color=geometry.getAttribute('color').array
@@ -104,25 +67,16 @@ function arrange(targets,limit){
   }
 }
 
-let kit=null
-function parts(){
-  if(kit)return kit
-  const matte=new MeshStandardMaterial({vertexColors:true,roughness:.86,metalness:0})
-  const glaze=new MeshPhysicalMaterial({color:paint.glaze,roughness:.16,metalness:0,ior:1.8,clearcoat:1,clearcoatRoughness:.1,envMapIntensity:3.2})
-  const porcelain=new MeshStandardMaterial({color:paint.clay,roughness:.74,metalness:0})
-  const ground=new MeshStandardMaterial({color:'#cbd3e0',roughness:.92,metalness:0,envMapIntensity:.55})
-  const line=new MeshStandardMaterial({color:paint.cord,roughness:.6,metalness:0})
-  kit={matte,glaze,porcelain,ground,line,rough:corners(5),fine:corners(9)}
-  return kit
-}
-
+let rough=null,fine=null
 function model(host,targets,handlers){
-  const {matte,glaze,porcelain,ground,line,rough,fine}=parts()
+  const {matte,glaze,porcelain,line}=materials()
+  rough||=corners(5)
+  fine||=corners(9)
   let stage,data=null,now=[],goal=[],selected=-1,hovered=-1,born=0,cordY=0,cordGoal=0,press=0,flat=false
   const capacity=96
   const row=blocks(rough,capacity),hero=blocks(fine,2)
   const [frame,fill]=plinth()
-  const floor=cove({level:FLOOR,back:-46,radius:18,front:70,width:300,height:80})
+  const ground=bed(FLOOR)
   // The loss level is a cord strung across the niche, just proud of the block fronts.
   const strand=new CylinderGeometry(.015,.015,LENGTH+MARGIN*2+.1,8)
   strand.rotateZ(Math.PI/2)
@@ -130,8 +84,6 @@ function model(host,targets,handlers){
   cord.position.z=FACE+.08
   const meshes=[new Mesh(row,matte),new Mesh(hero,glaze),new Mesh(frame,porcelain),new Mesh(fill,porcelain),cord]
   for(const mesh of meshes)mesh.traverse(node=>{node.castShadow=node.receiveShadow=true;node.frustumCulled=false})
-  const bed=new Mesh(floor,ground)
-  bed.receiveShadow=true
   const pitch=()=>LENGTH/goal.length
   const depth=(units,step)=>Math.min(.6,step*(.8+.035*Math.log2(Math.max(1,units))))
   // A phone frames the windows around the selection and follows it.
@@ -233,8 +185,7 @@ function model(host,targets,handlers){
   const edge=()=>phone(stage)?[Math.min(236,stage.height*.28)+26,60,stage.height*.37,60]:[110,70,120,70]
   function start(){
     stage=createStage(host,{
-      look:{fov:17,softness:7,background:'#f3f5f9',aperture:.00016,blur:.004,drift:.03,orbit:{azimuth:.62,elevation:.2,rest:.8},haze:[1.02,1.8],sun:'#fff0dc',sunFrom:[-.6,.66,.45],sunPower:4.2,fill:'#bcd0ff',bounce:'#e8e4dc',fillPower:.55,environment:.3,
-        panels:[[[-.55,.62,.56],26,18,'#fff8ee',7],[[.8,.25,-.5],6,20,'#d5e4ff',1.6],[[-.3,-.12,.95],16,9,'#ffffff',2.4]]},
+      look:{...daylight,aperture:.00016,blur:.004,drift:.03,orbit:{azimuth:.62,elevation:.2,rest:.8}},
       home,
       pointer:{
         hit:(ray,event)=>hit(ray,true),
@@ -247,7 +198,7 @@ function model(host,targets,handlers){
       restored(){if(flat)revive()}
     })
     if(!stage)return false
-    stage.add(...meshes,bed)
+    stage.add(...meshes,ground)
     stage.cover([1,-1,-.6],10.6)
     stage.animate(step)
     stage.anchor(targets.tag,out=>hovered>=0&&tip(hovered,out,true))
@@ -303,7 +254,7 @@ function model(host,targets,handlers){
       chart?.destroy()
       stage?.dispose()
       stage=null
-      for(const item of [row,hero,frame,fill,floor,strand])item.dispose()
+      for(const item of [row,hero,frame,fill,ground.geometry,strand])item.dispose()
       host.classList.remove('fx-live')
     }
   }
