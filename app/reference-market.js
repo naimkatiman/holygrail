@@ -68,6 +68,10 @@ export function mountMarket(el,lite,save){
     </details>
   </div>`
   const q=s=>el.querySelector(s)
+  const heading=document.querySelector('#heading')
+  const sourceBadge=q('.fx-source')
+  heading.querySelector('h1').after(sourceBadge)
+  heading.querySelector('.fx-mt5')?.remove()
   const write=(id,value)=>{q('#fx-'+id).textContent=value}
   const units=q('#fx-units'),time=q('#fx-time')
   const jump=Array.from(el.querySelectorAll('[data-fx="jump"]'))

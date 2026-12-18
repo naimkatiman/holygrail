@@ -119,3 +119,41 @@ body[data-view=market] #topbar .primary:hover { background:#d2c6ff }
 .fx-lower .fx-next small { font-size:12px }
 @media(max-width:1150px){ .fx-lower .fx-next small { display:none } }
 @media(max-width:820px){ .fx-lower { grid-template-columns:minmax(0,1fr); gap:12px } .fx-lower .fx-next button { min-height:48px } }
+body[data-view=market] #heading { justify-content:start; gap:20px }
+body[data-view=market] .connections { margin-left:auto }
+body[data-view=market] .connections a { border:1px solid #3b394d; color:var(--orchid); background:var(--surface) }
+.fx-source { color:var(--fog); font-weight:470; gap:7px }
+.fx-source>svg { color:#b7a7fc }
+.fx-board .fx-config { grid-template-rows:auto auto 1fr auto; gap:28px; padding:30px }
+.fx-result { align-self:end; padding-top:26px }
+@media(max-width:820px) {
+ body[data-view=market] #page { padding-top:0 }
+ body[data-view=market] #heading { gap:10px; margin:14px 0; flex-wrap:wrap }
+ body[data-view=market] #heading h1 { font-size:21px }
+ .fx-source { font-size:11px; margin-left:auto }
+ .fx-board .fx-config { grid-template-rows:auto auto auto; padding:11px 14px; gap:7px }
+ .fx-config .fx-amount { grid-row:2 }
+ .fx-board .fx-amount>div { padding:2px 3px 2px 10px }
+ .fx-board .fx-interact { padding:10px 14px; gap:3px }
+ .fx-board .fx-market .fx-switch button { min-height:32px }
+ .fx-board .fx-scrub button { width:35px; min-width:35px; min-height:34px }
+ .fx-scene.fx-terrain { height:clamp(162px,24svh,268px) }
+ .fx-board .fx-jump button { padding:7px; gap:0 }
+ .fx-board .fx-rates { gap:3px }
+ .fx-config .fx-rates span { display:flex; align-items:center; justify-content:end; gap:10px }
+ .fx-config .fx-rates b { font-size:13px }
+ .fx-board .fx-result div { gap:5px; flex-wrap:wrap; font-size:11px }
+ .fx-board .fx-result div b { padding:2px 4px }
+ .fx-board .fx-interact .fx-head h2 { font-size:15px }
+ .fx-board .fx-axis { padding:0 8px }
+ body[data-view=market] .connections { width:100%; justify-content:space-between }
+ body[data-view=market] .connections a { flex:1; justify-content:center; min-height:34px }
+}
+@media(max-width:370px) {
+ .fx-board .fx-config,.fx-board .fx-interact { padding:9px }
+ .fx-source svg { display:none }
+ .fx-board .fx-head h2 { font-size:14px }
+ .fx-board .fx-result div { font-size:10px }
+ .fx-board .fx-result div b { font-size:11px }
+ .fx-board .fx-rates span { font-size:11px; gap:5px }
+}
