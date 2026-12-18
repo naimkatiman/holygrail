@@ -1,5 +1,5 @@
 import { amount,escape,icon,option,percent,tone } from './ui.js'
-import { segment,tileTint,renderWeek,clearWeek,ringPosition } from './week-face.js'
+import { segment,tileTint,ringPosition } from './week-face.js'
 import { tradingWeek } from '../lib/portfolio.js'
 
 const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
@@ -83,19 +83,15 @@ export function weekPanel(ctx,rows){
 }
 
 export function connectWeek(ctx,r,refresh) {
-  clearWeek()
   const panel=document.getElementById('week-panel')
   if(!panel)return
   const time=panel.querySelector('#timezone'),day=panel.querySelector('#weekday'),hours=panel.querySelector('#daytime')
   if(!(time instanceof HTMLSelectElement && day instanceof HTMLSelectElement && hours instanceof HTMLSelectElement))return
-  const week=tradingWeek(r.rows,ctx.offset)
   const update=(index,focus='')=>{
     ctx.segment=index;ctx.subset=null;ctx.page=0
     refresh(focus)
   }
   const selected=()=>Number(day.value)*6+Number(hours.value)
-  const area=panel.querySelector('.week-face')
-  if(!ctx.lite)renderWeek(area,week,selected(),Math.max(1,...week.groups.map(c=>Math.abs(c.net))))
   day.onchange=()=>update(selected(),'weekday')
   hours.onchange=()=>update(selected(),'daytime')
   time.onchange=()=>{ctx.offset=Number(time.value);update(null,'timezone')}
