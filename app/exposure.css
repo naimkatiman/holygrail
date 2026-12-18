@@ -36,3 +36,39 @@ body[data-view=market] :is(#rail,#tools) { background:#11121a }
   .fx-board { gap:12px }
   body[data-view=market] #heading { margin:9px 0 15px }
 }
+.fx-market { display:grid; grid-template-columns:minmax(0,1fr); gap:18px }
+.pair-picker,.pair-flags { display:flex; align-items:center; position:relative }
+.pair-flags { flex:none }
+.pair-flags svg { width:31px; height:31px; background:white; border-radius:50%; overflow:hidden; border:2px solid var(--surface) }
+.pair-flags svg+svg { margin-left:-10px }
+.fx-market .pair-picker select { border:0; background:transparent; padding:3px 24px 3px 10px; font-size:23px; font-weight:640; letter-spacing:-.035em; appearance:none; cursor:pointer; color-scheme:dark }
+.pair-picker>.icon { pointer-events:none; margin-left:-20px; color:var(--fog) }
+.pair-picker option { background:#161820 }
+.fx-market .fx-switch button { flex:1; font-size:14px; font-weight:580; min-height:36px }
+.fx-market .fx-switch button:before { content:"↗"; margin-right:6px; font-size:17px }
+.fx-market .fx-switch button+button:before { content:"↘" }
+.fx-market .fx-switch button:first-child[aria-pressed=true] { color:var(--gain); background:#18342f }
+.fx-market .fx-switch button:last-child[aria-pressed=true] { color:var(--loss); background:#3c222a }
+.fx-board .fx-config { align-content:space-between; padding:26px; gap:21px }
+.fx-board .fx-amount>div { border-radius:11px; padding:6px 6px 6px 14px; margin-top:9px }
+.fx-amount input { font-size:20px; font-weight:550 }
+.fx-amount button { min-width:37px }
+.fx-amount label,.fx-result>span,.fx-rates span { font-size:13px }
+.fx-rates span b { color:#f3f3fc; font-weight:530 }
+.fx-result { padding-top:22px }
+.fx-result strong { font-size:clamp(34px,3vw,50px); font-weight:580 }
+.fx-result div b { border-radius:6px; background:#5ee0b616; padding:2px 7px; font-size:13px }
+.fx-result.loss div b { background:#ff8d9117 }
+@media(max-width:820px) {
+ .fx-board .fx-config { padding:15px; gap:12px }
+ .fx-board .fx-market { grid-template-columns:auto 1fr; gap:8px }
+ .fx-market .fx-switch { justify-self:end; width:100%; max-width:200px }
+ .fx-market .fx-switch button { padding:4px; font-size:12px; min-width:0 }
+ .fx-market .fx-switch button:before { display:none }
+ .fx-market .pair-picker select { font-size:17px; padding-left:6px }
+ .pair-flags svg { width:24px; height:24px }
+ .fx-board .fx-amount>div { margin-top:0; padding:4px 4px 4px 11px }
+ .fx-board .fx-result { padding-top:0 }
+ .fx-result strong { font-size:29px }
+ .fx-result div b { font-size:12px }
+}

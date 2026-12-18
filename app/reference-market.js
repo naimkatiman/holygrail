@@ -1,3 +1,4 @@
+import { flags } from './currency.js'
 import { exposures } from '../lib/reference.js'
 import { referenceScene } from './reference-scene.js'
 import { icon } from './ui.js'
@@ -24,7 +25,7 @@ export function mountMarket(el,lite,save){
   el.innerHTML=`<section class="panel fx-board">
     <div class="fx-config">
       <div class="fx-source">${icon('calendar',16)} ${state} · ${day(last)}</div>
-      <div class="fx-market"><select id="fx-pair" aria-label="Currency pair">${pairs.map(p=>`<option>${p}</option>`).join('')}</select>
+      <div class="fx-market"><div class="pair-picker"><span class="pair-flags"></span><select id="fx-pair" aria-label="Currency pair">${pairs.map(p=>`<option>${p}</option>`).join('')}</select>${icon('down',18)}</div>
       <div class="fx-switch">${list([[1,'Long'],[-1,'Short']],'side')}</div></div>
       <div class="fx-amount"><label for="fx-units">Position in <span id="fx-base"></span></label>
         <div><input id="fx-units" type="number" inputmode="numeric" required min="1" max="100000000" step="1" value="${fx.units}">
@@ -32,7 +33,7 @@ export function mountMarket(el,lite,save){
         <small id="fx-error" hidden>Enter 1 to 100,000,000 whole units.</small>
       </div>
       <div class="fx-result" role="status" aria-atomic="true">
-        <span>Change in <b id="fx-quote"></b></span>
+        <span>Position change · <b id="fx-quote"></b></span>
         <strong id="fx-pnl"></strong>
         <div><b id="fx-pct"></b> <span id="fx-period"></span></div>
       </div>
@@ -101,6 +102,7 @@ export function mountMarket(el,lite,save){
     q('.fx-board').classList.toggle('fx-invalid',!valid)
     q('#fx-save').disabled=!valid
     if(!valid)return
+    q('.pair-flags').innerHTML=flags(fx.pair)
     fx.units=units.valueAsNumber
     sizes[0].disabled=fx.units<2
     sizes[1].disabled=fx.units>50000000
