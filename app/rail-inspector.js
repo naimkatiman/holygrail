@@ -3,9 +3,8 @@ import { icon, multiple, exact, day, time } from './ui.js'
 export const railInspector = `<div class="rail-inspector" role="group" aria-label="Scored exits">
   <div class="rail-selection">
     <div class="rail-readout">
-      <span><span class="rail-id"></span><b class="rail-index"></b></span>
+      <span>Selected exit <b class="rail-index"></b></span>
       <span>Trade net <b class="rail-result"></b></span>
-      <span>Running net <b class="rail-total"></b></span>
     </div>
     <div class="rail-scrub">
       <button type="button" aria-label="Previous scored exit">${icon('left')}</button>
@@ -52,6 +51,7 @@ export function bindRail(el,points,x,y,openRow,selection=null) {
   el.append(pin,tag)
   for(const event of ['pointerdown','pointermove','pointerup','pointercancel','click']) el.addEventListener(event,scrub,true)
 
+  const width=el.clientWidth, span=tag.offsetWidth
   function sync(i) {
     const p=points[i]
     if(!p?.order)return
@@ -63,18 +63,18 @@ export function bindRail(el,points,x,y,openRow,selection=null) {
     date.textContent=day(p.t)+' · '+time(p.t)
     net.textContent=total+' net'
     fees.textContent=cost+' costs'
-    tag.style.setProperty('--point',x(i)+'px')
+    const mark=x(i)
+    const origin=Math.max(2,Math.min(mark-span/2,width-span-2))
+    tag.style.setProperty('--guide',(mark-origin-1)+'px')
+    tag.style.left=origin+'px'
     tag.style.setProperty('--lead',Math.max(0,y(p.gross)-29)+'px')
     track.value=i
     track.style.setProperty('--pct',(last===1?100:100*(i-1)/(last-1))+'%')
     track.setAttribute('aria-valuetext',`Exit ${i} of ${last}, ${exact(p.t)}, trade net ${result}, running net ${total}, costs so far ${cost}`)
     prev.disabled=i===1
     next.disabled=i===last
-    const id=rail.querySelector('.rail-id')
-    id.textContent=id.title=p.id
-    rail.querySelector('.rail-index').textContent=`Exit ${i} / ${last}`
+    rail.querySelector('.rail-index').textContent=`${i} of ${last}`
     rail.querySelector('.rail-result').textContent=result
-    rail.querySelector('.rail-total').textContent=total
     inspect.title=inspect.ariaLabel='Inspect '+p.id
   }
   function stepTo(i) {

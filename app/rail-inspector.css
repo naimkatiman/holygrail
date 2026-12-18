@@ -1,15 +1,15 @@
 .plot:has(.rail-pin) { user-select:none; touch-action:pan-y pinch-zoom }
 .plot .cost-pin {
-  --span:min(274px,100% - 4px); --start:clamp(2px,calc(var(--point) - var(--span)/2),calc(100% - var(--span) - 2px));
-  position:absolute; inset:1px auto auto var(--start); width:var(--span); height:29px; display:flex;
+  width:min(307px,100% - 4px);
+  position:absolute; top:1px; height:29px; display:flex;
   align-items:center; justify-content:space-evenly; gap:6px; padding-inline:7px; white-space:nowrap;
-  font-size:12px; color:#d8e6ff; background:#20375f; border:1px solid #4c6da1; border-radius:8px;
+  font-size:13px; color:#e1eaff; background:#203a67; border:1px solid #4c6da1; border-radius:8px;
   pointer-events:none; box-shadow:0 3px 8px #050a1924
 }
 .plot .cost-pin b { color:#f3f7ff; font-size:14px }
 .plot .cost-pin span { color:#ffda90; font-weight:580 }
 .plot .cost-pin>* { min-width:0; overflow:hidden; text-overflow:ellipsis }
-.plot .cost-pin:before { content:""; position:absolute; left:calc(var(--point) - var(--start) - 1px);
+.plot .cost-pin:before { content:""; position:absolute; left:var(--guide);
   height:var(--lead); top:100%; border-left:1px dashed #91afdc }
 .plot:has(.tooltip:not([hidden])) .cost-pin { visibility:hidden }
 @media(max-width:354px) {
@@ -23,15 +23,14 @@
 .rail-pin::after { top:100%; width:8px; height:8px; background:#0d192e; border:3px solid #c9dcff;
   box-shadow:0 0 0 4px #92aaff3d }
 .rail-inspector { container-type:inline-size; min-width:0; color:#edf4ff; font-variant-numeric:tabular-nums }
-.rail-selection { display:grid; grid-template-columns:320px minmax(0,1fr) auto; align-items:center; gap:16px;
+.rail-selection { display:grid; grid-template-columns:222px minmax(0,1fr) auto; align-items:center; gap:16px;
   border-top:1px solid #c6d9ff29; padding-block:8px }
-.rail-readout { display:grid; grid-template-columns:1.6fr 1fr 1.1fr; gap:6px; color:#afbfdd;
+.rail-readout { display:grid; grid-template-columns:1fr 1fr; gap:6px; color:#afbfdd;
   font-size:13px; line-height:17px; white-space:nowrap }
 .rail-readout>span { display:grid; grid-template-columns:minmax(0,1fr); gap:2px }
-.rail-readout b,.rail-readout .rail-id { overflow:hidden; text-overflow:ellipsis }
+.rail-readout b { overflow:hidden; text-overflow:ellipsis }
 .rail-readout b { color:#c9dcff; font-size:16px; line-height:19px; font-weight:610 }
 .rail-readout .rail-index { color:#f5f8ff }
-.rail-readout .rail-total { color:#f5f8ff }
 .rail-scrub,.rail-inspector button { display:flex; align-items:center; justify-content:center; gap:8px }
 .rail-inspector button { height:40px; border-radius:10px; font-size:14px; font-weight:620; white-space:nowrap }
 .rail-scrub button { flex:none; width:40px; color:#dce7ff; border:1px solid #cbddff47; background:#dbebff09 }
@@ -49,26 +48,19 @@
 .rail-scrub input[type=range]::-moz-range-thumb { border-color:#c9dcff; background:#203259 }
 @container (max-width:650px) {
   .rail-selection { grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; padding:0; border:0 }
-  .rail-readout { grid-column:1/-1; grid-template-columns:1.6fr 1fr 1.1fr }
-  .rail-readout>span:nth-child(2) { text-align:center }
-  .rail-readout>span:last-child { text-align:right }
-  @media (min-width:501px) {
-    .rail-selection { row-gap:2px }
-    .rail-readout>span { gap:0 }
-    .rail-readout b { line-height:16px }
-  }
+  .rail-readout { grid-column:1/-1; display:flex; justify-content:space-between; gap:4px; padding:5px 0; line-height:20px }
+  .rail-readout>span { display:flex; align-items:baseline; gap:7px }
 }
 @container (max-width:370px) {
   .rail-selection { column-gap:8px }
   .rail-scrub { gap:6px }
   .rail-inspector .rail-open { padding-inline:10px; gap:4px }
-  .rail-readout { grid-template-columns:1.54fr 1fr 1.12fr }
-  .rail-readout { font-size:12px }
   .rail-readout b { font-size:15px }
 }
 @container (max-width:329px) {
-  .rail-readout { grid-template-columns:1.15fr 1fr 1.05fr }
+  .rail-readout { font-size:12px }
   .rail-readout b { font-size:13px }
+  .rail-readout>span { gap:4px }
   .rail-open .icon { display:none }
 }
 @media print { .rail-inspector,.rail-pin { display:none } }

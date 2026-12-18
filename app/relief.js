@@ -114,7 +114,7 @@ function reliefGeometry(data,degrees) {
     const negative=points[k].net<0
     const slope=Math.atan2(b.gross[1]-a.gross[1],b.gross[0]-a.gross[0])
     const light=0.64+0.31*Math.sin(1.18*slope+degrees*Math.PI/140)
-    const body=(negative?scarlet:cobalt).clone().multiplyScalar(0.33+light*0.57)
+    const body=(negative?scarlet:cobalt).clone().multiplyScalar(0.46+light*0.35)
     const fee=amber.clone().lerp(bronze,0.27+0.12*(1-light))
     const below=p=>p.net[1]<base?[p.net[0],Math.min(base,p.gross[1]),-depth-1]:p.net
     const from=below(a), to=below(b)

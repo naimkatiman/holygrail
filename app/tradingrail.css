@@ -86,6 +86,10 @@ body:not(.lite) .workbench .drop-invite:hover { background:#223965 }
   .workbench .chart-foot button { font-size:12px }
   .workbench .plot-panel:has(.depth-tools):not(.fallback) .cost-lab { padding-right:8px }
   .workbench .cost-lab #stress-costs { width:100%; min-height:40px }
+  body:not(.lite) .workbench #stress-costs:not([aria-pressed=true]) { background:#f5c97815; color:#ffdb95; border-color:#e9ba668c; box-shadow:none }
+  body:not(.lite) .workbench #stress-costs:not([aria-pressed=true]):hover { background:#f5c9782b }
+  .workbench .rail-inspector .rail-open { background:#cedfff; color:#0a1a37 }
+  .workbench .plot-panel .card-head h2 { font-size:15px }
   .workbench .depth-tools { z-index:4 }
   body:not(.lite) .workbench .model .has-knob { grid-template-columns:70px minmax(0,1fr) auto; padding-block:1px }
   body:not(.lite) .workbench .model:has(.brass) .model-body { padding-top:0 }
