@@ -68,3 +68,8 @@
  .episode small { font-size:12px }
  .recovery-plot small { font-size:11px }
 }
+
+.peak-start,.peak-end { position:absolute; width:12px; height:12px; background:#f4af74; border:2px solid #0b312a;
+  transform:translate(-50%,-50%); box-shadow:0 0 0 1px #ffe5bd; pointer-events:none; border-radius:50% }
+.peak-end { background:#9ff3cb; border-radius:2px; box-shadow:0 0 0 1px white; transform:translate(-50%,-50%) rotate(45deg) }
+.peak-end.incomplete { background:#a8babe; transform:translate(-50%,-50%) }

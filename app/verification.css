@@ -35,7 +35,7 @@
 .failed .proof-verdict { background:#fff1ea; color:#913f23 }
 .failed .tour-result .icon { background:#ae4121 }
 .tour-result small { display:block; margin-top:3px; font-size:13px }
-#change-record { height:46px; font-weight:650; background:#115b4a; color:white }
+#change-record { min-height:46px; white-space:normal; padding:9px; line-height:1.35; font-weight:650; background:#115b4a; color:white }
 .record-tour .tour-scope { margin:9px 0 0; color:inherit; font-size:13px; line-height:1.4 }
 #verification { overflow-wrap:anywhere }
 #verification h3 { padding-top:12px }

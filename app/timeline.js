@@ -60,14 +60,15 @@ export function timeline(row,market,fit=false) {
   }).join('')
   const levelLines=levels.filter(([v])=>v>=min&&v<=max).map(([v,ink])=>`<path d="M5 ${y(v)}H415" stroke="${ink}" stroke-width="1.25" opacity=".75" stroke-dasharray="6 4"/>`).join('')
   const last=bars.at(-1)
-  const stage=entered===-1?'':`<path d="M${x(entered)} 3V186" stroke="#ffd083" stroke-width="1" stroke-dasharray="4 3"/>
+  const mode=Number.isInteger(row.observedCount)
+  const stage=entered===-1?'':`<path d="M${x(entered)} 3V${mode&&row.entry!=null?y(row.entry):186}" stroke="#ffd083" stroke-width="1" stroke-dasharray="4 3"/>
     <path d="M${x(entered)-6} 3h12l-6 8Z" fill="#ffd083"/>`
   const exit=Number.isFinite(row.exit)?`<g class="exit-mark" pointer-events="none">
-    <circle cx="${x(bars.length-1)}" cy="${y(row.exit)}" r="7" fill="#0b2420" stroke="white" stroke-width="2.5"/>
+    ${mode?`<path d="M${x(bars.length-1)} ${y(row.exit)}V192" stroke="white" vector-effect="non-scaling-stroke" stroke-dasharray="4 3"/>`:''}
+    <circle cx="${x(bars.length-1)}" cy="${y(row.exit)}" r="${mode?9:7}" fill="#0b2420" stroke="white" stroke-width="2.5"/>
     <circle cx="${x(bars.length-1)}" cy="${y(row.exit)}" r="2.3" fill="white"/>
     </g>`:''
   const cursor=`<rect id="trace-cursor" x="${x(bars.length-1)-w}" width="${2*w}" y="0" height="192" fill="white" opacity="0.09" rx="4" data-radius="${w}"/>`
-  const mode=Number.isInteger(row.observedCount)
   const mark=mode&&entered>=0&&Number.isFinite(row.entry)?`<circle cx="${x(entered)}" cy="${y(row.entry)}" r="7" stroke="#132e25" stroke-width="2" fill="#ffd083" pointer-events="none"/>`:''
   const timeAt=t=>exact(t).slice(11,t%1000?23:t%60000?19:16)
   const from=mark?`<span class="trade-in" style="--anchor:${100*x(entered)/420}%">Entry ${timeAt(row.entryAt)} · ${price(row.entry)}</span>`:''

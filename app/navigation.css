@@ -5,7 +5,7 @@
   background:transparent; color:#f2f9f5; border-radius:13px; position:relative }
 #rail nav a:hover { background:#294845 }
 #rail nav .tool-title { align-self:end; line-height:1.2; font-size:14px; font-weight:640 }
-#rail nav small { grid-column:2; font-size:12px; line-height:1.4; color:#bad1c9; align-self:start; font-weight:450 }
+#rail nav small { grid-column:2; font-size:13px; line-height:1.4; color:#bad1c9; align-self:start; font-weight:450 }
 #rail nav a[aria-current] { color:#122f27; background:linear-gradient(120deg,#d5f5ce,#a7eacb); box-shadow:0 4px 14px #0319153b,inset 0 1px 0 #f4ffef }
 #rail nav a[aria-current] small { color:#315645 }
 #rail nav a[aria-current]:after { display:none }
@@ -73,4 +73,8 @@
 }
 @media screen and (min-width:371px) and (max-width:600px) {
  .stage .model .has-knob { grid-template-columns:92px minmax(0,1fr) auto }
+}
+
+@media screen and (min-width:371px) and (max-width:600px) {
+ .stage .has-knob label[for=ctrl-spread]:after { content:" · turn dial"; color:#285746 }
 }

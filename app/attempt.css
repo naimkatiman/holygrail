@@ -79,7 +79,7 @@
 .trace-price:has(.trade-in) { margin-top:27px }
 .trace-price:has(.trade-out) { margin-bottom:22px }
 @media(max-width:680px) {
- .marked-path span { font-size:11px }
+ .marked-path span { font-size:12px }
  .practice-review .marked-path svg { height:130px }
  .practice-review .trace-labels { gap:6px }
 }

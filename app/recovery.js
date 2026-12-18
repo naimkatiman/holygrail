@@ -48,6 +48,8 @@ function seriesShape(series,end,episode){
     </svg>
     <span class="depth-zero">Peak</span><span class="depth-half">${percent(-episode.maximum/2)}</span>
     <span class="depth-max">${percent(-episode.maximum)}</span>
+    <i class="peak-start" aria-hidden="true" style="left:${x(episode.peak)/9}%;top:${100*y(episode.peak)/204}%"></i>
+    <i class="peak-end${episode.recovered==null?' incomplete':''}" aria-hidden="true" style="left:${x(episode.end)/9}%;top:${100*y(episode.end)/204}%"></i>
     <i class="probe-line"></i><i class="probe-dot"></i>
     <div class="edge-days">${date(start)} <span>${date(start+period/2)}</span><span>${date(series[end].t)}</span></div>
   </div>`

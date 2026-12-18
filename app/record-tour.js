@@ -78,7 +78,7 @@ export function connectTour(panel) {
       if(edited!=null)mismatch='Original '+amountOf(input,edited)+' · Edited '+amountOf(files,edited)
       const proposed=changeExercise(input,selected)
       change.innerHTML=edited==null?
-        'Simulate edit · '+amountOf(input,selected)+' → '+amountOf(proposed,selected):
+        'Try editing '+labels[selected].toLowerCase()+(archive?' price':' net')+' · '+amountOf(input,selected)+' → '+amountOf(proposed,selected):
         icon('reset',17)+'Restore original'
       menu.innerHTML=labels.map((label,i)=>`<button type="button" data-link="${i}" aria-pressed="${i===selected}"
         class="${edited===i?'altered':''}"><span>${label}</span><b>${amountOf(files,i)}</b></button>`).join('')
