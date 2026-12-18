@@ -1,0 +1,58 @@
+import { parseRates } from '../lib/reference.js'
+
+const source='https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml'
+const marker=/<template id="ecb-fixings" data-mode="snapshot">([\s\S]+?)<\/template>/
+
+async function load(cache,key,requestFeed) {
+  try {
+    const hit=await cache.match(key)
+    if(hit) return parseRates(await hit.text())
+  } catch {}
+  const response=await requestFeed(source,{signal:AbortSignal.timeout(3800),redirect:'error'})
+  if(!response.ok)throw Error('Reference source unavailable')
+  const xml=await response.text()
+  const rows=parseRates(xml)
+  try {
+    await cache.put(key,new Response(xml,{headers:{'Cache-Control':'public, max-age=3600'}}))
+  } catch {}
+  return rows
+}
+
+// No client query, header, credential or uploaded file is sent to the ECB.
+export async function withReference(request,assets,cache,requestFeed) {
+  const url=new URL(request.url)
+  if(!['HEAD','GET'].includes(request.method)||url.pathname!=='/')return assets.fetch(request)
+  const key=new Request(url.origin+'/.ecb/reference-v1')
+  const asset=await assets.fetch(new Request(url.origin+'/'))
+  if(!asset.ok)return asset
+  const original=await asset.text()
+  const match=original.match(marker)
+  if(!match)throw Error('Missing reference snapshot')
+  const stored=JSON.parse(match[1])
+  let html=original, last=stored.at(-1)[0], mode='snapshot'
+  try {
+    const rows=await load(cache,key,requestFeed)
+    if(rows.at(-1)[0]>=last) {
+      last=rows.at(-1)[0]
+      mode='feed'
+      html=original.replace(marker,'<template id="ecb-fixings" data-mode="feed">'+JSON.stringify(rows)+'</template>')
+    }
+  } catch {
+    // The dated embedded snapshot remains usable during upstream outages.
+  }
+  const headers=new Headers(asset.headers)
+  for(const h of ['etag','last-modified','content-encoding','content-length','accept-ranges'])headers.delete(h)
+  headers.set('Cache-Control','no-store')
+  headers.set('X-TradingRail-Reference',mode+' '+last)
+  headers.set('X-Content-Type-Options','nosniff')
+  headers.set('Referrer-Policy','no-referrer')
+  headers.set('X-Frame-Options','DENY')
+  return new Response(request.method==='HEAD'?null:html,{headers})
+}
+
+export default {
+  fetch(request,env){
+    const edgeCaches=/** @type {CacheStorage & {default:Cache}} */ (caches)
+    return withReference(request,env.ASSETS,edgeCaches.default,fetch)
+  }
+}
