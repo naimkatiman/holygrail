@@ -57,6 +57,7 @@ function finishMesh(item,g,m) {
 function createDevice() {
   const canvas=document.createElement('canvas')
   canvas.className='brass'
+  canvas.title='Turn to change the spread. The slider and plus or minus buttons set the same value.'
   canvas.setAttribute('aria-hidden','true')
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'})
   if(!gl) return null
@@ -114,9 +115,9 @@ export function connectDial(lite=false) {
     if(!device){disabled=true;return}
     const {canvas,draw}=device
     const align=()=>draw(+input.value)
-    let id=null, initial=0
+    let id=null,initial=0,bounds=null
     const turn=event=>{
-      const bounds=canvas.getBoundingClientRect()
+      if(!bounds)return
       const value=dialValue(2*(event.clientX-bounds.left)/bounds.width-1,
         2*(event.clientY-bounds.top)/bounds.height-1)
       if(value==null || +input.value===value) return
@@ -126,6 +127,7 @@ export function connectDial(lite=false) {
     }
     canvas.onpointerdown=e=>{
       if (id!=null||e.button!==0) return
+      bounds=canvas.getBoundingClientRect()
       initial=+input.value
       id=e.pointerId
       canvas.setPointerCapture(id)
@@ -135,6 +137,7 @@ export function connectDial(lite=false) {
     const end=e=>{
       if(e.pointerId!==id)return
       id=null
+      bounds=null
       if(e.type==='pointercancel') input.value=String(initial)
       input.dispatchEvent(new Event('change',{bubbles:true}))
     }

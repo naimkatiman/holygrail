@@ -36,7 +36,7 @@ function outcomeLine(ctx,s) {
     <strong class="${draw||s.net<0?'coral':''}">${show(draw?-s.drawdown:s.net)}</strong>${first?netNote(ctx,s):''}</div>
     <div class="terms">${draw?
       `<span>Worst streak <b>${s.n?s.longest:'–'}</b></span>`:
-      `<span>Before costs <b>${show(s.gross)}</b></span><span>Costs <b>${show(-s.cost)}</b></span>
+      `<span>Before costs <b>${show(s.gross)}</b></span><span class="fee-label">Costs <b>${show(-s.cost||0)}</b></span>
        ${s.gross>0&&Number.isFinite(s.cost/s.gross)?'<small>'+ratio+percent(s.cost/s.gross)+' of gross'+(first?'<span class="share-label"> went to costs</span>':'')+'</small>':''}`}
     </div></div>`
 }
@@ -44,7 +44,7 @@ function outcomeLine(ctx,s) {
 export function slider(key,label,min,max,step,value,unit='') {
   const pct=(value-min)/(max-min)*100
   return `<div class="slider">
-    <label for="ctrl-${key}">${label}</label><output for="ctrl-${key}">${value}${unit}</output>
+    <label for="ctrl-${key}">${label}${key==='spread'?'<small class="rate-hint">'+(value/100).toFixed(3)+'%</small>':''}</label><output for="ctrl-${key}">${value}${unit}</output>
     ${key==='spread'?'<span class="fine"><button type="button" aria-label="Decrease spread by 0.1 bps" data-action="decrease">−</button><button type="button" aria-label="Increase spread by 0.1 bps" data-action="increase">+</button></span>':''}
     <input type="range" id="ctrl-${key}" data-field="${key}" data-unit="${unit}" style="--pct:${pct}%" min="${min}" max="${max}" step="${step}" value="${value}">
   </div>`
@@ -72,7 +72,8 @@ export function model(ctx,r) {
   const { spread, slip, delay, fee, minutes, gap } = ctx.controls.costs
   const ticks = !ctx.data.market.step
   const delayMax=ticks?120:Math.max(1800,Math.min(86400,Math.floor(ctx.data.market.step*6/1000)))
-  const body = `${compareBar(ctx,r.summary)}<div class="model-body">
+  const feedback=compareBar(ctx,r.summary)
+  const body = `${ctx.view==='signals'?'':feedback}<div class="model-body">
     ${ticks ? note('Uses recorded bid and ask quotes.') : slider('spread','Spread',0,20,0.1,spread,' bps')}
     ${slider('slip','Slippage per side',0,10,0.1,slip,' bps')}
     ${slider('delay','Entry delay',0,delayMax,ticks||ctx.data.market.step%30000?1:30,delay,' s')}
@@ -83,8 +84,8 @@ export function model(ctx,r) {
       ${ticks?slider('gap','Max tick gap',1,900,1,gap,' s'):''}
       <p class="helper">1 bp = 0.01%. Prices use the first observation at or after the delay. An explicit signal expiry overrides the holding limit.</p>
     </details>
-    <div class="cost-total">Modeled costs <b>${r.summary.n?multiple(-r.summary.cost):'–'}</b></div></div>`
-  return card('Execution model',body,small('reset-costs','Reset assumptions','reset'),'model')
+    <div class="cost-total">Modeled costs <b>${r.summary.n?multiple(-r.summary.cost):'–'}</b></div></div>${ctx.view==='signals'?feedback:''}`
+  return card('Execution model<small class="turn-hint">Turn dial</small>',body,small('reset-costs','Reset assumptions','reset'),'model')
 }
 
 export function resultPanel(ctx,r) {
@@ -106,7 +107,8 @@ export function resultPanel(ctx,r) {
   const foot = `<div class="chart-foot"><span>${icon('check',15)} ${s.n} scored</span>
     <button data-action="unscored">${icon('info',15)} ${s.total-s.n} unscored</button>
     ${r.skipped ? `<span>${r.skipped} skipped messages</span>`:''}
-    <button class="push" data-action="${impact?'review-costs':'units'}">${impact?'Compare exits':'What is R?'}</button></div>`
+    ${signal&&s.n&&!impact?'<button class="push" data-action="latest-exit">Inspect last exit '+icon('arrow',14)+'</button>':
+      `<button class="push" data-action="${impact?'review-costs':'units'}">${impact?'Compare exits':'What is R?'}</button>`}</div>`
   const trial=signal?comparisonControl(ctx,s):''
   const plot = card(ctx.chart==='drawdown'?'Net drawdown':'Cumulative result',
     outcomeLine(ctx,s)+frame+probe+(active==='3d'&&s.n?

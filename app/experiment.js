@@ -3,6 +3,11 @@ import { icon, multiple } from './ui.js'
 
 export function netNote(ctx,s) {
   const base=ctx.experiment
+  if(!base&&ctx.comparison){
+    const previous=ctx.comparison
+    const diff=s.n&&previous.n?multiple(s.net-previous.net)+' · ':''
+    return `<button type="button" class="net-note changed" data-action="restore-model">${icon('reset',14)} ${diff}Restore</button>`
+  }
   if(!base)return '<button type="button" class="net-note" data-action="units">1R = planned risk '+icon('info',14)+'</button>'
   const delta=base.n&&s.n?multiple(s.net-base.net):'No comparison'
   const amount=base.n?multiple(base.net):'Unscored'
@@ -15,15 +20,15 @@ export function comparisonControl(ctx,s) {
   const ticks=!ctx.data.market.step
   const scenario=doubleCosts(ctx.controls.costs,ticks)
   const caption=ticks?'2× slippage':'2× spread & slippage'
-  const label=base?'Restore original':'Try '+caption
+  const unavailable=scenario.reason?.startsWith('2×')?'2× exceeds limits':'Set nonzero costs'
+  const label=base?'Restore original':scenario.reason?unavailable:'Try '+caption
   const reason=base&&base.summary.gross!==s.gross?'Why did gross change?':'Compare trades'
   return `<div class="cost-lab${base?' testing':''}">
     <button id="stress-costs" type="button" data-action="stress-costs" ${!base&&scenario.reason?'disabled':''}
        aria-pressed="${!!base}" title="${base?'Return to your inputs':scenario.reason||'Hypothetical test. Fees and delay stay fixed.'}">
        ${icon(base?'reset':'lab',17)}<span>${label}</span>${base?'':icon('arrow',16)}</button>
-    ${!base&&scenario.reason?`<small class="limit-hint">${scenario.reason}</small>`:''}
     ${base?`<button class="why-cost" type="button" data-action="review-costs">${reason} ${icon('right',15)}</button>`:
-    `<button class="drop-invite" type="button" data-action="import">${icon('import',15)}Drop prices + signals</button>`}
+    `<button class="drop-invite" type="button" data-action="import">${icon('lock',15)}Drop files · local only</button>`}
   </div>`
 }
 

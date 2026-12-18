@@ -68,7 +68,8 @@ function header() {
     el('rail').insertAdjacentHTML('beforeend',`<nav aria-label="Tools">${navigation()}</nav>
     <div class="rail-bottom">
       ${button('records','Public records','signals','rail-link')}
-      ${button('guide','Research guide','book','rail-link')}
+      ${button('guide','Guide & methods','book','rail-link')}
+      <a class="rail-link source-link" href="https://github.com/naimkatiman/holygrail" target="_blank" rel="noopener noreferrer">${icon('code')}Source on GitHub</a>
       ${button('clear','Clear workspace','trash','rail-link')}
       <div class="privacy">${icon('lock',16)}<div><b>Local only</b><small>Files stay on this device</small></div></div>
     </div>`)
@@ -87,7 +88,7 @@ function header() {
     </button>
     <span class="spacer"></span>
     <button class="btn" data-action="export" aria-label="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export</span></button>
-    <button class="btn primary" data-action="import">${icon('import')}<span>${invite}</span></button>`
+    <button class="btn primary" data-action="import">${icon('import')}<span>${invite}${view==='signals'?'<small>Prices + signals</small>':''}</span></button>`
   el('topbar').dataset.key=key
   document.title=names[view]+' · HolyGrail'
   const rows=view==='journal'?d.trades:view==='risk'?d.equity:m?.bars
@@ -97,10 +98,11 @@ function header() {
   const last=view==='replay'&&ctx.practice?ctx.practice.cursor-1:rows?.length-1
   const start=rows?.length?date(rows[0].t):'',end=rows?.length?date(rows[last].t):''
   const period=start?`<span class="period">${icon('calendar',16)} ${start}${end===start?'':' – '+end}</span>`:''
+  const privacy=view==='signals'?'<span class="on-device">'+icon('lock',13)+'Local only</span>':''
   const lite=`<button type="button" id="lite" data-action="lite" aria-pressed="${ctx.lite}"
     title="Use flat charts across the workspace without WebGL" aria-label="Lite view, use flat charts">
     <i></i>Lite${ctx.lite?' on':''}</button>`
-  el('heading').innerHTML=`<div><h1><span class="phone-brand">HolyGrail</span>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}</div></div><div class="view-tools">${period}${lite}</div>`
+  el('heading').innerHTML=`<div><h1><span class="phone-brand">HolyGrail</span>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}${privacy}</div></div><div class="view-tools">${period}${lite}</div>`
 }
 
 function refreshChart(r=current) {
@@ -294,16 +296,23 @@ async function load(event) {
       out.scrollIntoView({block:'nearest'})
       return
     }
+    // Read every selection at submit time. Later choices belong to a new import.
+    const readInput=input=>input.type==='file'?input.files[0]:input.value
+    const submitted=new Map()
+    for(const input of form.querySelectorAll('input,select'))submitted.set(input,readInput(input))
     const options={offset:+form.elements.offset.value,interval:+form.elements.interval.value*1000,symbol:form.elements.symbol.value}
     const route=form.querySelector('#use-case').value
     const files={}
     for(const kind of Object.keys(fields)) {
       const input=inputById('file-'+kind)
       if(input.closest('[data-slot]').hasAttribute('hidden')) continue
-      const file=input.files[0]
-      if(file) files[kind]=await textFile(file)
+      const file=submitted.get(input)
+      if(file)files[kind]=await textFile(file)
     }
-    if (key!==generation||!dialog.open) return
+    if(key!==generation||!dialog.open||!form.isConnected)return
+    for(const [input,original] of submitted){
+      if(readInput(input)!==original)throw Error('Selection changed during import. Review the files and submit again.')
+    }
     if(route==='signals' && !files.signals) throw Error('Add signals and matching prices, or select Test a strategy to use prices alone.')
     const next=loadFiles(files,options)
     if(route==='lab' && !next.market?.step) throw Error('Choose candles to test a strategy. Use Practice for ticks.')
@@ -447,7 +456,7 @@ async function action(btn) {
     render('stress-costs')
     return
   }
-  if(a==='undo-costs') return restoreCost()
+  if(a==='undo-costs'||a==='restore-model') return restoreCost()
   if(a==='reset-costs') {ctx.experiment=null;ctx.comparison=null;ctx.controls.costs={...defaults};ctx.page=0;return render()}
   if(a==='study') {
     ctx.labPane=key
@@ -470,6 +479,12 @@ async function action(btn) {
   if(a==='inspect-tile') {
     const selected=document.querySelector('.trade-tile[aria-current]')
     if(selected) openDialog(dialog,'detail',ctx,current,Number(selected.getAttribute('data-row')))
+    return
+  }
+  if(a==='latest-exit'&&current?.summary?.n) {
+    const id=current.summary.series.at(-1).id
+    const i=current.rows.findIndex(row=>row.id===id)
+    if(i>=0)openDialog(dialog,'detail',ctx,current,i)
     return
   }
   if(a==='unscored') {
@@ -586,6 +601,10 @@ document.addEventListener('input',event=>{
     if(ruler&&input.dataset.field.startsWith('practice')){
       const last=ctx.data.market.bars[ctx.practice.cursor-1]
       ruler.innerHTML=orderRuler(last.c,+inputById('ctrl-practiceStop').value,+inputById('ctrl-practiceReward').value)
+    }
+    if(input.id==='ctrl-spread'){
+      const rate=input.parentElement.querySelector('.rate-hint')
+      if(rate)rate.textContent=(+input.value/100).toFixed(3)+'%'
     }
     compareCost(input)
   }

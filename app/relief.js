@@ -115,16 +115,16 @@ function reliefGeometry(data,degrees) {
     const slope=Math.atan2(b.gross[1]-a.gross[1],b.gross[0]-a.gross[0])
     const light=0.64+0.31*Math.sin(1.18*slope+degrees*Math.PI/140)
     const body=(negative?scarlet:jade).clone().multiplyScalar(0.5+light*0.24)
-    const fee=amber.clone().lerp(bronze,0.32+0.16*(1-light))
+    const fee=amber.clone().lerp(bronze,0.27+0.12*(1-light))
     const below=p=>p.net[1]<base?[p.net[0],Math.min(base,p.gross[1]),-depth-1]:p.net
     const from=below(a), to=below(b)
     face(a.zero,b.zero,to,from,negative?blood:ink,body)
-    face(a.net,b.net,b.rim(0),a.rim(0),fee,amber)
-    const lit=amber.clone().lerp(sun,light)
-    const shade=amber.clone().multiplyScalar(light*0.7)
-    face(a.rim(0),b.rim(0),b.rim(0.08),a.rim(0.08),sun,lit)
-    face(a.rim(0.08),b.rim(0.08),b.rim(0.93),a.rim(0.93),lit,shade)
-    face(a.rim(0.93),b.rim(0.93),b.rim(1),a.rim(1),shade,lit)
+    // Keep the inner bevel continuous so it cannot read as another data edge.
+    const faceLight=amber.clone().lerp(sun,.2*light)
+    const lit=amber.clone().lerp(sun,.68*light)
+    face(a.net,b.net,b.rim(0),a.rim(0),fee,faceLight)
+    face(a.rim(0),b.rim(0),b.rim(.91),a.rim(.91),faceLight,lit)
+    face(a.rim(.91),b.rim(.91),b.rim(1),a.rim(1),lit,sun)
     line(a.gross,b.gross,0.85,sun)
     line(a.net,b.net,1.25,negative?scarlet:mint)
   }

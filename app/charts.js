@@ -20,7 +20,9 @@ export function chartData(ctx,r) {
   }
   const series=r.summary.series
   if (!series.length) return { points:[], lines:[], format:'r' }
-  const points=[{t: Math.min(series[0].t,r.rows[0].t),net:0,gross:0,drawdown:0}, ...series]
+  const orders=new Map(r.rows.map(row=>[row.id,row]))
+  const points=[{t:Math.min(series[0].t,r.rows[0].t),net:0,gross:0,drawdown:0},
+    ...series.map(p=>({...p,order:orders.get(p.id)}))]
   if (ctx.chart === 'drawdown') return { points:points.map(p=>({...p, drawdown:-p.drawdown})),
     format:'r', lines:[['drawdown','Drawdown',ctx.lite?'#ae4221':'#ff957d']] }
   return { points,format:'r',lines:[['net','After costs',ctx.lite?'#08715f':'#88f2c3'],['gross','Before costs',ctx.lite?'#955414':'#ffd292']] }
@@ -104,7 +106,9 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
   const min=Math.floor(low/stride)*stride, max=Math.ceil(high/stride)*stride || (min===0?stride:0)
   const axis=(candle?Math.min(100,Math.max(52,price(high).length*7.3+10)):format==='r'?43:56)
   const depth=spatial?Math.min(54,width*0.067,height*0.2):0
-  const left=axis, right=width-(levels&&candle?52:13), top=13, bottom=height-30, size=right-left
+  const showCosts=!!openRow&&format==='r'&&lines.length===2
+  const endLabel=spatial&&showCosts&&el.closest('.workbench')&&points.at(-1).cost>0
+  const left=axis,right=width-(levels&&candle?52:showCosts?22:13),top=endLabel?32:13,bottom=height-30,size=right-left
   const unit=size/(points.length-(candle?0:1)||1)
   const x=i=>left+(i+(candle?0.5:0))*unit
   const y=v=>bottom-(v-min)/(max-min||1)*(bottom-top)
@@ -159,6 +163,30 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
   const highlight=candle&&practice?candleScene(el,{width,height,points,x,y,unit},practice):null
   if(spatial) showRelief(el,{width,height,points,x,y,depth})
   const box=el.querySelector('.tooltip'), ruler=el.querySelector('.cross')
+  const bracket=showCosts?document.createElement('span'):null
+  if(bracket){
+    bracket.className='fee-span'
+    bracket.setAttribute('aria-hidden','true')
+    el.append(bracket)
+  }
+  const tag=endLabel?document.createElement('span'):null
+  if(tag){
+    const last=points.at(-1)
+    let clear=y(last.gross)
+    for(let i=points.length-2;i>=0&&x(i)>right-125;i--)clear=Math.min(clear,y(points[i].gross))
+    tag.className='cost-pin'
+    tag.textContent=multiple(last.cost,false)+' costs'
+    tag.style.cssText='right:'+(width-right-14)+'px;top:'+(clear-30)+'px;--lead:'+(y(last.gross)-clear+7)+'px'
+    el.append(tag)
+  }
+  const setBracket=i=>{
+    if(!bracket)return
+    const p=points[i],cost=y(p.net)-y(p.gross)
+    if(tag)tag.hidden=i!==points.length-1
+    bracket.hidden=cost<3&&(!tag||tag.hidden)
+    bracket.style.cssText='left:'+(x(i)+6)+'px;top:'+y(p.gross)+'px;height:'+cost+'px'
+  }
+  setBracket(points.length-1)
   const probe=el.closest('.plot-panel')?.querySelector('.price-probe')
   const track=probe?.querySelector('input')
   const pin=probe?document.createElement('span'):null
@@ -171,6 +199,7 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
   const updateProbe=i=>{
     if(!probe||!i)return
     const p=points[i]
+    setBracket(i)
     pin.style.left=x(i)+'px'
     pin.querySelector('i').style.top=(y(p[lines[0][0]])-top)+'px'
     track.value=i
@@ -185,6 +214,10 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
     probe.querySelector('[data-probe-index]').textContent=i
     probe.querySelector('time').textContent=exact(p.t).replace('.000','').replace(/:00 UTC$/,' UTC')
     probe.querySelector('output').textContent=values
+    const details=probe.querySelector('.open-probe')
+    const name='Inspect '+p.id+' · This signal '+multiple(p.order.net)
+    details.setAttribute('aria-label',name)
+    details.title=name
   }
   let index=points.length-1
   const show=(i,commit=false)=>{
@@ -195,17 +228,25 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
     const when=candle&&data.step?'Open · ':''
     box.innerHTML='<b>'+when+escape(exact(p.t).replace('.000',''))+'</b>'+(candle?['o','h','l','c'].map(k=>k.toUpperCase()+' '+price(p[k])).join(' · '):
       lines.map(([key,name])=>'<div>'+name+' <strong>'+formats[format](p[key])+'</strong></div>').join(''))
+    if(showCosts&&Number.isFinite(p.cost))box.innerHTML+='<div>Costs <strong>'+multiple(-p.cost||0)+'</strong></div>'
+    if(openRow&&p.order){
+      const id=escape(p.id)
+      box.innerHTML+='<div class="trade-identity"><span>'+id+'</span><strong>'+multiple(p.order.net)+'</strong></div>'
+    }
+    setBracket(index)
     ruler.hidden=box.hidden=false
     ruler.style.left=x(index)+'px'
     box.style.left=Math.max(0,Math.min(width-box.offsetWidth,x(index)>width/2?x(index)-box.offsetWidth-12:x(index)+12))+'px'
   }
-  const hide=()=>{ ruler.hidden=box.hidden=true; highlight?.(-1);if(track)index=+track.value }
+  const hide=()=>{ ruler.hidden=box.hidden=true; highlight?.(-1);if(track)index=+track.value;setBracket(track?+track.value:points.length-1) }
   const point=e=>Math.round((e.clientX-el.getBoundingClientRect().left-left)/unit-(candle?0.5:0))
   el.onpointermove=e=>show(point(e))
   const inspect=()=>{
-    if(openRow && points[index].id!=null) {
+    const id=points[index].id
+    if(openRow&&id!=null) {
+      updateProbe(index)
       hide()
-      openRow(points[index].id)
+      openRow(id)
     }
   }
   if(probe&&openRow) {

@@ -100,7 +100,8 @@ export function dialogContent(action,ctx,r,index) {
       <p>No recorded stop means a supplied stop column is blank or zero. A missing column is unknown. These observations do not establish why someone traded.</p>`]
     case 'units':return ['Risk and costs',`<p>1R is the absolute distance between planned entry and stop. If entry is 100 and stop is 98, a favorable move of 3 is +1.5R before costs.</p>
       <p>Net R deducts spread, slippage and fees. A later entry can change the result. Summed R and drawdown describe a sequence of separate ideas, without account sizing or concurrent exposure.</p>
-      <p>1 basis point (bp) = 0.01%. A market order uses the first available opening price after the eligibility time. Candles cannot identify an exact fill.</p>`]
+      <p>1 basis point (bp) = 0.01%. A market order uses the first available opening price after the eligibility time. Candles cannot identify an exact fill.</p>
+      <a href="./docs/methodology.md" target="_blank" rel="noopener">See the full methodology ${icon('arrow',14)}</a>`]
     case 'export':return ['Export report',`<section class="report-preview">
       <div class="report-toolbar">
         <h3>PNG preview</h3>
