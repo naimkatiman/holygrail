@@ -1,3 +1,4 @@
+import { connectReview } from './trade-review.js'
 import { mountMarket } from './reference-market.js'
 import { openSpread } from './spread-review.js'
 import { toggleExperiment,restoreExperiment,editExperiment,arrangeFiles } from './experiment.js'
@@ -17,7 +18,7 @@ import { defaults, verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
 import { analyze, available, loadFiles, views } from '../lib/workspace.js'
 import { decode, FILE_LIMIT } from '../lib/files.js'
-import { example, template } from '../lib/examples.js'
+import { exampleWithCharges as example, template } from '../lib/examples.js'
 import { advance, begin } from '../lib/practice.js'
 import { report, checkReport, rowCSV } from '../lib/reports.js'
 import { escape, icon, small, button, names, badge, date } from './ui.js'
@@ -40,9 +41,9 @@ const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.sl
 const ctx = {
   lite:new URLSearchParams(location.search).get('lite')==='1',
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
-  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'week', pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1,orderExpanded:false,flatPractice:false,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
+  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'review',review:null, pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1,orderExpanded:false,flatPractice:false,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
 }
-let closeMarket, current, timer, notice, generation=0
+let closeMarket, closeReview, current, timer, notice, generation=0
 
 function toast(message) {
   clearTimeout(notice)
@@ -137,6 +138,8 @@ function labPanel(r) {
 function render(focus='') {
   let html
   current=null
+  closeReview?.()
+  closeReview=null
   closeMarket?.()
   closeMarket=null
   if(ctx.view==='market'){
@@ -175,6 +178,7 @@ function render(focus='') {
   connectPaths(ctx,current)
   connectWeek(ctx,current,render)
   connectPattern(ctx,current,render)
+  closeReview=connectReview(ctx,current,download)
   connectVault(ctx,current)
   connectRecovery(ctx,current,render)
   const plan=document.querySelector('.plan-order')
@@ -209,7 +213,8 @@ function replace(data) {
   dialog.close()
   stop()
   clearFilters()
-  ctx.journalMode='week'
+  ctx.journalMode='review'
+  ctx.review=null
   ctx.pattern=ctx.record=null
   ctx.snapshot=null
   ctx.riskMode='balance'
@@ -415,6 +420,7 @@ async function action(btn) {
     return
   }
   if(a==='spread-review')return openSpread(dialog)
+  if(a==='review-file')return openDialog(dialog,'import',{...ctx,view:'journal'},current,0)
   if(a==='dismiss') {dialog.close();return}
   if(a==='play') return play()
   if(ctx.playing) {stop();render()}

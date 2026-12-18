@@ -1,4 +1,4 @@
-import { amount,escape,icon,option,price,stamp,tone } from './ui.js'
+import { amount,escape,exact,icon,option,price,stamp,tone } from './ui.js'
 import { positionContext } from '../lib/portfolio.js'
 
 const labels={ quick:'Larger after loss',size:'≥ 2× median',stop:'No recorded stop',all:'All positions' }
@@ -43,7 +43,8 @@ export function patternPanel(ctx,r) {
     ${nav}
    </div>
    <div class="sequence">
-    <h2>Trade sequence</h2>
+    <h2 class="trade-identity-heading">Position ${escape(e.id)}</h2>
+    <small>${exact(e.open)} · ${escape(e.symbol)}</small>
     <div class="event">
       <small>Last ${escape(e.symbol)} close</small>
       <strong class="${tone(prior?.net)}">${prior?amount(prior.net):'–'}</strong>
@@ -57,7 +58,8 @@ export function patternPanel(ctx,r) {
     </div>
     <div class="event end"><small>Closed result</small>
       <strong class="${tone(e.net)}">${amount(e.net)}</strong>
-      <span>${stamp(e.t)} UTC</span>
+      <span>${exact(e.t)}</span>
+      ${e.charges?'<span>'+Object.entries(e.charges).filter(([,v])=>v!=null).map(([k,v])=>k+' '+amount(v)).join(' · ')+'</span>':''}
     </div>
     <small>${ratio==null?'Five earlier closes are needed for a size comparison.':e.flags.map(k=>labels[k]).join(' · ')||'No pattern flagged.'}</small>
    </div>

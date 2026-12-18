@@ -54,6 +54,7 @@ export function mountMarket(el,lite,save){
     </div>
   </section>
   <div class="fx-next">
+    <button data-action="review-file">${icon('journal',26)}<span><b>Review my trades</b><small>Positions CSV or MT5 report</small></span>${icon('arrow')}</button>
     <button data-action="spread-review">${icon('chart',26)}<span><b>Check my broker spread</b><small>MT5 ticks · Processed on this device</small></span>${icon('arrow')}</button>
     <button id="fx-save">${icon('export',24)}<span><b>Download the full breakdown</b><small id="fx-count"></small></span>${icon('arrow')}</button>
   </div>

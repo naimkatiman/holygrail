@@ -37,6 +37,7 @@ function importForm(view) {
       </label>
       <div class="file-alt">
         <button type="button" data-action="template" data-key="${key}">${icon('export',14)} CSV example</button>
+        ${key==='trades'?'<button data-action="template" data-key="itemized" type="button">With charges</button>':''}
         ${key==='prices'?'<button data-action="template" data-key="ticks" type="button">Tick example</button>':''}
         <button class="remove-file" data-action="remove-file" data-key="${key}" type="button" hidden>Remove</button>
       </div>
@@ -124,7 +125,7 @@ export function dialogContent(action,ctx,r,index) {
           <small id="json-info">Always full results${['journal','risk'].includes(ctx.view)?'':', symbol'} and fingerprint.</small></div>
       </div>
       <details><summary>Verify a JSON report ${icon('down',16)}</summary>
-        <p>Compare results against the original files and settings. A match cannot authenticate a publisher or broker.</p>
+        <p>Compare results against the original files and settings. A match cannot authenticate a publisher or broker. ${ctx.view==='journal'?'The fingerprint covers the net ledger. It cannot verify a charge breakdown at the same net.':''}</p>
         <input id="check-report" type="file" accept=".json" aria-label="Select report to verify">
       </details>
       <details><summary>${['signals','lab'].includes(ctx.view)?'Detailed CSV and print':'Print or save PDF'} ${icon('down',16)}</summary>

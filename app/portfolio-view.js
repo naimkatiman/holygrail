@@ -1,3 +1,4 @@
+import { reviewPanel } from './trade-review.js'
 import { recoveryPanel } from './recovery.js'
 import { vaultPanel } from './vault.js'
 import { patternPanel } from './position-review.js'
@@ -9,11 +10,11 @@ import { flagLabels } from '../lib/portfolio.js'
 
 export function trader(ctx,r) {
   const pane=ctx.journalMode||'week'
-  const options=[['week','Trading week','clock'],['pattern','Trade sequence','bars']]
+  const options=[['review','Checkup','target'],['week','Trading week','clock'],['pattern','Sequence','bars']]
   const switches='<div class="lab-modes journal-modes">'+options.map(([key,name,ico])=>
     `<button type="button" data-journal-mode="${key}" data-action="journal-mode" id="journal-${key}"
       aria-pressed="${key===pane}">${icon(ico,16)}${name}</button>`).join('')+'</div>'
-  const visual=pane==='pattern'?patternPanel(ctx,r):weekPanel(ctx,r.rows)
+  const visual=pane==='review'?reviewPanel:pane==='pattern'?patternPanel(ctx,r):weekPanel(ctx,r.rows)
   const m = metric('Reported net',amount(r.net),'Account currency',tone(r.net))+
     metric('Win rate',percent(r.rate),r.wins+' of '+r.rows.length+' positions')+
     metric('Flagged positions',r.flagged,'Each counted once')+
