@@ -3,8 +3,9 @@ import { icon, multiple, exact, day, time } from './ui.js'
 export const railInspector = `<div class="rail-inspector" role="group" aria-label="Scored exits">
   <div class="rail-selection">
     <div class="rail-readout">
-      <span>Selected exit <b class="rail-index"></b></span>
+      <span><span class="rail-id"></span><span class="rail-short">Selected exit</span><b class="rail-index"></b></span>
       <span>Trade net <b class="rail-result"></b></span>
+      <span class="rail-running">Running net <b class="rail-total"></b></span>
     </div>
     <div class="rail-scrub">
       <button type="button" aria-label="Previous scored exit">${icon('left')}</button>
@@ -74,6 +75,9 @@ export function bindRail(el,points,x,y,openRow,selection=null) {
     prev.disabled=i===1
     next.disabled=i===last
     rail.querySelector('.rail-index').textContent=`${i} of ${last}`
+    const id=rail.querySelector('.rail-id')
+    id.textContent=id.title=p.id
+    rail.querySelector('.rail-total').textContent=total
     rail.querySelector('.rail-result').textContent=result
     inspect.title=inspect.ariaLabel='Inspect '+p.id
   }
