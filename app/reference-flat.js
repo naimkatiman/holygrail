@@ -6,7 +6,7 @@ import { calendar } from './reference-parts.js'
 // so the model and the flat chart always clear them.
 export function frameOf(host,targets,size,compact){
   const base=host.getBoundingClientRect(),result=targets.result.getBoundingClientRect(),bar=targets.bar.getBoundingClientRect()
-  const top=Math.max(120,result.bottom-base.top)+(compact?64:56),bottom=Math.max(60,base.top+size.height-bar.top)+58
+  const top=Math.max(120,result.bottom-base.top)+(compact?64:44),bottom=Math.max(60,base.top+size.height-bar.top)+58
   return compact?{top,bottom,left:8,right:8}:{top,bottom,left:Math.max(236,size.width*.172),right:Math.max(40,size.width*.035)}
 }
 

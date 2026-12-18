@@ -1,5 +1,5 @@
-import { createStage, ease, cove } from './stage-kit.js'
-import { paint, ink, phone, daylight, materials, corners, blocks, block, shade } from './clay-world.js'
+import { createStage, ease } from './stage-kit.js'
+import { paint, ink, phone, daylight, materials, corners, blocks, block, shade, backdrop } from './clay-world.js'
 import { labelLayer } from './reference-labels.js'
 import { flatChart, frameOf, lens } from './reference-flat.js'
 import { plinth, ribbon, engrave, clay, sizes } from './reference-parts.js'
@@ -12,11 +12,11 @@ import { BoxGeometry, PlaneGeometry, CapsuleGeometry, CylinderGeometry, Mesh, Me
 // The lip under the niche carries the dates and the reference rate itself,
 // with a bracket from the entry day to the exit day of the selected window.
 // Text states every value. This places it.
-const look={...daylight,near:6,sunFrom:[-.34,.66,.67],softness:2.6,shadowDepth:.86,studio:'day',studioPower:.34,studioTurn:2.6,drift:0,haze:[1.25,3.4],orbit:{azimuth:.5,elevation:.16,rest:.8}}
+const look={...daylight,near:6,sunFrom:[-.4,.78,.48],sunPower:3,fillPower:.42,softness:2.6,shadowDepth:.86,studio:'day',studioPower:.26,studioTurn:3.04,drift:0,haze:[1.25,3.4],orbit:{azimuth:.5,elevation:.16,rest:.8}}
 const none={hx:0}
 let rough=null,fine=null
 function model(host,targets,handlers){
-  const {glaze,porcelain,line,ground}=materials()
+  const {glaze,porcelain,line}=materials()
   rough||=corners(4)
   fine||=corners(8)
   const labels=labelLayer(host,targets)
@@ -24,17 +24,20 @@ function model(host,targets,handlers){
   const body=clay(new MeshStandardMaterial({vertexColors:true,metalness:0,envMapIntensity:1.1}),dip,wet,edge,band,[.5,.86])
   const chosen=clay(new MeshPhysicalMaterial({vertexColors:true,metalness:0,clearcoat:.7,clearcoatRoughness:.22,envMapIntensity:1.5}),dip,wet,edge,band,[.32,.46])
   const rim=new MeshBasicMaterial({color:ink.cord,side:BackSide})
-  const glass=new MeshPhysicalMaterial({color:'#f1b9a2',roughness:.12,metalness:0,transparent:true,opacity:.34,depthWrite:false,envMapIntensity:1.6})
+  const glass=new MeshPhysicalMaterial({color:'#ee9a7c',roughness:.1,metalness:0,transparent:true,opacity:.5,depthWrite:false,envMapIntensity:1.6})
   const lit=new MeshStandardMaterial({color:'#e7805c',emissive:'#ff7a4d',emissiveIntensity:.55,roughness:.35})
   const wash=new MeshBasicMaterial({color:'#d9694a',transparent:true,opacity:.1,depthWrite:false})
   const accent=new MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:0})
+  const biscuit=new MeshStandardMaterial({color:'#e9e5e2',roughness:.92,metalness:0})
+  const inlay=new MeshStandardMaterial({color:'#c6ccd9',roughness:.95,metalness:0})
+  const steel=new MeshStandardMaterial({color:'#b4bccb',roughness:.3,metalness:.85,envMapIntensity:2.2})
   const row=blocks(rough,capacity),hero=blocks(fine,1),hull=blocks(fine,1),bits=blocks(rough,40)
   const rowMesh=new Mesh(row,body),heroMesh=new Mesh(hero,chosen),hullMesh=new Mesh(hull,rim),bitMesh=new Mesh(bits,line)
   const path=ribbon(96),leg=ribbon(24)
   const pathMesh=new Mesh(path.geometry,line),legMesh=new Mesh(leg.geometry,accent)
   const beam=new SpotLight('#fff1dc',0,0,.07,1,0)
   const centre=new Float32Array(120),pitch=new Float32Array(120),spot=[0,0]
-  let stage=null,d=null,compact=false,built=[],sheet=null,sheetEdge=null,tide=null,knob=null,dates=null,inset=null
+  let stage=null,d=null,compact=false,built=[],sheet=null,sheetEdge=null,tide=null,knob=null,arm=null,dates=null,inset=null
   let data=null,now=[],slots=0,selected=-1,hovered=-1,born=0,flat=false,chart=null
   let focus=0,level=0,levelGoal=0,held=false,grab=0,press=1,crest=.3,struck=0,from=null,total=1
 
@@ -43,26 +46,36 @@ function model(host,targets,handlers){
     for(const item of built){stage.scene.remove(item);item.geometry.dispose();item.release?.()}
     d=sizes(compact)
     const [frame,fill,...beads]=plinth(d),back=d.back-7.5
-    const floor=new Mesh(cove({level:d.floor,back,radius:6,front:70,width:300,height:80}),ground)
-    const shadow=shade({boxes:[[d.x0,d.floor,d.back,d.x1,0,d.front]],sunFrom:look.sunFrom,level:d.floor,lift:.012,back,radius:6,front:d.front+9,top:d.floor+19,span:[d.x0-16,d.x1+18],sun:.3,sky:.3,tint:'#39425c'})
+    const floor=backdrop({level:d.floor,back,radius:6,pool:[1,d.drop*.3,compact?15:13],depth:.42})
+    const shadow=shade({boxes:[[d.x0,d.floor,d.back,d.x1,0,d.front]],sunFrom:look.sunFrom,level:d.floor,lift:.012,back,radius:6,front:d.front+9,top:d.floor+19,span:[d.x0-16,d.x1+18],sun:.42,sky:.5,tint:'#39425c'})
     // The limit rides a rod on the post.
-    const rod=new CylinderGeometry(d.line*1.5,d.line*1.5,d.rise+.3,10)
-    rod.translate(d.rodX,-d.plate-d.rise/2,d.front+d.knob*.9)
+    const rod=new CylinderGeometry(d.line*1.1,d.line*1.1,d.rise+d.knob*2,12)
+    rod.translate(d.rodX,-d.plate-d.rise/2,d.front+d.out)
+    const mounts=[d.knob*.7,-d.rise-d.knob*.7].map(y=>{
+      const mount=new BoxGeometry(d.line*3,d.line*3,d.out)
+      mount.translate(d.rodX,-d.plate+y,d.front+d.out/2)
+      return mount
+    })
     const pill=new CapsuleGeometry(d.knob,d.post*.34,6,16)
     pill.rotateZ(Math.PI/2)
     knob=new Mesh(pill,glaze)
     const span=d.L+d.margin*2-.04
-    const slab=new BoxGeometry(span,d.sheet,d.face-.07-d.wall-.02)
-    slab.translate(0,0,(d.face-.07+d.wall+.02)/2)
+    const slab=new BoxGeometry(span,d.sheet,d.front+d.out-d.wall-.02)
+    slab.translate(0,0,(d.front+d.out+d.wall+.02)/2)
     sheet=new Mesh(slab,glass)
-    const lip=new BoxGeometry(span,d.sheet,.03)
-    lip.translate(0,0,d.face-.07)
+    const lip=new BoxGeometry(span,d.sheet*.3,.02)
+    lip.translate(0,d.sheet*.36,d.front+d.out)
     sheetEdge=new Mesh(lip,lit)
+    const bar=new BoxGeometry(-span/2-d.rodX,d.sheet*.5,d.sheet*.5)
+    bar.translate((d.rodX-span/2)/2,0,d.front+d.out)
+    arm=new Mesh(bar,steel)
     const film=new PlaneGeometry(span,1)
     film.translate(0,-.5,d.wall+.004)
     tide=new Mesh(film,wash)
     dates=engrave(d,data?data.dates:[])
-    const solid=[new Mesh(frame,porcelain),new Mesh(fill,porcelain),...beads.map(bead=>new Mesh(bead,porcelain)),new Mesh(rod,line),knob]
+    const track=new BoxGeometry(span,d.beadTop-d.beadLow,.012)
+    track.translate(0,(d.beadTop+d.beadLow)/2,d.front)
+    const solid=[new Mesh(frame,porcelain),new Mesh(fill,biscuit),...beads.map(bead=>new Mesh(bead,porcelain)),new Mesh(track,inlay),new Mesh(rod,steel),...mounts.map(mount=>new Mesh(mount,steel)),arm,knob]
     for(const mesh of solid)mesh.castShadow=mesh.receiveShadow=true
     sheet.renderOrder=3
     tide.renderOrder=2
@@ -86,7 +99,7 @@ function model(host,targets,handlers){
     if(stage&&d.compact!==compact)build()
     const s=sizes(compact)
     inset=frameOf(host,targets,size,compact)
-    return {azimuth:compact?.07:.1,elevation:compact?.2:.185,box:[[s.x0,s.floor,s.back],[s.x1,crest*s.rise+.1,s.front]],inset}
+    return {azimuth:compact?.06:.08,elevation:compact?.25:.27,box:[[s.x0,s.floor,s.back],[s.x1,crest*s.rise+.1,s.front]],inset}
   }
   const tone=t=>.93+.14*((Math.sin(t*12.9898)*43758.5453)%1+1)%1
   function aim(target,i){
@@ -118,9 +131,10 @@ function model(host,targets,handlers){
     // Limit sheet, its wash on the back wall and the knob that drags it.
     const on=data.limit<=data.level+1e-12,y=-d.plate-level
     sheet.visible=sheetEdge.visible=tide.visible=on
-    sheet.position.y=sheetEdge.position.y=tide.position.y=y
+    sheet.position.y=sheetEdge.position.y=tide.position.y=arm.position.y=y
+    arm.visible=on
     tide.scale.y=Math.max(.001,d.drop-d.plate-level)
-    knob.position.set(d.rodX,on?y:-d.plate-d.rise,d.front+d.knob*.9+grab*d.knob*.5)
+    knob.position.set(d.rodX,on?y:-d.plate-d.rise,d.front+d.out+grab*d.knob*.5)
     knob.scale.setScalar(1+grab*.12)
     dip.value=on?y:-1e3
     band.value=d.sheet*.55
@@ -128,18 +142,18 @@ function model(host,targets,handlers){
     // Rate path, bracket, date notches and the half-percent marks by the rod.
     const z=d.front+.012,low=data.low,high=data.high
     const yOf=rate=>d.pathLow+(d.pathHigh-d.pathLow)*(high>low?(rate-low)/(high-low):.5)
-    path.set(slots,t=>centre[t],t=>yOf(data.rates[t]),z,d.line)
+    path.set(slots,t=>centre[t],t=>yOf(data.rates[t]),z+.006,d.line*2.1)
     let slot=0
     const bar=(x,y,hx,hy,hz)=>block(bits,rough,slot++,{x,y,z:d.front+hz,hx,hy,hz,r:1,g:1,b:1},Math.min(hx,hy)*.9)
     for(const mark of dates.marks)bar(centre[mark.slot],-d.drop-d.notch/2-.015,d.line*.7,d.notch/2,.008)
-    for(let k=1;k*data.tick<=data.level+1e-9&&slot<24;k++)bar(d.rodX+d.post*.3,-d.plate-k*data.tick/data.level*d.rise,d.post*.07,d.line*.6,.008)
+    for(let k=1;k*data.tick<=data.level+1e-9&&slot<24;k++)bar(d.rodX+d.post*.27,-d.plate-k*data.tick/data.level*d.rise,d.post*.06,d.line*.5,.006)
     dates.place(centre)
     if(s){
       const a=selected,b=selected+steps,mid=(d.beadTop+d.beadLow)/2,half=(d.beadTop-d.beadLow)/2+d.line
       bar(centre[a],mid,d.line*1.3,half,.03)
       bar(centre[b],mid,d.line*1.3,half,.03)
       bar((centre[a]+centre[b])/2,d.beadLow,(centre[b]-centre[a])/2,d.line*1.3,.03)
-      leg.set(steps+1,k=>centre[a+k],k=>yOf(data.rates[a+k]),z+.02,d.line*2.3,data.values[selected]>=0?paint.gain:paint.deep)
+      leg.set(steps+1,k=>centre[a+k],k=>yOf(data.rates[a+k]),z+.03,d.line*2.8,data.values[selected]>=0?paint.gain:paint.deep)
     }else leg.set(0)
     while(slot<40)block(bits,rough,slot++,none,0)
     bits.getAttribute('position').needsUpdate=true
@@ -201,7 +215,7 @@ function model(host,targets,handlers){
     }
     const at=(x,y,z)=>{const p=stage.project(x,y,z,spot);return p?[p[0],p[1]]:null}
     return {width:stage.width,height:stage.height,compact,bar,
-      knob:at(d.rodX,-d.plate-(on?level:d.rise),d.front+d.knob),post:at(d.rodX,0,d.front)?.[1]??0,gutter:at(0,-d.plate-d.rise-d.gut*.22,d.face)?.[1]??0,
+      knob:at(d.rodX,-d.plate-(on?level:d.rise),d.front+d.out),post:at(d.rodX,0,d.front)?.[1]??0,gutter:at(0,-d.plate-d.rise-d.gut*(compact?.03:.22),d.face)?.[1]??0,
       bracket:selected>=0?at((centre[selected]+centre[selected+steps])/2,d.floor+.02,d.front):null,
       selected,hovered,indices:data.indices,top:compact?inset.top-58:74,bottom:stage.height-inset.bottom+52}
   }
@@ -300,14 +314,14 @@ function model(host,targets,handlers){
     // The loss, as a share of the scale, at a pointer height on the rod.
     reach(clientY){
       if(flat)return chart.reach(clientY)
-      const top=stage.project(d.rodX,-d.plate,d.front+d.knob,spot)?.[1]??0,low=stage.project(d.rodX,-d.plate-d.rise,d.front+d.knob,spot)?.[1]??1
+      const top=stage.project(d.rodX,-d.plate,d.front+d.out,spot)?.[1]??0,low=stage.project(d.rodX,-d.plate-d.rise,d.front+d.out,spot)?.[1]??1
       return (clientY-host.getBoundingClientRect().top-top)/(low-top)
     },
     clear(){if(flat)chart.clear();else hover(null)},
     destroy(){
       chart?.destroy()
       scrap()
-      for(const item of [row,hero,hull,bits,path.geometry,leg.geometry,body,chosen,rim,glass,lit,wash,accent])item.dispose()
+      for(const item of [row,hero,hull,bits,path.geometry,leg.geometry,body,chosen,rim,glass,lit,wash,accent,biscuit,inlay,steel])item.dispose()
       beam.dispose()
       host.classList.remove('fx-live')
       host.style.cursor=''

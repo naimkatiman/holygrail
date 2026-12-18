@@ -167,3 +167,25 @@ export function shade({boxes,sunFrom,spread=.11,level=0,lift=.01,front=8,back=-9
   mesh.release=()=>{geometry.dispose();material.dispose();map.dispose()}
   return mesh
 }
+
+// A studio floor whose backdrop holds a pool of light: brightest behind the
+// subject, a little deeper and cooler toward the corners. pool is [x, height
+// on the wall, radius]; depth is how far the corners fall off.
+export function backdrop({level=0,back=-9,radius=5,front=70,width=300,height=80,pool=[0,4,16],depth=.2}={}){
+  const wide=1024,long=512,pixels=new Uint8Array(wide*long*4),flat=front-back-radius,total=flat+Math.PI/2*radius+height-radius
+  const centre=flat+Math.PI/2*radius+Math.max(0,pool[1]-radius)
+  for(let j=0;j<long;j++)for(let i=0;i<wide;i++){
+    const x=((i+.5)/wide-.5)*width-pool[0],along=(j+.5)/long*total-centre
+    const far=Math.hypot(x,along*(along<0?.55:1))/pool[2],t=Math.min(1,Math.max(0,(far-.3)/1.5)),fall=t*t*(3-2*t)*depth
+    const o=(j*wide+i)*4
+    pixels[o]=Math.round(255*(1-fall*1.1));pixels[o+1]=Math.round(255*(1-fall*1.02));pixels[o+2]=Math.round(255*(1-fall*.86));pixels[o+3]=255
+  }
+  const map=new DataTexture(pixels,wide,long)
+  map.magFilter=map.minFilter=LinearFilter
+  map.needsUpdate=true
+  const material=materials().ground.clone()
+  material.map=map
+  const mesh=new Mesh(cove({level,back,radius,front,width,height}),material)
+  mesh.release=()=>{material.dispose();map.dispose()}
+  return mesh
+}

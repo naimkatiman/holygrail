@@ -14,7 +14,7 @@ body[data-view=market] footer { position:absolute; z-index:4; left:0; right:0; b
 .fx-ties { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:visible }
 .fx-ties path { fill:none; stroke:#131f38; stroke-opacity:.5; stroke-width:1.25; stroke-linecap:round; stroke-linejoin:round }
 .fx-ties path+path { fill:#131f38; fill-opacity:.8; stroke:none }
-.fx-ties path+path+path { fill:none; stroke:#131f38; stroke-opacity:.34; stroke-width:1.25 }
+.fx-ties path+path+path { fill:none; stroke:#131f38; stroke-opacity:.3; stroke-width:1.25 }
 
 /* Flat chart: the same model drawn without depth. */
 .fx-body { fill:#f7f8fb; stroke:#d5dbe7 }

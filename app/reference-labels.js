@@ -68,7 +68,7 @@ export function labelLayer(host,targets){
     const bar=geo.bar(i),{w,h}=size(node)
     if(!bar||!w){show(node,false);return null}
     const up=bar.gain,ty=bar.tip
-    let x=bar.x-w/2,y=up?ty-GAP-h:Math.max(ty+GAP,geo.gutter)
+    let x=bar.x-w/2,y=up?ty-GAP-h:Math.max(ty+(geo.compact?9:GAP),geo.gutter)
     if(up)y=Math.max(geo.top,y)
     ;[x,y]=settle(x,y,w,h,geo)
     const box={x,y,w,h}

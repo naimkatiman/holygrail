@@ -507,14 +507,19 @@ export function cove({width=160,front=60,back=-9,radius=5,height=40,level=0}={})
     profile.push([back+radius-Math.sin(a)*radius,level+radius-Math.cos(a)*radius,Math.sin(a),Math.cos(a)])
   }
   profile.push([back,level+height,1,0])
-  const positions=[],normals=[],index=[]
+  // uv: x across the width, y along the sweep from the front edge to the top of the wall.
+  const positions=[],normals=[],uvs=[],index=[],total=front-back-radius+Math.PI/2*radius+height-radius
+  let run=0
   profile.forEach(([z,y,nz,ny],i)=>{
+    if(i)run+=Math.hypot(z-profile[i-1][0],y-profile[i-1][1])
     positions.push(-width/2,y,z,width/2,y,z)
     normals.push(0,ny,nz,0,ny,nz)
+    uvs.push(0,run/total,1,run/total)
     if(i)index.push(i*2-2,i*2-1,i*2,i*2-1,i*2+1,i*2)
   })
   const geometry=new BufferGeometry()
   geometry.setAttribute('position',new Float32BufferAttribute(positions,3))
+  geometry.setAttribute('uv',new Float32BufferAttribute(uvs,2))
   geometry.setAttribute('normal',new Float32BufferAttribute(normals,3))
   geometry.setIndex(index)
   return geometry

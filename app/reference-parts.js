@@ -4,9 +4,10 @@ import { BoxGeometry, BufferGeometry, BufferAttribute, DynamicDrawUsage, Extrude
 // taller scale, a deeper lip and thicker details, so nothing shrinks to a hair.
 export function sizes(compact){
   const s=compact
-    ?{compact,L:16,rise:7.2,gut:1.9,lip:2.7,front:.8,back:-3.2,wall:-.16,margin:.16,cap:.3,post:1.1,bevel:.1,fillet:.045,line:.045,text:.56,knob:.3,sheet:.11,depth:.6,swell:4.2,reach:1.7,outline:.07,lift:.2,notch:.2}
-    :{compact,L:16,rise:3.7,gut:.82,lip:1.14,front:.55,back:-2.1,wall:-.14,margin:.24,cap:.4,post:1.15,bevel:.075,fillet:.04,line:.02,text:.2,knob:.15,sheet:.055,depth:.42,swell:1.9,reach:1.4,outline:.028,lift:.1,notch:.09}
+    ?{compact,L:16,rise:7.2,gut:1.9,lip:2.7,front:.8,back:-3.2,wall:-.16,margin:.16,cap:.3,post:1.1,bevel:.1,fillet:.045,line:.045,text:.56,knob:.3,sheet:.17,depth:.6,swell:4.2,reach:1.7,outline:.07,lift:.2,notch:.2}
+    :{compact,L:16,rise:3.7,gut:.82,lip:1.14,front:.55,back:-2.1,wall:-.14,margin:.24,cap:.4,post:1.15,bevel:.075,fillet:.04,line:.02,text:.27,knob:.15,sheet:.1,depth:.42,swell:1.9,reach:1.4,outline:.028,lift:.1,notch:.09}
   s.plate=s.bevel*2.6
+  s.out=Math.max(s.knob*1.25,s.sheet*2)
   s.drop=s.plate+s.rise+s.gut
   s.floor=-(s.drop+s.lip)
   s.face=s.front-.1
@@ -110,7 +111,7 @@ export function engrave(d,dates){
     c.font=face(mark.end?700:600)
     c.fillStyle='#ffffffd0'
     c.fillText(mark.text,mark.u+pad,cell/2+3.5)
-    c.fillStyle=mark.end?'#131f38eb':'#3a4763c4'
+    c.fillStyle=mark.end?'#131f38f2':'#3a4763e0'
     c.fillText(mark.text,mark.u+pad,cell/2+1.5)
   }
   const map=new CanvasTexture(canvas)
