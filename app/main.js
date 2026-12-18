@@ -69,7 +69,7 @@ function header() {
     <div class="rail-bottom">
       ${button('records','Public records','signals','rail-link')}
       ${button('guide','Guide & methods','book','rail-link')}
-      <a class="rail-link source-link" href="https://github.com/naimkatiman/holygrail" target="_blank" rel="noopener noreferrer">${icon('code')}Source on GitHub</a>
+      <a class="rail-link source-link" href="https://github.com/naimkatiman/holygrail/tree/feat/tradingrail" target="_blank" rel="noopener noreferrer">${icon('code')}Source on GitHub</a>
       ${button('clear','Clear workspace','trash','rail-link')}
       <div class="privacy">${icon('lock',16)}<div><b>Local only</b><small>Files stay on this device</small></div></div>
     </div>`)
@@ -90,7 +90,7 @@ function header() {
     <button class="btn" data-action="export" aria-label="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export</span></button>
     <button class="btn primary" data-action="import">${icon('import')}<span>${invite}${view==='signals'?'<small>Price CSV + signals</small>':''}</span></button>`
   el('topbar').dataset.key=key
-  document.title=names[view]+' · HolyGrail'
+  document.title=names[view]+' · TradingRail'
   const rows=view==='journal'?d.trades:view==='risk'?d.equity:m?.bars
   const count={ journal:d.trades.length+' positions',risk:d.equity.length+' snapshots',replay:'Practice session',
     signals:d.signals.length+' signals', lab:(current?.rows?.length??0)+' candidates' }[view]
@@ -102,7 +102,7 @@ function header() {
   const lite=`<button type="button" id="lite" data-action="lite" aria-pressed="${ctx.lite}"
     title="Use flat charts across the workspace without WebGL" aria-label="Lite view, use flat charts">
     <i></i>Lite${ctx.lite?' on':''}</button>`
-  el('heading').innerHTML=`<div><h1><span class="phone-brand">HolyGrail</span>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}${privacy}</div></div><div class="view-tools">${period}${lite}</div>`
+  el('heading').innerHTML=`<div><h1><span class="phone-brand">TradingRail</span>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}${privacy}</div></div><div class="view-tools">${period}${lite}</div>`
 }
 
 function refreshChart(r=current) {
@@ -407,7 +407,7 @@ async function action(btn) {
   if(a==='png') {
     const canvas=el('evidence-image')
     if(!(canvas instanceof HTMLCanvasElement))return
-    const file='holygrail-'+ctx.view+'.png'
+    const file='tradingrail-'+ctx.view+'.png'
     const mark=generation
     const label=canvas.getAttribute('aria-label')
     btn.disabled=true
@@ -419,8 +419,8 @@ async function action(btn) {
     }finally{btn.disabled=false}
     return
   }
-  if(a==='save') return download('holygrail-'+ctx.view+'.json',JSON.stringify(await activeReport(),null,2),'application/json')
-  if(a==='rows') return download('holygrail-results.csv',rowCSV(current.rows),'text/csv')
+  if(a==='save') return download('tradingrail-'+ctx.view+'.json',JSON.stringify(await activeReport(),null,2),'application/json')
+  if(a==='rows') return download('tradingrail-results.csv',rowCSV(current.rows),'text/csv')
   if(a==='print') {dialog.close();window.print();return}
   if(a==='increase'||a==='decrease') return nudge(a==='increase'?1:-1)
   if(a==='risk-mode'){
@@ -559,7 +559,7 @@ function compareCost(input) {
       const trial={...current,rows,summary:summary(rows)}
       const template=document.createElement('template')
       template.innerHTML=resultPanel({...ctx,controls:{...ctx.controls,costs}},trial)
-      for (const q of ['.equation','.cost-total','.chart-foot','.metrics','.compare-net','.price-probe','.cost-lab']) {
+      for (const q of ['.equation','.cost-total','.chart-foot','.metrics','.compare-net','.price-probe','.cost-lab','.track-host']) {
         const original=document.querySelector(q), fresh=template.content.querySelector(q)
         if (original&&fresh) original.replaceWith(fresh)
       }

@@ -1,3 +1,4 @@
+import { bindRail } from './rail-inspector.js'
 import { candleScene } from './candle-scene.js'
 import { showRelief } from './relief.js'
 import { day, time, exact, price, multiple, amount, percent, escape } from './ui.js'
@@ -25,7 +26,7 @@ export function chartData(ctx,r) {
     ...series.map(p=>({...p,order:orders.get(p.id)}))]
   if (ctx.chart === 'drawdown') return { points:points.map(p=>({...p, drawdown:-p.drawdown})),
     format:'r', lines:[['drawdown','Drawdown',ctx.lite?'#ae4221':'#ff957d']] }
-  return { points,format:'r',lines:[['net','After costs',ctx.lite?'#08715f':'#88f2c3'],['gross','Before costs',ctx.lite?'#955414':'#ffd292']] }
+  return { points,format:'r',lines:[['net','After costs',ctx.lite?'#08715f':'#bcd5ff'],['gross','Before costs',ctx.lite?'#955414':'#ffd292']] }
 }
 
 export function legend(data) {
@@ -219,9 +220,12 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
     details.setAttribute('aria-label',name)
     details.title=name
   }
-  let index=points.length-1
+  const rail=showCosts&&el.closest('.plot-panel')?.querySelector('.rail-inspector input')
+  const sync=rail?bindRail(el,points,x,y,openRow):null
+  let index=rail?+rail.value:points.length-1
   const show=(i,commit=false)=>{
-    index=Math.max(0,Math.min(points.length-1,i))
+    index=Math.max(rail?1:0,Math.min(points.length-1,i))
+    sync?.(index)
     const p=points[index]
     if(commit)updateProbe(index)
     highlight?.(index)
@@ -238,7 +242,7 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
     ruler.style.left=x(index)+'px'
     box.style.left=Math.max(0,Math.min(width-box.offsetWidth,x(index)>width/2?x(index)-box.offsetWidth-12:x(index)+12))+'px'
   }
-  const hide=()=>{ ruler.hidden=box.hidden=true; highlight?.(-1);if(track)index=+track.value;setBracket(track?+track.value:points.length-1) }
+  const hide=()=>{ ruler.hidden=box.hidden=true; highlight?.(-1);if(track||rail)index=+(track||rail).value;setBracket(track||rail?index:points.length-1) }
   const point=e=>Math.round((e.clientX-el.getBoundingClientRect().left-left)/unit-(candle?0.5:0))
   el.onpointermove=e=>show(point(e))
   const inspect=()=>{
@@ -271,6 +275,7 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
   el.onclick=e=>{show(point(e),true);inspect()}
   el.onpointerleave=el.onblur=hide
   el.onkeydown=e=>{
+    if(rail&&box.hidden)index=+rail.value
     if(e.key==='Escape') hide()
     if(e.key==='Enter' && openRow) {
       e.preventDefault()

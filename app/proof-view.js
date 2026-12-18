@@ -1,3 +1,4 @@
+import { railInspector } from './rail-inspector.js'
 import { comparisonControl, netNote } from './experiment.js'
 import { signalMap, bucket, lossRun } from './outcome-map.js'
 import { timeline } from './timeline.js'
@@ -109,9 +110,11 @@ export function resultPanel(ctx,r) {
     ${r.skipped ? `<span>${r.skipped} skipped messages</span>`:''}
     ${signal&&s.n&&!impact?'<button class="push" data-action="latest-exit">Inspect last exit '+icon('arrow',14)+'</button>':
       `<button class="push" data-action="${impact?'review-costs':'units'}">${impact?'Compare exits':'What is R?'}</button>`}</div>`
+  const inspector=ctx.lite||active==='drawdown'?'':s.n?
+    '<div class="track-host">'+railInspector+'</div>':'<div class="track-host" hidden></div>'
   const trial=signal?comparisonControl(ctx,s):''
   const plot = card(ctx.chart==='drawdown'?'Net drawdown':'Cumulative result',
-    outcomeLine(ctx,s)+frame+probe+(active==='3d'&&s.n?
+    outcomeLine(ctx,s)+frame+probe+inspector+(active==='3d'&&s.n?
     '<div class="depth-tools"><span class="key-net">After costs</span><span class="key-cost">Costs</span><label>Tilt <input aria-label="Chart tilt" type="range" min="0" max="45" value="30" data-tilt></label></div>':'')+trial+foot,`<div class="segmented">${buttons}</div>`,'plot-panel'+(active==='3d'?' cutaway':''))
   return `<div class="pair stage${signal?' workbench':''}">${plot}${model(ctx,r)}</div>`+metrics(s)+
     (s.n<30 ? note('Fewer than 30 scored signals. Treat these results as a small sample.'):'')

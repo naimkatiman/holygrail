@@ -1,0 +1,81 @@
+import { icon, multiple, exact, day, time } from './ui.js'
+
+export const railInspector = `<div class="rail-inspector" role="group" aria-label="Scored exits">
+  <div class="rail-selection">
+    <div class="rail-readout">
+      <span><time><span class="rail-day"></span><span class="rail-clock"></span></time><b class="rail-index"></b></span>
+      <span>Trade net <b class="rail-result"></b></span>
+      <span>Costs so far <b class="rail-cost"></b></span>
+    </div>
+    <div class="rail-scrub">
+      <button type="button" aria-label="Previous scored exit">${icon('left')}</button>
+      <input aria-label="Scored exit" type="range" min="1" step="1">
+      <button type="button" aria-label="Next scored exit">${icon('right')}</button>
+    </div>
+    <button type="button" class="rail-open">Inspect ${icon('arrow',16)}</button>
+  </div>
+</div>`
+
+// A touch release can synthesize a click after the chart has been scrubbed.
+// Stable handlers let the same plot rebind on resize without stacking listeners.
+const gestures = new WeakMap()
+function scrub(e) {
+  const el=e.currentTarget
+  if(e.type==='pointerdown' && e.isPrimary) gestures.set(el,{id:e.pointerId,x:e.clientX})
+  const drag=gestures.get(el)
+  if(!drag)return
+  if(e.type==='click'||e.type==='pointercancel'){
+    gestures.delete(el)
+    if(e.type==='click'&&drag.moved&&e.detail) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+    }
+  } else if(drag.id===e.pointerId && Math.abs(e.clientX-drag.x)>5) drag.moved=true
+}
+
+export function bindRail(el,points,x,y,openRow) {
+  const rail=el.closest('.plot-panel').querySelector('.rail-inspector')
+  const track=rail.querySelector('input'), inspect=rail.querySelector('.rail-open')
+  const [prev,next]=rail.querySelectorAll('.rail-scrub button')
+  const last=points.length-1, initial=track.max?Math.min(+track.value,last):last
+  track.max=String(last)
+  const pin=document.createElement('span'), tag=el.querySelector('.cost-pin')
+  pin.className='rail-pin'
+  pin.setAttribute('aria-hidden','true')
+  el.append(pin)
+  for(const event of ['pointerdown','pointermove','pointerup','pointercancel','click']) el.addEventListener(event,scrub,true)
+
+  function sync(i) {
+    const p=points[i]
+    if(!p?.order)return
+    const result=multiple(p.order.net), cost=multiple(p.cost,false)
+    pin.style.left=x(i)+'px'
+    pin.style.top=y(p.gross)+'px'
+    pin.style.height=(y(p.net)-y(p.gross))+'px'
+    if(tag)tag.hidden=i!==last
+    track.value=i
+    track.style.setProperty('--pct',(last===1?100:100*(i-1)/(last-1))+'%')
+    track.setAttribute('aria-valuetext',`Exit ${i} of ${last}, ${exact(p.t)}, trade net ${result}, costs so far ${cost}`)
+    prev.disabled=i===1
+    next.disabled=i===last
+    rail.querySelector('.rail-day').textContent=day(p.t)
+    rail.querySelector('.rail-clock').textContent=' · '+time(p.t)+' UTC'
+    rail.querySelector('.rail-index').textContent=`Exit ${i} / ${last}`
+    rail.querySelector('.rail-result').textContent=result
+    rail.querySelector('.rail-cost').textContent=cost
+    inspect.title=inspect.ariaLabel='Inspect '+p.id
+  }
+  track.oninput=()=>sync(+track.value)
+  for(const button of [prev,next])button.onclick=()=>{
+    sync(+track.value+(button===prev?-1:1))
+    if(button.disabled)track.focus({preventScroll:true})
+  }
+  inspect.onclick=()=>openRow(points[+track.value].id)
+  track.onkeydown=e=>{
+    if(e.key!=='Enter')return
+    e.preventDefault()
+    if(!e.repeat)inspect.click()
+  }
+  sync(initial)
+  return sync
+}

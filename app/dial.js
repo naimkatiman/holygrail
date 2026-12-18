@@ -17,15 +17,15 @@ function finishMesh(item,g,m) {
     plate.width=plate.height=512
     const brush=plate.getContext('2d')
     const lacquer=brush.createRadialGradient(162,85,0,253,251,265)
-    lacquer.addColorStop(0,'#285254')
-    lacquer.addColorStop(0.46,'#143739')
-    lacquer.addColorStop(0.92,'#051719')
-    lacquer.addColorStop(1,'#020909')
+    lacquer.addColorStop(0,'#34528f')
+    lacquer.addColorStop(0.46,'#122756')
+    lacquer.addColorStop(0.92,'#06112b')
+    lacquer.addColorStop(1,'#020512')
     brush.fillStyle=lacquer
     brush.fillRect(0,0,512,512)
     for(let r=49;r<254;r+=3) {
       brush.lineWidth=0.52
-      brush.strokeStyle='rgba(103,169,162,0.16)'
+      brush.strokeStyle='rgba(170,190,255,0.21)'
       brush.beginPath()
       brush.arc(256,256,r,0,Math.PI*2)
       brush.stroke()
