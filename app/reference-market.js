@@ -60,8 +60,8 @@ export function mountMarket(el,lite,save){
   </section>
   <div class="fx-lower"><div id="loss-panel"></div><div class="fx-next">
     <button data-action="review-file">${icon('journal',26)}<span><b>Review my trades</b><small>Positions CSV or MT5 report</small></span>${icon('arrow')}</button>
-    <button data-action="spread-review">${icon('chart',26)}<span><b>Check my broker spread</b><small>MT5 ticks · Processed on this device</small></span>${icon('arrow')}</button>
-    <button id="fx-save">${icon('export',24)}<span><b>Download the full breakdown</b><small id="fx-count"></small></span>${icon('arrow')}</button>
+    <button data-action="spread-review">${icon('chart',26)}<span><b>Check broker spreads</b><small>MT5 ticks · Local analysis</small></span>${icon('arrow')}</button>
+    <button id="fx-save" aria-label="Export full breakdown as CSV">${icon('export',17)}<span>Export CSV</span></button>
   </div>
   </div><div class="fx-attribution"><span>Free daily rates from the ${link} · ${day(rows[0][0])} – ${day(last)}</span>
     <details><summary>How this works</summary>
@@ -74,6 +74,8 @@ export function mountMarket(el,lite,save){
   const sourceBadge=q('.fx-source')
   heading.querySelector('h1').after(sourceBadge)
   heading.querySelector('.fx-mt5')?.remove()
+  const download=q('#fx-save')
+  heading.append(download)
   const write=(id,value)=>{q('#fx-'+id).textContent=value}
   const units=q('#fx-units'),time=q('#fx-time')
   const jump=Array.from(el.querySelectorAll('[data-fx="jump"]'))
@@ -199,7 +201,7 @@ export function mountMarket(el,lite,save){
     const valid=units.validity.valid
     q('#fx-error').hidden=valid
     q('.fx-board').classList.toggle('fx-invalid',!valid)
-    q('#fx-save').disabled=compare.disabled=!valid
+    download.disabled=compare.disabled=!valid
     q('#loss-panel').hidden=!valid
     if(!valid)return
     q('.pair-flags').innerHTML=flags(fx.pair)
@@ -215,7 +217,7 @@ export function mountMarket(el,lite,save){
     write('base',fx.pair.slice(0,3))
     write('quote',fx.pair.slice(-3))
     write('sample',fx.steps+' ECB '+(fx.steps===1?'interval':'intervals')+' · '+size+' windows')
-    write('count',fx.pair+' · '+unit(fx.units)+' units · CSV')
+    download.title=fx.pair+' · '+unit(fx.units)+' units · CSV'
     for(const b of el.querySelectorAll('[data-fx]:not([data-fx="jump"])'))b.setAttribute('aria-pressed',String(+b.value===fx[b.dataset.fx]))
     q('.fx-axis').innerHTML=[0,Math.floor(size/2),size-1].map(j=>'<span>'+date(periods[j].end)+'</span>').join('')
     for(const [j,b] of jump.entries()) {
@@ -236,7 +238,7 @@ export function mountMarket(el,lite,save){
   sizes.forEach(b=>b.onclick=()=>{units.value=String(Math.floor(fx.units*Number(b.dataset.size)));update()})
   jump.forEach((b,i)=>b.onclick=()=>point(indices[i]))
   for(const b of el.querySelectorAll('[data-fx=steps],[data-fx=side]'))b.onclick=()=>{fx[b.dataset.fx]=+b.value;update()}
-  q('#fx-save').onclick=()=>{
+  download.onclick=()=>{
     const csv=['source,pair,side,base_units,intervals,start,end,start_rate,end_rate,change_percent,change_in_'+fx.pair.slice(-3)+',loss_threshold_pct,reached',
       ...periods.map(p=>['ECB (TradingRail calculations)',fx.pair,fx.side===1?'long':'short',fx.units,fx.steps,p.start,p.end,p.from,p.to,(p.change*100).toFixed(6),p.pnl.toFixed(4),fx.limit,reached(p)?'yes':'no'].join(','))]
     save('tradingrail-'+fx.pair.replace('/','')+'-'+last+'.csv',csv.join('\r\n'),'text/csv')
