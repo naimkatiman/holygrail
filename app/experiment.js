@@ -1,22 +1,29 @@
 import { doubleCosts, inputRole } from '../lib/experiment.js'
 import { icon, multiple } from './ui.js'
 
-export function comparisonControl(ctx,summary) {
+export function netNote(ctx,s) {
+  const base=ctx.experiment
+  if(!base)return '<button type="button" class="net-note" data-action="units">1R = planned risk '+icon('info',14)+'</button>'
+  const delta=base.n&&s.n?multiple(s.net-base.net):'No comparison'
+  const amount=base.n?multiple(base.net):'Unscored'
+  return `<button type="button" class="net-note changed" data-action="review-costs" title="Compare the original and tested results">
+    <b>${delta}</b> vs ${amount} ${icon('right',14)}</button>`
+}
+
+export function comparisonControl(ctx,s) {
   const base=ctx.experiment
   const ticks=!ctx.data.market.step
   const scenario=doubleCosts(ctx.controls.costs,ticks)
   const caption=ticks?'2× slippage':'2× spread & slippage'
   const label=base?'Restore original':'Try '+caption
-  const delta=base&&base.n&&summary.n?multiple(summary.net-base.net):'Unscored'
-  const old=base?.n?multiple(base.net):'Unscored'
+  const reason=base&&base.summary.gross!==s.gross?'Why did gross change?':'Compare trades'
   return `<div class="cost-lab${base?' testing':''}">
-    ${base?`<div class="change-note" role="status"><span>${caption}</span>
-       <strong>${delta} net change</strong><small>Original ${old} · ${base.n} → ${summary.n} scored</small></div>`:''}
     <button id="stress-costs" type="button" data-action="stress-costs" ${!base&&scenario.reason?'disabled':''}
        aria-pressed="${!!base}" title="${base?'Return to your inputs':scenario.reason||'Hypothetical test. Fees and delay stay fixed.'}">
        ${icon(base?'reset':'lab',17)}<span>${label}</span>${base?'':icon('arrow',16)}</button>
     ${!base&&scenario.reason?`<small class="limit-hint">${scenario.reason}</small>`:''}
-    <button class="drop-invite" type="button" data-action="import">${icon('import',15)}Drop files here or choose data</button>
+    ${base?`<button class="why-cost" type="button" data-action="review-costs">${reason} ${icon('right',15)}</button>`:
+    `<button class="drop-invite" type="button" data-action="import">${icon('import',15)}Drop prices + signals</button>`}
   </div>`
 }
 
@@ -27,7 +34,7 @@ export function toggleExperiment(ctx,current) {
   }
   const scenario=doubleCosts(ctx.controls.costs,!ctx.data.market.step)
   if(!scenario.costs)throw Error(scenario.reason)
-  ctx.experiment={costs:ctx.controls.costs,n:current.summary.n,net:current.summary.net,previous:ctx.comparison}
+  ctx.experiment={summary:current.summary,rows:current.rows,costs:ctx.controls.costs,n:current.summary.n,net:current.summary.net,previous:ctx.comparison}
   ctx.comparison=null
   ctx.controls.costs=scenario.costs
 }

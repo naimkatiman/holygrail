@@ -1,4 +1,4 @@
-import { comparisonControl } from './experiment.js'
+import { comparisonControl, netNote } from './experiment.js'
 import { signalMap, bucket, lossRun } from './outcome-map.js'
 import { timeline } from './timeline.js'
 import { icon, option, small, card, metric, tr, statsTable, badge, note, escape, price, tone, percent, stamp, exact, multiple } from './ui.js'
@@ -26,14 +26,18 @@ function metrics(s) {
 
 function outcomeLine(ctx,s) {
   const draw=ctx.chart==='drawdown'
+  const title=draw?'Deepest decline':ctx.experiment?(ctx.data.market.step?'2× spread & slippage':'2× slippage'):'After costs'
+  const first=ctx.view==='signals'
+  const share=s.gross>0?s.cost/s.gross:null
+  const ratio=first&&share!=null&&share>=0&&share<=1?`<i class="fee-meter" aria-hidden="true" style="--share:${share*100}%"></i>`:''
   const show=(n)=>s.n?multiple(n):'–'
   return `<div class="equation">
-    <div class="headline"><span>${draw?'Deepest decline':'After costs'}</span>
-    <strong class="${draw||s.net<0?'coral':''}">${show(draw?-s.drawdown:s.net)}</strong></div>
+    <div class="headline"><span>${title}</span>
+    <strong class="${draw||s.net<0?'coral':''}">${show(draw?-s.drawdown:s.net)}</strong>${first?netNote(ctx,s):''}</div>
     <div class="terms">${draw?
       `<span>Worst streak <b>${s.n?s.longest:'–'}</b></span>`:
       `<span>Before costs <b>${show(s.gross)}</b></span><span>Costs <b>${show(-s.cost)}</b></span>
-       ${s.gross>0&&Number.isFinite(s.cost/s.gross)?'<small>'+percent(s.cost/s.gross)+' of gross</small>':''}`}
+       ${s.gross>0&&Number.isFinite(s.cost/s.gross)?'<small>'+ratio+percent(s.cost/s.gross)+' of gross'+(first?'<span class="share-label"> went to costs</span>':'')+'</small>':''}`}
     </div></div>`
 }
 
@@ -97,11 +101,12 @@ export function resultPanel(ctx,r) {
     </div>
     <button type="button" class="open-probe">Inspect ${icon('arrow',14)}</button>
   </div>`:ctx.lite?'<div class="price-probe" hidden></div>':''
+  const signal=ctx.view==='signals'
+  const impact=signal&&ctx.experiment
   const foot = `<div class="chart-foot"><span>${icon('check',15)} ${s.n} scored</span>
     <button data-action="unscored">${icon('info',15)} ${s.total-s.n} unscored</button>
     ${r.skipped ? `<span>${r.skipped} skipped messages</span>`:''}
-    <button class="push" data-action="units">What is R?</button></div>`
-  const signal=ctx.view==='signals'
+    <button class="push" data-action="${impact?'review-costs':'units'}">${impact?'Compare exits':'What is R?'}</button></div>`
   const trial=signal?comparisonControl(ctx,s):''
   const plot = card(ctx.chart==='drawdown'?'Net drawdown':'Cumulative result',
     outcomeLine(ctx,s)+frame+probe+(active==='3d'&&s.n?

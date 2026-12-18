@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { toggleExperiment,restoreExperiment,editExperiment,arrangeFiles } from '../app/experiment.js'
 import { analyze } from '../lib/workspace.js'
 import { defaults } from '../lib/proof.js'
-import { doubleCosts, inputRole } from '../lib/experiment.js'
+import { doubleCosts, inputRole, pairedResults } from '../lib/experiment.js'
 import { example,template } from '../lib/examples.js'
 
 test('2× changes only configured spread and per-side slippage, within visible control bounds',()=>{
@@ -70,4 +70,23 @@ test('drop order is irrelevant and duplicate files never replace each other',asy
   }
   await assert.rejects(arrangeFiles([inputs[0],inputs[0]],read),/same slot/)
   await assert.rejects(arrangeFiles([...inputs,inputs[1]],read),/Drop one/)
+})
+
+test('matched rows quantify price and clock changes even in a different order',()=>{
+  const data=example(),initial=analyze('signals',data)
+  const next=analyze('signals',data,doubleCosts(defaults))
+  const changes=pairedResults(initial.rows,next.rows.slice().reverse())
+  assert.equal(changes.prices,84)
+  assert.equal(changes.times,5)
+  assert.equal(changes.coverage,0)
+  assert.ok(changes.pairs[0].moved)
+  assert.ok(changes.pairs.every(p=>p.first.id===p.row.id))
+  assert.equal((next.summary.gross-initial.summary.gross).toFixed(2),'2.02')
+  assert.equal((initial.summary.cost-next.summary.cost).toFixed(2),'-10.08')
+  assert.equal((next.summary.net-initial.summary.net).toFixed(2),'-8.06')
+  assert.throws(()=>pairedResults(initial.rows,next.rows.slice(1)))
+  const row=initial.rows.find(r=>Number.isFinite(r.net))
+  const missed=pairedResults([row],[{...row,state:'missed',net:null,exit:null}])
+  assert.equal(missed.coverage,1)
+  assert.equal(missed.prices+missed.times,0)
 })

@@ -1,3 +1,4 @@
+import { impactPanel, bindImpact } from './changes.js'
 import { connectCard } from './scorecard.js'
 import { recordTour,connectTour } from './record-tour.js'
 import { attemptReview, bindAttempt } from './attempt.js'
@@ -86,6 +87,7 @@ export function syncImport(form) {
 
 export function dialogContent(action,ctx,r,index) {
   switch(action) {
+    case 'review-costs':return ['What changed?',impactPanel(ctx,r)]
     case 'records':return ['Public records',recordTour+recordsForm]
     case 'import':return ['Use my data',importForm(ctx.view)]
     case 'review-attempt':return ['Practice review',attemptReview(r.history,index,ctx.data.market)]
@@ -151,6 +153,7 @@ export function openDialog(el,action,ctx,r,index) {
   if(action==='detail')bindTimeline(el)
   if(action==='review-attempt')bindAttempt(el,r.history[index],ctx.data.market)
   if (!el.open) el.showModal()
+  if(action==='review-costs')bindImpact(el,ctx,r)
   if(action==='records')connectTour(el,ctx.lite)
   if(action==='export')connectCard(el,ctx,r)
   el.scrollTop=0
