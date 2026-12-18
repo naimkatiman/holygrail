@@ -21,7 +21,8 @@ export function trader(ctx,r) {
   const switches='<div class="lab-modes journal-modes">'+options.map(([key,name,ico])=>
     `<button type="button" data-journal-mode="${key}" data-action="journal-mode" id="journal-${key}"
       aria-pressed="${key===pane}">${icon(ico,16)}${name}</button>`).join('')+'</div>'
-  const visual=pane==='review'?reviewPanel:pane==='pattern'?patternPanel(ctx,r):weekPanel(ctx,r.rows)
+  // The Checkup is a full stage that carries the mode switch. The other panes sit under it.
+  const visual=pane==='review'?reviewPanel(switches,r.rows.length,broker):switches+(pane==='pattern'?patternPanel(ctx,r):weekPanel(ctx,r.rows))
   const m = metric(broker?'Settled P&L':'Reported net',amount(r.net),broker?.currency??'Account currency',tone(r.net))+
     metric('Win rate',percent(r.rate),r.wins+' of '+r.rows.length+(broker?' deals':' positions'))+
     metric(broker?'Flagged deals':'Flagged positions',r.flagged,'Each counted once')+
@@ -43,7 +44,7 @@ export function trader(ctx,r) {
   ])).join('')
   const table=card(broker?'Settled deals':'Position journal',filter+(rows?statsTable(['Opened','Closed','Market','Side',broker?'Units':'Lots',broker?'P&L':'Net','Flags','Review'],rows):'<p class="empty">No matching positions.</p>')+pager(ctx,chosen.length),
     '<label class="checkbox"><input type="checkbox" id="flagged" '+(ctx.flagged?'checked':'')+'> Flagged only</label>','journal-table')
-  return receipt+switches+visual+`<div class="metrics">${m}</div><div class="pair">${graph+flags}</div>${sessions+table}`
+  return (pane==='review'?visual:receipt+visual)+`<div class="dna-below">${pane==='review'?receipt:''}<div class="metrics">${m}</div><div class="pair">${graph+flags}</div>${sessions+table}</div>`
 }
 
 export function risk(ctx,r) {
