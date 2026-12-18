@@ -98,3 +98,15 @@ body[data-view=market] #topbar .primary:hover { background:#d2c6ff }
 .fx-depth button { display:flex; align-items:center; gap:6px; min-height:31px; color:var(--orchid); padding:4px 8px; font-size:13px; font-weight:500 }
 .fx-depth button[aria-pressed=true] { color:white; background:#453379 }
 .fx-depth { gap:1px }
+#fx-compare { margin-left:auto; color:var(--orchid); display:flex; align-items:center; justify-content:center; gap:6px; font-size:13px; font-weight:550; padding:0 9px }
+@media(max-width:1280px){ #fx-compare span { display:none } }
+@media(max-width:820px){
+ #fx-compare { margin-left:6px; padding:0 4px }
+ .fx-board .fx-market { grid-template-columns:minmax(0,auto) minmax(110px,1fr) }
+ .fx-market .fx-switch { min-width:0 }
+}
+@media(max-width:370px){
+ .pair-flags svg { width:21px; height:21px }
+ #fx-compare { margin-left:2px; padding:0 2px }
+ .fx-market .pair-picker select { font-size:15px; padding-left:3px }
+}

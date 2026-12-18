@@ -1,3 +1,4 @@
+import { comparePairs } from './compare.js'
 import { landscape } from './surface.js'
 import { horizons } from './horizons.js'
 import { flags } from './currency.js'
@@ -27,7 +28,8 @@ export function mountMarket(el,lite,save){
   el.innerHTML=`<section class="panel fx-board">
     <div class="fx-config">
       <div class="fx-source">${icon('calendar',16)} ${state} · ${day(last)}</div>
-      <div class="fx-market"><div class="pair-picker"><span class="pair-flags"></span><select id="fx-pair" aria-label="Currency pair">${pairs.map(p=>`<option>${p}</option>`).join('')}</select>${icon('down',18)}</div>
+      <div class="fx-market"><div class="pair-picker"><span class="pair-flags"></span><select id="fx-pair" aria-label="Currency pair">${pairs.map(p=>`<option>${p}</option>`).join('')}</select>${icon('down',18)}
+        <button id="fx-compare" title="Compare pairs" aria-label="Compare pairs">${icon('stack',18)}<span>Compare</span></button></div>
       <div class="fx-switch">${list([[1,'Long'],[-1,'Short']],'side')}</div></div>
       <div class="fx-amount"><label for="fx-units">Position in <span id="fx-base"></span></label>
         <div><input id="fx-units" type="number" inputmode="numeric" required min="1" max="100000000" step="1" value="${fx.units}">
@@ -81,6 +83,11 @@ export function mountMarket(el,lite,save){
   limit.onchange=()=>{fx.limit=+limit.value;update()}
   const pair=q('#fx-pair')
   pair.value=fx.pair
+  const compare=q('#fx-compare')
+  compare.onclick=()=>comparePairs(rows,fx,value=>{
+    pair.value=value
+    pair.dispatchEvent(new Event('change'))
+  },compare)
   let periods,scene,indices
   const plot=q('.fx-scene')
   const orbit=q('#orbit'), home=q('#home-view')
@@ -158,7 +165,7 @@ export function mountMarket(el,lite,save){
     const valid=units.validity.valid
     q('#fx-error').hidden=valid
     q('.fx-board').classList.toggle('fx-invalid',!valid)
-    q('#fx-save').disabled=!valid
+    q('#fx-save').disabled=compare.disabled=!valid
     if(!valid)return
     q('.pair-flags').innerHTML=flags(fx.pair)
     fx.units=units.valueAsNumber

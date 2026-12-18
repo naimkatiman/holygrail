@@ -1,0 +1,54 @@
+dialog.fx-compare {
+  --cp-pad:24px;
+  --cp-grid:83px minmax(0,1fr) 74px 16px;
+  --cp-gap:12px;
+  inset:0 14px 0 auto; margin:auto 0;
+  padding:var(--cp-pad);
+  box-sizing:border-box;
+  width:min(470px,calc(100vw - 28px)); max-width:none;
+  max-height:calc(100dvh - 28px); overscroll-behavior:contain;
+  color-scheme:dark; color:#f7f7fc; background:#14151d;
+  box-shadow:0 22px 84px #0009; border:1px solid #343541; border-radius:22px;
+  font:14px/1.4 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+}
+dialog.fx-compare::backdrop {background:#05060d99;backdrop-filter:blur(5px)}
+.fx-compare .cp-top {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fx-compare #cp-title {font-size:23px;letter-spacing:-.04em;font-weight:620;color:inherit;margin:0}
+.fx-compare .cp-close {border:1px solid #353643;background:#1f202a;color:#dcdeeb;display:grid;place-items:center;border-radius:50%;width:42px;height:42px}
+.fx-compare .cp-close:hover {background:#30313c}
+.fx-compare #cp-period {color:#b4b5c8;margin:8px 0 22px;line-height:1.6}
+.fx-compare #cp-period b {font-weight:600;color:#c6baff}
+.fx-compare #cp-period span {display:block;font-size:13px}
+.fx-compare :is(.cp-pair,.cp-labels) {display:grid;grid-template-columns:var(--cp-grid);align-items:center;column-gap:var(--cp-gap);padding:11px 13px;border:1px solid transparent;width:100%}
+.fx-compare .cp-labels {font-size:12px;font-weight:500;color:#aaaabf;padding-block:0 9px}
+.fx-compare .cp-labels span:nth-child(2) {text-align:center}
+.fx-compare .cp-labels span:last-child {text-align:right}
+.fx-compare .cp-pair {--cp-tone:#c6baff;min-height:72px;text-align:left;background:transparent;color:#a5a6b9;border-radius:13px;font-size:15px;letter-spacing:-.02em}
+.fx-compare .cp-pair[data-move=up] {--cp-tone:#75e3c0}
+.fx-compare .cp-pair[data-move=down] {--cp-tone:#ff938a}
+.fx-compare .cp-pair+.cp-pair {margin-top:4px}
+.fx-compare .cp-pair:hover {background:#20212c}
+.fx-compare .cp-pair[aria-current] {background:#b4a2ff10;border-color:#b4a2ff59}
+.fx-compare button:focus-visible {outline:2px solid #b4a2ff;outline-offset:1px}
+.fx-compare .cp-name {font-weight:610;color:#f3f4fa}
+.fx-compare .cp-name small {font-size:12px;color:#bdadff;display:block;font-weight:500;margin-top:3px}
+.fx-compare .cp-pair strong {color:var(--cp-tone);font-size:15px;font-weight:600;text-align:right}
+.fx-compare .cp-plot {width:100%;height:50px;color:var(--cp-tone);display:block}
+.fx-compare .cp-foot {padding-top:15px;margin-top:15px;border-top:1px solid #30303a;color:#adaec2;font-size:13px;line-height:1.5}
+@media (prefers-reduced-motion:no-preference){
+  dialog.fx-compare[open] {animation:cp-slide-in .22s ease-out}
+  @keyframes cp-slide-in {from{opacity:0;transform:translate(14px,6px)}}
+}
+@media (max-width:530px){
+  dialog.fx-compare {inset:auto 0 0;margin:0;width:100%;max-height:95dvh;border-radius:22px 22px 0 0;--cp-pad:16px;--cp-grid:72px minmax(0,1fr) 65px 14px;--cp-gap:6px;padding-bottom:max(20px,env(safe-area-inset-bottom))}
+  .fx-compare :is(.cp-pair,.cp-labels){padding-inline:8px}
+  .fx-compare .cp-pair,.fx-compare .cp-pair strong {font-size:14px}
+  .fx-compare .cp-pair {min-height:65px;padding-block:8px}
+  .fx-compare .cp-plot {height:44px}
+  .fx-compare .cp-labels {font-size:11px}
+  .fx-compare #cp-period {margin-bottom:18px}
+}
+@media (max-width:359px) {
+  .fx-compare .cp-labels span:nth-child(2) {font-size:0}
+  .fx-compare .cp-labels span:nth-child(2)::before {content:"Trend";font-size:11px}
+}
