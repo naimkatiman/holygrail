@@ -1,6 +1,5 @@
 import { views, available } from '../lib/workspace.js'
-import { names } from './ui.js'
-import { toolIcon } from './tool-icons.js'
+import { names, icon } from './ui.js'
 
 const labels={market:'FX',signals:'Signals',lab:'Lab',journal:'Trades',risk:'Risk',replay:'Replay'}
 const groups={market:'Research',journal:'Portfolio',replay:'Practice'}
@@ -10,7 +9,7 @@ export function navigation(compact=false) {
     const group=!compact&&groups[key]?'<h2>'+groups[key]+'</h2>':''
     const label=compact?labels[key]:names[key]
     return group+`<a href="#${key}" data-tool="${key}" title="${names[key]}">
-      <span class="tool-glyph">${toolIcon(key)}</span>
+      <span class="tool-glyph">${icon(key,22)}</span>
       <span class="tool-title">${label}</span>${compact?'':'<small></small>'}
     </a>`
   }).join('')

@@ -68,13 +68,14 @@ function header() {
   const source=view==='risk'||view==='journal'?'Account':m?.symbol??'Account'
   if(!el('rail').querySelector('nav')) {
     el('rail').querySelector('.brand').insertAdjacentHTML('beforeend',small('menu','Close menu','close'))
+    const tool=(action,label,ico)=>`<button type="button" class="rail-link" data-action="${action}" aria-label="${label}">${icon(ico,20)}<span class="tool-title">${label}</span></button>`
     el('rail').insertAdjacentHTML('beforeend',`<nav aria-label="Tools">${navigation()}</nav>
     <div class="rail-bottom">
-      ${button('records','Public records','signals','rail-link')}
-      ${button('guide','Guide & methods','book','rail-link')}
-      <a class="rail-link source-link" href="https://github.com/naimkatiman/holygrail/tree/feat/tradingrail" target="_blank" rel="noopener noreferrer">${icon('code')}Source on GitHub</a>
-      ${button('clear','Clear workspace','trash','rail-link')}
-      <div class="privacy">${icon('lock',16)}<div><b>Local only</b><small>Files stay on this device</small></div></div>
+      ${tool('records','Public records','file')}
+      ${tool('guide','Guide & methods','book')}
+      <a class="rail-link source-link" href="https://github.com/naimkatiman/holygrail/tree/feat/tradingrail" target="_blank" rel="noopener noreferrer" aria-label="Source on GitHub">${icon('code',20)}<span class="tool-title">Source on GitHub</span></a>
+      ${tool('clear','Clear workspace','trash')}
+      <div class="privacy" title="Local only. Files stay on this device.">${icon('lock',18)}<div><b>Local only</b><small>Files stay on this device</small></div></div>
     </div>`)
   }
   updateTools(ctx)
@@ -86,9 +87,9 @@ function header() {
     <i></i>Lite${ctx.lite?' on':''}</button>`
   if(view==='market'){
     el('topbar').dataset.key='market'
-    el('topbar').innerHTML=small('menu','Open navigation','menu')+'<b class="fx-brand">TradingRail</b><span class="fx-status">ECB history</span><span class="spacer"></span>'+lite+
-      '<button class="btn primary" data-action="import">'+icon('import')+'<span>Use my data</span></button>'
-    el('heading').innerHTML='<h1>FX exposure</h1><button class="fx-mt5" data-action="spread-review">'+icon('chart',18)+' MT5 spreads '+icon('arrow',16)+'</button>'
+    el('topbar').innerHTML=small('menu','Open navigation','menu')+'<span class="spacer"></span>'+lite+
+      '<button class="btn primary" data-action="import" aria-label="Use my data">'+icon('import')+'<span>Use my data</span></button>'
+    el('heading').innerHTML='<h1>FX exposure</h1>'
     document.title='FX exposure · TradingRail'
     return
   }

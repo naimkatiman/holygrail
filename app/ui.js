@@ -1,4 +1,5 @@
 const paths = {
+  market:'M3 12h18M7 12V6.5M11.5 12V4M16 12v6M20 12v3.5',
   code:'M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18',
   signals:'M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11ZM8 12l3 3 5-6',
   lab:'M9 3h6m-5 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M7 15q3-2 5 0t5 0',
