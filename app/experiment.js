@@ -28,7 +28,7 @@ export function comparisonControl(ctx,s) {
        aria-pressed="${!!base}" title="${base?'Return to your inputs':scenario.reason||'Hypothetical test. Fees and delay stay fixed.'}">
        ${icon(base?'reset':'lab',17)}<span>${label}</span>${base?'':icon('arrow',16)}</button>
     ${base?`<button class="why-cost" type="button" data-action="review-costs">${reason} ${icon('right',15)}</button>`:
-    `<button class="drop-invite" type="button" data-action="import">${icon('lock',15)}Drop files · local only</button>`}
+    `<button class="drop-invite" type="button" data-action="import">${icon('lock',15)}Drop CSV or Telegram JSON</button>`}
   </div>`
 }
 

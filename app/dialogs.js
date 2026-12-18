@@ -24,7 +24,7 @@ const routes = {
   all:['Mix files',['prices','signals','trades','equity']]
 }
 const symbols = {prices:'chart',signals:'signals',trades:'journal',equity:'risk'}
-const hints = {prices:'Midpoint bars or bid/ask ticks',signals:'Signal CSV or Telegram JSON',trades:'MT5 positions or trade CSV',equity:'Balance, equity and cash flows'}
+const hints = {prices:'Price CSV · Candles or bid/ask ticks',signals:'Signal CSV or Telegram JSON',trades:'MT5 positions or trade CSV',equity:'Balance, equity and cash flows'}
 
 function importForm(view) {
   const inputs=Object.entries(fields).map(([key,[title,,accept]])=>`

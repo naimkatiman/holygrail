@@ -85,7 +85,7 @@ export function model(ctx,r) {
       <p class="helper">1 bp = 0.01%. Prices use the first observation at or after the delay. An explicit signal expiry overrides the holding limit.</p>
     </details>
     <div class="cost-total">Modeled costs <b>${r.summary.n?multiple(-r.summary.cost):'–'}</b></div></div>${ctx.view==='signals'?feedback:''}`
-  return card('Execution model<small class="turn-hint">Turn dial</small>',body,small('reset-costs','Reset assumptions','reset'),'model')
+  return card((ctx.view==='signals'?'Costs':'Execution model')+'<small class="turn-hint">Turn dial</small>',body,small('reset-costs','Reset assumptions','reset'),'model')
 }
 
 export function resultPanel(ctx,r) {

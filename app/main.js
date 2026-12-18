@@ -88,7 +88,7 @@ function header() {
     </button>
     <span class="spacer"></span>
     <button class="btn" data-action="export" aria-label="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export</span></button>
-    <button class="btn primary" data-action="import">${icon('import')}<span>${invite}${view==='signals'?'<small>Prices + signals</small>':''}</span></button>`
+    <button class="btn primary" data-action="import">${icon('import')}<span>${invite}${view==='signals'?'<small>Price CSV + signals</small>':''}</span></button>`
   el('topbar').dataset.key=key
   document.title=names[view]+' · HolyGrail'
   const rows=view==='journal'?d.trades:view==='risk'?d.equity:m?.bars
