@@ -5,8 +5,7 @@ import { openSpread } from './spread-review.js'
 import { toggleExperiment,restoreExperiment,editExperiment,arrangeFiles } from './experiment.js'
 import { navigation,updateTools,toolKeys } from './navigation.js'
 import { clearCandles } from './candle-scene.js'
-import { connectRecovery } from './recovery.js'
-import { connectVault } from './vault.js'
+import { connectVault, clearVault } from './vault.js'
 import { connectPattern } from './position-review.js'
 import { connectWeek } from './week.js'
 import { connectPaths, pathSlot } from './paths.js'
@@ -152,6 +151,7 @@ function render(focus='') {
   if(ctx.view==='market'){
     releaseRelief()
     clearCandles()
+    clearVault()
     header()
     closeMarket=mountMarket(el('content'),ctx.lite,download)
     if(focus)el(focus)?.focus({preventScroll:true})
@@ -187,7 +187,6 @@ function render(focus='') {
   connectPattern(ctx,current,render)
   closeReview=connectReview(ctx,current,download)
   connectVault(ctx,current)
-  connectRecovery(ctx,current,render)
   const plan=document.querySelector('.plan-order')
   if(plan instanceof HTMLDetailsElement){
     plan.open=matchMedia('(min-width:851px)').matches||ctx.orderExpanded
