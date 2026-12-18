@@ -1,3 +1,4 @@
+import { toggleExperiment,restoreExperiment,editExperiment,arrangeFiles } from './experiment.js'
 import { navigation,updateTools,toolKeys } from './navigation.js'
 import { clearCandles } from './candle-scene.js'
 import { connectRecovery } from './recovery.js'
@@ -37,7 +38,7 @@ const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.sl
 const ctx = {
   lite:new URLSearchParams(location.search).get('lite')==='1',
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
-  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'week', pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1,orderExpanded:false,flatPractice:false,candles:null, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
+  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'week', pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1,orderExpanded:false,flatPractice:false,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
 }
 let current, timer, notice, generation=0
 
@@ -108,8 +109,8 @@ function refreshChart(r=current) {
   clearCandles()
   if (!node || !r) return
   const openRow = id => {
-    const i=current.rows.findIndex(r=>r.id===id)
-    if(i>=0) openDialog(dialog,'detail',ctx,current,i)
+    const i=r.rows.findIndex(r=>r.id===id)
+    if(i>=0) openDialog(dialog,'detail',ctx,r,i)
   }
   plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,!ctx.lite&&ctx.chart==='3d',ctx.view==='replay'?ctx:null)
 }
@@ -133,6 +134,11 @@ function render(focus='') {
           (ctx.view==='lab'?research(current):'')+ledger(ctx,current)
       } else html=({journal:trader,risk,replay})[ctx.view](ctx,current)
     } catch(err) {
+      if(ctx.experiment){
+        restoreExperiment(ctx)
+        toast(err.message)
+        return render('stress-costs')
+      }
       current=null
       stop()
       html=(ctx.view==='lab'?strategyControls(ctx):'')+`<section role="alert" class="panel intro"><p>${escape(err.message)}</p>${button('import','Change data','import')}</section>`
@@ -168,6 +174,7 @@ function stop() {
   ctx.playing=false
 }
 function clearFilters() {
+  restoreExperiment(ctx)
   ctx.subset=null
   ctx.scenarioIndex=null
   ctx.comparison=null
@@ -222,6 +229,46 @@ async function textFile(file) {
   if (file.size>FILE_LIMIT) throw Error('Limit each file to 24 MiB.')
   return decode(await file.arrayBuffer())
 }
+// Dropping files only fills the normal review form. Submit remains explicit.
+function isFileDrag(event) {
+  return event.dataTransfer?.types.includes('Files')
+}
+window.addEventListener('dragover',event=>{
+  if(!isFileDrag(event)||dialog.open||ctx.view!=='signals')return
+  event.preventDefault()
+  const over=event.target instanceof Element&&event.target.closest('.stage')
+  document.querySelector('.stage')?.classList.toggle('receiving',!!over)
+  if(event.dataTransfer)event.dataTransfer.dropEffect=over?'copy':'none'
+})
+window.addEventListener('dragleave',event=>{
+  if(!event.relatedTarget)document.querySelector('.receiving')?.classList.remove('receiving')
+})
+window.addEventListener('drop',async event=>{
+  if(!isFileDrag(event)||dialog.open||ctx.view!=='signals')return
+  event.preventDefault()
+  document.querySelector('.receiving')?.classList.remove('receiving')
+  if(!(event.target instanceof Element)||!event.target.closest('.stage'))return
+  const files=Array.from(event.dataTransfer.files)
+  openDialog(dialog,'import',ctx,current,0)
+  const form=el('import-form')
+  const ticket=++generation
+  const active=()=>ticket===generation&&dialog.open&&form.isConnected
+  form.inert=true
+  try{
+    const chosen=await arrangeFiles(files,textFile)
+    if(!active())return
+    for(const [key,file] of chosen){
+      const transfer=new DataTransfer()
+      transfer.items.add(file)
+      inputById('file-'+key).files=transfer.files
+    }
+    syncImport(form)
+  }catch(error){
+    if(active())problem(error)
+  }finally{
+    form.inert=false
+  }
+})
 async function load(event) {
   event.preventDefault()
   const form=event.target
@@ -392,8 +439,16 @@ async function action(btn) {
     document.querySelector('.journal-table')?.scrollIntoView({block:'start'})
     return
   }
+  if(a==='stress-costs'&&ctx.view==='signals'&&current){
+    cancelAnimationFrame(pendingCost)
+    ctx.advanced=Boolean(document.querySelector('.model-more[open]'))
+    toggleExperiment(ctx,current)
+    ctx.page=0
+    render('stress-costs')
+    return
+  }
   if(a==='undo-costs') return restoreCost()
-  if(a==='reset-costs') {ctx.comparison=null;ctx.controls.costs={...defaults};ctx.page=0;return render()}
+  if(a==='reset-costs') {ctx.experiment=null;ctx.comparison=null;ctx.controls.costs={...defaults};ctx.page=0;return render()}
   if(a==='study') {
     ctx.labPane=key
     render('mode-'+key)
@@ -476,6 +531,7 @@ let pendingCost=0
 function compareCost(input) {
   const key=input.dataset.field
   if(!current?.rows || !['signals','lab'].includes(ctx.view) || !(key in defaults)) return
+  editExperiment(ctx)
   if (!ctx.comparison) ctx.comparison={costs:{...ctx.controls.costs},n:current.summary.n,net:current.summary.net}
   cancelAnimationFrame(pendingCost)
   pendingCost=requestAnimationFrame(()=>{
@@ -488,7 +544,7 @@ function compareCost(input) {
       const trial={...current,rows,summary:summary(rows)}
       const template=document.createElement('template')
       template.innerHTML=resultPanel({...ctx,controls:{...ctx.controls,costs}},trial)
-      for (const q of ['.equation','.cost-total','.chart-foot','.metrics','.compare-net','.price-probe']) {
+      for (const q of ['.equation','.cost-total','.chart-foot','.metrics','.compare-net','.price-probe','.cost-lab']) {
         const original=document.querySelector(q), fresh=template.content.querySelector(q)
         if (original&&fresh) original.replaceWith(fresh)
       }
@@ -543,6 +599,7 @@ async function change(input) {
   }
   const key=input.dataset.field
   if(key) {
+    if(key in defaults)editExperiment(ctx)
     cancelAnimationFrame(pendingCost)
     ctx.scenarioIndex=null
     if (!(key in defaults)) ctx.comparison=null

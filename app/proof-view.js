@@ -1,3 +1,4 @@
+import { comparisonControl } from './experiment.js'
 import { signalMap, bucket, lossRun } from './outcome-map.js'
 import { timeline } from './timeline.js'
 import { icon, option, small, card, metric, tr, statsTable, badge, note, escape, price, tone, percent, stamp, exact, multiple } from './ui.js'
@@ -100,10 +101,12 @@ export function resultPanel(ctx,r) {
     <button data-action="unscored">${icon('info',15)} ${s.total-s.n} unscored</button>
     ${r.skipped ? `<span>${r.skipped} skipped messages</span>`:''}
     <button class="push" data-action="units">What is R?</button></div>`
+  const signal=ctx.view==='signals'
+  const trial=signal?comparisonControl(ctx,s):''
   const plot = card(ctx.chart==='drawdown'?'Net drawdown':'Cumulative result',
     outcomeLine(ctx,s)+frame+probe+(active==='3d'&&s.n?
-    '<div class="depth-tools"><span class="key-net">After costs</span><span class="key-cost">Costs</span><label>Tilt <input aria-label="Chart tilt" type="range" min="0" max="45" value="30" data-tilt></label></div>':'')+foot,`<div class="segmented">${buttons}</div>`,'plot-panel'+(active==='3d'?' cutaway':''))
-  return `<div class="pair stage">${plot}${model(ctx,r)}</div>`+metrics(s)+
+    '<div class="depth-tools"><span class="key-net">After costs</span><span class="key-cost">Costs</span><label>Tilt <input aria-label="Chart tilt" type="range" min="0" max="45" value="30" data-tilt></label></div>':'')+trial+foot,`<div class="segmented">${buttons}</div>`,'plot-panel'+(active==='3d'?' cutaway':''))
+  return `<div class="pair stage${signal?' workbench':''}">${plot}${model(ctx,r)}</div>`+metrics(s)+
     (s.n<30 ? note('Fewer than 30 scored signals. Treat these results as a small sample.'):'')
 }
 

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { toggleExperiment,restoreExperiment,editExperiment,arrangeFiles } from '../app/experiment.js'
 import { analyze } from '../lib/workspace.js'
 import { defaults } from '../lib/proof.js'
 import { doubleCosts, inputRole } from '../lib/experiment.js'
@@ -35,4 +36,38 @@ test('dragging by content recognizes signal, Telegram and price inputs without r
   assert.throws(()=>inputRole(template('equity')))
   assert.throws(()=>inputRole('{"notMessages":[]}'))
   assert.throws(()=>inputRole('side,entry,stop,target,bid,ask\nBUY,1,2,3,4,5'))
+})
+
+
+test('a restore recovers edited costs and a prior comparison, and an intentional edit starts fresh',()=>{
+  const reference={costs:{...defaults},n:100,net:5}
+  const ctx={data:example(),controls:{costs:{...defaults,spread:3,slip:.5}},comparison:reference}
+  const original={...ctx.controls.costs}
+  const study=analyze('signals',ctx.data,ctx.controls)
+  toggleExperiment(ctx,study)
+  assert.equal(ctx.controls.costs.spread,6)
+  assert.equal(ctx.controls.costs.slip,1)
+  assert.equal(ctx.comparison,null)
+  toggleExperiment(ctx,study)
+  assert.deepEqual(ctx.controls.costs,original)
+  assert.equal(ctx.comparison,reference)
+  toggleExperiment(ctx,study)
+  restoreExperiment(ctx)
+  assert.deepEqual(ctx.controls.costs,original)
+  toggleExperiment(ctx,study)
+  editExperiment(ctx)
+  assert.deepEqual(ctx.comparison.costs,original)
+  assert.equal(ctx.experiment,null)
+})
+
+test('drop order is irrelevant and duplicate files never replace each other',async()=>{
+  const inputs=[{value:template('signals')},{value:template('prices')}]
+  const read=f=>f.value
+  for(const source of [inputs,inputs.slice().reverse()]){
+    const selected=await arrangeFiles(source,read)
+    assert.equal(selected.get('signals'),inputs[0])
+    assert.equal(selected.get('prices'),inputs[1])
+  }
+  await assert.rejects(arrangeFiles([inputs[0],inputs[0]],read),/same slot/)
+  await assert.rejects(arrangeFiles([...inputs,inputs[1]],read),/Drop one/)
 })
