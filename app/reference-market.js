@@ -1,3 +1,4 @@
+import { holdingPath } from './pathlet.js'
 import { distribution } from './distribution.js'
 import { comparePairs } from './compare.js'
 import { landscape } from './surface.js'
@@ -41,6 +42,7 @@ export function mountMarket(el,lite,save){
         <span>Position change · <b id="fx-quote"></b></span>
         <strong id="fx-pnl"></strong>
         <div><b id="fx-pct"></b> <span id="fx-period"></span></div>
+        <div class="fx-path"></div>
       </div>
       <div class="fx-rates"><span>Start <b id="fx-from"></b></span>${icon('arrow',16)}<span>End <b id="fx-to"></b></span></div>
     </div>
@@ -84,7 +86,7 @@ export function mountMarket(el,lite,save){
     pair.value=value
     pair.dispatchEvent(new Event('change'))
   },compare)
-  let periods,scene,indices
+  let periods,scene,indices,daily
   const plot=q('.fx-scene')
   const orbit=q('#orbit'), home=q('#home-view')
   let yaw=0,pitch=30,rotating=false,origin
@@ -151,6 +153,7 @@ export function mountMarket(el,lite,save){
     write('pnl',signed(p.pnl))
     write('pct',signed(p.change*100)+'%')
     write('period',date(p.start)+' – '+date(p.end))
+    q('.fx-path').innerHTML=holdingPath(daily,p,fx.side)
     write('from',rate(p.from))
     write('to',rate(p.to))
     q('.fx-result').classList.toggle('loss',p.pnl<0)
@@ -168,6 +171,7 @@ export function mountMarket(el,lite,save){
     fx.units=units.valueAsNumber
     sizes[0].disabled=fx.units<2
     sizes[1].disabled=fx.units>50000000
+    daily=exposures(rows,fx.pair,1,1,fx.side)
     periods=exposures(rows,fx.pair,fx.units,fx.steps,fx.side)
     const size=periods.length
     indices=[periods.reduce((j,p,i)=>p.pnl<periods[j].pnl?i:j,0),periods.reduce((j,p,i)=>p.pnl>periods[j].pnl?i:j,0),size-1]
