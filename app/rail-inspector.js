@@ -33,8 +33,11 @@ function scrub(e) {
   } else if(drag.id===e.pointerId && Math.abs(e.clientX-drag.x)>5) drag.moved=true
 }
 
-export function bindRail(el,points,x,y,openRow,selection=null) {
-  const rail=el.closest('.plot-panel').querySelector('.rail-inspector')
+// With a scene the selection is drawn by the stage: scene.point(i,p) places
+// it and scene.clear() drops the hover. Without one the pins are laid over
+// the flat plot at x(i), y(value).
+export function bindRail(el,points,x,y,openRow,selection=null,scene=null) {
+  const rail=el.closest('.plot-panel,.sp-stage').querySelector('.rail-inspector')
   const track=rail.querySelector('input'), inspect=rail.querySelector('.rail-open')
   const [prev,next]=rail.querySelectorAll('.rail-scrub button')
   const last=points.length-1
@@ -49,8 +52,10 @@ export function bindRail(el,points,x,y,openRow,selection=null) {
   const [date,net,fees]=tag.children
   pin.className='rail-pin'
   pin.setAttribute('aria-hidden','true')
-  el.append(pin,tag)
-  for(const event of ['pointerdown','pointermove','pointerup','pointercancel','click']) el.addEventListener(event,scrub,true)
+  if(!scene){
+    el.append(pin,tag)
+    for(const event of ['pointerdown','pointermove','pointerup','pointercancel','click']) el.addEventListener(event,scrub,true)
+  }
 
   const width=el.clientWidth, span=tag.offsetWidth
   function sync(i) {
@@ -58,17 +63,20 @@ export function bindRail(el,points,x,y,openRow,selection=null) {
     if(!p?.order)return
     if(selection)selection.id=p.id
     const result=multiple(p.order.net), total=multiple(p.net), cost=multiple(p.cost,false)
-    pin.style.left=x(i)+'px'
-    pin.style.top=y(p.gross)+'px'
-    pin.style.height=(y(p.net)-y(p.gross))+'px'
-    date.textContent=day(p.t)+' · '+time(p.t)
-    net.textContent=total+' net'
-    fees.textContent=cost+' costs'
-    const mark=x(i)
-    const origin=Math.max(2,Math.min(mark-span/2,width-span-2))
-    tag.style.setProperty('--guide',(mark-origin-1)+'px')
-    tag.style.left=origin+'px'
-    tag.style.setProperty('--lead',Math.max(0,y(p.gross)-29)+'px')
+    if(scene)scene.point(i,p)
+    else{
+      pin.style.left=x(i)+'px'
+      pin.style.top=y(p.gross)+'px'
+      pin.style.height=(y(p.net)-y(p.gross))+'px'
+      date.textContent=day(p.t)+' · '+time(p.t)
+      net.textContent=total+' net'
+      fees.textContent=cost+' costs'
+      const mark=x(i)
+      const origin=Math.max(2,Math.min(mark-span/2,width-span-2))
+      tag.style.setProperty('--guide',(mark-origin-1)+'px')
+      tag.style.left=origin+'px'
+      tag.style.setProperty('--lead',Math.max(0,y(p.gross)-29)+'px')
+    }
     track.value=i
     track.style.setProperty('--pct',(last===1?100:100*(i-1)/(last-1))+'%')
     track.setAttribute('aria-valuetext',`Exit ${i} of ${last}, ${exact(p.t)}, trade net ${result}, running net ${total}, costs so far ${cost}`)
@@ -84,6 +92,7 @@ export function bindRail(el,points,x,y,openRow,selection=null) {
   function stepTo(i) {
     // The slider can have focus with a stationary pointer still over the plot.
     if(tooltip&&ruler)tooltip.hidden=ruler.hidden=true
+    scene?.clear()
     sync(i)
   }
   track.oninput=()=>stepTo(+track.value)
