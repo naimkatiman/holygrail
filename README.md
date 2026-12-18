@@ -1,11 +1,11 @@
-HolyGrail
-=========
+TradingRail
+===========
 
-[Open HolyGrail](https://naimkatiman.github.io/holygrail/) · [Use Lite without WebGL](https://naimkatiman.github.io/holygrail/?lite=1) · [Download V21 for offline use](https://github.com/naimkatiman/holygrail/releases/download/hg-v21/HolyGrail.html) · [Browse all 21 versions](docs/releases.md)
+[Open TradingRail](https://tradingrail.com/) · [Use Lite without WebGL](https://tradingrail.com/?lite=1) · [Download TradingRail for offline use](https://github.com/naimkatiman/holygrail/releases/download/tradingrail-v1.0.0/TradingRail.html) · [Browse the original 21 versions](docs/releases.md)
 
 Would a published trade have worked at the price available when you could act?
 
-HolyGrail replays time-stamped signals against a price history. See the cost of execution, inspect a trade at its recorded time, or try a different assumption. The workbench runs in your browser with no broker login, API key or subscription. It places no orders.
+TradingRail replays time-stamped signals against a price history. See the cost of execution, inspect a trade at its recorded time, or try a different assumption. The workbench runs in your browser with no broker login, API key or subscription. It places no orders.
 
 ![SignalProof showing the cost of execution on synthetic gold data](docs/signalproof.png)
 
@@ -13,6 +13,8 @@ Try the comparison
 ------------------
 
 1. Open SignalProof. In the synthetic gold example, 126 of 128 signals have a score. The modeled gross of +57.35R becomes +44.75R after costs. One R is the planned entry-to-stop distance.
+   Drag the chart or move the exit slider to see the running net at that point. Inspect exit opens the selected signal. You can also use the arrow keys and Enter. TradingRail keeps the same scored signal selected across 2D and 3D views and cost changes when available.
+
 2. Select Try 2× spread & slippage. The simulation changes the spread from 1.2 to 2.4 basis points and slippage from 0.4 to 0.8 basis points per side. Net becomes +36.69R. These numbers describe this example only.
 3. Open the comparison. Wider spreads move some simulated exits, so even the result before costs can change. Inspect the original and tested values for the same signal. Restore original returns to the prior settings.
 4. Choose Test my signals, or drop the price history and signals onto the chart. Review the file assignments and clock settings before submitting. The form includes example files. Clear workspace removes imported records from the app. If you change a selection as a file is being read, submit again to confirm the new set.
@@ -24,11 +26,13 @@ Use Node.js 22.13 or newer. The required browser modules are included. No packag
 
     npm start
 
-Open http://127.0.0.1:4173 in your browser. To build a self-contained copy, run the command below and open dist/HolyGrail.html.
+Open http://127.0.0.1:4173 in your browser. To build a self-contained copy, run the command below and open dist/TradingRail.html.
 
     npm run build
 
 Lite uses flat charts throughout the workspace. It works with keyboard navigation, has a dated exit selector and skips WebGL initialization. To start in this mode, add ?lite=1 before the route fragment.
+
+TradingRail 1.0 keeps the original 0.1 calculation method and `holygrail/0.1` report identifier. This keeps previously exported reports verifiable.
 
 Five tools
 ----------
@@ -51,7 +55,7 @@ Save a PNG for a visual summary or choose Save JSON for a reproducible report. C
     node audit.js --demo XAUUSD
     node audit.js --prices quotes.csv --signals signals.csv
     node audit.js --prices bars.csv --view lab --rule breakout --length 12
-    node audit.js --demo XAUUSD --verify holygrail-signals.json
+    node audit.js --demo XAUUSD --verify tradingrail-signals.json
     node audit.js --help
 
 The verification command returns exit code 2 on a mismatch. Windows PowerShell users saving output should use UTF-8 to preserve JSON text. The browser download is ready to verify directly.

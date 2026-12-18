@@ -1,9 +1,9 @@
 HolyGrail release archive
 =========================
 
-[Open the current workspace](https://naimkatiman.github.io/holygrail/) or [start in Lite](https://naimkatiman.github.io/holygrail/?lite=1).
+[Open TradingRail](https://tradingrail.com/) or [start in Lite](https://tradingrail.com/?lite=1).
 
-[Download the complete offline gallery](https://github.com/naimkatiman/holygrail/releases/download/hg-v21/HolyGrail-21-versions.zip). Extract the ZIP, then open index.html. Select Desktop or Phone to inspect a screenshot or open any version directly. SHA256SUMS lists the file hashes.
+[Download the original HolyGrail gallery](https://github.com/naimkatiman/holygrail/releases/download/hg-v21/HolyGrail-21-versions.zip). Extract the ZIP, then open index.html. Select Desktop or Phone to inspect a screenshot or open any version directly. SHA256SUMS lists the file hashes.
 
 Each version links to its release page, which includes a source archive and a SHA-256 digest of the standalone HTML. Download HTML and open the file in a modern browser. The two PNGs show that version's main change at 1440 × 960 and 390 × 844. All captures use synthetic data.
 

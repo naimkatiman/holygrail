@@ -1,7 +1,7 @@
 Offline graphics
 ================
 
-HolyGrail uses a local subset of [Three.js](https://github.com/mrdoob/three.js) 0.187.0 under the MIT license. The copyright and permission notice are in lib/three.js and the embedded module. The build needs no network or external assets.
+TradingRail uses a local subset of [Three.js](https://github.com/mrdoob/three.js) 0.187.0 under the MIT license. The copyright and permission notice are in lib/three.js and the embedded module. The build needs no network or external assets.
 
 The spread dial is original geometry. Its 48 grip flutes, scale marks and recessed indicator are modeled in models/dial.sculta. The editable model is in millimeters. A strict export from [Sculta](https://github.com/wrong-nebula/sculta) 0.4.7 produces the indexed triangles for a display model. Sculta is a separate build tool. Its executable and WASM code are not embedded. The instrument is intended for the screen and has no fabrication certification.
 

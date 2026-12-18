@@ -1,7 +1,7 @@
 Methodology
 ===========
 
-HolyGrail 0.1 measures the history in a file. It does not place orders, offer signals or assess a person's suitability to trade. Quotes support a reconstruction of prices. A statement describes what the broker reported. Neither a reconstruction nor a matching checksum guarantees an actual fill.
+TradingRail 0.1 measures the history in a file. It does not place orders, offer signals or assess a person's suitability to trade. Quotes support a reconstruction of prices. A statement describes what the broker reported. Neither a reconstruction nor a matching checksum guarantees an actual fill.
 
 Evidence and privacy
 --------------------
