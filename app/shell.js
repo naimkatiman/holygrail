@@ -32,7 +32,8 @@ export function marketHeader(){
   const menu=bar.querySelector('[data-action=menu]')
   const lite=bar.querySelector('#lite')
   const upload=bar.querySelector('[data-action=import]')
-  upload.innerHTML=glyph('upload')+'<span>Import data</span>'
+  upload.innerHTML=glyph('upload')+'<span>Import data<small>Stays on device</small></span>'
+  upload.title='Files stay on this device'
   menu.setAttribute('aria-controls','rail')
 
   const tabs=document.getElementById('tools').cloneNode(true)

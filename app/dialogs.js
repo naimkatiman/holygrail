@@ -69,6 +69,9 @@ function importForm(view) {
 export function syncImport(form) {
   const mode=form.querySelector('#use-case').value
   const needed=routes[mode][1]
+  for(const choice of form.querySelectorAll('[data-purpose]')){
+    choice.setAttribute('aria-pressed',String(choice.dataset.purpose===mode))
+  }
   let count=0
   for(const key of Object.keys(fields)){
     const slot=form.querySelector('[data-slot="'+key+'"]')
@@ -90,7 +93,7 @@ export function dialogContent(action,ctx,r,index) {
   switch(action) {
     case 'review-costs':return ['What changed?',impactPanel(ctx,r)]
     case 'records':return ['Public records',recordTour+recordsForm]
-    case 'import':return ['Use my data',importForm(ctx.view==='market'?'all':ctx.view)]
+    case 'import':return ['Use my data',importForm(ctx.view==='market'?'journal':ctx.view)]
     case 'review-attempt':return ['Practice review',attemptReview(r.history,index,ctx.data.market)]
     case 'detail':return ['Signal '+escape(r.rows[index].id),detail(r.rows[index],ctx.data.market)]
     case 'source':return ['Choose a dataset',`<p>Switching datasets clears the current files and practice session. Export a report first if you need a record.</p>
@@ -151,7 +154,32 @@ export function dialogContent(action,ctx,r,index) {
 export function openDialog(el,action,ctx,r,index) {
   const [title,contents]=dialogContent(action,ctx,r,index)
   el.innerHTML='<header><h2 id="dialog-title">'+title+'</h2>'+small('dismiss','Close window','close')+'</header><div class="dialog-body">'+contents+'</div>'
-  if(action==='import')syncImport(el.querySelector('form'))
+  if(action==='import'){
+    const form=el.querySelector('form')
+    if(document.body.dataset.view==='market'){
+      const select=form.querySelector('#use-case')
+      const group=document.createElement('div')
+      group.className='import-choices'
+      group.setAttribute('role','group')
+      group.setAttribute('aria-label','Choose an analysis')
+      const actions={journal:'My trades',signals:'Signals',risk:'Equity',lab:'Strategy',replay:'Practice',all:'Mix files'}
+      for(const [key,name] of Object.entries(actions)){
+        const choice=document.createElement('button')
+        choice.type='button'
+        choice.dataset.purpose=key
+        choice.innerHTML=icon(key==='all'?'stack':key,19)+name
+        choice.title=routes[key][0]
+        choice.onclick=()=>{
+          select.value=key
+          select.dispatchEvent(new Event('change',{bubbles:true}))
+        }
+        group.append(choice)
+      }
+      select.parentElement.hidden=true
+      form.prepend(group)
+    }
+    syncImport(form)
+  }
   if(action==='detail')bindTimeline(el)
   if(action==='review-attempt')bindAttempt(el,r.history[index],ctx.data.market)
   if (!el.open) el.showModal()

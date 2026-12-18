@@ -82,7 +82,12 @@ export function mountMarket(el,lite,save){
   const heading=document.querySelector('#heading')
   const sourceBadge=q('.fx-source')
   heading.querySelector('h1').after(sourceBadge)
-  heading.querySelector('.fx-mt5')?.remove()
+  const links=heading.querySelector('.connections')
+  if(links){
+    const shortcuts=links.cloneNode(true)
+    shortcuts.classList.add('phone-links')
+    q('.fx-lower').before(shortcuts)
+  }
   const download=q('#fx-save')
   heading.append(download)
   const write=(id,value)=>{q('#fx-'+id).textContent=value}
