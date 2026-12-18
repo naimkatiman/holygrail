@@ -4,7 +4,7 @@ import { mountMarket } from './reference-market.js'
 import { openSpread } from './spread-review.js'
 import { toggleExperiment,restoreExperiment,editExperiment,arrangeFiles } from './experiment.js'
 import { navigation,updateTools,toolKeys } from './navigation.js'
-import { clearCandles } from './candle-scene.js'
+import { mountDesk } from './replay-desk.js'
 import { connectRecovery } from './recovery.js'
 import { connectVault } from './vault.js'
 import { connectPattern } from './position-review.js'
@@ -26,7 +26,7 @@ import { escape, icon, small, button, names, badge, date } from './ui.js'
 import { chartData, plot } from './charts.js'
 import { ledger, research, resultPanel, strategyControls } from './proof-view.js'
 import { risk, trader } from './portfolio-view.js'
-import { replay, orderRuler } from './desk.js'
+import { replay } from './desk.js'
 import { openDialog, fields, requirements, syncImport } from './dialogs.js'
 import { checkFiles, verificationResult } from './record-view.js'
 
@@ -42,9 +42,9 @@ const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.sl
 const ctx = {
   lite:new URLSearchParams(location.search).get('lite')==='1',
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
-  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'review',review:null, pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1,orderExpanded:false,flatPractice:false,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
+  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'review',review:null, pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, practiceSide:1, advanced:false
 }
-let closeMarket, closeReview, current, timer, notice, generation=0
+let closeMarket, closeReview, desk, current, timer, notice, generation=0
 
 function toast(message) {
   clearTimeout(notice)
@@ -122,13 +122,12 @@ const exitSelection={id:null}
 function refreshChart(r=current) {
   const node=document.querySelector('.plot')
   releaseRelief()
-  clearCandles()
   if (!node || !r) return
   const openRow = id => {
     const i=r.rows.findIndex(r=>r.id===id)
     if(i>=0) openDialog(dialog,'detail',ctx,r,i)
   }
-  plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,!ctx.lite&&ctx.chart==='3d',ctx.view==='replay'?ctx:null,exitSelection)
+  plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,!ctx.lite&&ctx.chart==='3d',exitSelection)
 }
 function labPanel(r) {
   const modes=[['cost','Cost surface','lab'],['periods','Holdout','history'],['paths','Stress','bars']]
@@ -144,9 +143,10 @@ function render(focus='') {
   closeReview=null
   closeMarket?.()
   closeMarket=null
+  desk?.destroy()
+  desk=null
   if(ctx.view==='market'){
     releaseRelief()
-    clearCandles()
     header()
     closeMarket=mountMarket(el('content'),ctx.lite,download)
     if(focus)el(focus)?.focus({preventScroll:true})
@@ -184,11 +184,7 @@ function render(focus='') {
   closeReview=connectReview(ctx,current,download)
   connectVault(ctx,current)
   connectRecovery(ctx,current,render)
-  const plan=document.querySelector('.plan-order')
-  if(plan instanceof HTMLDetailsElement){
-    plan.open=matchMedia('(min-width:851px)').matches||ctx.orderExpanded
-    plan.ontoggle=()=>{if(plan.isConnected&&matchMedia('(max-width:850px)').matches)ctx.orderExpanded=plan.open}
-  }
+  if(ctx.view==='replay'&&current)desk=mountDesk(el('content'),ctx,current)
   bindSignalMap()
   mountLandscape(ctx,current,costs=>{
     if(!ctx.comparison) ctx.comparison={costs:{...ctx.controls.costs},n:current.summary.n,net:current.summary.net}
@@ -198,6 +194,14 @@ function render(focus='') {
     document.querySelector('.stage').scrollIntoView({block:'start'})
   })
   if (focus) el(focus)?.focus({preventScroll:true})
+}
+// The practice desk updates in place, so its stage and focus survive a step.
+function redraw(focus='') {
+  if(ctx.view!=='replay'||!desk||!current)return render(focus)
+  current=analyze('replay',ctx.data,ctx.controls,ctx.practice)
+  desk.update(current)
+  updateTools(ctx)
+  if(focus)el(focus)?.focus({preventScroll:true})
 }
 function stop() {
   clearInterval(timer)
@@ -233,8 +237,8 @@ function replace(data) {
   ctx.advanced=false
   ctx.practiceStop=30
   ctx.practiceReward=1.5
+  ctx.practiceSide=1
   ctx.speed=1
-  ctx.orderExpanded=false
   ctx.candles=null
   if (ctx.view!=='market'&&!available(data)[ctx.view]) {
     ctx.view=views.find(k=>available(data)[k])
@@ -244,6 +248,7 @@ function replace(data) {
   window.scrollTo(0,0)
 }
 function drawLedger() {
+  if(ctx.view==='replay')return redraw()
   const box=document.querySelector('.ledger')
   if(!box) return render()
   box.outerHTML=ledger(ctx,current)
@@ -370,25 +375,27 @@ const activeReport=()=>report(ctx.view,ctx.data,ctx.controls,ctx.practice)
 function pausePractice(){
   if(!ctx.playing)return
   stop()
-  render('desk-play')
+  redraw('desk-play')
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pausePractice()})
 window.addEventListener('pagehide',pausePractice)
 
 function practice(order) {
   const focused=document.activeElement
-  const focus=focused instanceof HTMLElement && focused.closest('.practice-desk')?focused.id:''
   const previous=ctx.practice.history.length
   ctx.practice=advance(ctx.practice,ctx.data.market,order,{...ctx.controls.costs,stopBps:ctx.practiceStop,reward:ctx.practiceReward})
   if(ctx.practice.history.length>previous) { ctx.page=0;stop() }
   const done=ctx.practice.cursor===ctx.data.market.bars.length
   if(done)stop()
-  render(done?'desk-restart':focus&&!['desk-buy','desk-sell'].includes(focus)?focus:'desk-step')
+  if(order!=='next')ctx.practiceSide=1
+  redraw(done?'desk-restart':order==='next'?'':'desk-step')
+  // A control that left the desk with this step hands its focus to Step.
+  if(focused instanceof HTMLElement&&!focused.isConnected)el('desk-step')?.focus({preventScroll:true})
 }
 function play() {
   if(ctx.playing)return pausePractice()
   ctx.playing=true
-  render('desk-play')
+  redraw('desk-play')
   timer=setInterval(()=>{
     if(document.hidden||dialog.open||!el('backdrop').hidden)return pausePractice()
     try {practice('next')} catch(e) {stop();problem(e)}
@@ -432,7 +439,7 @@ async function action(btn) {
   if(a==='review-file')return openDialog(dialog,'import',{...ctx,view:'journal'},current,0)
   if(a==='dismiss') {dialog.close();return}
   if(a==='play') return play()
-  if(ctx.playing) {stop();render()}
+  if(ctx.playing) {stop();redraw()}
   if(a==='sample'||a==='confirm-clear') return replace(example(key||'XAUUSD'))
   if(a==='remove-file') {
     const input=inputById('file-'+key)
@@ -541,7 +548,7 @@ async function action(btn) {
     if (!(start instanceof HTMLSelectElement)) throw Error('Select a starting point.')
     const i=Math.max(1,Math.floor(ctx.data.market.bars.length*Number(start.value)/100))
     ctx.practice=begin(ctx.data.market,i)
-    ctx.page=0;dialog.close();return render()
+    ctx.page=0;dialog.close();return redraw('desk-step')
   }
   openDialog(dialog,a==='restart'?'reset-session':a,ctx,current,Number(index))
 }
@@ -635,11 +642,6 @@ document.addEventListener('input',event=>{
     if(input.dataset.field==='fraction' && el('periods')){
       el('periods').querySelector('.era-result').innerHTML=splitContent(current.rows,Number(input.value)/100)
     }
-    const ruler=el('content').querySelector('.order-ruler')
-    if(ruler&&input.dataset.field.startsWith('practice')){
-      const last=ctx.data.market.bars[ctx.practice.cursor-1]
-      ruler.innerHTML=orderRuler(last.c,+inputById('ctrl-practiceStop').value,+inputById('ctrl-practiceReward').value)
-    }
     if(input.id==='ctrl-spread'){
       const rate=input.parentElement.querySelector('.rate-hint')
       if(rate)rate.textContent=(+input.value/100).toFixed(3)+'%'
@@ -662,7 +664,7 @@ async function change(input) {
     if (!(key in defaults)) ctx.comparison=null
     ctx.advanced=Boolean(document.querySelector('.model-more[open]'))
     if (key in defaults) ctx.controls.costs[key]=+input.value
-    else if(key.startsWith('practice')) ctx[key]=+input.value
+    else if(key.startsWith('practice')) {ctx[key]=+input.value;return redraw(input.id)}
     else ctx.controls[key]=key==='fraction'?+input.value/100:+input.value
     ctx.page=0;render(input.id)
   }
@@ -672,7 +674,7 @@ async function change(input) {
   if(input.id==='desk-window') {
     stop()
     ctx.candles=+input.value
-    render('desk-window')
+    redraw('desk-window')
   }
   if(input.id==='speed') {ctx.speed=+input.value;if(ctx.playing){stop();play()}}
   if(input.id==='rule') {ctx.controls.rule=input.value;clearFilters();render('rule')}
@@ -688,8 +690,6 @@ async function change(input) {
 document.addEventListener('change',event=>change(event.target).catch(problem))
 window.addEventListener('resize',()=>{
   if(window.innerWidth>=960&&!el('backdrop').hidden)menu(false)
-  const plan=document.querySelector('.plan-order')
-  if(plan instanceof HTMLDetailsElement)plan.open=window.innerWidth>850||ctx.orderExpanded
   refreshChart()
 })
 window.addEventListener('beforeprint',()=>refreshChart())

@@ -1,5 +1,4 @@
 import { bindRail } from './rail-inspector.js'
-import { candleScene } from './candle-scene.js'
 import { showRelief } from './relief.js'
 import { day, time, exact, price, multiple, amount, percent, escape } from './ui.js'
 
@@ -69,18 +68,11 @@ export function canExtrude(data) {
     data.points.every(p=>Number.isFinite(p.net)&&Number.isFinite(p.gross))
 }
 
-export function plot(el,data,openRow=null,spatial=false,practice=null,selection=null) {
+export function plot(el,data,openRow=null,spatial=false,selection=null) {
   spatial=spatial&&canExtrude(data)
   if (!el) return
   const { lines, format, levels } = data
-  const sizeLimit=practice?.candles??(el.clientWidth<500?24:55)
-  const points=practice?data.points.slice(-sizeLimit):data.points
-  if(practice) {
-    const picker=el.closest('.practice-desk').querySelector('#desk-window')
-    const counts=[12,24,55].filter(n=>n===55||n<data.points.length)
-    picker.innerHTML=counts.map(n=>'<option value="'+n+'"'+(Math.min(data.points.length,n)===points.length?' selected':'')+'>Last '+Math.min(data.points.length,n)+'</option>').join('')
-    picker.disabled=counts.length<2
-  }
+  const points=data.points
   if (!points.length) {
     el.innerHTML='<p class="empty">No scored outcomes. Review the unscored rows or adjust the input period.</p>'
     el.onpointermove=null
@@ -128,9 +120,6 @@ export function plot(el,data,openRow=null,spatial=false,practice=null,selection=
     svg.push('<text x="'+x(index)+'" y="'+(height-6)+'" text-anchor="'+(i===0?'start':i===ticks-1?'end':'middle')+'">'+label+'</text>')
   }
   if (candle) {
-    if(practice&&!data.step){
-      svg.push('<path d="'+shape(points,'c',x,y,size)+'" stroke="#9ddbcf" stroke-width="1.5" fill="none"/>')
-    }
     points.forEach((p,i)=>{
       const ink=p.c>=p.o?'#64e2b5':'#ff976f'
       const w=Math.min(36,Math.max(1,unit*0.65))
@@ -161,7 +150,6 @@ export function plot(el,data,openRow=null,spatial=false,practice=null,selection=
     }
   }
   el.innerHTML=svg.join('')+'</svg><div class="cross" hidden></div><div class="tooltip" aria-live="polite" hidden></div>'
-  const highlight=candle&&practice?candleScene(el,{width,height,points,x,y,unit},practice):null
   if(spatial) showRelief(el,{width,height,points,x,y,depth})
   const box=el.querySelector('.tooltip'), ruler=el.querySelector('.cross')
   const bracket=showCosts&&!rail?document.createElement('span'):null
@@ -216,7 +204,6 @@ export function plot(el,data,openRow=null,spatial=false,practice=null,selection=
     sync?.(index)
     const p=points[index]
     if(commit)updateProbe(index)
-    highlight?.(index)
     const when=candle&&data.step?'Open · ':''
     box.innerHTML='<b>'+when+escape(exact(p.t).replace('.000',''))+'</b>'+(candle?['o','h','l','c'].map(k=>k.toUpperCase()+' '+price(p[k])).join(' · '):
       lines.map(([key,name])=>'<div>'+name+' <strong>'+formats[format](p[key])+'</strong></div>').join(''))
@@ -230,7 +217,7 @@ export function plot(el,data,openRow=null,spatial=false,practice=null,selection=
     ruler.style.left=x(index)+'px'
     box.style.left=Math.max(0,Math.min(width-box.offsetWidth,x(index)>width/2?x(index)-box.offsetWidth-12:x(index)+12))+'px'
   }
-  const hide=()=>{ ruler.hidden=box.hidden=true; highlight?.(-1);if(track||rail)index=+(track||rail).value;setBracket(track||rail?index:points.length-1) }
+  const hide=()=>{ ruler.hidden=box.hidden=true;if(track||rail)index=+(track||rail).value;setBracket(track||rail?index:points.length-1) }
   const point=e=>Math.round((e.clientX-el.getBoundingClientRect().left-left)/unit-(candle?0.5:0))
   el.onpointermove=e=>show(point(e))
   const inspect=()=>{
