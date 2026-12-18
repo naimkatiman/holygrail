@@ -10,5 +10,6 @@ export function horizons(rows,fx){
     return from==null?null:fx.side*(to-from)/from
   }))
   series.active=fx.steps-1
+  series.limit=fx.limit/100
   return series
 }

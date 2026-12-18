@@ -182,3 +182,12 @@ body[data-view=market] .connections a { border:1px solid #3b394d; color:var(--or
  .fx-depth button,#fx-chart-mode { padding:3px 4px; gap:4px; font-size:12px }
 }
 @media(max-width:380px) { .fx-subline svg { display:none } }
+.fx-scene.fx-terrain .fx-tag,.fx-board .fx-tag { color:var(--gain); background:#172a2b; border:1px solid #3a6863; box-shadow:0 2px 10px #0004 }
+.fx-scene.fx-terrain .fx-tag.below,.fx-board .fx-tag.below { color:#ffafb0; background:#301f2b; border-color:#774052 }
+.fx-subline:has(.ridge-key:not([hidden])) #fx-sample { margin-right:13px }
+.ridge-key { display:flex; gap:7px; align-items:center; margin-right:auto }
+.ridge-key:before { content:""; width:16px; height:10px; transform:skew(-24deg); background:repeating-linear-gradient(0deg,#b59aff 0 1px,transparent 1px 3px) }
+@media(max-width:700px){
+ .ridge-key { display:none }
+ .fx-board .fx-subline:has(.ridge-key:not([hidden])) #fx-sample { margin-right:auto }
+}

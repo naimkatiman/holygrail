@@ -48,7 +48,7 @@ export function mountMarket(el,lite,save){
     </div>
     <div class="fx-interact">
       <div class="fx-head"><h2>Rolling exposure</h2><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list([1,5,10,20].map(n=>[n,n+'d']),'steps')}</div></div>
-      <div class="fx-subline"><span id="fx-sample"></span><button id="fx-chart-mode" title="Switch chart view"></button><div class="fx-depth">
+      <div class="fx-subline"><span id="fx-sample"></span><span class="ridge-key">1–20 intervals</span><button id="fx-chart-mode" title="Switch chart view"></button><div class="fx-depth">
         <button id="orbit" aria-pressed="false" title="Rotate by dragging the chart or using arrow keys">${icon('reset',15)}Rotate</button>
         <button id="home-view" hidden>Reset</button>
       </div></div>
@@ -65,7 +65,7 @@ export function mountMarket(el,lite,save){
   </div>
   </div><div class="fx-attribution"><span>Free daily rates from the ${link} · ${day(rows[0][0])} – ${day(last)}</span>
     <details><summary>How this works</summary>
-      <p>Time runs left to right. Each ridge shows a holding period between 1 and 20 ECB intervals, shortest at the front. The mint line follows your selection. Height is the percentage change and curves connect observations. In Lite view, the horizontal dashed line marks the loss level when in range. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
+      <p>Time runs left to right. Each ridge shows a holding period between 1 and 20 ECB intervals, shortest at the front. The mint line follows your selection. Height is the percentage change and curves connect observations. The coral dashed line marks the loss limit when in range. Compare the highlighted line with the dashed zero line to distinguish gains from losses. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
       <p>These are historical reference values. Actual trading costs, execution prices and leverage are excluded. “Worst” selects the lowest observed change in this sample. Losses can exceed it.</p>
     </details>
   </div>`
@@ -182,6 +182,7 @@ export function mountMarket(el,lite,save){
     arrows[0].disabled=i===0
     arrows[1].disabled=i===periods.length-1
     scene?.point(i)
+    q('.fx-tag').classList.toggle('below',p.pnl<0)
     q('.fx-tag').textContent=date(p.end)+' · '+signed(100*p.change)+'%'
     write('pnl',signed(p.pnl))
     write('pct',signed(p.change*100)+'%')
@@ -223,6 +224,8 @@ export function mountMarket(el,lite,save){
     }
     scene?.destroy()
     scene=makeScene()
+    q('.ridge-key').hidden=flat
+    if(!flat)write('sample',fx.steps+'-interval return')
     const keep=periods.findIndex(p=>p.end===fx.end)
     point(keep<0?size-1:keep)
   }

@@ -141,27 +141,33 @@ function relief(series) {
   plane.setAttribute('position',new Float32BufferAttribute(floor,3))
   const ground=new LineBasicMaterial({color:0x898bda,transparent:true,opacity:.2})
   scene.add(new LineSegments(plane,ground))
-  return {scene,active,divisions,release(){
+  const level=(r,t)=>new Vector3(x(t*n),y(r),z(series.active))
+  return {scene,active,level,min,divisions,release(){
     geometry.dispose(); material.dispose(); plane.dispose(); ground.dispose(); skirt.dispose(); glass.dispose()
   }}
 }
 
 export function landscape(host,series,onSelect) {
   const gl=device(),canvas=gl.domElement
-  const {scene,active,divisions,release}=relief(series)
+  const {scene,active,level,min,divisions,release}=relief(series)
   const lens=new OrthographicCamera(-1,1,1,-1,.1,80)
   let w,h,yaw=0,pitch=30,selected=series[0].length-1,screen=[]
   const layer=document.createElement('div')
   layer.setAttribute('aria-hidden','true')
   layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden'
   layer.innerHTML=`<svg width="100%" height="100%" fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <g class="fx-levels"></g>
     <path stroke="#1c2144" opacity=".57" stroke-width="5"/>
     <path stroke="#a4ffef" stroke-width="2.25" style="filter:drop-shadow(0 0 4px #5fdfe3)"/>
   </svg>`
   const probe=document.createElement('div'),dot=document.createElement('div')
   probe.style.cssText='position:absolute;top:0;bottom:0;width:1px;background:repeating-linear-gradient(transparent 0 4px,#cffaffaa 4px 8px)'
   dot.style.cssText='position:absolute;transform:translate(-50%,-50%);width:12px;height:12px;border-radius:50%;border:3px solid #f4ffff;background:#4ce5cf;box-shadow:0 0 0 5px #84f9eb35,0 0 18px 5px #58f5ff88'
-  layer.append(probe,dot)
+  const axis=layer.querySelector('.fx-levels')
+  const delta=document.createElement('div')
+  delta.style.cssText='position:absolute;transform:translateX(-50%);width:2px;border-radius:2px'
+  let zero
+  layer.append(probe,delta,dot)
   host.prepend(canvas,layer)
   function point(index) {
     selected=index
@@ -169,7 +175,56 @@ export function landscape(host,series,onSelect) {
     if(!p)return
     dot.style.left=probe.style.left=p.x+'px'
     dot.style.top=p.y+'px'
+    const loss=series[series.active][index]<0
+    const baseline=zero[0].y+(zero[1].y-zero[0].y)*index/(series[0].length-1)
+    delta.style.left=p.x+'px'
+    delta.style.top=Math.min(p.y,baseline)+'px'
+    delta.style.height=Math.abs(p.y-baseline)+'px'
+    delta.style.background=dot.style.background=loss?'#ff8d91':'#4ce5cf'
+    dot.style.boxShadow=loss?'0 0 0 5px #ff8d9135,0 0 18px 5px #ff667688':'0 0 0 5px #84f9eb35,0 0 18px 5px #58f5ff88'
     host.dispatchEvent(new CustomEvent('probe',{detail:{x:p.x,y:p.y}}))
+  }
+  function project(node){
+    const p=node.clone().project(lens)
+    return {x:(p.x+1)*w/2,y:(1-p.y)*h/2}
+  }
+  function scale(){
+    // The tick marks live in the active horizon's plane, so rotating the
+    // camera cannot move the break-even line independently of the data.
+    const line=r=>[project(level(r,0)),project(level(r,1))]
+    zero=line(0)
+    const gap=zero[0].y-line(.01)[0].y
+    const size=w<440?11:12
+    const spacing=size+5
+    const risk=series.limit>0&&series.limit<=-min+1e-12 ? series.limit*100 : 0
+    const nice=[.1,.2,.25,.5,1,1.5,2,2.5,3,4,5,6,8,10,15,20,25,40,50,75,100]
+    const step=nice.find(n=>n*gap>=Math.max(spacing,h*.075))||100
+    const labels=[],guides=[]
+    function tick(value,type='scale'){
+      const [a,b]=line(value/100)
+      const heavy=type==='zero',fg=heavy?'#f4f4ff':value>0?'#94ebd5':'#ffabad'
+      if((heavy||type==='risk')&&Math.min(a.y,b.y)<h-2&&Math.max(a.y,b.y)>32){
+        const path='M'+a.x+' '+a.y+'L'+b.x+' '+b.y
+        const dashes=heavy?'6 5':'3 5'
+        guides.push(`<path d="${path}" stroke-dasharray="${dashes}" stroke="#0d1024" stroke-opacity=".7" stroke-width="3"/>
+          <path d="${path}" stroke-dasharray="${dashes}" stroke="${fg}" stroke-opacity="${heavy ? .9 : .78}" stroke-width="${heavy?1.4:1}"/>`)
+      }
+      if(a.y<30||a.y>h)return
+      // A foreshortened axis can bring the threshold almost onto zero.
+      // Keep the leader anchored to the real value and fan the labels out.
+      const pos=zero[0].y-Math.sign(value)*Math.max(spacing,Math.abs(value*gap))
+      const y=Math.min(h-8,Math.max(36,pos))
+      if(!heavy&&Math.abs(y-zero[0].y)<spacing-2)return
+      const label=(value>0?'+':value<0?'−':'')+Math.abs(value)+'%'
+      labels.push(`<path d="M${a.x-8} ${y}L${a.x} ${a.y}" stroke="${fg}" opacity=".8"/>
+        <text x="${a.x-10}" y="${y+size*.35}" text-anchor="end" stroke="#10111c" stroke-width="4"
+          style="paint-order:stroke;fill:${fg};font:${heavy?700:560} ${size}px system-ui">${label}</text>`)
+    }
+    tick(0,'zero')
+    tick(step)
+    if(risk)tick(-risk,'risk')
+    else tick(-step)
+    axis.innerHTML=guides.join('')+labels.join('')
   }
   function draw(){
     w=host.clientWidth;h=host.clientHeight
@@ -188,20 +243,28 @@ export function landscape(host,series,onSelect) {
         bottom=Math.min(bottom,v.y); top=Math.max(top,v.y)
       }
     }
-    const pad=(right-left)*12/Math.max(1,w-24)
+    for(const t of [0,1]){
+      const p=level(0,t).applyMatrix4(lens.matrixWorldInverse)
+      top=Math.max(top,p.y);bottom=Math.min(bottom,p.y)
+    }
+    const margin=w<440?50:54
+    const pad=(right-left)/Math.max(1,w-margin-12)
     const slope=(top-bottom)/Math.max(1,h-50)
-    lens.left=left-pad;lens.right=right+pad
+    lens.left=left-pad*margin;lens.right=right+pad*12
     lens.top=top+slope*38;lens.bottom=bottom-slope*12
+    // Preserve room for the two adjacent labels when the axis starts
+    // near a corner of the plot at a steep viewing angle.
+    const origin=level(0,0).applyMatrix4(lens.matrixWorldInverse)
+    lens.top=Math.max(lens.top,origin.y+(origin.y-lens.bottom)*54/(h-54))
+    lens.bottom=Math.min(lens.bottom,origin.y-(lens.top-origin.y)*26/(h-26))
     lens.updateProjectionMatrix()
     gl.setPixelRatio(Math.min(window.devicePixelRatio||1,2))
     gl.setSize(w,h,false)
     gl.render(scene,lens)
-    screen=active.map(node=>{
-      const p=node.clone().project(lens)
-      return {x:(p.x+1)*w/2,y:(1-p.y)*h/2}
-    })
+    screen=active.map(project)
+    scale()
     const path=screen.map((p,i)=>(i?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2)).join('')
-    for(const trace of layer.querySelectorAll('path')) trace.setAttribute('d',path)
+    for(const trace of layer.querySelectorAll('svg > path')) trace.setAttribute('d',path)
     point(selected)
   }
   function camera(a,b){
