@@ -332,6 +332,21 @@ async function action(btn) {
     return
   }
   if(a==='template') return download('synthetic-'+key+'.csv',template(key),'text/csv')
+  if(a==='png') {
+    const canvas=el('evidence-image')
+    if(!(canvas instanceof HTMLCanvasElement))return
+    const file='holygrail-'+ctx.view+'.png'
+    const mark=generation
+    const label=canvas.getAttribute('aria-label')
+    btn.disabled=true
+    try{
+      const image=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
+      if(mark!==generation||!dialog.open||!canvas.isConnected||canvas.getAttribute('aria-label')!==label)return
+      if(!image)throw Error('Could not encode this image. Save the JSON report instead.')
+      download(file,image,'image/png')
+    }finally{btn.disabled=false}
+    return
+  }
   if(a==='save') return download('holygrail-'+ctx.view+'.json',JSON.stringify(await activeReport(),null,2),'application/json')
   if(a==='rows') return download('holygrail-results.csv',rowCSV(current.rows),'text/csv')
   if(a==='print') {dialog.close();window.print();return}

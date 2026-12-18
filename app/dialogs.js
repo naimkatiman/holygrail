@@ -1,7 +1,8 @@
+import { connectCard } from './scorecard.js'
 import { recordTour,connectTour } from './record-tour.js'
 import { attemptReview, bindAttempt } from './attempt.js'
 import { bindTimeline } from './timeline.js'
-import { names, icon, button, note, small, escape, option, badge } from './ui.js'
+import { names, icon, button, note, small, escape, option } from './ui.js'
 import { detail } from './proof-view.js'
 import { recordsForm } from './record-view.js'
 
@@ -98,15 +99,38 @@ export function dialogContent(action,ctx,r,index) {
     case 'units':return ['Risk and costs',`<p>1R is the absolute distance between planned entry and stop. If entry is 100 and stop is 98, a favorable move of 3 is +1.5R before costs.</p>
       <p>Net R deducts spread, slippage and fees. A later entry can change the result. Summed R and drawdown describe a sequence of separate ideas, without account sizing or concurrent exposure.</p>
       <p>1 basis point (bp) = 0.01%. A market order uses the first available opening price after the eligibility time. Candles cannot identify an exact fill.</p>`]
-    case 'export':return ['Export report',`<div class="row">${badge(names[ctx.view],'neutral')}${badge(ctx.data.demo?'Synthetic data':'Local files','neutral')}</div>
-      <p>Save aggregate results and a SHA-256 fingerprint. The JSON omits individual trades and messages. Totals may still be sensitive.</p>
-      <div class="choices">${button('save','Download JSON report','export')}
-      ${['signals','lab'].includes(ctx.view)?button('rows','Download detailed CSV','table'):''}
-      ${button('print','Print current view or save PDF','print')}</div>
-      <p class="helper">The detailed CSV includes times and results. Printouts include visible rows. Review them before sharing.</p>
-      <h3>Verify a report</h3><p>Use the original files, view and settings. A match checks reproducibility only. It cannot authenticate a broker or prove when a signal was published.</p>
-      <input id="check-report" type="file" accept=".json" aria-label="Select report to verify">
-      <div id="problem" role="status"></div>`]
+    case 'export':return ['Export report',`<section class="report-preview">
+      <div class="report-toolbar">
+        <h3>Image preview</h3>
+        <div class="card-mode" role="group" aria-label="Image contents">
+          <button type="button" data-card-mode="full">Results</button>
+          <button type="button" data-card-mode="counts">Counts only</button>
+        </div>
+      </div>
+      <div class="card-window" id="card-window" role="group" aria-label="Report image">
+        <canvas width="1440" height="960" id="evidence-image" role="img"></canvas>
+      </div>
+      <div class="card-inspect">
+        <span class="card-coverage"></span>
+        <button type="button" id="inspect-image" aria-controls="card-window" aria-pressed="false">Enlarge</button>
+      </div>
+      <div class="export-buttons">
+        <div><button class="btn primary" type="button" data-action="png" aria-describedby="png-info">${icon('export')} Save PNG</button>
+          <small id="png-info" aria-live="polite"></small></div>
+        <div><button class="btn" type="button" data-action="save" aria-describedby="json-info">${icon('export')} Save JSON</button>
+          <small id="json-info">Always full results${['journal','risk'].includes(ctx.view)?'':', symbol'} and fingerprint.</small></div>
+      </div>
+      <details><summary>Verify a JSON report ${icon('down',16)}</summary>
+        <p>Compare results against the original files and settings. A match cannot authenticate a publisher or broker.</p>
+        <input id="check-report" type="file" accept=".json" aria-label="Select report to verify">
+      </details>
+      <details><summary>${['signals','lab'].includes(ctx.view)?'Detailed CSV and print':'Print or save PDF'} ${icon('down',16)}</summary>
+        <p>${['signals','lab'].includes(ctx.view)?'CSV includes times and individual results. ':''}Printouts include visible rows. Review them before sharing.</p>
+        <div class="choices">${['signals','lab'].includes(ctx.view)?button('rows','Download detailed CSV','table'):''}
+        ${button('print','Print current view or save PDF','print')}</div>
+      </details>
+      <div id="problem" role="status"></div></section>`]
+
     case 'clear':return ['Clear the workspace?',`<p>Remove your files and current practice session from the app. The synthetic gold example will return. Saved downloads stay on your device.</p>
       <div class="dialog-actions">${button('dismiss','Cancel')}${button('confirm-clear','Clear data','trash','btn primary')}</div>`]
     case 'reset-session':return ['Restart practice?',`<p>Clear practice orders and conceal the future again. Imported files stay loaded.</p>
@@ -128,6 +152,7 @@ export function openDialog(el,action,ctx,r,index) {
   if(action==='review-attempt')bindAttempt(el,r.history[index],ctx.data.market)
   if (!el.open) el.showModal()
   if(action==='records')connectTour(el)
+  if(action==='export')connectCard(el,ctx,r)
   el.scrollTop=0
   el.querySelector('.small').focus()
 }
