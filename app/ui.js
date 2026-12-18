@@ -34,7 +34,7 @@ const paths = {
 export function icon(key,size=18) {
   return '<svg class="icon" aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>'
 }
-export const names = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA', risk:'CopyRisk', replay:'MarketReplay' }
+export const names = { market:'FX exposure', signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA', risk:'CopyRisk', replay:'MarketReplay' }
 export function escape(value) {
   return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 }

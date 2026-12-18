@@ -89,9 +89,9 @@ function reliefGeometry(data,degrees) {
   const verts=[], colors=[]
   const base=height/2-y(0)
   const indices=reliefSamples(points,width)
-  const ink=palette('#063635'),jade=palette('#29bd98'),mint=palette('#acffda')
+  const ink=palette('#122447'),cobalt=palette('#6089ff'),ice=palette('#cfe4ff')
   const scarlet=palette('#ee806e'),blood=palette('#4b2b2b')
-  const amber=palette('#edaa55'),bronze=palette('#874819'),sun=palette('#ffe7a7')
+  const amber=palette('#ffaa48'),bronze=palette('#ac5717'),sun=palette('#fff2bf')
   const boundaries=new Map()
   for(const i of indices) {
     const net=height/2-y(points[i].net), gross=height/2-y(points[i].gross)
@@ -114,7 +114,7 @@ function reliefGeometry(data,degrees) {
     const negative=points[k].net<0
     const slope=Math.atan2(b.gross[1]-a.gross[1],b.gross[0]-a.gross[0])
     const light=0.64+0.31*Math.sin(1.18*slope+degrees*Math.PI/140)
-    const body=(negative?scarlet:jade).clone().multiplyScalar(0.5+light*0.24)
+    const body=(negative?scarlet:cobalt).clone().multiplyScalar(0.46+light*0.35)
     const fee=amber.clone().lerp(bronze,0.27+0.12*(1-light))
     const below=p=>p.net[1]<base?[p.net[0],Math.min(base,p.gross[1]),-depth-1]:p.net
     const from=below(a), to=below(b)
@@ -126,7 +126,7 @@ function reliefGeometry(data,degrees) {
     face(a.rim(0),b.rim(0),b.rim(.91),a.rim(.91),faceLight,lit)
     face(a.rim(.91),b.rim(.91),b.rim(1),a.rim(1),lit,sun)
     line(a.gross,b.gross,0.85,sun)
-    line(a.net,b.net,1.25,negative?scarlet:mint)
+    line(a.net,b.net,1.25,negative?scarlet:ice)
   }
   const geometry=new BufferGeometry()
   geometry.setAttribute('position',new Float32BufferAttribute(verts,3))

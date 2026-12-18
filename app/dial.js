@@ -12,20 +12,26 @@ export function dialValue(x,y) {
 }
 
 function finishMesh(item,g,m) {
+  const finish={slate:0x273964,brass:0x6e8ad6,ochre:0x354c88,bright:0xd9e9ff,enamel:0x142851}
+  if(finish[item.material]) {
+    m.color.setHex(finish[item.material])
+    m.metalness=0.35
+    m.roughness=0.5
+  }
   if(item.name==='rotor_face') {
     const plate=document.createElement('canvas')
     plate.width=plate.height=512
     const brush=plate.getContext('2d')
     const lacquer=brush.createRadialGradient(162,85,0,253,251,265)
-    lacquer.addColorStop(0,'#285254')
-    lacquer.addColorStop(0.46,'#143739')
-    lacquer.addColorStop(0.92,'#051719')
-    lacquer.addColorStop(1,'#020909')
+    lacquer.addColorStop(0,'#34528f')
+    lacquer.addColorStop(0.46,'#122756')
+    lacquer.addColorStop(0.92,'#06112b')
+    lacquer.addColorStop(1,'#020512')
     brush.fillStyle=lacquer
     brush.fillRect(0,0,512,512)
     for(let r=49;r<254;r+=3) {
       brush.lineWidth=0.52
-      brush.strokeStyle='rgba(103,169,162,0.16)'
+      brush.strokeStyle='rgba(170,190,255,0.21)'
       brush.beginPath()
       brush.arc(256,256,r,0,Math.PI*2)
       brush.stroke()
@@ -45,8 +51,8 @@ function finishMesh(item,g,m) {
     for (let i=0;i<item.position.length;i+=3) {
       const a=Math.atan2(item.position[i+1],item.position[i])
       const edge=0.7*Math.cos(a-0.3)**10+0.43*Math.cos(a+1.31)**6
-      const f=0.32+edge
-      tint.push(f,f*(0.79+0.3*edge),f*(0.55+0.72*edge))
+      const f=0.58+0.55*edge
+      tint.push(f,f,f)
     }
     g.setAttribute('color',new Float32BufferAttribute(tint,3))
     m.vertexColors=true

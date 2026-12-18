@@ -1,15 +1,16 @@
 import { views, available } from '../lib/workspace.js'
-import { names, icon } from './ui.js'
+import { names } from './ui.js'
+import { toolIcon } from './tool-icons.js'
 
-const labels={signals:'Signals',lab:'Lab',journal:'Trades',risk:'Risk',replay:'Replay'}
-const groups={signals:'Research',journal:'Portfolio',replay:'Practice'}
+const labels={market:'FX',signals:'Signals',lab:'Lab',journal:'Trades',risk:'Risk',replay:'Replay'}
+const groups={market:'Research',journal:'Portfolio',replay:'Practice'}
 
 export function navigation(compact=false) {
-  return views.map(key=>{
+  return ['market',...views].map(key=>{
     const group=!compact&&groups[key]?'<h2>'+groups[key]+'</h2>':''
     const label=compact?labels[key]:names[key]
     return group+`<a href="#${key}" data-tool="${key}" title="${names[key]}">
-      <span class="tool-glyph">${icon(key,20)}</span>
+      <span class="tool-glyph">${toolIcon(key)}</span>
       <span class="tool-title">${label}</span>${compact?'':'<small></small>'}
     </a>`
   }).join('')
@@ -21,7 +22,7 @@ export function updateTools(ctx) {
   const state={
     signals:ctx.data.signals.length+' signals',
     lab:(m?.bars.length||0).toLocaleString('en-US')+(m?.step?' candles':' ticks'),
-    journal:ctx.data.trades.length+' positions',
+    journal:ctx.data.trades.length+(ctx.data.broker?' deals':' positions'),
     risk:ctx.data.equity.length+' snapshots',
     replay:ctx.practice?.position?'Position open':n?n+' attempt'+(n===1?'':'s'):'Practice only'
   }
@@ -30,10 +31,10 @@ export function updateTools(ctx) {
   for(const link of document.querySelectorAll('nav a[data-tool]')){
     const key=link.getAttribute('data-tool')
     const sub=link.querySelector('small')
-    const info=ready[key]?state[key]:'Add data'
+    const info=key==='market'?'ECB daily rates':ready[key]?(ctx.view==='market'&&ctx.data.demo?'Demo · ':'')+state[key]:'Add data'
     if(sub&&sub.textContent!==info)sub.textContent=info
     link.setAttribute('aria-description',names[key]+', '+info)
-    link.classList.toggle('needs-data',!ready[key])
+    link.classList.toggle('needs-data',key!=='market'&&!ready[key])
     if(key===ctx.view) link.setAttribute('aria-current','page')
     else link.removeAttribute('aria-current')
   }

@@ -241,9 +241,6 @@ body[data-view=signals] #topbar .primary:hover { background:#00503c }
  .workbench .chart-foot [data-action=latest-exit] .icon { display:none }
 }
 
-.workbench .cost-pin { position:absolute; pointer-events:none; color:#ffdb92; font-weight:650; background:#3d3621;
-  border:1px solid #c19751; border-radius:6px; padding:3px 7px; font-size:12px; line-height:16px; white-space:nowrap }
-.cost-pin:before { content:""; position:absolute; right:-1px; height:var(--lead); bottom:calc(-1 * var(--lead)); border-right:1px dotted #ecc684 }
 #heading .sub .on-device { display:none }
 @media(min-width:371px) and (max-width:790px) {
  #heading .sub .on-device { display:inline-flex; align-items:center; gap:3px; color:#135c4c; font-weight:600 }

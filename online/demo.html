@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Demo history · TradingRail</title>
+  <style>
+    *{box-sizing:border-box}
+    [hidden]{display:none!important}
+    body{margin:0;color:#16294b;background:#fff;font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+    main{padding:0 22px 12px;max-width:550px;margin:auto}
+    p{margin:0 0 14px}
+    .intro{font-size:16px;letter-spacing:-.02em}
+    label{display:block;font-size:14px;font-weight:620;margin-bottom:6px}
+    input,select,button{color:inherit;font:inherit;min-height:45px;border:1px solid #bac8e0;border-radius:10px;background:#fff;width:100%;padding:9px 11px}
+    input,select{margin-bottom:13px;font-size:16px}
+    button{background:#3052be;color:#fff;cursor:pointer;font-weight:620;border-color:transparent}
+    button:hover{background:#1c409e}
+    button:disabled{opacity:.62;cursor:wait}
+    :focus-visible{outline:3px solid #688bea;outline-offset:2px}
+    small,#status{display:block;color:#455d80;font-size:13px;margin:10px 0}
+    #status[data-error]{color:#a13526;font-size:14px}
+    #status:empty{display:none}
+    .hint{background:#edf3ff;color:#244474;padding:12px 14px;border-radius:12px;font-size:14px}
+    .warn{color:#743d12;background:#fff5dd;border-radius:11px;padding:11px 13px;font-size:13px}
+    .ghost{background:white;color:#2e4aaa;font-size:14px;min-height:36px;margin-top:4px}
+    .ghost:hover{background:#f2f5ff}
+    @media(max-width:350px){main{padding-inline:12px}}
+  </style>
+</head>
+<body>
+  <main>
+    <section id="access" hidden>
+      <p class="intro">Import settled deals into Checkup.</p>
+      <p class="hint">In the StocksTrader web terminal, open <b>Settings → API integration</b>. Use a fresh token from a demo-only login.</p>
+      <label for="demo-token">Demo access token</label>
+      <input type="password" autocomplete="off" autocapitalize="none" spellcheck="false" id="demo-token" maxlength="8192" placeholder="Paste demo token">
+      <button id="demo-find" type="button">Find demo accounts</button>
+      <small>Sent directly to StocksTrader. TradingRail’s server never receives your token. This connector only reads accounts and deal history.</small>
+      <p class="warn">Tokens may allow trading. Never use a live token or one shared in a message.</p>
+    </section>
+    <section id="choice" hidden>
+      <label for="demo-account">Enabled demo account</label>
+      <select id="demo-account"></select>
+      <label for="demo-days">History window</label>
+      <select id="demo-days">
+        <option value="7">Last 7 days</option>
+        <option value="30" selected>Last 30 days</option>
+        <option value="90">Last 90 days</option>
+      </select>
+      <p class="hint">Only settled deals count. Recent closes can remain pending until the broker converts them at day end.</p>
+      <p class="warn">Import replaces the open workspace and practice history. Your current data stays intact if the import fails.</p>
+      <button id="demo-load" type="button">Import into Checkup</button>
+      <button id="reset" type="button" class="ghost">Forget token</button>
+    </section>
+    <div role="status" aria-live="polite" id="status">Open Checkup in TradingRail and choose Private sync to begin.</div>
+    <noscript>JavaScript is required.</noscript>
+  </main>
+  <script src="./demo.js"></script>
+</body>
+</html>

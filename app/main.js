@@ -1,3 +1,7 @@
+import { connections, connectDemo } from './connections.js'
+import { connectReview } from './trade-review.js'
+import { mountMarket } from './reference-market.js'
+import { openSpread } from './spread-review.js'
 import { toggleExperiment,restoreExperiment,editExperiment,arrangeFiles } from './experiment.js'
 import { navigation,updateTools,toolKeys } from './navigation.js'
 import { clearCandles } from './candle-scene.js'
@@ -15,7 +19,7 @@ import { defaults, verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
 import { analyze, available, loadFiles, views } from '../lib/workspace.js'
 import { decode, FILE_LIMIT } from '../lib/files.js'
-import { example, template } from '../lib/examples.js'
+import { exampleWithCharges as example, template } from '../lib/examples.js'
 import { advance, begin } from '../lib/practice.js'
 import { report, checkReport, rowCSV } from '../lib/reports.js'
 import { escape, icon, small, button, names, badge, date } from './ui.js'
@@ -34,13 +38,13 @@ function inputById(id) {
   return input
 }
 const titles = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA', risk:'CopyRisk', replay:'MarketReplay' }
-const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
+const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'market'
 const ctx = {
   lite:new URLSearchParams(location.search).get('lite')==='1',
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
-  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'week', pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1,orderExpanded:false,flatPractice:false,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
+  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'review',review:null, pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1,orderExpanded:false,flatPractice:false,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
 }
-let current, timer, notice, generation=0
+let closeMarket, closeReview, current, timer, notice, generation=0
 
 function toast(message) {
   clearTimeout(notice)
@@ -62,14 +66,14 @@ function intervalText(market) {
 function header() {
   const { data:d, view }=ctx
   const m=d.market
-  const source=view==='risk'||view==='journal'?'Account':m?.symbol??'Account'
+  const source=d.broker?d.broker.currency:view==='risk'||view==='journal'?'Account':m?.symbol??'Account'
   if(!el('rail').querySelector('nav')) {
     el('rail').querySelector('.brand').insertAdjacentHTML('beforeend',small('menu','Close menu','close'))
     el('rail').insertAdjacentHTML('beforeend',`<nav aria-label="Tools">${navigation()}</nav>
     <div class="rail-bottom">
       ${button('records','Public records','signals','rail-link')}
       ${button('guide','Guide & methods','book','rail-link')}
-      <a class="rail-link source-link" href="https://github.com/naimkatiman/holygrail" target="_blank" rel="noopener noreferrer">${icon('code')}Source on GitHub</a>
+      <a class="rail-link source-link" href="https://github.com/naimkatiman/holygrail/tree/feat/tradingrail" target="_blank" rel="noopener noreferrer">${icon('code')}Source on GitHub</a>
       ${button('clear','Clear workspace','trash','rail-link')}
       <div class="privacy">${icon('lock',16)}<div><b>Local only</b><small>Files stay on this device</small></div></div>
     </div>`)
@@ -78,33 +82,42 @@ function header() {
   el('rail').querySelector('button[data-action="clear"]').toggleAttribute('hidden',d.demo)
   document.body.dataset.view=view
   document.body.classList.toggle("lite",ctx.lite)
+  const lite=`<button type="button" id="lite" data-action="lite" aria-pressed="${ctx.lite}"
+    title="Use flat charts across the workspace without WebGL" aria-label="Lite view, use flat charts">
+    <i></i>Lite${ctx.lite?' on':''}</button>`
+  if(view==='market'){
+    el('topbar').dataset.key='market'
+    el('topbar').innerHTML=small('menu','Open navigation','menu')+'<b class="fx-brand">TradingRail</b><span class="fx-status">ECB history</span><span class="spacer"></span>'+lite+
+      '<button class="btn primary" data-action="import">'+icon('import')+'<span>Use my data</span></button>'
+    el('heading').innerHTML='<h1>FX exposure</h1>'+(connections()||'<button class="fx-mt5" data-action="spread-review">'+icon('chart',18)+' MT5 spreads '+icon('arrow',16)+'</button>')
+    document.title='FX exposure · TradingRail'
+    return
+  }
   const invite=view==='signals'?'Test my signals':view==='journal'?'Import trades':view==='risk'?'Import equity':'Import data'
-  const key=JSON.stringify([source,d.demo,Boolean(current),invite])
+  const key=JSON.stringify([source,Boolean(d.broker),d.demo,Boolean(current),invite])
   if (key!==el('topbar').dataset.key) el('topbar').innerHTML=`${small('menu','Open navigation','menu')}
     <button class="asset" data-action="source" aria-label="Select dataset. Current ${escape(source)}">
       <span class="asset-symbol">${icon(source.startsWith('BTC')?'btc':source.includes('XAU')?'gold':'stack',20)}</span>
       <b>${escape(source)}</b> ${icon('down',15)}
-      ${badge(d.demo?'Synthetic data':'Local files',d.demo?'sample':'positive')}
+      ${badge(d.broker?'StocksTrader demo':d.demo?'Synthetic data':'Local files',d.demo||d.broker?'sample':'positive')}
     </button>
     <span class="spacer"></span>
     <button class="btn" data-action="export" aria-label="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export</span></button>
     <button class="btn primary" data-action="import">${icon('import')}<span>${invite}${view==='signals'?'<small>Price CSV + signals</small>':''}</span></button>`
   el('topbar').dataset.key=key
-  document.title=names[view]+' · HolyGrail'
+  document.title=names[view]+' · TradingRail'
   const rows=view==='journal'?d.trades:view==='risk'?d.equity:m?.bars
-  const count={ journal:d.trades.length+' positions',risk:d.equity.length+' snapshots',replay:'Practice session',
+  const count={ journal:d.trades.length+(d.broker?' settled deals':' positions'),risk:d.equity.length+' snapshots',replay:'Practice session',
     signals:d.signals.length+' signals', lab:(current?.rows?.length??0)+' candidates' }[view]
   const sub=[names[view]===titles[view]?'':names[view],count,!['journal','risk'].includes(view)&&m?intervalText(m):'','UTC'].filter(Boolean)
   const last=view==='replay'&&ctx.practice?ctx.practice.cursor-1:rows?.length-1
   const start=rows?.length?date(rows[0].t):'',end=rows?.length?date(rows[last].t):''
   const period=start?`<span class="period">${icon('calendar',16)} ${start}${end===start?'':' – '+end}</span>`:''
   const privacy=view==='signals'?'<span class="on-device">'+icon('lock',13)+'Local only</span>':''
-  const lite=`<button type="button" id="lite" data-action="lite" aria-pressed="${ctx.lite}"
-    title="Use flat charts across the workspace without WebGL" aria-label="Lite view, use flat charts">
-    <i></i>Lite${ctx.lite?' on':''}</button>`
-  el('heading').innerHTML=`<div><h1><span class="phone-brand">HolyGrail</span>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}${privacy}</div></div><div class="view-tools">${period}${lite}</div>`
+  el('heading').innerHTML=`<div><h1><span class="phone-brand">TradingRail</span>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}${privacy}</div></div><div class="view-tools">${period}${lite}</div>`
 }
 
+const exitSelection={id:null}
 function refreshChart(r=current) {
   const node=document.querySelector('.plot')
   releaseRelief()
@@ -114,7 +127,7 @@ function refreshChart(r=current) {
     const i=r.rows.findIndex(r=>r.id===id)
     if(i>=0) openDialog(dialog,'detail',ctx,r,i)
   }
-  plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,!ctx.lite&&ctx.chart==='3d',ctx.view==='replay'?ctx:null)
+  plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,!ctx.lite&&ctx.chart==='3d',ctx.view==='replay'?ctx:null,exitSelection)
 }
 function labPanel(r) {
   const modes=[['cost','Cost surface','lab'],['periods','Holdout','history'],['paths','Stress','bars']]
@@ -126,6 +139,18 @@ function labPanel(r) {
 function render(focus='') {
   let html
   current=null
+  closeReview?.()
+  closeReview=null
+  closeMarket?.()
+  closeMarket=null
+  if(ctx.view==='market'){
+    releaseRelief()
+    clearCandles()
+    header()
+    closeMarket=mountMarket(el('content'),ctx.lite,download)
+    if(focus)el(focus)?.focus({preventScroll:true})
+    return
+  }
   if (!available(ctx.data)[ctx.view]) {
     html=`<section class="panel intro">${icon(ctx.view,34)}<h2>${names[ctx.view]} needs data</h2><p>${requirements[ctx.view]}</p>${button('import','Import data','import','btn primary')} ${button('source','Try a sample','stack')}</section>`
   } else {
@@ -148,12 +173,14 @@ function render(focus='') {
   }
   header()
   el('content').innerHTML=html
+  if(ctx.view==='journal')el('heading').insertAdjacentHTML('beforeend',connections(true))
   refreshChart()
   connectDial(ctx.lite)
   connectDivider()
   connectPaths(ctx,current)
   connectWeek(ctx,current,render)
   connectPattern(ctx,current,render)
+  closeReview=connectReview(ctx,current,download)
   connectVault(ctx,current)
   connectRecovery(ctx,current,render)
   const plan=document.querySelector('.plan-order')
@@ -176,6 +203,7 @@ function stop() {
   ctx.playing=false
 }
 function clearFilters() {
+  exitSelection.id=null
   restoreExperiment(ctx)
   ctx.subset=null
   ctx.scenarioIndex=null
@@ -187,7 +215,8 @@ function replace(data) {
   dialog.close()
   stop()
   clearFilters()
-  ctx.journalMode='week'
+  ctx.journalMode='review'
+  ctx.review=null
   ctx.pattern=ctx.record=null
   ctx.snapshot=null
   ctx.riskMode='balance'
@@ -206,7 +235,7 @@ function replace(data) {
   ctx.speed=1
   ctx.orderExpanded=false
   ctx.candles=null
-  if (!available(data)[ctx.view]) {
+  if (ctx.view!=='market'&&!available(data)[ctx.view]) {
     ctx.view=views.find(k=>available(data)[k])
     history.replaceState(null,'','#'+ctx.view)
   }
@@ -392,6 +421,14 @@ async function action(btn) {
     render('lite')
     return
   }
+  if(a==='connect-demo')return connectDemo(dialog,data=>{
+    ctx.view='journal'
+    history.replaceState(null,'','#journal')
+    replace(data)
+    el('page').focus({preventScroll:true})
+  })
+  if(a==='spread-review')return openSpread(dialog)
+  if(a==='review-file')return openDialog(dialog,'import',{...ctx,view:'journal'},current,0)
   if(a==='dismiss') {dialog.close();return}
   if(a==='play') return play()
   if(ctx.playing) {stop();render()}
@@ -407,7 +444,7 @@ async function action(btn) {
   if(a==='png') {
     const canvas=el('evidence-image')
     if(!(canvas instanceof HTMLCanvasElement))return
-    const file='holygrail-'+ctx.view+'.png'
+    const file='tradingrail-'+ctx.view+'.png'
     const mark=generation
     const label=canvas.getAttribute('aria-label')
     btn.disabled=true
@@ -419,8 +456,8 @@ async function action(btn) {
     }finally{btn.disabled=false}
     return
   }
-  if(a==='save') return download('holygrail-'+ctx.view+'.json',JSON.stringify(await activeReport(),null,2),'application/json')
-  if(a==='rows') return download('holygrail-results.csv',rowCSV(current.rows),'text/csv')
+  if(a==='save') return download('tradingrail-'+ctx.view+'.json',JSON.stringify(await activeReport(),null,2),'application/json')
+  if(a==='rows') return download('tradingrail-results.csv',rowCSV(current.rows),'text/csv')
   if(a==='print') {dialog.close();window.print();return}
   if(a==='increase'||a==='decrease') return nudge(a==='increase'?1:-1)
   if(a==='risk-mode'){
@@ -534,7 +571,7 @@ dialog.addEventListener('close',()=>{
 })
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!el('backdrop').hidden)menu(false)})
 window.addEventListener('hashchange',()=>{
-  if(!views.includes(location.hash.slice(1))) return
+  if(location.hash&&location.hash!=='#market'&&!views.includes(location.hash.slice(1))) return
   dialog.close()
   stop()
   clearFilters()
@@ -559,7 +596,7 @@ function compareCost(input) {
       const trial={...current,rows,summary:summary(rows)}
       const template=document.createElement('template')
       template.innerHTML=resultPanel({...ctx,controls:{...ctx.controls,costs}},trial)
-      for (const q of ['.equation','.cost-total','.chart-foot','.metrics','.compare-net','.price-probe','.cost-lab']) {
+      for (const q of ['.equation','.cost-total','.chart-foot','.metrics','.compare-net','.price-probe','.cost-lab','.track-host']) {
         const original=document.querySelector(q), fresh=template.content.querySelector(q)
         if (original&&fresh) original.replaceWith(fresh)
       }

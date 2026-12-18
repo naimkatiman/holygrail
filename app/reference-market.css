@@ -1,0 +1,166 @@
+#tools { grid-template-columns:repeat(6,minmax(0,1fr)) }
+#rail .rail-bottom { padding-top:12px }
+#rail nav h2 { margin-block:14px 7px }
+#rail nav a { padding-block:10px }
+#rail nav a[data-tool=market] { margin-bottom:4px }
+.fx-brand { display:none }
+.fx-status,.fx-mt5,.fx-source,.fx-head,.fx-depth,.fx-market,.fx-switch,.fx-amount>div,.fx-rates,.fx-scrub,.fx-subline,.fx-axis,.fx-next button,.fx-attribution,.fx-attribution a {
+  display:flex; align-items:center; gap:9px
+}
+.fx-status { color:#344c76; font-size:14px; font-weight:620 }
+.fx-status:before { content:""; width:9px; height:9px; border-radius:2px; background:#5178e7; transform:rotate(45deg) }
+body[data-view=market] #topbar .primary span { display:inline }
+.fx-mt5 { color:#3456c6; min-height:40px; font-weight:600 }
+.fx-mt5:hover { color:#163278 }
+.fx-board {
+  display:grid; grid-template-columns:clamp(294px,29%,370px) minmax(0,1fr); background:radial-gradient(ellipse at 64% 18%,#1d3969,#0b1931 76%);
+  color:#eaf2ff; border-radius:22px; border:0; box-shadow:0 6px 20px #1223511f; overflow:hidden
+}
+.fx-config,.fx-interact { min-width:0; display:grid; align-content:center; padding:26px; gap:20px }
+.fx-config { border-right:1px solid #95b1e433; background:linear-gradient(130deg,#314f823d,#060b190e) }
+.fx-source { font-size:13px; color:#c0cfed }
+.fx-market,.fx-head,.fx-subline,.fx-axis,.fx-rates { justify-content:space-between }
+.fx-market { flex-wrap:wrap }
+.fx-board button,.fx-board select { min-height:38px; font-weight:590 }
+.fx-board select { appearance:auto; width:auto; background:#172e53; color:white; font-size:18px; padding:6px 4px; border:1px solid #6382b3; border-radius:9px }
+.fx-switch { padding:3px; gap:2px; border-radius:11px; background:#081734; border:1px solid #ffffff24 }
+.fx-switch button { color:#c6d6f5; padding:5px 11px; line-height:1.15; min-height:34px; font-size:14px; border-radius:8px }
+.fx-switch button:hover,.fx-amount button:hover,.fx-scrub button:enabled:hover { background:#334c79 }
+.fx-switch button[aria-pressed=true] { background:#bdd1ff; color:#0e2345 }
+.fx-amount label,.fx-result>span,.fx-rates span { color:#b8ceed; font-size:14px; font-weight:470 }
+.fx-amount>div { margin-top:6px; background:#0a1a37; border:1px solid #5875aa; border-radius:12px; padding:5px 6px 5px 14px; gap:5px }
+.fx-amount input { font-size:22px; background:transparent; border:0; color:white; width:100%; padding:0; min-width:0; font-weight:630; appearance:textfield }
+.fx-amount input::-webkit-inner-spin-button { appearance:none }
+.fx-amount button,.fx-scrub button { min-width:39px; color:#ecf1ff; border:1px solid #94b8fa55; background:#1e365e; border-radius:9px }
+.fx-amount button { font-size:16px }
+.fx-amount small { color:#ffbe9b }
+.fx-result { padding-top:19px; border-top:1px solid #a5c2f339 }
+.fx-result strong { display:block; font-size:clamp(31px,3.3vw,52px); letter-spacing:-.054em; line-height:1.27; margin-block:3px 10px; overflow-wrap:anywhere }
+.fx-result strong,.fx-result div b { color:#80f6d9 }
+.fx-result.loss strong,.fx-result.loss div b { color:#ffb596 }
+.fx-result div { color:#c8d9fb; display:flex; gap:10px; align-items:center; font-size:14px }
+.fx-result div b { font-size:16px }
+.fx-rates span { display:grid; gap:2px }
+.fx-rates b { font-size:17px; color:#f2f6ff }
+.fx-rates { color:#9ab3dc }
+.fx-interact { gap:10px; padding:24px 30px }
+.fx-interact h2 { font-size:21px; font-weight:580 }
+.fx-subline,.fx-axis { color:#c4d3ee; font-size:13px }
+.fx-depth input[type=range] { width:95px; height:26px; --jade:#acbeff }
+.fx-board input[type=range]::-webkit-slider-runnable-track { background:#5874a6; height:4px }
+.fx-board input[type=range]::-webkit-slider-thumb { margin-top:-7px; border:3px solid #d6e4ff; background:#25447b; width:18px; height:18px }
+.fx-scene { position:relative; height:clamp(240px,31svh,364px); touch-action:pan-y pinch-zoom; cursor:crosshair; user-select:none }
+.fx-scene svg,.fx-scene canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.fx-scene text { font:12px system-ui; fill:#b1c7eb }
+.fx-scene i { position:absolute; top:5px; bottom:1px; border-right:1px dashed #c7daffb5; pointer-events:none }
+.fx-tag { position:absolute; top:0; width:116px; text-align:center; background:#d4e2ff; color:#0b1f43; font-size:12px; border-radius:7px; padding:4px 1px; pointer-events:none; font-weight:640 }
+.fx-risk,.fx-risk label { display:flex; align-items:center; justify-content:space-between; gap:6px }
+.fx-risk { flex-wrap:wrap; color:#d0dfff; line-height:1.4; font-size:13px; padding-top:12px; border-top:1px solid #b6cdff36 }
+.fx-risk b { color:#ffcfab; font-weight:600 }
+.fx-risk #fx-limit { font-size:14px; min-height:34px; color:#ffdfbf }
+.fx-invalid .fx-risk { visibility:hidden }
+@media(max-width:820px) {
+ .fx-risk { grid-column:1/-1; padding-top:5px }
+ .fx-config .fx-risk { margin-top:0 }
+ .fx-board .fx-config { row-gap:7px; padding-block:10px 6px }
+ .fx-board .fx-interact { padding-block:5px 10px }
+}
+.fx-axis { padding-left:44px; padding-right:7px }
+.fx-scrub button { display:grid; place-items:center }
+.fx-scrub input { min-width:0; --jade:#accdff; height:36px }
+.fx-scrub #fx-time::-webkit-slider-runnable-track { background:linear-gradient(to right,#b8ceff var(--pct),#496089 var(--pct)) }
+.fx-jump { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
+.fx-jump button { display:grid; gap:3px; text-align:left; background:#192e52; color:#cadafa; font-size:13px; font-weight:500; padding:10px 16px; border-radius:11px; border:1px solid #415d86 }
+.fx-jump button:hover { background:#213f6b }
+.fx-jump button[aria-pressed=true] { background:#2b4678; border-color:#bad0ff; color:white }
+.fx-jump b { font-size:18px; line-height:1.3; color:#f3f7ff; overflow-wrap:anywhere }
+.fx-jump button:first-child b { color:#ffbc9d }
+.fx-jump button:nth-child(2) b { color:#88f7db }
+.fx-board :focus-visible { outline:3px solid #ffd285; outline-offset:2px }
+.fx-invalid .fx-result,.fx-invalid .fx-rates,.fx-invalid .fx-interact { visibility:hidden }
+.fx-next { display:grid; grid-template-columns:1fr 1fr; gap:16px }
+.fx-next button { gap:16px; background:white; color:#213860; border:1px solid #d9e1f1; border-radius:16px; padding:19px 23px; text-align:left }
+.fx-next button:hover { background:#f8faff; border-color:#9cb1e9 }
+.fx-next button>svg { color:#4268ce; flex:none }
+.fx-next button>svg:last-child { margin-left:auto }
+.fx-next button span { display:grid; gap:3px; font-size:16px }
+.fx-next button small { font-size:13px; color:#556884 }
+.fx-attribution { justify-content:space-between; font-size:13px; color:#4c607f; align-items:start; flex-wrap:wrap }
+.fx-attribution a { display:inline-flex; gap:1px }
+.fx-attribution summary { color:#3555bb; font-weight:600 }
+.fx-attribution details[open] { flex-basis:100%; max-width:75ch }
+.fx-attribution details p { margin-top:8px }
+@media screen and (max-width:1150px) {
+  .fx-config,.fx-interact { padding:20px }
+  .fx-board { grid-template-columns:278px minmax(0,1fr) }
+  .fx-interact h2 { font-size:18px }
+  .fx-switch button { padding-inline:8px }
+  .fx-jump button { padding-inline:10px }
+  .fx-next button { gap:9px; padding:16px }
+}
+@media screen and (max-width:959px) {
+  .fx-brand { display:block; color:#203d91; font-weight:700; font-size:19px; letter-spacing:-.055em }
+  .fx-status { display:none }
+  #tools { padding-inline:4px }
+  #tools a { font-size:11px }
+}
+@media screen and (max-width:820px) {
+  .fx-board { grid-template-columns:minmax(0,1fr); border-radius:17px }
+  .fx-config { grid-template-columns:1fr auto; padding:15px 17px 11px; gap:12px; border:0 }
+  .fx-market,.fx-source,.fx-amount { grid-column:1/-1 }
+  .fx-source { font-size:12px; grid-row:2; gap:6px }
+  .fx-amount { display:flex; align-items:center; gap:12px }
+  .fx-amount label { font-size:13px }
+  .fx-amount>div { flex:1; margin:0; padding:3px 4px 3px 10px }
+  .fx-amount button { min-height:33px; min-width:34px }
+  .fx-amount input { font-size:18px }
+  .fx-invalid .fx-amount { flex-wrap:wrap }
+  .fx-invalid .fx-amount small { width:100% }
+  .fx-result { padding-top:3px; border:0; min-width:0 }
+  .fx-result strong { font-size:30px; margin:0 0 1px }
+  .fx-result div,.fx-result div b { font-size:12px; gap:6px }
+  .fx-rates { display:grid; align-self:center; gap:5px }
+  .fx-rates svg { display:none }
+  .fx-rates span { font-size:12px; gap:0; text-align:right }
+  .fx-rates b { font-size:14px }
+  .fx-interact { padding:10px 17px 16px; gap:5px }
+  .fx-head h2 { font-size:16px }
+  .fx-subline,.fx-axis { font-size:12px }
+  .fx-depth { gap:5px }
+  .fx-depth input[type=range] { width:55px }
+  .fx-scene { height:clamp(156px,20svh,222px) }
+  .fx-jump { gap:6px }
+  .fx-jump button { font-size:12px; padding:7px 9px }
+  .fx-jump b { font-size:15px }
+  .fx-next { grid-template-columns:1fr; gap:9px }
+  .fx-next button { padding:13px 15px; gap:13px }
+  .fx-next button span { font-size:15px }
+  body[data-view=market] #heading { display:flex; justify-content:space-between; align-items:center; gap:4px; margin-bottom:7px }
+  body[data-view=market] #page { padding-top:7px }
+  body[data-view=market] #heading h1 { font-size:24px }
+  .fx-mt5 { font-size:13px; gap:4px }
+}
+@media screen and (max-width:420px) {
+  .fx-switch button { padding-inline:7px; font-size:13px }
+  .fx-head .fx-switch button { padding-inline:6px; min-height:31px }
+  .fx-head h2 { font-size:14px }
+  .fx-config,.fx-interact { padding-inline:13px }
+  .fx-head,.fx-subline { flex-wrap:wrap; gap:3px }
+  .fx-board .fx-interact { gap:4px }
+  .fx-subline { font-size:11px }
+  body[data-view=market] #topbar .btn.primary { padding-inline:11px; font-size:13px }
+}
+@media screen and (max-width:360px) {
+  .fx-config,.fx-interact { padding-inline:10px }
+  .fx-head h2 { font-size:13px }
+  .fx-head .fx-switch button { min-width:29px; padding-inline:4px; font-size:12px }
+  .fx-result strong { font-size:25px }
+  .fx-result div { flex-wrap:wrap }
+  .fx-jump b { font-size:13px }
+  .fx-jump button { padding:6px }
+  .fx-depth input[type=range] { width:38px }
+  #tools a { font-size:10px }
+  .fx-brand { font-size:16px }
+  .fx-risk { font-size:12px }
+  .fx-amount label { max-width:88px }
+}

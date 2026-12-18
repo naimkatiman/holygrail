@@ -16,3 +16,5 @@ coverage/
 *.txt
 *.zip
 local/
+!online/demo.html
+!online/quotes.html

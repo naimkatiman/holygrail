@@ -1,3 +1,4 @@
+import { reviewPanel } from './trade-review.js'
 import { recoveryPanel } from './recovery.js'
 import { vaultPanel } from './vault.js'
 import { patternPanel } from './position-review.js'
@@ -8,22 +9,29 @@ import { frame, legend, chartData } from './charts.js'
 import { flagLabels } from '../lib/portfolio.js'
 
 export function trader(ctx,r) {
+  const broker=ctx.data.broker
+  const receipt=broker?`<div class="demo-notice">
+    <div><strong>StocksTrader demo · ${broker.currency} · ${broker.system}</strong>
+    ${r.rows.length} settled · ${broker.pending} pending · ${(broker.to-broker.from)/86400000} days through ${stamp(broker.to)} UTC
+    <small>Broker units and reported P&amp;L. One-time import. Only settled deals are counted.</small></div>
+    <button data-action="clear">${icon('trash',16)} Clear data</button>
+  </div>`:''
   const pane=ctx.journalMode||'week'
-  const options=[['week','Trading week','clock'],['pattern','Trade sequence','bars']]
+  const options=[['review','Checkup','target'],['week','Trading week','clock'],['pattern','Sequence','bars']]
   const switches='<div class="lab-modes journal-modes">'+options.map(([key,name,ico])=>
     `<button type="button" data-journal-mode="${key}" data-action="journal-mode" id="journal-${key}"
       aria-pressed="${key===pane}">${icon(ico,16)}${name}</button>`).join('')+'</div>'
-  const visual=pane==='pattern'?patternPanel(ctx,r):weekPanel(ctx,r.rows)
-  const m = metric('Reported net',amount(r.net),'Account currency',tone(r.net))+
-    metric('Win rate',percent(r.rate),r.wins+' of '+r.rows.length+' positions')+
-    metric('Flagged positions',r.flagged,'Each counted once')+
-    metric('Max drawdown',amount(-r.drawdown),'Closed positions only','down')
+  const visual=pane==='review'?reviewPanel:pane==='pattern'?patternPanel(ctx,r):weekPanel(ctx,r.rows)
+  const m = metric(broker?'Settled P&L':'Reported net',amount(r.net),broker?.currency??'Account currency',tone(r.net))+
+    metric('Win rate',percent(r.rate),r.wins+' of '+r.rows.length+(broker?' deals':' positions'))+
+    metric(broker?'Flagged deals':'Flagged positions',r.flagged,'Each counted once')+
+    metric('Max drawdown',amount(-r.drawdown),broker?'Settled deals only':'Closed positions only','down')
   const graph = card('Cumulative P&L',legend(chartData(ctx,r))+frame)
   const flags=card('Patterns to review',r.flags.map(x=>`<div class="flag">
     <strong>${flagLabels[x.key]}</strong> ${badge(x.coverage?x.n+' of '+x.coverage:'No evidence','neutral')}
     <p>${x.coverage?'Combined P&L '+amount(x.sum):'No comparable records'}</p></div>`).join('')+
     '<p class="helper">Flags can overlap. A missing recorded stop does not establish intent.</p>',small('patterns','Explain patterns','info'))
-  const sessions=card('Entry time · UTC',statsTable(['Entry window','Positions','Avg. net','Total net'],
+  const sessions=card('Entry time · UTC',statsTable(['Entry window',broker?'Deals':'Positions',broker?'Avg. P&L':'Avg. net',broker?'Total P&L':'Total net'],
     r.sessions.map(x=>tr([String(x.hour).padStart(2,'0')+':00 – '+String(x.hour+8).padStart(2,'0')+':00',x.n,amount(x.avg),x.n?amount(x.net):'–'])).join('')))
   const {chosen:group,label}=filteredPositions(ctx,r)
   const chosen=ctx.flagged?group.filter(x=>x.flags.length):group
@@ -33,9 +41,9 @@ export function trader(ctx,r) {
     '<b class="'+tone(x.net)+'">'+amount(x.net)+'</b>',x.flags.map(key=>badge(flagLabels[key],'neutral')).join(' ')||'–',
     `<button class="review-position" type="button" data-action="inspect-position" data-index="${r.rows.indexOf(x)}" aria-label="Review position ${escape(x.id)}">Review</button>`
   ])).join('')
-  const table=card('Position journal',filter+(rows?statsTable(['Opened','Closed','Market','Side','Lots','Net','Flags','Review'],rows):'<p class="empty">No matching positions.</p>')+pager(ctx,chosen.length),
+  const table=card(broker?'Settled deals':'Position journal',filter+(rows?statsTable(['Opened','Closed','Market','Side',broker?'Units':'Lots',broker?'P&L':'Net','Flags','Review'],rows):'<p class="empty">No matching positions.</p>')+pager(ctx,chosen.length),
     '<label class="checkbox"><input type="checkbox" id="flagged" '+(ctx.flagged?'checked':'')+'> Flagged only</label>','journal-table')
-  return switches+visual+`<div class="metrics">${m}</div><div class="pair">${graph+flags}</div>${sessions+table}`
+  return receipt+switches+visual+`<div class="metrics">${m}</div><div class="pair">${graph+flags}</div>${sessions+table}`
 }
 
 export function risk(ctx,r) {

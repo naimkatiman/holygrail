@@ -1,4 +1,4 @@
-Contributing to HolyGrail
+Contributing to TradingRail
 =========================
 
 Start with a reproducible case. Use invented prices, dates and identifiers. Never attach a real statement, a Telegram export, a broker account number or credentials to a public issue.

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 
 test('portable build embeds the same modules and license with no external connection', async()=>{
   execFileSync(process.execPath,['offline.js'])
-  const html=await readFile('dist/HolyGrail.html','utf8')
+  const html=await readFile('dist/TradingRail.html','utf8')
   assert.match(html,/connect-src 'none'/)
   assert.match(html,/MIT License/)
   assert.doesNotMatch(html,/(src|href)="(\.\/|https?:)/)
