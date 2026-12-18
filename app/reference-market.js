@@ -63,7 +63,7 @@ export function mountMarket(el,lite,save){
       <div class="fx-scene" aria-hidden="true"><svg width="100%" height="100%"></svg><i></i><span class="fx-tag"></span></div>
       <div class="fx-axis"></div>
       <div class="fx-pinned" hidden><button id="fx-recall"></button><span id="fx-diff"></span><button id="fx-unpin" aria-label="Clear pinned date">${icon('close',16)}</button></div>
-      <div class="fx-scrub"><button id="fx-play" aria-label="Play exposure history" title="Play exposure history">${icon('play',18)}</button><button aria-label="Earlier period">${icon('left')}</button><input id="fx-time" type="range" min="0" step="1" aria-label="Period ending"><button aria-label="Later period">${icon('right')}</button></div>
+      <div class="fx-scrub"><button id="fx-play" aria-label="Play exposure history" title="Play exposure history">${icon('play',18)}</button><button aria-label="Earlier period">${icon('left')}</button><div class="return-strip"><div aria-hidden="true"></div><input id="fx-time" type="range" min="0" step="1" aria-label="Period ending"></div><button aria-label="Later period">${icon('right')}</button></div>
       <div class="fx-jump">${list([['worst','Worst'],['best','Best'],['latest','Latest']],'jump')}</div>
     </div>
   </section>
@@ -74,7 +74,7 @@ export function mountMarket(el,lite,save){
   </div>
   </div><div class="fx-attribution"><span>Free daily rates from the ${link} · ${day(rows[0][0])} – ${day(last)}</span>
     <details><summary>How this works</summary>
-      <p>Time runs left to right. Each ridge shows a holding period between 1 and 20 ECB intervals, shortest at the front. The mint line follows your selection. Height is the percentage change and curves connect observations. The coral dashed line marks the loss limit when in range. Compare the highlighted line with the dashed zero line to distinguish gains from losses. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
+      <p>Time runs left to right. Each ridge shows a holding period between 1 and 20 ECB intervals, shortest at the front. The mint line follows your selection. Height is the percentage change and curves connect observations. The timeline below the chart shows gains above zero and losses below. Bright coral bars reached the selected loss threshold. The coral dashed line marks the loss limit when in range. Compare the highlighted line with the dashed zero line to distinguish gains from losses. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
       <p>These are historical reference values. Actual trading costs, execution prices and leverage are excluded. “Worst” selects the lowest observed change in this sample. Losses can exceed it.</p>
     </details>
   </div>`
@@ -228,7 +228,7 @@ export function mountMarket(el,lite,save){
     fx.end=p.end
     showPin(p)
     time.value=String(i)
-    time.style.setProperty('--pct',100*i/(periods.length-1)+'%')
+    for(const [index,bar] of Array.from(q('.return-strip>div').children).entries())bar.classList.toggle('current',index===i)
     time.setAttribute('aria-valuetext',day(p.start)+' to '+day(p.end)+', '+signed(p.pnl)+' '+fx.pair.slice(-3))
     arrows[0].disabled=i===0
     arrows[1].disabled=i===periods.length-1
@@ -285,6 +285,12 @@ export function mountMarket(el,lite,save){
     const size=periods.length
     indices=[periods.reduce((j,p,i)=>p.pnl<periods[j].pnl?i:j,0),periods.reduce((j,p,i)=>p.pnl>periods[j].pnl?i:j,0),size-1]
     time.max=String(size-1)
+    // Keep a symmetric scale around zero even when every window lost money.
+    const peak=Math.max(1e-12,...periods.map(p=>Math.abs(p.change)))
+    q('.return-strip>div').innerHTML=periods.map(p=>{
+      const shade=reached(p)?'breach':p.change<0?'negative':p.change?'positive':'unchanged'
+      return '<i class="'+shade+'" style="height:'+Math.max(2,Math.abs(p.change/peak)*48)+'%"></i>'
+    }).join('')
     tourLosses()
     distribution(q('#loss-panel'), periods, fx.limit, next=>{fx.limit=next;update()}, point)
     write('sample',fx.steps+' ECB '+(fx.steps===1?'interval':'intervals')+' · '+size+' windows')

@@ -159,6 +159,7 @@ export function landscape(host,series,onSelect) {
     <g class="fx-levels"></g>
     <path stroke="#1c2144" opacity=".57" stroke-width="5"/>
     <path stroke="#a4ffef" stroke-width="2.25" style="filter:drop-shadow(0 0 4px #5fdfe3)"/>
+    <g class="fx-crossings"></g>
   </svg>`
   const probe=document.createElement('div'),dot=document.createElement('div')
   probe.style.cssText='position:absolute;top:0;bottom:0;width:1px;background:repeating-linear-gradient(transparent 0 4px,#cffaffaa 4px 8px)'
@@ -265,6 +266,12 @@ export function landscape(host,series,onSelect) {
     scale()
     const path=screen.map((p,i)=>(i?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2)).join('')
     for(const trace of layer.querySelectorAll('svg > path')) trace.setAttribute('d',path)
+    // Mark only observed breaches. Interpolated samples are for the curve.
+    layer.querySelector('.fx-crossings').innerHTML=series[series.active].map((r,i)=>{
+      if(r>-series.limit+1e-12)return ''
+      const {x,y}=screen[i*divisions]
+      return '<circle cx="'+x+'" cy="'+y+'" r="'+(w<440?1.85:2.85)+'" fill="#ff8d91" stroke="#321e32" stroke-width="1"/>'
+    }).join('')
     point(selected)
   }
   function camera(a,b){
