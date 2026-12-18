@@ -9,6 +9,8 @@ Run npm test before a change and after each implementation step. Add a regressio
 Past mistakes
 -------------
 
+2026-12-18. The journal retained only net, losing reported charges. Keep explicit zero distinct from missing fields and preserve the original order of fields for legacy net fingerprints. A modeled cap includes reduced winners and losers. Test same-instant closes, partial fees, credits and the exact trade ID opened from a sorted result.
+
 2026-12-18. MT5 tick exports can end in empty optional fields. Keep the last tab, validate the quote pair and preserve the broker clock offset. Verify dates with millisecond fixtures and reject partial quotes.
 
 2026-12-18. A stationary pointer could leave the previous tooltip visible when the keyboard changed the selected exit. Check Home, hover, ArrowRight and Enter together. Preserve the signal ID across compatible cost and chart changes and clear it on a new dataset.
