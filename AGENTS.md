@@ -2,7 +2,7 @@ TradingRail contributor instructions
 ===================================
 
 Read README.md and docs/methodology.md before changing calculations.
-Keep the browser offline after loading the site. Use synthetic examples for simulated trades. Attribute official public ECB observations separately from simulations. Never commit statements, private messages, credentials, vendor prices or screenshots containing personal data.
+Keep the main workspace and download offline after loading. Only the opt-in quote page and isolated demo frame may connect to their respective providers. Use synthetic examples for simulated trades. Attribute official public ECB observations separately from simulations. Never commit statements, private messages, credentials, vendor prices or screenshots containing personal data.
 
 Run npm test before a change and after each implementation step. Add a regression test whenever a calculation changes. Check a phone layout and a desktop layout when changing the interface. Do not add dependencies without approval.
 
