@@ -101,7 +101,7 @@ export function dialogContent(action,ctx,r,index) {
       <p>1 basis point (bp) = 0.01%. A market order uses the first available opening price after the eligibility time. Candles cannot identify an exact fill.</p>`]
     case 'export':return ['Export report',`<section class="report-preview">
       <div class="report-toolbar">
-        <h3>Image preview</h3>
+        <h3>PNG preview</h3>
         <div class="card-mode" role="group" aria-label="Image contents">
           <button type="button" data-card-mode="full">Results</button>
           <button type="button" data-card-mode="counts">Counts only</button>
@@ -151,7 +151,7 @@ export function openDialog(el,action,ctx,r,index) {
   if(action==='detail')bindTimeline(el)
   if(action==='review-attempt')bindAttempt(el,r.history[index],ctx.data.market)
   if (!el.open) el.showModal()
-  if(action==='records')connectTour(el)
+  if(action==='records')connectTour(el,ctx.lite)
   if(action==='export')connectCard(el,ctx,r)
   el.scrollTop=0
   el.querySelector('.small').focus()

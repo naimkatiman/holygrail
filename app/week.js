@@ -94,7 +94,7 @@ export function connectWeek(ctx,r,refresh) {
   }
   const selected=()=>Number(day.value)*6+Number(hours.value)
   const area=panel.querySelector('.week-face')
-  renderWeek(area,week,selected(),Math.max(1,...week.groups.map(c=>Math.abs(c.net))))
+  if(!ctx.lite)renderWeek(area,week,selected(),Math.max(1,...week.groups.map(c=>Math.abs(c.net))))
   day.onchange=()=>update(selected(),'weekday')
   hours.onchange=()=>update(selected(),'daytime')
   time.onchange=()=>{ctx.offset=Number(time.value);update(null,'timezone')}

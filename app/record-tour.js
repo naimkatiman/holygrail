@@ -32,7 +32,7 @@ function equation(files,index){
   return multiple(p.grossR)+' gross − '+multiple(p.modeledCostR,false)+' costs = '+multiple(p.modeledNetR)
 }
 
-export function connectTour(panel) {
+export function connectTour(panel,lite=false) {
   const area=panel.querySelector('.record-tour')
   const form=panel.querySelector('#records-form')
   const demo=panel.querySelector('[data-record-demo]'),user=panel.querySelector('[data-record-files]')
@@ -46,6 +46,7 @@ export function connectTour(panel) {
     run(true)
   }
   function mount(){
+    if(lite)return
     try{draw=chainStage(surface,select)}catch{clearChain();draw=null}
   }
   function renderLinks(){

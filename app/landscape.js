@@ -89,9 +89,9 @@ export function mountLandscape(ctx,r,apply) {
     q('.terrain-foot label').hidden=flatten
     volume.setAttribute('aria-pressed',String(!flatten))
     flat.setAttribute('aria-pressed',String(flatten))
-    ctx.flatSurface=flatten
+    if(!ctx.lite)ctx.flatSurface=flatten
   }
-  try { shape=terrain(stage,grid,select) } catch { detachLandscape() }
+  try { if(!ctx.lite)shape=terrain(stage,grid,select) } catch { detachLandscape() }
   if(!shape) {volume.disabled=true;volume.textContent='3D off'}
   mode(!shape||ctx.flatSurface===true)
   flat.onclick=()=>mode(true)

@@ -79,7 +79,7 @@ export function connectVault(ctx,r) {
   const use3d=q('[data-stacks]'),bars=q('[data-bars]')
   const jump=Array.from(container.querySelectorAll('button')).filter(b=>b.hasAttribute('data-mark'))
   let draw
-  try{if(domain.min>=0)draw=vaultScene(stage,domain.max)}catch{clearVault()}
+  try{if(!ctx.lite&&domain.min>=0)draw=vaultScene(stage,domain.max)}catch{clearVault()}
   if(!draw){use3d.disabled=true;use3d.textContent=domain.min<0?'Signed':'3D off'}
   let index=ctx.snapshot??domain.loss??domain.drawdown??domain.latest
   function bar(value){

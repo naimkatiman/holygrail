@@ -99,7 +99,7 @@ function createDevice() {
   return {canvas,draw}
 }
 
-export function connectDial() {
+export function connectDial(lite=false) {
   if(device) {
     const {canvas}=device
     canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=null
@@ -107,7 +107,7 @@ export function connectDial() {
     canvas.remove()
   }
   const input=document.querySelector('#ctrl-spread')
-  if(!(input instanceof HTMLInputElement)||disabled) return
+  if(lite||!(input instanceof HTMLInputElement)||disabled) return
   const slot=input.closest('.slider')
   try {
     device??=createDevice()

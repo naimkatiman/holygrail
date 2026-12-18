@@ -38,3 +38,12 @@ test('cost changes are labelled and can be restored even without a new score',()
   assert.match(blank,/→ Unscored/)
   assert.doesNotMatch(blank,/Down [0-9]/)
 })
+
+test('Lite always renders a replaceable inspector and clears its actions without scores',()=>{
+  const result=analyze('signals',data,ctx.controls)
+  const lite={...ctx,lite:true}
+  assert.match(resultPanel(lite,result),/id="probe-exit"/)
+  const empty=resultPanel(lite,{...result,summary:{...result.summary,n:0,series:[]}})
+  assert.match(empty,/class="price-probe" hidden/)
+  assert.doesNotMatch(empty,/open-probe|id="probe-exit"/)
+})

@@ -84,7 +84,7 @@ export function connectPaths(ctx,r) {
     update()
   }
   function mode(isFlat) {
-    ctx.flatRisk=isFlat
+    if(!ctx.lite)ctx.flatRisk=isFlat
     volume.setAttribute('aria-pressed',String(!isFlat))
     fallback.setAttribute('aria-pressed',String(isFlat))
     flat.hidden=!isFlat
@@ -116,7 +116,7 @@ export function connectPaths(ctx,r) {
     if(!stage.hidden && paint)paint(paths,limit,idx)
     else flat.innerHTML=drawFlat(paths,limit,idx)
   }
-  try{paint=riskScene(stage,choose)}catch{clearField()}
+  try{if(!ctx.lite)paint=riskScene(stage,choose)}catch{clearField()}
   if(!paint){volume.disabled=true;volume.textContent='3D off'}
   q('.drop-count').onclick=()=>choose(paths.length-1)
   volume.onclick=()=>mode(false)

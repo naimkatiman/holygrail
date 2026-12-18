@@ -84,14 +84,25 @@ export function model(ctx,r) {
 
 export function resultPanel(ctx,r) {
   const s=r.summary
-  const buttons=['3d','result','drawdown'].map((k,i)=>`<button data-action="chart" data-key="${k}" aria-pressed="${ctx.chart===k}">${['3D','2D','Drawdown'][i]}</button>`).join('')
+  const active=ctx.lite&&ctx.chart==='3d'?'result':ctx.chart
+  const modes=ctx.lite?[['result','Net result'],['drawdown','Drawdown']]:[['3d','3D'],['result','2D'],['drawdown','Drawdown']]
+  const buttons=modes.map(([k,label])=>`<button data-action="chart" data-key="${k}" aria-pressed="${active===k}">${label}</button>`).join('')
+  const probe=ctx.lite&&s.n?`<div class="price-probe">
+    <div class="probe-detail"><span>Exit <b data-probe-index></b> of ${s.n} <time></time></span><output for="probe-exit"></output></div>
+    <div class="probe-controls">
+      <button data-probe-step="-1" type="button" aria-label="Previous scored exit">${icon('left',16)}</button>
+      <input id="probe-exit" type="range" aria-label="Inspect cumulative result by scored exit" min="1" max="${s.n}" value="${s.n}" step="1">
+      <button data-probe-step="1" type="button" aria-label="Next scored exit">${icon('right',16)}</button>
+    </div>
+    <button type="button" class="open-probe">Inspect ${icon('arrow',14)}</button>
+  </div>`:ctx.lite?'<div class="price-probe" hidden></div>':''
   const foot = `<div class="chart-foot"><span>${icon('check',15)} ${s.n} scored</span>
     <button data-action="unscored">${icon('info',15)} ${s.total-s.n} unscored</button>
     ${r.skipped ? `<span>${r.skipped} skipped messages</span>`:''}
     <button class="push" data-action="units">What is R?</button></div>`
   const plot = card(ctx.chart==='drawdown'?'Net drawdown':'Cumulative result',
-    outcomeLine(ctx,s)+frame+(ctx.chart==='3d'&&s.n?
-    '<div class="depth-tools"><span class="key-net">After costs</span><span class="key-cost">Costs</span><label>Tilt <input aria-label="Chart tilt" type="range" min="0" max="45" value="30" data-tilt></label></div>':'')+foot,`<div class="segmented">${buttons}</div>`,'plot-panel'+(ctx.chart==='3d'?' cutaway':''))
+    outcomeLine(ctx,s)+frame+probe+(active==='3d'&&s.n?
+    '<div class="depth-tools"><span class="key-net">After costs</span><span class="key-cost">Costs</span><label>Tilt <input aria-label="Chart tilt" type="range" min="0" max="45" value="30" data-tilt></label></div>':'')+foot,`<div class="segmented">${buttons}</div>`,'plot-panel'+(active==='3d'?' cutaway':''))
   return `<div class="pair stage">${plot}${model(ctx,r)}</div>`+metrics(s)+
     (s.n<30 ? note('Fewer than 30 scored signals. Treat these results as a small sample.'):'')
 }

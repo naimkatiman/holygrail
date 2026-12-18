@@ -22,8 +22,8 @@ export function chartData(ctx,r) {
   if (!series.length) return { points:[], lines:[], format:'r' }
   const points=[{t: Math.min(series[0].t,r.rows[0].t),net:0,gross:0,drawdown:0}, ...series]
   if (ctx.chart === 'drawdown') return { points:points.map(p=>({...p, drawdown:-p.drawdown})),
-    format:'r', lines:[['drawdown','Drawdown','#ff957d']] }
-  return { points,format:'r',lines:[['net','After costs','#88f2c3'],['gross','Before costs','#ffd292']] }
+    format:'r', lines:[['drawdown','Drawdown',ctx.lite?'#ae4221':'#ff957d']] }
+  return { points,format:'r',lines:[['net','After costs',ctx.lite?'#08715f':'#88f2c3'],['gross','Before costs',ctx.lite?'#955414':'#ffd292']] }
 }
 
 export function legend(data) {
@@ -159,10 +159,38 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
   const highlight=candle&&practice?candleScene(el,{width,height,points,x,y,unit},practice):null
   if(spatial) showRelief(el,{width,height,points,x,y,depth})
   const box=el.querySelector('.tooltip'), ruler=el.querySelector('.cross')
+  const probe=el.closest('.plot-panel')?.querySelector('.price-probe')
+  const track=probe?.querySelector('input')
+  const pin=probe?document.createElement('span'):null
+  if(pin){
+    pin.className='exit-pointer'
+    pin.innerHTML='<i></i>'
+    pin.setAttribute('aria-hidden','true')
+    el.append(pin)
+  }
+  const updateProbe=i=>{
+    if(!probe||!i)return
+    const p=points[i]
+    pin.style.left=x(i)+'px'
+    pin.querySelector('i').style.top=(y(p[lines[0][0]])-top)+'px'
+    track.value=i
+    track.style.setProperty('--pct',(points.length===2?100:100*(i-1)/(points.length-2))+'%')
+    const values=lines.length===1?'Drawdown '+multiple(p.drawdown):
+      'Gross '+multiple(p.gross)+' · Costs '+multiple(-p.cost||0)+' · Net '+multiple(p.net)
+    for(const b of probe.querySelectorAll('[data-probe-step]')){
+      const next=i+Number(b.dataset.probeStep)
+      b.disabled=next<1||next>=points.length
+    }
+    track.setAttribute('aria-valuetext',i+' · '+exact(p.t)+' · '+values)
+    probe.querySelector('[data-probe-index]').textContent=i
+    probe.querySelector('time').textContent=exact(p.t).replace('.000','').replace(/:00 UTC$/,' UTC')
+    probe.querySelector('output').textContent=values
+  }
   let index=points.length-1
-  const show=i=>{
+  const show=(i,commit=false)=>{
     index=Math.max(0,Math.min(points.length-1,i))
     const p=points[index]
+    if(commit)updateProbe(index)
     highlight?.(index)
     const when=candle&&data.step?'Open · ':''
     box.innerHTML='<b>'+when+escape(exact(p.t).replace('.000',''))+'</b>'+(candle?['o','h','l','c'].map(k=>k.toUpperCase()+' '+price(p[k])).join(' · '):
@@ -171,7 +199,7 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
     ruler.style.left=x(index)+'px'
     box.style.left=Math.max(0,Math.min(width-box.offsetWidth,x(index)>width/2?x(index)-box.offsetWidth-12:x(index)+12))+'px'
   }
-  const hide=()=>{ ruler.hidden=box.hidden=true; highlight?.(-1) }
+  const hide=()=>{ ruler.hidden=box.hidden=true; highlight?.(-1);if(track)index=+track.value }
   const point=e=>Math.round((e.clientX-el.getBoundingClientRect().left-left)/unit-(candle?0.5:0))
   el.onpointermove=e=>show(point(e))
   const inspect=()=>{
@@ -180,8 +208,26 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
       openRow(points[index].id)
     }
   }
+  if(probe&&openRow) {
+    track.max=String(points.length-1)
+    track.oninput=()=>show(+track.value,true)
+    track.onblur=hide
+    for(const b of probe.querySelectorAll('[data-probe-step]')){
+      b.onclick=()=>{
+        const next=+track.value+Number(b.dataset.probeStep)
+        if(next<1||next>=points.length)return
+        index=next
+        updateProbe(index)
+        hide()
+        if(b.disabled)track.focus({preventScroll:true})
+      }
+    }
+    probe.querySelector('.open-probe').onclick=()=>openRow(points[+track.value].id)
+    index=Math.min(+track.value,points.length-1)
+    updateProbe(index)
+  }
   if(openRow) el.setAttribute('aria-label','Use arrows to inspect results. Press Enter or select a point to open the signal.')
-  el.onclick=e=>{show(point(e));inspect()}
+  el.onclick=e=>{show(point(e),true);inspect()}
   el.onpointerleave=el.onblur=hide
   el.onkeydown=e=>{
     if(e.key==='Escape') hide()
@@ -189,6 +235,6 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
       e.preventDefault()
       if(!e.repeat) inspect()
     }
-    if(e.key==='ArrowLeft'||e.key==='ArrowRight') {e.preventDefault();show(index+(e.key==='ArrowLeft'?-1:1))}
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight') {e.preventDefault();show(index+(e.key==='ArrowLeft'?-1:1),true)}
   }
 }

@@ -80,7 +80,7 @@ export function candleScene(el,values,ctx){
   if(!root)return
   const button=root.querySelector('[data-depth]'),flat=root.querySelector('[data-paper]')
   let turn
-  try{turn=bodies(el,values)}catch{clearCandles()}
+  try{if(!ctx.lite)turn=bodies(el,values)}catch{clearCandles()}
   const apply=()=>{
     button.disabled=!turn||lost
     const lit=Boolean(turn&&!lost&&!ctx.flatPractice)

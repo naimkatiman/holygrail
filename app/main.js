@@ -35,6 +35,7 @@ function inputById(id) {
 const titles = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA', risk:'CopyRisk', replay:'MarketReplay' }
 const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
 const ctx = {
+  lite:new URLSearchParams(location.search).get('lite')==='1',
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
   snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'week', pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1,orderExpanded:false,flatPractice:false,candles:null, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
 }
@@ -74,6 +75,7 @@ function header() {
   updateTools(ctx)
   el('rail').querySelector('button[data-action="clear"]').toggleAttribute('hidden',d.demo)
   document.body.dataset.view=view
+  document.body.classList.toggle("lite",ctx.lite)
   const invite=view==='signals'?'Test my signals':view==='journal'?'Import trades':view==='risk'?'Import equity':'Import data'
   const key=JSON.stringify([source,d.demo,Boolean(current),invite])
   if (key!==el('topbar').dataset.key) el('topbar').innerHTML=`${small('menu','Open navigation','menu')}
@@ -94,7 +96,10 @@ function header() {
   const last=view==='replay'&&ctx.practice?ctx.practice.cursor-1:rows?.length-1
   const start=rows?.length?date(rows[0].t):'',end=rows?.length?date(rows[last].t):''
   const period=start?`<span class="period">${icon('calendar',16)} ${start}${end===start?'':' – '+end}</span>`:''
-  el('heading').innerHTML=`<div><h1><span class="phone-brand">HolyGrail</span>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}</div></div>${period}`
+  const lite=`<button type="button" id="lite" data-action="lite" aria-pressed="${ctx.lite}"
+    title="Use flat charts across the workspace without WebGL" aria-label="Lite view, use flat charts">
+    <i></i>Lite${ctx.lite?' on':''}</button>`
+  el('heading').innerHTML=`<div><h1><span class="phone-brand">HolyGrail</span>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}</div></div><div class="view-tools">${period}${lite}</div>`
 }
 
 function refreshChart(r=current) {
@@ -106,7 +111,7 @@ function refreshChart(r=current) {
     const i=current.rows.findIndex(r=>r.id===id)
     if(i>=0) openDialog(dialog,'detail',ctx,current,i)
   }
-  plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,ctx.chart==='3d',ctx.view==='replay'?ctx:null)
+  plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,!ctx.lite&&ctx.chart==='3d',ctx.view==='replay'?ctx:null)
 }
 function labPanel(r) {
   const modes=[['cost','Cost surface','lab'],['periods','Holdout','history'],['paths','Stress','bars']]
@@ -136,7 +141,7 @@ function render(focus='') {
   header()
   el('content').innerHTML=html
   refreshChart()
-  connectDial()
+  connectDial(ctx.lite)
   connectDivider()
   connectPaths(ctx,current)
   connectWeek(ctx,current,render)
@@ -320,6 +325,17 @@ async function action(btn) {
   const {action:a,key,index}=btn.dataset
   if(a==='menu') return menu(el('backdrop').hidden)
   if(!el('backdrop').hidden) menu(false)
+  if(a==='lite'){
+    stop()
+    ctx.lite=!ctx.lite
+    const url=new URL(location.href)
+    if(ctx.lite)url.searchParams.set('lite','1')
+    else url.searchParams.delete('lite')
+    // Local file origins may forbid changing a query string.
+    try{history.replaceState(null,'',url)}catch{}
+    render('lite')
+    return
+  }
   if(a==='dismiss') {dialog.close();return}
   if(a==='play') return play()
   if(ctx.playing) {stop();render()}
@@ -472,7 +488,7 @@ function compareCost(input) {
       const trial={...current,rows,summary:summary(rows)}
       const template=document.createElement('template')
       template.innerHTML=resultPanel({...ctx,controls:{...ctx.controls,costs}},trial)
-      for (const q of ['.equation','.cost-total','.chart-foot','.metrics','.compare-net']) {
+      for (const q of ['.equation','.cost-total','.chart-foot','.metrics','.compare-net','.price-probe']) {
         const original=document.querySelector(q), fresh=template.content.querySelector(q)
         if (original&&fresh) original.replaceWith(fresh)
       }
