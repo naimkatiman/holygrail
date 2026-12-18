@@ -34,9 +34,10 @@ export function mountMarket(el,lite,save){
         <button id="fx-compare" title="Compare pairs" aria-label="Compare pairs">${icon('stack',18)}<span>Compare</span></button></div>
       <div class="fx-switch">${list([[1,'Long'],[-1,'Short']],'side')}</div></div>
       <div class="fx-amount"><label for="fx-units">Position in <span id="fx-base"></span></label>
-        <div><input id="fx-units" type="number" inputmode="numeric" required min="1" max="100000000" step="1" value="${fx.units}">
+        <div><input id="fx-units" aria-describedby="fx-error" type="number" inputmode="numeric" required min="1" max="100000000" step="1" value="${fx.units}">
         <button data-size="0.5" aria-label="Halve position">½</button><button data-size="2" aria-label="Double position">2×</button></div>
-        <small id="fx-error" hidden>Enter 1 to 100,000,000 whole units.</small>
+        <nav class="fx-lots" aria-label="Quick position size">${[1000,10000,50000,100000].map(n=>`<button value="${n}">${n/1000}k</button>`).join('')}</nav>
+        <small id="fx-error" role="alert" hidden>Enter 1 to 100,000,000 whole units.</small>
       </div>
       <div class="fx-result" role="status" aria-atomic="true">
         <span>Position change · <b id="fx-quote"></b></span>
@@ -232,6 +233,7 @@ export function mountMarket(el,lite,save){
     q('.fx-tag').classList.toggle('below',p.pnl<0)
     q('.fx-tag').textContent=date(p.end)+' · '+signed(100*p.change)+'%'
     write('pnl',signed(p.pnl))
+    q('.fx-config').classList.toggle('wide-amount',signed(p.pnl).length>10)
     write('detail',fx.pair+' · '+(fx.side===1?'Long':'Short')+' '+unit(fx.units))
     write('value',date(p.start)+' – '+day(p.end)+' · '+signed(p.pnl)+' '+fx.pair.slice(-3))
     write('pct',signed(p.change*100)+'%')
@@ -250,8 +252,16 @@ export function mountMarket(el,lite,save){
     q('.fx-board').classList.toggle('fx-invalid',!valid)
     download.disabled=compare.disabled=!valid
     q('#loss-panel').hidden=!valid
-    if(!valid)return
     q('.pair-flags').innerHTML=flags(fx.pair)
+    write('base',fx.pair.slice(0,3))
+    write('quote',fx.pair.slice(-3))
+    for(const b of el.querySelectorAll('[data-fx]:not([data-fx="jump"])'))b.setAttribute('aria-pressed',String(+b.value===fx[b.dataset.fx]))
+    units.setAttribute('aria-invalid',String(!valid))
+    for(const lot of el.querySelectorAll('.fx-lots button'))lot.setAttribute('aria-pressed',String(valid&&+lot.value===units.valueAsNumber))
+    if(!valid){
+      sizes.forEach(b=>b.disabled=true)
+      return
+    }
     fx.units=units.valueAsNumber
     sizes[0].disabled=fx.units<2
     sizes[1].disabled=fx.units>50000000
@@ -261,11 +271,8 @@ export function mountMarket(el,lite,save){
     indices=[periods.reduce((j,p,i)=>p.pnl<periods[j].pnl?i:j,0),periods.reduce((j,p,i)=>p.pnl>periods[j].pnl?i:j,0),size-1]
     time.max=String(size-1)
     distribution(q('#loss-panel'), periods, fx.limit, next=>{fx.limit=next;update()}, point)
-    write('base',fx.pair.slice(0,3))
-    write('quote',fx.pair.slice(-3))
     write('sample',fx.steps+' ECB '+(fx.steps===1?'interval':'intervals')+' · '+size+' windows')
     download.title=fx.pair+' · '+unit(fx.units)+' units · CSV'
-    for(const b of el.querySelectorAll('[data-fx]:not([data-fx="jump"])'))b.setAttribute('aria-pressed',String(+b.value===fx[b.dataset.fx]))
     q('.fx-axis').innerHTML=[0,Math.floor(size/2),size-1].map(j=>'<span>'+date(periods[j].end)+'</span>').join('')
     for(const [j,b] of jump.entries()) {
       const result=periods[indices[j]].pnl
@@ -278,6 +285,7 @@ export function mountMarket(el,lite,save){
     const keep=periods.findIndex(p=>p.end===fx.end)
     point(keep<0?size-1:keep)
   }
+  for(const lot of el.querySelectorAll('.fx-lots button'))lot.onclick=()=>{units.value=lot.value;update()}
   units.oninput=update
   pair.onchange=()=>{fx.pair=pair.value;update()}
   time.oninput=()=>point(+time.value)
