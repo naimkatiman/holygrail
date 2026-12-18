@@ -3,15 +3,23 @@ import { parseRates } from '../lib/reference.js'
 const source='https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml'
 const marker=/<template id="ecb-fixings" data-mode="snapshot">([\s\S]+?)<\/template>/
 
-async function load(cache,key,requestFeed) {
+async function load(cache,key,requestFeed,state) {
   try {
     const hit=await cache.match(key)
-    if(hit) return parseRates(await hit.text())
+    if(hit) {
+      const rows=parseRates(await hit.text())
+      state.result='cache'
+      return rows
+    }
   } catch {}
-  const response=await requestFeed(source,{signal:AbortSignal.timeout(3800),redirect:'error'})
+  state.result='network'
+  const response=await requestFeed(source,{signal:AbortSignal.timeout(5500),redirect:'manual',headers:{Accept:'application/xml, text/xml'}})
+  state.result='http-'+response.status
   if(!response.ok)throw Error('Reference source unavailable')
   const xml=await response.text()
+  state.result='invalid-format'
   const rows=parseRates(xml)
+  state.result='updated'
   try {
     await cache.put(key,new Response(xml,{headers:{'Cache-Control':'public, max-age=3600'}}))
   } catch {}
@@ -30,19 +38,23 @@ export async function withReference(request,assets,cache,requestFeed) {
   if(!match)throw Error('Missing reference snapshot')
   const stored=JSON.parse(match[1])
   let html=original, last=stored.at(-1)[0], mode='snapshot'
+  const state={result:'unavailable'}
   try {
-    const rows=await load(cache,key,requestFeed)
+    const rows=await load(cache,key,requestFeed,state)
     if(rows.at(-1)[0]>=last) {
       last=rows.at(-1)[0]
       mode='feed'
       html=original.replace(marker,'<template id="ecb-fixings" data-mode="feed">'+JSON.stringify(rows)+'</template>')
-    }
-  } catch {
+    } else state.result='older-source'
+  } catch (err) {
+    if(err?.name==='TimeoutError'||err?.name==='AbortError')state.result='timeout'
     // The dated embedded snapshot remains usable during upstream outages.
   }
   const headers=new Headers(asset.headers)
   for(const h of ['etag','last-modified','content-encoding','content-length','accept-ranges'])headers.delete(h)
+  headers.delete('CF-Cache-Status')
   headers.set('Cache-Control','no-store')
+  headers.set('X-TradingRail-Refresh',state.result)
   headers.set('X-TradingRail-Reference',mode+' '+last)
   headers.set('X-Content-Type-Options','nosniff')
   headers.set('Referrer-Policy','no-referrer')
@@ -53,6 +65,6 @@ export async function withReference(request,assets,cache,requestFeed) {
 export default {
   fetch(request,env){
     const edgeCaches=/** @type {CacheStorage & {default:Cache}} */ (caches)
-    return withReference(request,env.ASSETS,edgeCaches.default,fetch)
+    return withReference(request,env.ASSETS,edgeCaches.default,(url,init)=>fetch(url,init))
   }
 }

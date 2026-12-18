@@ -58,12 +58,14 @@ test('only public daily values reach HTML, with query and credentials stripped u
   const load=async(url,opts)=>{
     hits++
     assert.equal(url,'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml')
-    assert.equal(opts.headers,undefined)
+    assert.deepEqual(opts.headers,{Accept:'application/xml, text/xml'})
+    assert.equal(opts.redirect,'manual')
     return new Response(fixture())
   }
   for(let i=0;i<2;i++){
     const res=await withReference(request,assets,store,load)
     assert.equal(res.headers.get('X-TradingRail-Reference'),'feed 2024-03-01')
+    assert.equal(res.headers.get('X-TradingRail-Refresh'),i?'cache':'updated')
     assert.ok(!res.headers.has('etag')&&!res.headers.has('content-length'))
     assert.match(await res.text(),/2024-02-29/)
   }
@@ -81,6 +83,7 @@ test('a broken, malicious or older feed leaves the saved dated snapshot intact',
       return new Response(content)
     })
     assert.equal(r.headers.get('X-TradingRail-Reference'),'snapshot 2024-03-02')
+    assert.equal(r.headers.get('X-TradingRail-Refresh'),content===null?'network':content===fixture()?'older-source':'invalid-format')
     assert.equal(await r.text(),html)
   }
 })
