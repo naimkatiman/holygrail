@@ -1,4 +1,5 @@
 import { WebGLRenderer, PerspectiveCamera, Scene, Color, Vector2, Vector3, Raycaster, DirectionalLight, HemisphereLight, PMREMGenerator, Mesh, SphereGeometry, PlaneGeometry, MeshBasicMaterial, BackSide, DoubleSide, VSMShadowMap, NeutralToneMapping, WebGLRenderTarget, HalfFloatType, EffectComposer, RenderPass, GTAOPass, BokehPass, OutputPass, BufferGeometry, Float32BufferAttribute, Fog } from '../lib/three.js'
+import { studioLight } from './studio-light.js'
 
 // One WebGL context serves every view. A view borrows it with createStage()
 // and returns it with dispose(). Nothing is drawn unless something moved.
@@ -21,7 +22,7 @@ function device(){
   // A software rasteriser gets the lean path from the first frame.
   const info=context.getExtension('WEBGL_debug_renderer_info')
   const soft=/swiftshader|llvmpipe|software|basic render/i.test(info?String(context.getParameter(info.UNMASKED_RENDERER_WEBGL)):'')
-  gpu={canvas,renderer,soft,lost:false,rooms:new Map(),composer:null,passes:null,tier:POST_AT_REST,proven:false,capped:false,revive:null}
+  gpu={canvas,renderer,soft,lost:false,rooms:new Map(),studios:new Map(),composer:null,passes:null,tier:POST_AT_REST,proven:false,capped:false,revive:null}
   canvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault()
     gpu.lost=true
@@ -31,6 +32,8 @@ function device(){
   canvas.addEventListener('webglcontextrestored',()=>{
     for(const map of gpu.rooms.values())map.dispose()
     gpu.rooms.clear()
+    for(const made of gpu.studios.values())made.then(target=>target.dispose(),()=>{})
+    gpu.studios.clear()
     gpu.lost=false
     const back=gpu.revive
     gpu.revive=null
@@ -74,6 +77,13 @@ function room(g,look){
   return map
 }
 
+// A Blender-rendered studio, prefiltered once per page. Until it is ready
+// the procedural room lights the scene, so the first frame is never dark.
+function studio(g,name){
+  if(!g.studios.has(name))g.studios.set(name,studioLight(g.renderer,name))
+  return g.studios.get(name)
+}
+
 function post(g,scene,camera,look){
   if(!g.composer){
     const target=new WebGLRenderTarget(4,4,{type:HalfFloatType,samples:4})
@@ -109,7 +119,7 @@ const defaults={
   panels:[[[-.55,.62,.56],26,18,'#fff8ee',7],[[.8,.25,-.5],6,20,'#d5e4ff',1.6]],
   environment:.5,sun:'#fff7ec',sunPower:2.3,sunFrom:[-.55,.62,.56],softness:5,shadowSize:2048,shadowSamples:14,shadowBias:-.0002,shadowLift:.02,
   fill:'#dbe6ff',bounce:'#f1efea',fillPower:.9,
-  occlusion:.85,occlusionRadius:.45,aperture:0,blur:0,haze:null,
+  occlusion:.85,occlusionRadius:.45,aperture:0,blur:0,haze:null,studio:null,studioPower:1,studioTurn:0,shadowDepth:1,
   orbit:{azimuth:.5,elevation:.22,rest:.9},drift:0
 }
 
@@ -143,10 +153,18 @@ export function createStage(host,options={}){
   sun.shadow.blurSamples=look.shadowSamples
   sun.shadow.bias=look.shadowBias
   sun.shadow.normalBias=look.shadowLift
+  sun.shadow.intensity=look.shadowDepth
   const sky=new HemisphereLight(look.fill,look.bounce,look.fillPower)
   scene.add(sun,sun.target,sky)
   const composer=post(g,scene,camera,look)
   host.prepend(canvas)
+  if(look.studio)studio(g,look.studio).then(target=>{
+    if(gone||gpu.lost)return
+    scene.environment=target.texture
+    scene.environmentRotation.y=look.studioTurn
+    scene.environmentIntensity=look.studioPower
+    invalidate(false)
+  },()=>{})
 
   // The shadow camera covers one sphere, so texels are spent on the subject.
   function cover(point,radius){
@@ -224,6 +242,9 @@ export function createStage(host,options={}){
     want=null
   }
   function seat(){
+    // Depth is spent where the subject is, so far cameras keep clean occlusion.
+    camera.near=Math.max(look.near,pose.distance*.2)
+    g.passes.lens.uniforms.nearClip.value=camera.near
     camera.setViewOffset(width,height,-pose.shiftX,-pose.shiftY,width,height)
     if(scene.fog){scene.fog.near=pose.distance*look.haze[0];scene.fog.far=pose.distance*look.haze[1]}
     aim()
@@ -439,6 +460,14 @@ export function createStage(host,options={}){
     animate(update){updaters.add(update);invalidate();return ()=>updaters.delete(update)},
     anchor(node,at,pad){const anchor={node,at,pad,shown:null,edge:null};anchors.add(anchor);invalidate(false);return anchor},
     focus(point){focusPoint.set(point[0],point[1],point[2]);hasFocus=true},
+    // Canvas pixel position of a world point, or null when it is behind the camera.
+    project(x,y,z,out=[0,0]){
+      spot.set(x,y,z).applyMatrix4(camera.matrixWorldInverse)
+      if(spot.z>-camera.near)return null
+      spot.applyMatrix4(camera.projectionMatrix)
+      out[0]=(spot.x+1)*width/2;out[1]=(1-spot.y)*height/2
+      return out
+    },
     pick(event,items){cast(event);return ray.intersectObjects(items,true)[0]||null},
     refit(glide=true){rest(glide);invalidate(false)},
     settle(){turn.drift=0},
