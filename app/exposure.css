@@ -231,3 +231,17 @@ body[data-view=market] .connections+#fx-save { margin-left:-10px }
  body[data-view=market] #heading h1 { font-size:18px }
  .fx-source { font-size:10px }
 }
+#fx-pin,.fx-pinned { display:flex; align-items:center; color:var(--orchid); font-size:13px; min-height:32px; gap:5px }
+#fx-pin { padding:4px 7px }
+#fx-pin[aria-pressed=true] { color:#eee9ff; background:#493b71 }
+.fx-pinned { gap:12px; background:#201e30; border-radius:9px; padding:3px 10px; flex-wrap:wrap }
+.fx-pinned #fx-recall { text-decoration:underline; text-underline-offset:3px }
+#fx-diff { margin-left:auto; color:#f2f1ff }
+#fx-unpin { display:grid; place-items:center; width:32px }
+@media(max-width:820px) {
+ #fx-pin { font-size:12px; padding:3px; gap:3px }
+ .fx-pinned { font-size:11px; gap:5px }
+ .fx-pinned button { min-height:34px }
+ #fx-unpin { width:21px }
+}
+@media(max-width:460px) { #fx-pin svg { display:none } }

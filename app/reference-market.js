@@ -48,12 +48,15 @@ export function mountMarket(el,lite,save){
     </div>
     <div class="fx-interact">
       <div class="fx-head"><h2>Rolling exposure</h2><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list([1,5,10,20].map(n=>[n,n+'d']),'steps')}</div></div>
-      <div class="fx-subline"><span id="fx-sample"></span><span class="ridge-key">1–20 intervals</span><button id="fx-chart-mode" title="Switch chart view"></button><div class="fx-depth">
+      <div class="fx-subline"><span id="fx-sample"></span><span class="ridge-key">1–20 intervals</span><button id="fx-pin" aria-pressed="false" aria-label="Pin this window for comparison" title="Pin this window for comparison">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3h12v3h-2l-3 7 2 4H6l2-4 3-7H9zM12 17v6"/></svg>Pin</button>
+      <button id="fx-chart-mode" title="Switch chart view"></button><div class="fx-depth">
         <button id="orbit" aria-pressed="false" title="Rotate by dragging the chart or using arrow keys">${icon('reset',15)}Rotate</button>
         <button id="home-view" hidden>Reset</button>
       </div></div>
       <div class="fx-scene" aria-hidden="true"><svg width="100%" height="100%"></svg><i></i><span class="fx-tag"></span></div>
       <div class="fx-axis"></div>
+      <div class="fx-pinned" hidden><button id="fx-recall"></button><span id="fx-diff"></span><button id="fx-unpin" aria-label="Clear pinned date">${icon('close',16)}</button></div>
       <div class="fx-scrub"><button id="fx-play" aria-label="Play exposure history" title="Play exposure history">${icon('play',18)}</button><button aria-label="Earlier period">${icon('left')}</button><input id="fx-time" type="range" min="0" step="1" aria-label="Period ending"><button aria-label="Later period">${icon('right')}</button></div>
       <div class="fx-jump">${list([['worst','Worst'],['best','Best'],['latest','Latest']],'jump')}</div>
     </div>
@@ -152,6 +155,27 @@ export function mountMarket(el,lite,save){
     q('.fx-depth').hidden=true
     return referenceScene(plot,periods.map(p=>p.change),point,fx.limit/100)
   }
+  const pin=q('#fx-pin')
+  let pinned=''
+  function showPin(p){
+    const index=periods.findIndex(r=>r.end===pinned)
+    if(index===-1)pinned=''
+    const base=periods[index]
+    q('.fx-pinned').hidden=!base
+    pin.setAttribute('aria-pressed',String(!!base))
+    pin.setAttribute('aria-label',pin.title=base?'Clear pinned date':'Pin this window for comparison')
+    if(!base)return
+    write('recall',date(base.end)+' · '+signed(base.pnl))
+    q('#fx-recall').title='Return to '+day(base.end)
+    q('#fx-recall').onclick=()=>point(index)
+    write('diff','Difference '+signed(p.pnl-base.pnl)+' '+fx.pair.slice(-3))
+  }
+  pin.onclick=()=>{
+    pause()
+    pinned=pinned?'':fx.end
+    showPin(periods[+time.value])
+  }
+  q('#fx-unpin').onclick=()=>{pin.click();pin.focus()}
   const play=q('#fx-play')
   let timer
   function pause(){
@@ -178,6 +202,7 @@ export function mountMarket(el,lite,save){
     if(!playing)pause()
     const p=periods[i]
     fx.end=p.end
+    showPin(p)
     time.value=String(i)
     time.style.setProperty('--pct',100*i/(periods.length-1)+'%')
     time.setAttribute('aria-valuetext',day(p.start)+' to '+day(p.end)+', '+signed(p.pnl)+' '+fx.pair.slice(-3))
