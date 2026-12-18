@@ -751,6 +751,9 @@ body[data-view=market] #heading .connections { pointer-events:auto }
   .dialog-actions .btn { min-height:48px }
   dialog :is(button,select,summary,input:not([type=checkbox],[type=range])) { min-height:44px }
   dialog input[type=range] { height:44px }
+  #dialog :is(.trace-readout,.order-rail) input[type=range] { height:44px }
+  #dialog :is(.record-switch,.card-mode) button,#dialog .dialog-body :is(button,summary):not(.fit-choice,.trade-tile) { min-height:44px }
+  #dialog :is(.tour-title span,.inspect small,.fill-limit,.trace-scale span,.trace-labels :is(button,span)) { font-size:12px }
   dialog .dialog-body>a,.dialog-body details>a { min-height:44px }
   .import-bottom { margin-inline:-20px; padding-inline:20px }
   .import-bottom .dialog-actions { display:flex }
