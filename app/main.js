@@ -237,7 +237,7 @@ async function load(event) {
         try {files.push(JSON.parse(text))} catch {throw Error('Choose valid JSON exports.')}
       }
       const result=await checkFiles(files,form.elements.pair.value.trim().toUpperCase(),form.elements.month.value)
-      if (generation!==key || !dialog.open) return
+      if (generation!==key || !dialog.open || !form.isConnected) return
       out.innerHTML=verificationResult(result)
       out.scrollIntoView({block:'nearest'})
       return
@@ -262,6 +262,8 @@ async function load(event) {
     history.replaceState(null,'','#'+ctx.view)
     replace(next)
     toast('Local files loaded. '+(next.skipped?next.skipped+' messages skipped.':''))
+  } catch(error) {
+    if(form.id!=='records-form'||(generation===key&&form.isConnected&&dialog.open))throw error
   } finally { submit.disabled=false }
 }
 function download(name,content,type) {
@@ -475,6 +477,11 @@ function restoreCost() {
 document.addEventListener('input',event=>{
   const input=event.target
   if (!(input instanceof HTMLInputElement)) return
+  if(input.form?.id==='records-form') {
+    generation++
+    el('verification').replaceChildren()
+    el('problem').textContent=''
+  }
   if(input.id==='query') {
     ctx.query=input.value;ctx.page=0
     const pos=input.selectionStart

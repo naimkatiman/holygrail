@@ -1,9 +1,9 @@
 import { checkArchive, checkCosts } from '../lib/records.js'
 import { escape, button, multiple, note } from './ui.js'
 
-export const recordsForm = `<form id="records-form">
+export const recordsForm = `<form id="records-form" hidden>
   <h3>Check an existing export</h3>
-  <p>Choose either a TradeClaw cost-field JSON file with provenance, or a Clasig root file together with every matching archive page. This check leaves your current workspace intact.</p>
+  <p>Use a Clasig root and all its archive pages, or one TradeClaw cost export with provenance. Files stay on this device.</p>
   <label>JSON files<input id="records-files" name="records" type="file" accept=".json" multiple required></label>
   <div class="settings-grid">
     <label>TradeClaw pair, optional<input name="pair" type="text" placeholder="XAUUSD" maxlength="24"></label>
@@ -37,6 +37,14 @@ export function verificationResult(r) {
     ['Mean before costs',multiple(r.grossMeanR)],['Mean modeled cost',multiple(r.costMeanR,false)],
     ['Mean after costs',multiple(r.netMeanR)],['Potentially truncated',r.possiblyTruncated?'Yes':'No']
   ]
-  return '<h3>'+r.source+' · '+(r.source==='Clasig'?'Archive matches root':'Cost arithmetic matches')+'</h3><dl>'+
+  const archive=r.source==='Clasig'
+  const total=archive?r.records:r.n
+  const primary=archive?r.counts.evaluated??0:r.positivesAfter
+  const secondary=archive?r.counts.unresolved??0:0
+  const bar=total?`<div class="verify-strip" aria-hidden="true">
+    <i style="width:${primary/total*100}%"></i><i style="width:${secondary/total*100}%"></i>
+    </div><div class="verify-key"><span>${archive?'Scored':'Positive after costs'} ${primary}</span>
+    ${archive?'<span>Unresolved '+secondary+'</span>':''}<span>Other ${total-primary-secondary}</span></div>`:''
+  return '<h3>'+r.source+' · '+(r.source==='Clasig'?'Archive matches root':'Cost arithmetic matches')+'</h3>'+bar+'<dl>'+
     rows.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+escape(v)+'</dd></div>').join('')+'</dl>'+note(r.limitation)
 }
