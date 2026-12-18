@@ -3,9 +3,6 @@
   .fx-next button { padding-inline:16px; gap:11px }
   .fx-next button span { font-size:15px }
 }
-@media screen and (min-width:821px) and (max-width:1160px) {
-  .fx-next button:last-child { grid-column:1/-1 }
-}
 body[data-view=journal] .lab-modes.journal-modes { background:#e5eaf4; color:#374969 }
 body[data-view=journal] .journal-modes button[aria-pressed=true] { color:#183994; background:white }
 .trade-identity-heading { overflow-wrap:anywhere }

@@ -31,7 +31,7 @@ function relief(series) {
   const all=series.flat().filter(Number.isFinite)
   const min=Math.min(0,...all),span=(Math.max(0,...all)-min)||1
   const n=series[0].length-1,m=series.length-1
-  const x=t=>9.6*(t/n-.5), y=r=>2.25*((r-min)/span-.5), z=k=>3.6*(.5-k/m)
+  const x=t=>9.6*(t/n-.5), y=r=>2.25*((r-min)/span-.5), z=k=>3.0*(.5-k/m)
   const divisions=6,rows=4,positions=[],coords=[],indices=[],active=[]
   let prev=[]
   for(let i=0;i<=n*divisions;i++){
@@ -86,12 +86,12 @@ function relief(series) {
         base = mix(base,vec3(.62,.60,1.),smoothstep(.68,1.,h));
         base *= .45 + .67 * light;
         base += vec3(.18,.10,.30)*edge*edge;
-        float crest = wire(grid.y*2.,1.1);
+        float crest = wire(grid.y,1.2);
         float cross = wire(grid.x,.95);
         vec3 ink = mix(vec3(.42,.29,.99),vec3(.85,.87,1.), h);
         base = mix(base,ink,crest*(.35+.45*h));
         base = mix(base,ink,cross*.25);
-        gl_FragColor = vec4(base, 1.);
+        gl_FragColor = vec4(base * .85, 1.);
       }`
   }
   const scene=new Scene()
@@ -142,14 +142,15 @@ function relief(series) {
   const ground=new LineBasicMaterial({color:0x898bda,transparent:true,opacity:.2})
   scene.add(new LineSegments(plane,ground))
   const level=(r,t)=>new Vector3(x(t*n),y(r),z(series.active))
-  return {scene,active,level,min,divisions,release(){
+  const slice=index=>series.map((row,k)=>row[index]==null?null:new Vector3(x(index),y(row[index]),z(k)))
+  return {scene,active,level,slice,min,divisions,release(){
     geometry.dispose(); material.dispose(); plane.dispose(); ground.dispose(); skirt.dispose(); glass.dispose()
   }}
 }
 
 export function landscape(host,series,onSelect) {
   const gl=device(),canvas=gl.domElement
-  const {scene,active,level,min,divisions,release}=relief(series)
+  const {scene,active,level,slice,min,divisions,release}=relief(series)
   const lens=new OrthographicCamera(-1,1,1,-1,.1,80)
   let w,h,yaw=0,pitch=30,selected=series[0].length-1,screen=[]
   const layer=document.createElement('div')
@@ -158,13 +159,19 @@ export function landscape(host,series,onSelect) {
   layer.innerHTML=`<svg width="100%" height="100%" fill="none" stroke-linejoin="round" stroke-linecap="round">
     <g class="fx-levels"></g>
     <path stroke="#1c2144" opacity=".57" stroke-width="5"/>
-    <path stroke="#a4ffef" stroke-width="2.25" style="filter:drop-shadow(0 0 4px #5fdfe3)"/>
+    <path stroke="#a4ffef" stroke-width="2.5" style="filter:drop-shadow(0 0 4px #5fdfe3)"/>
     <g class="fx-crossings"></g>
+    <g class="fx-slice">
+      <polyline stroke="#e4ddff" opacity=".8" stroke-width="1.5"/>
+      ${[1,5,10,20].map(n=>'<circle data-step="'+n+'" r="3.25" stroke="#191729" stroke-width="1.5" fill="#e5dcff"/>').join('')}
+    </g>
   </svg>`
   const probe=document.createElement('div'),dot=document.createElement('div')
   probe.style.cssText='position:absolute;top:0;bottom:0;width:1px;background:repeating-linear-gradient(transparent 0 4px,#cffaffaa 4px 8px)'
   dot.style.cssText='position:absolute;transform:translate(-50%,-50%);width:12px;height:12px;border-radius:50%;border:3px solid #f4ffff;background:#4ce5cf;box-shadow:0 0 0 5px #84f9eb35,0 0 18px 5px #58f5ff88'
   const axis=layer.querySelector('.fx-levels')
+  const profile=layer.querySelector('.fx-slice polyline')
+  const stops=layer.querySelectorAll('.fx-slice circle')
   const delta=document.createElement('div')
   delta.style.cssText='position:absolute;transform:translateX(-50%);width:2px;border-radius:2px'
   let zero
@@ -174,6 +181,20 @@ export function landscape(host,series,onSelect) {
     selected=index
     const p=screen[index*divisions]
     if(!p)return
+    // At the level starting angle all four stops sit on one vertical
+    // line. Only project the depth profile when that line opens up.
+    profile.parentElement.style.display=Math.abs(yaw)<3?'none':''
+    const nodes=slice(index).map(node=>node&&project(node))
+    profile.setAttribute('points',nodes.filter(Boolean).map(node=>node.x+','+node.y).join(' '))
+    for(const stop of stops){
+      const step=Number(stop.dataset.step)-1
+      const node=nodes[step]
+      stop.style.display=node&&step!==series.active?'':'none'
+      if(!node)continue
+      stop.setAttribute('cx',node.x)
+      stop.setAttribute('cy',node.y)
+      stop.setAttribute('fill',series[step][index]<0?'#ff9399':'#89efcd')
+    }
     dot.style.left=probe.style.left=p.x+'px'
     dot.style.top=p.y+'px'
     const loss=series[series.active][index]<0
@@ -230,7 +251,7 @@ export function landscape(host,series,onSelect) {
   function draw(){
     w=host.clientWidth;h=host.clientHeight
     if(!w||!h)return
-    const a=(yaw-6)*Math.PI/180,b=pitch*Math.PI/180
+    const a=yaw*Math.PI/180,b=pitch*Math.PI/180
     lens.position.set(16*Math.sin(a)*Math.cos(b),16*Math.sin(b),16*Math.cos(a)*Math.cos(b))
     lens.lookAt(0,0,0)
     lens.updateMatrixWorld()

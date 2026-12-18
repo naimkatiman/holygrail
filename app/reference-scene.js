@@ -21,16 +21,23 @@ export function referenceScene(host,values,select,limit){
     step=(w-left-12)/values.length
     const level=Math.max(.001,Math.ceil(Math.max(...values.map(Math.abs))*500)/500)
     const zero=h/2+8,scale=(h/2-32)/level
+    const limitY=zero+limit*scale
+    const showLimit=level>=limit
     let grid=''
     for(const factor of [1,.5,0,-.5,-1]){
       const y=zero-factor*scale*level
+      if(showLimit&&factor<0&&Math.abs(y-limitY)<14)continue
       grid+=`<path d="M${left} ${y}H${w-4}" stroke="${factor===0?'#9998b6':'#47465b'}" stroke-dasharray="${factor===0?'none':'3 5'}"/>
       <text x="${left-6}" y="${y+4}" text-anchor="end">${+(level*factor*100).toFixed(2)}%</text>`
     }
     values.forEach((v,i)=>{
       grid+=`<rect data-index="${i}" x="${left+(i+.1)*step}" width="${step*.8}" rx="1.5" y="${zero-Math.max(v,0)*scale}" height="${Math.max(1,Math.abs(v)*scale)}" fill="${v>=0?'#74f4cd':v<=-limit+1e-12?'#ff787f':'#ffc1bd'}"/>`
     })
-    if(level>=limit)grid+='<path d="M'+left+' '+(zero+limit*scale)+'H'+(w-4)+'" stroke="#ffb1ae" stroke-dasharray="6 4"/>'
+    if(showLimit){
+      const labelY=Math.max(zero+15,limitY)
+      grid+=`<path d="M${left-5} ${labelY}L${left} ${limitY}H${w-4}" stroke="#ffaaa9" stroke-dasharray="5 4" fill="none"/>
+        <text x="${left-7}" y="${labelY+4}" text-anchor="end" style="fill:#ffb1ae;font-weight:650">−${+(limit*100).toFixed(2)}%</text>`
+    }
     svg.innerHTML=grid
     point(selected)
   }

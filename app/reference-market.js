@@ -8,6 +8,9 @@ import { exposures } from '../lib/reference.js'
 import { referenceScene } from './reference-scene.js'
 import { icon } from './ui.js'
 
+const intervals=[1,5,10,20]
+let preferredFlat
+const presets=[1000,10000,50000,100000]
 const pairs=['EUR/USD','USD/MYR','USD/JPY','GBP/USD','EUR/MYR']
 const options={pair:pairs[0],units:10000,side:1,steps:5,limit:1,end:''}
 const date=d=>new Date(d+'T00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})
@@ -34,9 +37,15 @@ export function mountMarket(el,lite,save){
         <button id="fx-compare" title="Compare pairs" aria-label="Compare pairs">${icon('stack',18)}<span>Compare</span></button></div>
       <div class="fx-switch">${list([[1,'Long'],[-1,'Short']],'side')}</div></div>
       <div class="fx-amount"><label for="fx-units">Position in <span id="fx-base"></span></label>
+        <label class="lot-picker"><span>Size · <b></b></span>${icon('down',14)}
+          <select id="phone-lot" aria-label="Position size presets">
+            <option disabled value="">Select position size</option>
+            ${presets.map(n=>'<option value="'+n+'">'+unit(n)+'</option>').join('')}
+          </select>
+        </label>
         <div><input id="fx-units" aria-describedby="fx-error" type="number" inputmode="numeric" required min="1" max="100000000" step="1" value="${fx.units}">
         <button data-size="0.5" aria-label="Halve position">½</button><button data-size="2" aria-label="Double position">2×</button></div>
-        <nav class="fx-lots" aria-label="Quick position size">${[1000,10000,50000,100000].map(n=>`<button value="${n}">${n/1000}k</button>`).join('')}</nav>
+        <nav class="fx-lots" aria-label="Quick position size">${presets.map(n=>`<button value="${n}">${n/1000}k</button>`).join('')}</nav>
         <small id="fx-error" role="alert" hidden>Enter 1 to 100,000,000 whole units.</small>
       </div>
       <div class="fx-result" role="status" aria-atomic="true">
@@ -48,9 +57,9 @@ export function mountMarket(el,lite,save){
       <div class="fx-rates"><span>Start <b id="fx-from"></b></span>${icon('arrow',16)}<span>End <b id="fx-to"></b></span></div>
     </div>
     <dialog id="fx-theatre" aria-label="Expanded exposure chart"></dialog>
-    <div class="fx-interact">
+    <div class="fx-interact" role="group" aria-label="Rolling exposure">
       <div class="screen-readout"><b id="fx-detail"></b><span id="fx-value"></span></div>
-      <div class="fx-head"><h2>Rolling exposure</h2><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list([1,5,10,20].map(n=>[n,n+'d']),'steps')}</div></div>
+      <div class="fx-head"><h2>Rolling exposure</h2><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list(intervals.map(n=>[n,n+(n===1?' interval':' intervals')+'<b></b>']),'steps')}</div></div>
       <div class="loss-tour"><label>Loss ≥ <select id="tour-limit" aria-label="Loss threshold"><option value="0.5">0.5%</option><option value="1">1%</option><option value="2">2%</option></select></label>
         <button id="tour-next"><span></span>${icon('right',15)}</button></div>
       <div class="fx-subline"><span id="fx-sample"></span><span class="ridge-key">1–20 intervals</span><button id="fx-pin" aria-pressed="false" aria-label="Pin this window for comparison" title="Pin this window for comparison">
@@ -74,7 +83,7 @@ export function mountMarket(el,lite,save){
   </div>
   </div><div class="fx-attribution"><span>Free daily rates from the ${link} · ${day(rows[0][0])} – ${day(last)}</span>
     <details><summary>How this works</summary>
-      <p>Time runs left to right. Each ridge shows a holding period between 1 and 20 ECB intervals, shortest at the front. The mint line follows your selection. Height is the percentage change and curves connect observations. The timeline below the chart shows gains above zero and losses below. Bright coral bars reached the selected loss threshold. The coral dashed line marks the loss limit when in range. Compare the highlighted line with the dashed zero line to distinguish gains from losses. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
+      <p>Time runs left to right. An interval runs between consecutive ECB publications. The buttons compare returns ending on the selected date. A dash means there is no earlier fixing for that period. Each ridge shows a holding period between 1 and 20 ECB intervals, shortest at the front. The mint line follows your selection. Height is the percentage change and curves connect observations. The timeline below the chart shows gains above zero and losses below. Bright coral bars reached the selected loss threshold. The coral dashed line marks the loss limit when in range. Compare the highlighted line with the dashed zero line to distinguish gains from losses. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
       <p>These are historical reference values. Actual trading costs, execution prices and leverage are excluded. “Worst” selects the lowest observed change in this sample. Losses can exceed it.</p>
     </details>
   </div>`
@@ -102,7 +111,11 @@ export function mountMarket(el,lite,save){
     pair.value=value
     pair.dispatchEvent(new Event('change'))
   },compare)
-  let periods,scene,indices,daily,drawn
+  let periods,scene,indices,daily,drawn,terrain
+  const choices=Array.from(el.querySelectorAll('[data-fx=steps]'))
+  const lots=q('#phone-lot')
+  lots.onchange=()=>{units.value=lots.value;update()}
+  const marker=q('.return-strip>div')
   const plot=q('.fx-scene')
   const orbit=q('#orbit'), home=q('#home-view')
   let yaw=0,pitch=30,rotating=false,origin
@@ -136,10 +149,12 @@ export function mountMarket(el,lite,save){
     orient(origin[2]+(e.clientX-origin[0])*.19,origin[3]+(e.clientY-origin[1])*.23)
   },true)
   const view=q('#fx-chart-mode')
-  let flat=lite,unavailable=false
+  // Narrow screens start with the loss bars. Keep an explicit view
+  // choice when the user rotates the device or returns from a tool.
+  let flat=lite||(preferredFlat??matchMedia('(max-width: 530px)').matches),unavailable=false
   view.onclick=()=>{
     if(rotating)orbit.click()
-    flat=!flat
+    preferredFlat=flat=!flat
     update()
   }
   plot.addEventListener('probe',({detail:{x}})=>{
@@ -148,14 +163,14 @@ export function mountMarket(el,lite,save){
   plot.addEventListener('flat',()=>{flat=unavailable=true;update()})
   function makeScene(){
     view.hidden=lite||unavailable
-    view.innerHTML=flat?icon('stack',15)+'3D':icon('bars',15)+'2D'
-    view.setAttribute('aria-label',flat?'Switch to 3D surface':'Switch to 2D bars')
+    view.innerHTML=flat?icon('stack',15)+'Explore 3D':icon('bars',15)+'2D'
+    view.setAttribute('aria-label',flat?'Explore 3D surface':'Switch to 2D bars')
     plot.classList.toggle('fx-terrain',!flat)
     plot.classList.toggle('rotating',!flat&&rotating)
     q('.fx-depth').hidden=flat
     if(!flat){
       try{
-        const model=landscape(plot,horizons(rows,fx),point)
+        const model=landscape(plot,terrain,point)
         if(yaw||pitch!==30)model.camera(yaw,pitch)
         return model
       }catch(error){
@@ -232,8 +247,22 @@ export function mountMarket(el,lite,save){
     const p=periods[i]
     fx.end=p.end
     showPin(p)
+    // A single end date cuts through every holding period on the surface.
+    for(const button of choices){
+      const n=+button.value
+      const value=terrain[n-1][i]
+      const amount=value==null?'—':signed(100*value)+'%'
+      const result=button.querySelector('b')
+      result.textContent=amount
+      result.dataset.move=value==null||value===0?'flat':value<0?'loss':'gain'
+      const span=n+' ECB interval'+(n===1?'':'s')
+      button.title=span+(value==null?' · Unavailable on this date. Open latest.':' ending '+day(p.end)+' · '+amount)
+      button.setAttribute('aria-label',button.title)
+    }
     time.value=String(i)
-    for(const [index,bar] of Array.from(q('.return-strip>div').children).entries())bar.classList.toggle('current',index===i)
+    time.style.setProperty('--progress',100*i/(periods.length-1)+'%')
+    marker.querySelector('.current')?.classList.remove('current')
+    marker.children[i].classList.add('current')
     time.setAttribute('aria-valuetext',day(p.start)+' to '+day(p.end)+', '+signed(p.pnl)+' '+fx.pair.slice(-3))
     arrows[0].disabled=i===0
     arrows[1].disabled=i===periods.length-1
@@ -265,6 +294,7 @@ export function mountMarket(el,lite,save){
     tour.setAttribute('aria-label',tour.textContent+'. '+tour.title)
     tour.onclick=()=>point(losses.find(i=>i>+time.value)??losses[0])
   }
+  const sceneKey=()=>[fx.pair,fx.steps,fx.side,fx.limit,flat].join(':')
   function update(){
     pause()
     const valid=units.validity.valid
@@ -274,6 +304,9 @@ export function mountMarket(el,lite,save){
     q('#loss-panel').hidden=!valid
     q('.pair-flags').innerHTML=flags(fx.pair)
     write('base',fx.pair.slice(0,3))
+    q('.lot-picker b').textContent=fx.pair.slice(0,3)
+    lots.value=units.value
+    if(lots.selectedIndex<0)lots.value=''
     write('quote',fx.pair.slice(-3))
     for(const b of el.querySelectorAll('[data-fx]:not([data-fx="jump"])'))b.setAttribute('aria-pressed',String(+b.value===fx[b.dataset.fx]))
     units.setAttribute('aria-invalid',String(!valid))
@@ -292,13 +325,12 @@ export function mountMarket(el,lite,save){
     time.max=String(size-1)
     // Keep a symmetric scale around zero even when every window lost money.
     const peak=Math.max(1e-12,...periods.map(p=>Math.abs(p.change)))
-    q('.return-strip>div').innerHTML=periods.map(p=>{
+    marker.innerHTML=periods.map(p=>{
       const shade=reached(p)?'breach':p.change<0?'negative':p.change?'positive':'unchanged'
       return '<i class="'+shade+'" style="height:'+Math.max(2,Math.abs(p.change/peak)*48)+'%"></i>'
     }).join('')
     tourLosses()
     distribution(q('#loss-panel'), periods, fx.limit, next=>{fx.limit=next;update()}, point)
-    write('sample',fx.steps+' ECB '+(fx.steps===1?'interval':'intervals')+' · '+size+' windows')
     download.title=fx.pair+' · '+unit(fx.units)+' units · CSV'
     q('.fx-axis').innerHTML=[0,Math.floor(size/2),size-1].map(j=>'<span>'+date(periods[j].end)+'</span>').join('')
     for(const [j,b] of jump.entries()) {
@@ -309,17 +341,17 @@ export function mountMarket(el,lite,save){
       b.title=name+' · '+day(sample.end)+' · '+amount+' '+fx.pair.slice(-3)
       b.setAttribute('aria-label',b.title)
       b.dataset.direction=result<0?'down':result>0?'up':'flat'
-      b.innerHTML=name+'<b><span>'+amount+'</span><span>'+compact+'</span></b>'
+      b.innerHTML=name+'<b><span>'+amount+'</span><span>'+compact+'</span></b><small>'+date(sample.end)+'</small>'
     }
     // Unit size changes P&L but leaves the percentage geometry unchanged.
-    const sceneKey=()=>[fx.pair,fx.steps,fx.side,fx.limit,flat].join(':')
     if(drawn!==sceneKey()){
       scene?.destroy()
+      terrain=horizons(rows,fx)
       scene=makeScene()
       drawn=sceneKey()
     }
     q('.ridge-key').hidden=flat
-    if(!flat)write('sample',fx.steps+'-interval return')
+    q('#fx-sample').innerHTML=fx.steps+' ECB interval'+(fx.steps===1?'':'s')+'<span> · '+size+' windows</span>'
     const keep=periods.findIndex(p=>p.end===fx.end)
     point(keep<0?size-1:keep)
   }

@@ -18,3 +18,17 @@ test('the terrain and the selected return agree at every end date',()=>{
     }
   }
 })
+
+test('the four horizon controls compare the same date even near the first fixing',()=>{
+  const fixings=rows.map(([d,a,b,c,g])=>[d,a+Math.sin(d)*.05,b,c,g])
+  for(const side of [-1,1])for(const steps of [1,5,10,20]){
+    const pair='GBP/USD'
+    const series=horizons(fixings,{pair,steps,side,limit:.5})
+    assert.equal(series.limit,.005)
+    for(const span of [1,5,10,20]){
+      const actual=new Map(exposures(fixings,pair,1,span,side).map(p=>[p.end,p.change]))
+      const expected=fixings.slice(steps).map(([day])=>actual.get(day)??null)
+      assert.deepEqual(series[span-1],expected)
+    }
+  }
+})
