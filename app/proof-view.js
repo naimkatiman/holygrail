@@ -2,6 +2,7 @@ import { railInspector } from './rail-inspector.js'
 import { comparisonControl, netNote } from './experiment.js'
 import { signalMap, bucket, lossRun } from './outcome-map.js'
 import { timeline } from './timeline.js'
+import { signalPanel } from './signals-view.js'
 import { icon, option, small, card, metric, tr, statsTable, badge, note, escape, price, tone, percent, stamp, exact, multiple } from './ui.js'
 import { frame } from './charts.js'
 import { explanations } from '../lib/proof.js'
@@ -91,6 +92,7 @@ export function model(ctx,r) {
 
 export function resultPanel(ctx,r) {
   const s=r.summary
+  if(ctx.view==='signals')return signalPanel(ctx,r,{slider,compare:compareBar(ctx,s),metrics:metrics(s)})
   const active=ctx.lite&&ctx.chart==='3d'?'result':ctx.chart
   const modes=ctx.lite?[['result','Net result'],['drawdown','Drawdown']]:[['3d','3D'],['result','2D'],['drawdown','Drawdown']]
   const buttons=modes.map(([k,label])=>`<button data-action="chart" data-key="${k}" aria-pressed="${active===k}">${label}</button>`).join('')

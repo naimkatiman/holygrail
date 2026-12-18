@@ -15,6 +15,7 @@ import { mountLandscape, landscapeSlot } from './landscape.js'
 import { bindSignalMap } from './outcome-map.js'
 import { connectDial } from './dial.js'
 import { releaseRelief } from './relief.js'
+import { signalStage } from './signals-stage.js'
 import { defaults, verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
 import { analyze, available, loadFiles, views } from '../lib/workspace.js'
@@ -128,6 +129,7 @@ function refreshChart(r=current) {
     const i=r.rows.findIndex(r=>r.id===id)
     if(i>=0) openDialog(dialog,'detail',ctx,r,i)
   }
+  if(ctx.view==='signals')return signalStage(node,chartData(ctx,r),openRow,ctx.lite,exitSelection)
   plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,!ctx.lite&&ctx.chart==='3d',ctx.view==='replay'?ctx:null,exitSelection)
 }
 function labPanel(r) {
@@ -268,8 +270,8 @@ function isFileDrag(event) {
 window.addEventListener('dragover',event=>{
   if(!isFileDrag(event)||dialog.open||ctx.view!=='signals')return
   event.preventDefault()
-  const over=event.target instanceof Element&&event.target.closest('.stage')
-  document.querySelector('.stage')?.classList.toggle('receiving',!!over)
+  const over=event.target instanceof Element&&event.target.closest('.sp-stage')
+  document.querySelector('.sp-stage')?.classList.toggle('receiving',!!over)
   if(event.dataTransfer)event.dataTransfer.dropEffect=over?'copy':'none'
 })
 window.addEventListener('dragleave',event=>{
@@ -279,7 +281,7 @@ window.addEventListener('drop',async event=>{
   if(!isFileDrag(event)||dialog.open||ctx.view!=='signals')return
   event.preventDefault()
   document.querySelector('.receiving')?.classList.remove('receiving')
-  if(!(event.target instanceof Element)||!event.target.closest('.stage'))return
+  if(!(event.target instanceof Element)||!event.target.closest('.sp-stage'))return
   const files=Array.from(event.dataTransfer.files)
   openDialog(dialog,'import',ctx,current,0)
   const form=el('import-form')
@@ -504,7 +506,7 @@ async function action(btn) {
   if(a==='chart') {
     ctx.chart=key
     render()
-    const active=document.querySelector('.plot-panel button[aria-pressed="true"]')
+    const active=document.querySelector('.plot-panel button[aria-pressed="true"],.sp-switch button[aria-pressed="true"]')
     if(active instanceof HTMLElement) active.focus({preventScroll:true})
     return
   }
@@ -597,7 +599,7 @@ function compareCost(input) {
       const trial={...current,rows,summary:summary(rows)}
       const template=document.createElement('template')
       template.innerHTML=resultPanel({...ctx,controls:{...ctx.controls,costs}},trial)
-      for (const q of ['.equation','.cost-total','.chart-foot','.metrics','.compare-net','.price-probe','.cost-lab','.track-host']) {
+      for (const q of ['.equation','.cost-total','.chart-foot','.metrics','.compare-net','.price-probe','.cost-lab','.track-host','.sp-result','.sp-foot','.sp-sum']) {
         const original=document.querySelector(q), fresh=template.content.querySelector(q)
         if (original&&fresh) original.replaceWith(fresh)
       }

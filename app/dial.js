@@ -114,7 +114,8 @@ export function connectDial(lite=false) {
     canvas.remove()
   }
   const input=document.querySelector('#ctrl-spread')
-  if(lite||!(input instanceof HTMLInputElement)||disabled) return
+  // SignalProof turns its own knob on the shared stage.
+  if(lite||!(input instanceof HTMLInputElement)||disabled||input.closest('.sp-stage')) return
   const slot=input.closest('.slider')
   try {
     device??=createDevice()
