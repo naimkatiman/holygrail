@@ -172,3 +172,13 @@ body[data-view=market] .connections a { border:1px solid #3b394d; color:var(--or
 .fx-board .fx-scrub button:not(#fx-play):enabled:hover { background:#353745 }
 .fx-board .fx-axis { padding:0 27px 0 72px }
 @media(max-width:820px){ .fx-board .fx-axis { padding:0 6px } .fx-board .fx-scrub { gap:4px } .fx-board #fx-play { min-width:34px; height:34px } }
+#fx-chart-mode { display:inline-flex; align-items:center; gap:6px; color:var(--orchid); font-size:13px; min-height:32px; padding:4px 8px }
+.fx-subline { justify-content:start; flex-wrap:wrap; gap:4px }
+#fx-sample { margin-right:auto }
+.fx-board .fx-interact:has(.fx-scene:not(.fx-terrain)) #fx-sample:before { display:none }
+.fx-board .fx-interact .fx-scene:not(.fx-terrain) { height:clamp(290px,36svh,455px) }
+@media(max-width:820px) {
+ .fx-board .fx-interact .fx-scene:not(.fx-terrain) { height:clamp(162px,24svh,268px) }
+ .fx-depth button,#fx-chart-mode { padding:3px 4px; gap:4px; font-size:12px }
+}
+@media(max-width:380px) { .fx-subline svg { display:none } }

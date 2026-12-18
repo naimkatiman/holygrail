@@ -48,7 +48,7 @@ export function mountMarket(el,lite,save){
     </div>
     <div class="fx-interact">
       <div class="fx-head"><h2>Rolling exposure</h2><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list([1,5,10,20].map(n=>[n,n+'d']),'steps')}</div></div>
-      <div class="fx-subline"><span id="fx-sample"></span><div class="fx-depth">
+      <div class="fx-subline"><span id="fx-sample"></span><button id="fx-chart-mode" title="Switch chart view"></button><div class="fx-depth">
         <button id="orbit" aria-pressed="false" title="Rotate by dragging the chart or using arrow keys">${icon('reset',15)}Rotate</button>
         <button id="home-view" hidden>Reset</button>
       </div></div>
@@ -119,13 +119,22 @@ export function mountMarket(el,lite,save){
     e.stopImmediatePropagation()
     orient(origin[2]+(e.clientX-origin[0])*.19,origin[3]+(e.clientY-origin[1])*.23)
   },true)
-  let flat=lite
+  const view=q('#fx-chart-mode')
+  let flat=lite,unavailable=false
+  view.onclick=()=>{
+    flat=!flat
+    update()
+  }
   plot.addEventListener('probe',({detail:{x}})=>{
     q('.fx-tag').style.left=Math.max(0,Math.min(plot.clientWidth-116,x-58))+'px'
   })
-  plot.addEventListener('flat',()=>{flat=true;update()})
+  plot.addEventListener('flat',()=>{flat=unavailable=true;update()})
   function makeScene(){
+    view.hidden=lite||unavailable
+    view.innerHTML=flat?icon('stack',15)+'3D':icon('bars',15)+'2D'
+    view.setAttribute('aria-label',flat?'Switch to 3D surface':'Switch to 2D bars')
     plot.classList.toggle('fx-terrain',!flat)
+    plot.classList.toggle('rotating',!flat&&rotating)
     q('.fx-depth').hidden=flat
     if(!flat){
       try{
@@ -134,11 +143,12 @@ export function mountMarket(el,lite,save){
         return model
       }catch(error){
         console.warn('Switching to the flat exposure view.',error)
-        flat=true
+        flat=unavailable=view.hidden=true
         plot.classList.remove('fx-terrain')
       }
     }
-    return referenceScene(plot,periods.map(p=>p.change),true,point,fx.limit/100)
+    q('.fx-depth').hidden=true
+    return referenceScene(plot,periods.map(p=>p.change),point,fx.limit/100)
   }
   const play=q('#fx-play')
   let timer
