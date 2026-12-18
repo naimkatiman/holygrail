@@ -51,6 +51,8 @@ export function mountMarket(el,lite,save){
     <div class="fx-interact">
       <div class="screen-readout"><b id="fx-detail"></b><span id="fx-value"></span></div>
       <div class="fx-head"><h2>Rolling exposure</h2><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list([1,5,10,20].map(n=>[n,n+'d']),'steps')}</div></div>
+      <div class="loss-tour"><label>Loss ≥ <select id="tour-limit" aria-label="Loss threshold"><option value="0.5">0.5%</option><option value="1">1%</option><option value="2">2%</option></select></label>
+        <button id="tour-next"><span></span>${icon('right',15)}</button></div>
       <div class="fx-subline"><span id="fx-sample"></span><span class="ridge-key">1–20 intervals</span><button id="fx-pin" aria-pressed="false" aria-label="Pin this window for comparison" title="Pin this window for comparison">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3h12v3h-2l-3 7 2 4H6l2-4 3-7H9zM12 17v6"/></svg>Pin</button>
       <button id="fx-chart-mode" title="Switch chart view"></button><div class="fx-depth">
@@ -95,7 +97,7 @@ export function mountMarket(el,lite,save){
     pair.value=value
     pair.dispatchEvent(new Event('change'))
   },compare)
-  let periods,scene,indices,daily
+  let periods,scene,indices,daily,drawn
   const plot=q('.fx-scene')
   const orbit=q('#orbit'), home=q('#home-view')
   let yaw=0,pitch=30,rotating=false,origin
@@ -131,6 +133,7 @@ export function mountMarket(el,lite,save){
   const view=q('#fx-chart-mode')
   let flat=lite,unavailable=false
   view.onclick=()=>{
+    if(rotating)orbit.click()
     flat=!flat
     update()
   }
@@ -245,6 +248,18 @@ export function mountMarket(el,lite,save){
     jump.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===indices[k])))
   }
   const reached=p=>p.change*100<=-fx.limit+1e-10
+  const threshold=q('#tour-limit'),tour=q('#tour-next')
+  threshold.onchange=()=>{fx.limit=+threshold.value;update()}
+  function tourLosses(){
+    const losses=periods.flatMap((p,i)=>reached(p)?[i]:[])
+    const percent=(100*losses.length/periods.length).toFixed(1)
+    threshold.value=String(fx.limit)
+    tour.querySelector('span').textContent=losses.length+' of '+periods.length+' windows · '+percent+'%'
+    tour.disabled=!losses.length
+    tour.title=losses.length?'Inspect next loss of at least '+fx.limit+'%':'No losses at this threshold'
+    tour.setAttribute('aria-label',tour.textContent+'. '+tour.title)
+    tour.onclick=()=>point(losses.find(i=>i>+time.value)??losses[0])
+  }
   function update(){
     pause()
     const valid=units.validity.valid
@@ -270,16 +285,28 @@ export function mountMarket(el,lite,save){
     const size=periods.length
     indices=[periods.reduce((j,p,i)=>p.pnl<periods[j].pnl?i:j,0),periods.reduce((j,p,i)=>p.pnl>periods[j].pnl?i:j,0),size-1]
     time.max=String(size-1)
+    tourLosses()
     distribution(q('#loss-panel'), periods, fx.limit, next=>{fx.limit=next;update()}, point)
     write('sample',fx.steps+' ECB '+(fx.steps===1?'interval':'intervals')+' · '+size+' windows')
     download.title=fx.pair+' · '+unit(fx.units)+' units · CSV'
     q('.fx-axis').innerHTML=[0,Math.floor(size/2),size-1].map(j=>'<span>'+date(periods[j].end)+'</span>').join('')
     for(const [j,b] of jump.entries()) {
-      const result=periods[indices[j]].pnl
-      b.innerHTML=['Worst','Best','Latest'][j]+'<b>'+signed(result)+'</b>'
+      const sample=periods[indices[j]],result=sample.pnl
+      const name=['Worst','Best','Latest'][j]
+      const amount=signed(result)
+      const compact=amount.length>8?result.toLocaleString('en-US',{notation:'compact',maximumFractionDigits:1,signDisplay:'exceptZero'}):amount
+      b.title=name+' · '+day(sample.end)+' · '+amount+' '+fx.pair.slice(-3)
+      b.setAttribute('aria-label',b.title)
+      b.dataset.direction=result<0?'down':result>0?'up':'flat'
+      b.innerHTML=name+'<b><span>'+amount+'</span><span>'+compact+'</span></b>'
     }
-    scene?.destroy()
-    scene=makeScene()
+    // Unit size changes P&L but leaves the percentage geometry unchanged.
+    const sceneKey=()=>[fx.pair,fx.steps,fx.side,fx.limit,flat].join(':')
+    if(drawn!==sceneKey()){
+      scene?.destroy()
+      scene=makeScene()
+      drawn=sceneKey()
+    }
     q('.ridge-key').hidden=flat
     if(!flat)write('sample',fx.steps+'-interval return')
     const keep=periods.findIndex(p=>p.end===fx.end)
