@@ -1,0 +1,141 @@
+import { exposures } from '../lib/reference.js'
+import { referenceScene } from './reference-scene.js'
+import { icon } from './ui.js'
+
+const pairs=['EUR/USD','USD/MYR','USD/JPY','GBP/USD','EUR/MYR']
+const options={pair:pairs[0],units:10000,side:1,steps:5,limit:1,end:''}
+const date=d=>new Date(d+'T00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})
+const day=d=>date(d)+' '+d.slice(0,4)
+const signed=(n,dp=2)=>n.toLocaleString('en-US',{signDisplay:'exceptZero',minimumFractionDigits:dp,maximumFractionDigits:dp})
+const source='https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html'
+const link=`<a href="${source}" target="_blank" rel="noopener noreferrer">European Central Bank ${icon('arrow',14)}</a>`
+const list=(items,name)=>items.map(([value,title])=>`<button data-fx="${name}" value="${value}">${title}</button>`).join('')
+
+export function mountMarket(el,lite,save){
+  const data=document.querySelector('#ecb-fixings')
+  if(!(data instanceof HTMLTemplateElement))throw Error('Missing ECB observations')
+  const rows=JSON.parse(data.content.textContent)
+  const last=rows.at(-1)[0]
+  const age=(Date.now()-Date.parse(last))/86400000
+  const state=age>5?'ECB · Older snapshot':data.dataset.mode==='feed'?'ECB reference':'ECB snapshot'
+  const unit=n=>n.toLocaleString('en-US')
+  const fx=options
+  function rate(n){return n.toFixed(fx.pair.endsWith('JPY')?3:5)}
+  el.innerHTML=`<section class="panel fx-board">
+    <div class="fx-config">
+      <div class="fx-source">${icon('calendar',16)} ${state} · ${day(last)}</div>
+      <div class="fx-market"><select id="fx-pair" aria-label="Currency pair">${pairs.map(p=>`<option>${p}</option>`).join('')}</select>
+      <div class="fx-switch">${list([[1,'Long'],[-1,'Short']],'side')}</div></div>
+      <div class="fx-amount"><label for="fx-units">Position in <span id="fx-base"></span></label>
+        <div><input id="fx-units" type="number" inputmode="numeric" required min="1" max="100000000" step="1" value="${fx.units}">
+        <button data-size="0.5" aria-label="Halve position">½</button><button data-size="2" aria-label="Double position">2×</button></div>
+        <small id="fx-error" hidden>Enter 1 to 100,000,000 whole units.</small>
+      </div>
+      <div class="fx-result" role="status" aria-atomic="true">
+        <span>Change in <b id="fx-quote"></b></span>
+        <strong id="fx-pnl"></strong>
+        <div><b id="fx-pct"></b> <span id="fx-period"></span></div>
+      </div>
+      <div class="fx-rates"><span>Start <b id="fx-from"></b></span>${icon('arrow',16)}<span>End <b id="fx-to"></b></span></div>
+      <div class="fx-risk">
+        <label for="fx-limit">Loss of at least
+          <select id="fx-limit"><option value="0.5">0.5%</option><option value="1">1%</option><option value="2">2%</option></select>
+        </label>
+        <b id="fx-hit" aria-live="polite"></b>
+      </div>
+    </div>
+    <div class="fx-interact">
+      <div class="fx-head"><h2>Rolling exposure</h2><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list([1,5,10,20].map(n=>[n,n+'d']),'steps')}</div></div>
+      <div class="fx-subline"><span id="fx-sample"></span><label class="fx-depth">3D depth <input aria-label="3D depth" type="range" min="0" max="45" value="24"></label></div>
+      <div class="fx-scene" aria-hidden="true"><svg width="100%" height="100%"></svg><i></i><span class="fx-tag"></span></div>
+      <div class="fx-axis"></div>
+      <div class="fx-scrub"><button aria-label="Earlier period">${icon('left')}</button><input id="fx-time" type="range" min="0" step="1" aria-label="Period ending"><button aria-label="Later period">${icon('right')}</button></div>
+      <div class="fx-jump">${list([['worst','Worst'],['best','Best'],['latest','Latest']],'jump')}</div>
+    </div>
+  </section>
+  <div class="fx-next">
+    <button data-action="spread-review">${icon('chart',26)}<span><b>Check my broker spread</b><small>MT5 ticks · Processed on this device</small></span>${icon('arrow')}</button>
+    <button id="fx-save">${icon('export',24)}<span><b>Download the full breakdown</b><small id="fx-count"></small></span>${icon('arrow')}</button>
+  </div>
+  <div class="fx-attribution"><span>Free daily rates from the ${link} · ${day(rows[0][0])} – ${day(last)}</span>
+    <details><summary>How this works</summary>
+      <p>Each bar spans the selected number of ECB publication intervals. The dashed line marks the selected loss level when it falls within the scale. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
+      <p>These are historical reference values. Actual trading costs, execution prices and leverage are excluded. “Worst” selects the lowest observed change in this sample. Losses can exceed it.</p>
+    </details>
+  </div>`
+  const q=s=>el.querySelector(s)
+  const write=(id,value)=>{q('#fx-'+id).textContent=value}
+  const units=q('#fx-units'),time=q('#fx-time')
+  const jump=Array.from(el.querySelectorAll('[data-fx="jump"]'))
+  const sizes=Array.from(el.querySelectorAll('[data-size]'))
+  const arrows=Array.from(el.querySelectorAll('.fx-scrub button'))
+  const limit=q('#fx-limit')
+  limit.value=String(fx.limit)
+  limit.onchange=()=>{fx.limit=+limit.value;update()}
+  const pair=q('#fx-pair')
+  pair.value=fx.pair
+  let periods,scene,indices
+  function point(i){
+    const p=periods[i]
+    fx.end=p.end
+    time.value=String(i)
+    time.style.setProperty('--pct',100*i/(periods.length-1)+'%')
+    time.setAttribute('aria-valuetext',day(p.start)+' to '+day(p.end)+', '+signed(p.pnl)+' '+fx.pair.slice(-3))
+    arrows[0].disabled=i===0
+    arrows[1].disabled=i===periods.length-1
+    scene?.point(i)
+    q('.fx-tag').textContent=date(p.end)+' · '+signed(100*p.change)+'%'
+    write('pnl',signed(p.pnl))
+    write('pct',signed(p.change*100)+'%')
+    write('period',date(p.start)+' – '+date(p.end))
+    write('from',rate(p.from))
+    write('to',rate(p.to))
+    q('.fx-result').classList.toggle('loss',p.pnl<0)
+    jump.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===indices[k])))
+  }
+  const reached=p=>p.change*100<=-fx.limit+1e-10
+  function update(){
+    const valid=units.validity.valid
+    q('#fx-error').hidden=valid
+    q('.fx-board').classList.toggle('fx-invalid',!valid)
+    q('#fx-save').disabled=!valid
+    if(!valid)return
+    fx.units=units.valueAsNumber
+    sizes[0].disabled=fx.units<2
+    sizes[1].disabled=fx.units>50000000
+    periods=exposures(rows,fx.pair,fx.units,fx.steps,fx.side)
+    const size=periods.length
+    indices=[periods.reduce((j,p,i)=>p.pnl<periods[j].pnl?i:j,0),periods.reduce((j,p,i)=>p.pnl>periods[j].pnl?i:j,0),size-1]
+    time.max=String(size-1)
+    const hits=periods.filter(reached).length
+    write('hit',hits+' of '+size+' windows')
+    write('base',fx.pair.slice(0,3))
+    write('quote',fx.pair.slice(-3))
+    write('sample',fx.steps+' ECB '+(fx.steps===1?'interval':'intervals')+' · '+size+' windows')
+    write('count',fx.pair+' · '+unit(fx.units)+' units · CSV')
+    for(const b of el.querySelectorAll('[data-fx]:not([data-fx="jump"])'))b.setAttribute('aria-pressed',String(+b.value===fx[b.dataset.fx]))
+    q('.fx-axis').innerHTML=[0,Math.floor(size/2),size-1].map(j=>'<span>'+date(periods[j].end)+'</span>').join('')
+    for(const [j,b] of jump.entries()) {
+      const result=periods[indices[j]].pnl
+      b.innerHTML=['Worst','Best','Latest'][j]+'<b>'+signed(result)+'</b>'
+    }
+    scene?.destroy()
+    scene=referenceScene(q('.fx-scene'),periods.map(p=>p.change),lite,point,fx.limit/100)
+    const keep=periods.findIndex(p=>p.end===fx.end)
+    point(keep<0?size-1:keep)
+  }
+  units.oninput=update
+  pair.onchange=()=>{fx.pair=pair.value;update()}
+  time.oninput=()=>point(+time.value)
+  arrows.forEach((b,i)=>b.onclick=()=>{point(+time.value+(i?1:-1));if(b.disabled)time.focus({preventScroll:true})})
+  sizes.forEach(b=>b.onclick=()=>{units.value=String(Math.floor(fx.units*Number(b.dataset.size)));update()})
+  jump.forEach((b,i)=>b.onclick=()=>point(indices[i]))
+  for(const b of el.querySelectorAll('[data-fx=steps],[data-fx=side]'))b.onclick=()=>{fx[b.dataset.fx]=+b.value;update()}
+  q('#fx-save').onclick=()=>{
+    const csv=['source,pair,side,base_units,intervals,start,end,start_rate,end_rate,change_percent,change_in_'+fx.pair.slice(-3)+',loss_threshold_pct,reached',
+      ...periods.map(p=>['ECB (TradingRail calculations)',fx.pair,fx.side===1?'long':'short',fx.units,fx.steps,p.start,p.end,p.from,p.to,(p.change*100).toFixed(6),p.pnl.toFixed(4),fx.limit,reached(p)?'yes':'no'].join(','))]
+    save('tradingrail-'+fx.pair.replace('/','')+'-'+last+'.csv',csv.join('\r\n'),'text/csv')
+  }
+  update()
+  return ()=>scene?.destroy()
+}
