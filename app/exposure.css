@@ -72,3 +72,9 @@ body[data-view=market] :is(#rail,#tools) { background:#11121a }
  .fx-result strong { font-size:29px }
  .fx-result div b { font-size:12px }
 }
+body[data-view=market] #page { padding-block:26px 16px }
+body[data-view=market] #topbar .primary { color:#181425; background:#bdaaff }
+body[data-view=market] #topbar .primary:hover { background:#d2c6ff }
+@media(max-width:959px){
+  body[data-view=market] #page { padding-block:10px 90px }
+}

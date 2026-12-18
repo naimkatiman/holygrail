@@ -1,3 +1,4 @@
+import { marketHeader } from "./shell.js"
 import { connections, connectDemo } from './connections.js'
 import { connectReview } from './trade-review.js'
 import { mountMarket } from './reference-market.js'
@@ -90,6 +91,7 @@ function header() {
     el('topbar').innerHTML=small('menu','Open navigation','menu')+'<b class="fx-brand">TradingRail</b><span class="fx-status">ECB history</span><span class="spacer"></span>'+lite+
       '<button class="btn primary" data-action="import">'+icon('import')+'<span>Use my data</span></button>'
     el('heading').innerHTML='<h1>FX exposure</h1>'+(connections()||'<button class="fx-mt5" data-action="spread-review">'+icon('chart',18)+' MT5 spreads '+icon('arrow',16)+'</button>')
+    marketHeader()
     document.title='FX exposure · TradingRail'
     return
   }
