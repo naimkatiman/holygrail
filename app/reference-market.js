@@ -1,3 +1,4 @@
+import { distribution } from './distribution.js'
 import { comparePairs } from './compare.js'
 import { landscape } from './surface.js'
 import { horizons } from './horizons.js'
@@ -42,12 +43,6 @@ export function mountMarket(el,lite,save){
         <div><b id="fx-pct"></b> <span id="fx-period"></span></div>
       </div>
       <div class="fx-rates"><span>Start <b id="fx-from"></b></span>${icon('arrow',16)}<span>End <b id="fx-to"></b></span></div>
-      <div class="fx-risk">
-        <label for="fx-limit">Loss of at least
-          <select id="fx-limit"><option value="0.5">0.5%</option><option value="1">1%</option><option value="2">2%</option></select>
-        </label>
-        <b id="fx-hit" aria-live="polite"></b>
-      </div>
     </div>
     <div class="fx-interact">
       <div class="fx-head"><h2>Rolling exposure</h2><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list([1,5,10,20].map(n=>[n,n+'d']),'steps')}</div></div>
@@ -61,12 +56,12 @@ export function mountMarket(el,lite,save){
       <div class="fx-jump">${list([['worst','Worst'],['best','Best'],['latest','Latest']],'jump')}</div>
     </div>
   </section>
-  <div class="fx-next">
+  <div class="fx-lower"><div id="loss-panel"></div><div class="fx-next">
     <button data-action="review-file">${icon('journal',26)}<span><b>Review my trades</b><small>Positions CSV or MT5 report</small></span>${icon('arrow')}</button>
     <button data-action="spread-review">${icon('chart',26)}<span><b>Check my broker spread</b><small>MT5 ticks · Processed on this device</small></span>${icon('arrow')}</button>
     <button id="fx-save">${icon('export',24)}<span><b>Download the full breakdown</b><small id="fx-count"></small></span>${icon('arrow')}</button>
   </div>
-  <div class="fx-attribution"><span>Free daily rates from the ${link} · ${day(rows[0][0])} – ${day(last)}</span>
+  </div><div class="fx-attribution"><span>Free daily rates from the ${link} · ${day(rows[0][0])} – ${day(last)}</span>
     <details><summary>How this works</summary>
       <p>Time runs left to right. Each ridge shows a holding period between 1 and 20 ECB intervals, shortest at the front. The mint line follows your selection. Height is the percentage change and curves connect observations. In Lite view, the horizontal dashed line marks the loss level when in range. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
       <p>These are historical reference values. Actual trading costs, execution prices and leverage are excluded. “Worst” selects the lowest observed change in this sample. Losses can exceed it.</p>
@@ -78,9 +73,6 @@ export function mountMarket(el,lite,save){
   const jump=Array.from(el.querySelectorAll('[data-fx="jump"]'))
   const sizes=Array.from(el.querySelectorAll('[data-size]'))
   const arrows=Array.from(el.querySelectorAll('.fx-scrub button'))
-  const limit=q('#fx-limit')
-  limit.value=String(fx.limit)
-  limit.onchange=()=>{fx.limit=+limit.value;update()}
   const pair=q('#fx-pair')
   pair.value=fx.pair
   const compare=q('#fx-compare')
@@ -166,6 +158,7 @@ export function mountMarket(el,lite,save){
     q('#fx-error').hidden=valid
     q('.fx-board').classList.toggle('fx-invalid',!valid)
     q('#fx-save').disabled=compare.disabled=!valid
+    q('#loss-panel').hidden=!valid
     if(!valid)return
     q('.pair-flags').innerHTML=flags(fx.pair)
     fx.units=units.valueAsNumber
@@ -175,8 +168,7 @@ export function mountMarket(el,lite,save){
     const size=periods.length
     indices=[periods.reduce((j,p,i)=>p.pnl<periods[j].pnl?i:j,0),periods.reduce((j,p,i)=>p.pnl>periods[j].pnl?i:j,0),size-1]
     time.max=String(size-1)
-    const hits=periods.filter(reached).length
-    write('hit',hits+' of '+size+' windows')
+    distribution(q('#loss-panel'), periods, fx.limit, next=>{fx.limit=next;update()}, point)
     write('base',fx.pair.slice(0,3))
     write('quote',fx.pair.slice(-3))
     write('sample',fx.steps+' ECB '+(fx.steps===1?'interval':'intervals')+' · '+size+' windows')

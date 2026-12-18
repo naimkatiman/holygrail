@@ -1,0 +1,56 @@
+.fx-dist {
+  container-type:inline-size; min-width:0; padding:14px 20px 16px; border-radius:18px;
+  border:1px solid #2d2e39; background:#14151d; color:#f4f3fc; font-variant-numeric:tabular-nums
+}
+.fx-dist .dist-head,.fx-dist .dist-head label,.fx-dist .dist-worst,.fx-dist .dist-body,
+.fx-dist .dist-bars,.fx-dist .dist-scale { display:flex; align-items:center }
+.fx-dist .dist-head { justify-content:space-between; gap:6px; flex-wrap:wrap }
+.fx-dist .dist-head label { gap:9px; font-size:14px; font-weight:570; letter-spacing:-.02em }
+.fx-dist #fx-limit {
+  appearance:auto; width:auto; padding:3px 6px; color:#ffc0b9; background:#2a2029;
+  border:1px solid #56343e; border-radius:8px; font-size:13px; font-weight:620; min-height:32px
+}
+.fx-dist .dist-worst { gap:4px; font-size:12px; font-weight:550; min-height:32px; color:#baabff }
+.fx-dist .dist-worst:hover { color:#eee8ff; text-decoration:underline }
+.fx-dist .dist-body { margin-top:10px; gap:clamp(16px,6cqw,40px) }
+.fx-dist .dist-stat { display:grid; gap:3px; color:#a5a6b9; font-size:12px; white-space:nowrap }
+.fx-dist .dist-stat strong { color:#f4f3fc; font-size:32px; font-weight:590; line-height:1.15; letter-spacing:-.05em }
+.fx-dist .dist-chart { flex:1; min-width:0; position:relative }
+.fx-dist .dist-bars { position:relative; height:53px; border-bottom:1px solid #363644 }
+.fx-dist .dist-bars button,.fx-dist .dist-bars i {
+  flex:1; display:flex; align-items:flex-end; justify-content:center; height:100%;
+  min-width:0; min-height:0; padding:0; border:0; background:none; border-radius:4px
+}
+.fx-dist .dist-bars button::before,.fx-dist .dist-bars i::before {
+  content:""; width:calc(100% - 3px); height:var(--size,2px);
+  border-radius:3px 3px 0 0; background:linear-gradient(#c1b2ff,#8c73e0)
+}
+.fx-dist .dist-bars .breach::before { background:linear-gradient(#ffa19a,#d76675) }
+.fx-dist .dist-bars i::before { background:#404151 }
+.fx-dist .dist-bars button:is(:hover,:focus-visible)::before { filter:brightness(1.25) }
+.fx-dist .dist-cut { position:absolute; inset-block:0; pointer-events:none; border-left:1px dashed #ffa199 }
+.fx-dist .dist-scale { justify-content:space-between; position:relative; margin-top:4px; color:#a5a6b9; font-size:11px }
+.fx-dist .dist-scale [style] { position:absolute; transform:translateX(-50%) }
+.fx-dist .dist-hint {
+  position:absolute; bottom:-2px; right:0; padding:3px 7px; border-radius:5px; background:#383646;
+  color:white; line-height:1.4; font-size:11px; pointer-events:none; white-space:nowrap
+}
+.fx-dist :focus-visible { outline:2px solid #d6cbff; outline-offset:2px }
+@container (max-width:390px) {
+  .fx-dist .dist-head label { font-size:13px; gap:6px }
+  .fx-dist .dist-body { gap:14px }
+  .fx-dist .dist-stat strong { font-size:27px }
+  .fx-dist .dist-stat { font-size:11px }
+  .fx-dist .dist-bars button::before,.fx-dist .dist-bars i::before { width:calc(100% - 2px) }
+}
+@container (max-width:290px) {
+  .fx-dist .dist-worst { font-size:11px; gap:2px }
+  .fx-dist .dist-head label { font-size:12px; gap:4px }
+  .fx-dist #fx-limit { font-size:12px; padding-inline:3px }
+  .fx-dist .dist-worst svg { width:12px }
+  .fx-dist .dist-scale { font-size:10px }
+}
+@media (max-width:480px) {
+  .fx-dist { padding-inline:13px }
+  .fx-dist #fx-limit,.fx-dist .dist-worst { min-height:40px }
+}
