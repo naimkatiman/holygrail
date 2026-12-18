@@ -1,11 +1,27 @@
 TradingRail
 ===========
 
-[Open TradingRail](https://tradingrail.com/) · [Use Lite without WebGL](https://tradingrail.com/?lite=1) · [Download TradingRail for offline use](https://github.com/naimkatiman/holygrail/releases/download/tradingrail-v1.0.0/TradingRail.html) · [Browse the original 21 versions](docs/releases.md)
+[Open TradingRail](https://tradingrail.com/) · [Use Lite without WebGL](https://tradingrail.com/?lite=1) · [Download TradingRail for offline use](https://github.com/naimkatiman/holygrail/releases/download/tradingrail-v1.1.0/TradingRail.html) · [Browse the original 21 versions](docs/releases.md)
 
-Would a published trade have worked at the price available when you could act?
+Inspect historical currency exposure and measure what your broker actually quoted. TradingRail runs in your browser without a broker login. It places no orders.
 
-TradingRail replays time-stamped signals against a price history. See the cost of execution, inspect a trade at its recorded time, or try a different assumption. The workbench runs in your browser with no broker login, API key or subscription. It places no orders.
+![FX exposure with dated ECB reference data](docs/exposure.png)
+
+Check a position
+----------------
+
+Choose a currency pair, direction and size in base units. Pick a holding period of 1, 5, 10 or 20 ECB publication intervals. Select a bar or use the arrow keys to inspect its dates and values. Worst, Best and Latest jump directly to those windows. Change the loss threshold to see how often the historical change reached that level. Overlapping windows are related observations. Counts do not predict future losses.
+
+The public site checks the [free European Central Bank reference history](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml) on the server, using an hourly cache. Source data is provided by the European Central Bank. TradingRail calculates cross rates and changes. The chart shows the actual latest observation date. The download and local build use a dated saved copy. [ECB reuse terms](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html) apply to its data.
+
+Measure your broker's spreads
+-----------------------------
+
+In MT5 Market Watch open Symbols, select Ticks, choose dates and use Request, then Export. Open MT5 spreads in TradingRail and choose the file. Enter the broker clock offset in minutes east of UTC, the missing symbol if needed and the number of base units. Split files when the offset changes. The export needs unique millisecond timestamps with complete bid and ask values.
+
+Inspect hourly medians and 95th percentiles. An hour with a single quote is weak evidence. Check the observation counts and the broker's contract specification before interpreting the base-unit estimate. The spread review stays on this device and is cleared when closed.
+
+The other workspaces open with labelled synthetic examples. Use your own local files to replace them.
 
 ![SignalProof showing the cost of execution on synthetic gold data](docs/signalproof.png)
 
@@ -32,13 +48,14 @@ Open http://127.0.0.1:4173 in your browser. To build a self-contained copy, run 
 
 Lite uses flat charts throughout the workspace. It works with keyboard navigation, has a dated exit selector and skips WebGL initialization. To start in this mode, add ?lite=1 before the route fragment.
 
-TradingRail 1.0 keeps the original 0.1 calculation method and `holygrail/0.1` report identifier. This keeps previously exported reports verifiable.
+TradingRail keeps the original 0.1 calculation method and `holygrail/0.1` report identifier. This keeps previously exported reports verifiable.
 
-Five tools
-----------
+Six tools
+---------
 
 | Tool | What it answers | What to bring |
 | --- | --- | --- |
+| FX exposure | How much did an exposure change over real historical windows? | ECB daily rates included. Optional MT5 ticks for a separate spread check |
 | SignalProof | Which signals had an entry after publication, and which are uncertain? | One market's candles or bid/ask ticks plus signal CSV or a supported Telegram Desktop JSON export |
 | Strategy Lab | Do the results hold up in a later period, after costs or in another market regime? | Candles for built-in rules, or prices with your own signal history |
 | TraderDNA | How often did position size increase after a loss? | Completed trades in CSV or an English MT5 Positions HTML table |

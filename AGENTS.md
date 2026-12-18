@@ -2,12 +2,14 @@ TradingRail contributor instructions
 ===================================
 
 Read README.md and docs/methodology.md before changing calculations.
-Keep the browser offline after loading the site. Use synthetic examples. Never commit statements, private messages, credentials, vendor prices or screenshots containing personal data.
+Keep the browser offline after loading the site. Use synthetic examples for simulated trades. Attribute official public ECB observations separately from simulations. Never commit statements, private messages, credentials, vendor prices or screenshots containing personal data.
 
 Run npm test before a change and after each implementation step. Add a regression test whenever a calculation changes. Check a phone layout and a desktop layout when changing the interface. Do not add dependencies without approval.
 
 Past mistakes
 -------------
+
+2026-12-18. MT5 tick exports can end in empty optional fields. Keep the last tab, validate the quote pair and preserve the broker clock offset. Verify dates with millisecond fixtures and reject partial quotes.
 
 2026-12-18. A stationary pointer could leave the previous tooltip visible when the keyboard changed the selected exit. Check Home, hover, ArrowRight and Enter together. Preserve the signal ID across compatible cost and chart changes and clear it on a new dataset.
 

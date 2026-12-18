@@ -1,12 +1,24 @@
 Methodology
 ===========
 
-TradingRail 0.1 measures the history in a file. It does not place orders, offer signals or assess a person's suitability to trade. Quotes support a reconstruction of prices. A statement describes what the broker reported. Neither a reconstruction nor a matching checksum guarantees an actual fill.
+TradingRail measures historical changes. The original 0.1 report format is preserved. It does not place orders, offer signals or assess a person's suitability to trade. Quotes support a reconstruction of prices. A statement describes what the broker reported. Neither a reconstruction nor a matching checksum guarantees an actual fill.
+
+Public daily rates
+------------------
+
+The source is the European Central Bank, which provides free euro reference rates at https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html. TradingRail calculates same-date cross rates as the quote currency per euro divided by the base currency per euro. EUR is one. Long exposure change equals the ending rate less the starting rate, times base units. Short reverses the direction. Percentage change divides the signed rate difference by the starting rate. Display rounding follows calculation.
+
+The time selector counts ECB publications. Holidays, weekends and missing publications can lengthen an interval. Each bar ends on the selected date. The loss count uses overlapping windows, including matches exactly at the threshold. No intraday path, spread, margin, funding or actual fill is inferred. The server uses a one-hour feed cache. Failed validation, source outage or an older series uses the embedded snapshot. Check its date before use.
+
+Local spread review
+-------------------
+
+Each paired quote contributes one ask minus bid. Hours group all records by UTC hour across dates. Percentiles use the nearest rank, with the lower central value for an even-sized median. The cost estimate scales one full spread by base units in quote currency for a linear contract. It excludes commission, price movement, financing, account currency conversion and slippage. One tick can have a different weight in elapsed time than another. This review cannot establish a realized cost.
 
 Evidence and privacy
 --------------------
 
-The browser keeps files in memory. Reloading returns to the synthetic example. Importing a new dataset replaces all previous inputs. The app makes no price requests in the browser. Only the separate records command contacts public APIs when explicitly invoked with --live. No credentials are needed.
+The browser keeps files in memory. Reloading clears personal inputs. FX exposure uses the dated reference series. The other views show labelled examples until you import records. Importing a new dataset replaces all previous inputs. The app makes no price requests in the browser. The hosted page receives public rates in its initial HTML. The separate records command contacts public APIs when invoked with --live. No credentials are needed.
 
 A JSON report includes aggregate results, a fingerprint of normalized inputs and a digest of the report body. Open the same view with the same data and settings to compare. The digest covers JSON property order. A reformatted document with changed key order will fail. Keep the original. A person can fabricate an input or recompute a checksum. This is a reproducibility check, not an attestation. Trade totals, filenames in screenshots and detailed CSVs may be sensitive.
 
