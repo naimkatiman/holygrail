@@ -54,7 +54,7 @@ export function mountMarket(el,lite,save){
       </div></div>
       <div class="fx-scene" aria-hidden="true"><svg width="100%" height="100%"></svg><i></i><span class="fx-tag"></span></div>
       <div class="fx-axis"></div>
-      <div class="fx-scrub"><button aria-label="Earlier period">${icon('left')}</button><input id="fx-time" type="range" min="0" step="1" aria-label="Period ending"><button aria-label="Later period">${icon('right')}</button></div>
+      <div class="fx-scrub"><button id="fx-play" aria-label="Play exposure history" title="Play exposure history">${icon('play',18)}</button><button aria-label="Earlier period">${icon('left')}</button><input id="fx-time" type="range" min="0" step="1" aria-label="Period ending"><button aria-label="Later period">${icon('right')}</button></div>
       <div class="fx-jump">${list([['worst','Worst'],['best','Best'],['latest','Latest']],'jump')}</div>
     </div>
   </section>
@@ -78,7 +78,7 @@ export function mountMarket(el,lite,save){
   const units=q('#fx-units'),time=q('#fx-time')
   const jump=Array.from(el.querySelectorAll('[data-fx="jump"]'))
   const sizes=Array.from(el.querySelectorAll('[data-size]'))
-  const arrows=Array.from(el.querySelectorAll('.fx-scrub button'))
+  const arrows=Array.from(el.querySelectorAll('.fx-scrub button:not(#fx-play)'))
   const pair=q('#fx-pair')
   pair.value=fx.pair
   const compare=q('#fx-compare')
@@ -140,7 +140,30 @@ export function mountMarket(el,lite,save){
     }
     return referenceScene(plot,periods.map(p=>p.change),true,point,fx.limit/100)
   }
-  function point(i){
+  const play=q('#fx-play')
+  let timer
+  function pause(){
+    if(!timer)return
+    clearInterval(timer)
+    timer=null
+    play.innerHTML=icon('play',18)
+    play.setAttribute('aria-label',play.title='Play exposure history')
+    q('.fx-result').setAttribute('aria-live','polite')
+  }
+  play.onclick=()=>{
+    if(timer){pause();return}
+    play.innerHTML=icon('pause',18)
+    play.setAttribute('aria-label',play.title='Pause exposure history')
+    q('.fx-result').setAttribute('aria-live','off')
+    if(+time.value===+time.max)point(0)
+    timer=setInterval(()=>{
+      if(document.hidden||document.querySelector('dialog[open],.market-help[open]')){pause();return}
+      point(+time.value+1,true)
+      if(+time.value===+time.max)pause()
+    },480)
+  }
+  function point(i,playing=false){
+    if(!playing)pause()
     const p=periods[i]
     fx.end=p.end
     time.value=String(i)
@@ -161,6 +184,7 @@ export function mountMarket(el,lite,save){
   }
   const reached=p=>p.change*100<=-fx.limit+1e-10
   function update(){
+    pause()
     const valid=units.validity.valid
     q('#fx-error').hidden=valid
     q('.fx-board').classList.toggle('fx-invalid',!valid)
@@ -205,5 +229,5 @@ export function mountMarket(el,lite,save){
     save('tradingrail-'+fx.pair.replace('/','')+'-'+last+'.csv',csv.join('\r\n'),'text/csv')
   }
   update()
-  return ()=>scene?.destroy()
+  return ()=>{pause();scene?.destroy()}
 }
