@@ -43,7 +43,7 @@ const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.sl
 const ctx = {
   lite:new URLSearchParams(location.search).get('lite')==='1',
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
-  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'review',review:null, pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1,orderExpanded:false,flatPractice:false,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
+  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'review',review:null, pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'periods', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1,orderExpanded:false,flatPractice:false,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
 }
 let closeMarket, closeReview, current, timer, notice, generation=0
 
@@ -130,13 +130,16 @@ function refreshChart(r=current) {
     if(i>=0) openDialog(dialog,'detail',ctx,r,i)
   }
   if(ctx.view==='signals')return signalStage(node,chartData(ctx,r),openRow,ctx.lite,exitSelection)
-  plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,!ctx.lite&&ctx.chart==='3d',ctx.view==='replay'?ctx:null,exitSelection)
+  plot(node,chartData(shown(),r),['lab','signals'].includes(ctx.view)?openRow:null,!shown().lite&&ctx.chart==='3d',ctx.view==='replay'?ctx:null,exitSelection)
 }
+// The lab owns the one 3D stage of its screen, so its result panel and dial use their flat forms.
+const shown=()=>ctx.view==='lab'?{...ctx,lite:true}:ctx
 function labPanel(r) {
-  const modes=[['cost','Cost surface','lab'],['periods','Holdout','history'],['paths','Stress','bars']]
+  const modes=[['periods','Holdout','history'],['paths','Stress','bars']]
   const tabs=modes.map(([key,label,ico])=>`<button id="mode-${key}" type="button" data-action="study" data-key="${key}" aria-pressed="${ctx.labPane===key}">${icon(ico,16)}${label}</button>`).join('')
-  const experiment=ctx.labPane==='cost'?landscapeSlot():ctx.labPane==='periods'?splitPanel(r.rows,ctx.controls.fraction):pathSlot(r)
-  return `<div class="lab-modes" role="group" aria-label="Research view">${tabs}</div>`+experiment+strategyControls(ctx)
+  const experiment=ctx.labPane==='periods'?splitPanel(r.rows,ctx.controls.fraction):pathSlot(r)
+  return landscapeSlot()+`<div class="lab-below lite"><div class="lab-modes" role="group" aria-label="Research checks">${tabs}</div>`+experiment+resultPanel(shown(),r)+
+    `<details class="lab-extra"><summary>${icon('table',17)}Sensitivity and regimes${icon('down',15)}</summary>${research(r)}</details>`+ledger(ctx,r)+'</div>'
 }
 
 function render(focus='') {
@@ -160,8 +163,7 @@ function render(focus='') {
     try {
       current=analyze(ctx.view,ctx.data,ctx.controls,ctx.practice)
       if (ctx.view==='signals'||ctx.view==='lab') {
-        html=(ctx.view==='lab'?labPanel(current):'')+resultPanel(ctx,current)+
-          (ctx.view==='lab'?research(current):'')+ledger(ctx,current)
+        html=ctx.view==='lab'?labPanel(current):resultPanel(ctx,current)+ledger(ctx,current)
       } else html=({journal:trader,risk,replay})[ctx.view](ctx,current)
     } catch(err) {
       if(ctx.experiment){
@@ -178,7 +180,7 @@ function render(focus='') {
   el('content').innerHTML=html
   if(ctx.view==='journal')el('heading').insertAdjacentHTML('beforeend',connections(true))
   refreshChart()
-  connectDial(ctx.lite)
+  connectDial(shown().lite)
   connectDivider()
   connectPaths(ctx,current)
   connectWeek(ctx,current,render)
@@ -192,12 +194,12 @@ function render(focus='') {
     plan.ontoggle=()=>{if(plan.isConnected&&matchMedia('(max-width:850px)').matches)ctx.orderExpanded=plan.open}
   }
   bindSignalMap()
-  mountLandscape(ctx,current,costs=>{
+  mountLandscape(ctx,current,(costs,from)=>{
     if(!ctx.comparison) ctx.comparison={costs:{...ctx.controls.costs},n:current.summary.n,net:current.summary.net}
     ctx.controls.costs=costs
     ctx.page=0
-    render()
-    document.querySelector('.stage').scrollIntoView({block:'start'})
+    render(from)
+    toast('Scenario in use. Results below now use it.')
   })
   if (focus) el(focus)?.focus({preventScroll:true})
 }
@@ -227,7 +229,7 @@ function replace(data) {
   ctx.segment=null
   ctx.offset=0
   ctx.data=data
-  ctx.labPane='cost'
+  ctx.labPane='periods'
   ctx.rank=499
   ctx.limit=15
   ctx.controls={costs:{...defaults},rule:data.signals.length?'import':'breakout',length:12,reward:1.5,stopBps:30,riskPct:1,fraction:0.3}
@@ -598,7 +600,7 @@ function compareCost(input) {
       const rows=verifySignals(current.inputs,ctx.data.market,costs)
       const trial={...current,rows,summary:summary(rows)}
       const template=document.createElement('template')
-      template.innerHTML=resultPanel({...ctx,controls:{...ctx.controls,costs}},trial)
+      template.innerHTML=resultPanel({...shown(),controls:{...ctx.controls,costs}},trial)
       for (const q of ['.equation','.cost-total','.chart-foot','.metrics','.compare-net','.price-probe','.cost-lab','.track-host','.sp-result','.sp-foot','.sp-sum']) {
         const original=document.querySelector(q), fresh=template.content.querySelector(q)
         if (original&&fresh) original.replaceWith(fresh)
