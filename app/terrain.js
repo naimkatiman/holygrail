@@ -8,8 +8,8 @@ import { flatBoard, arrange } from './lab-flat.js'
 // The cost landscape as a clay model on a porcelain plinth. Height is linear
 // in the average result of each scenario. Zero is the glass sheet: land that
 // averaged a gain stands above it, land that averaged a loss lies under it.
-const SPAN=2.4,S=8,THICK=.4,SINK=.34,OVER=.2,RAIL=.3,PIN=.8,GLASS=.028
-const frame=small=>small?{W:7.4,D:8.5,front:1.75,right:1.6,rim:.4,glyph:.5,lead:true}:{W:15,D:6.2,front:1.45,right:1.95,rim:.5,glyph:.4,lead:false}
+const SPAN=2.4,S=8,THICK=.4,SINK=.34,OVER=.2,RAIL=.46,PIN=.8,GLASS=.028
+const frame=small=>small?{W:7.4,D:8.5,front:1.85,right:1.95,rim:.36,glyph:.5,lead:true}:{W:15,D:6.2,front:1.58,right:2.1,rim:.5,glyph:.4,lead:false}
 const UP=new Vector3(0,1,0)
 let rough=null,fine=null,memory=null
 
@@ -19,7 +19,7 @@ function model(host,targets,handlers){
   fine||=corners(8)
   const clay=materials().matte.clone()
   clay.side=DoubleSide
-  const glass=new MeshPhysicalMaterial({color:new Color('#f4f7ff'),transparent:true,opacity:.13,roughness:.04,metalness:0,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:2.2,depthWrite:false})
+  const glass=new MeshPhysicalMaterial({color:new Color('#f4f7ff'),transparent:true,opacity:.07,roughness:.04,metalness:0,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:.9,depthWrite:false})
   const edge=new MeshStandardMaterial({color:'#ffffff',emissive:'#ffffff',emissiveIntensity:.42,roughness:.25})
   const lit=new MeshStandardMaterial({color:'#ffffff',emissive:'#ffffff',emissiveIntensity:1,roughness:.5,side:DoubleSide})
   const print=new MeshStandardMaterial({color:'#ffffff',roughness:.74,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
@@ -59,7 +59,7 @@ function model(host,targets,handlers){
     const f=dims,peak=Math.max(.4,...goal)+PIN+.2,dock=size.width<960?84:0
     const box=[[-f.W/2-f.rim,floor-THICK,-f.D/2-f.rim],[f.W/2+f.right,peak,f.D/2+f.front]]
     if(!phone(size))return {azimuth:.025,elevation:.54,box,inset:{top:272,bottom:Math.max(128,size.height*.135)+dock,left:size.width*.03,right:size.width*.03}}
-    return {azimuth:.05,elevation:.6,box,inset:{top:Math.min(250,size.height*.3),bottom:Math.min(262,size.height*.31),left:2,right:2}}
+    return {azimuth:.02,elevation:.6,box,inset:{top:Math.min(250,size.height*.3),bottom:Math.min(262,size.height*.31),left:2,right:2}}
   }
 
   // Set pieces that depend on the layout and the axes: plinth, sheet, posts, engraved ticks.
@@ -265,8 +265,8 @@ function model(host,targets,handlers){
     cross.setDrawRange(0,o/3)
     cross.getAttribute('position').needsUpdate=true
     cross.getAttribute('normal').needsUpdate=true
-    block(beads,fine,0,{x:px,y:floor+.06,z:f.D/2+RAIL+.175,hx:.1,hy:.06,hz:.15,r:1,g:1,b:1},.05)
-    block(beads,fine,1,{x:f.W/2+RAIL+.175,y:floor+.06,z:pz,hx:.15,hy:.06,hz:.1,r:1,g:1,b:1},.05)
+    block(beads,fine,0,{x:px,y:floor+.06,z:f.D/2+RAIL-.13,hx:.11,hy:.06,hz:.09,r:1,g:1,b:1},.05)
+    block(beads,fine,1,{x:f.W/2+RAIL-.13,y:floor+.06,z:pz,hx:.09,hy:.06,hz:.11,r:1,g:1,b:1},.05)
     beads.getAttribute('position').needsUpdate=true
     const live=data.live
     meshes.live.visible=Boolean(live)

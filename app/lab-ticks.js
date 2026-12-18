@@ -19,11 +19,11 @@ export function engraving({along,width,depth,marks,unit,glyph,stretch,lead,aniso
     pen.save();pen.translate(0,scale*.012);pen.fillStyle=pen.strokeStyle='#ffffffd9';draw();pen.restore()
     pen.fillStyle=pen.strokeStyle='#4f5b74f2';draw()
   }
-  const word=(text,x,y,align,weight=620)=>{
+  const word=(text,x,y,align,weight=620,small=1)=>{
     pen.save()
-    pen.translate(x,y)
+    pen.translate(x,y+size*stretch*(1-small)*.8)
     pen.scale(1,stretch)
-    pen.font=weight+' '+size+'px '+FACE
+    pen.font=weight+' '+size*small+'px '+FACE
     pen.textAlign=align
     pen.textBaseline='top'
     stroke(()=>pen.fillText(text,0,0))
@@ -40,7 +40,7 @@ export function engraving({along,width,depth,marks,unit,glyph,stretch,lead,aniso
       if(last){
         pen.font='620 '+size+'px '+FACE
         const wide=pen.measureText(mark.text).width
-        word(unit,x+wide/2+size*.3,gap*2+tick,'left',500)
+        word(unit,x+wide/2+size*.26,gap*2+tick,'left',520,.8)
       }
     }else{
       const y=mark.at*scale
@@ -50,7 +50,7 @@ export function engraving({along,width,depth,marks,unit,glyph,stretch,lead,aniso
       if(lead?k===0:last){
         pen.font='620 '+size+'px '+FACE
         const wide=pen.measureText(mark.text).width
-        word(unit,gap*2+tick+wide+size*.3,y-size*stretch*.56,'left',500)
+        word(unit,gap*2+tick+wide+size*.26,y-size*stretch*.56,'left',520,.8)
       }
     }
   }
