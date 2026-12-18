@@ -62,8 +62,9 @@ footer { color:#5f6c85; font-size:12.5px; padding:28px 0 14px }
   #rail .brand span,#rail .privacy>div { position:static; width:auto; height:auto; clip-path:none }
   #rail nav,#rail .rail-bottom { justify-items:stretch }
   #rail nav a,#rail .rail-link { display:flex; justify-content:flex-start; gap:14px; width:100%; height:48px; padding:0 12px }
-  #rail .tool-title { position:static; translate:none; opacity:1; background:none; color:inherit; padding:0; font-size:14px }
-  #rail nav small { display:block; margin-left:auto; font-size:12.5px; color:#7a869d; font-weight:450 }
+  #rail nav .tool-title,#rail .tool-title { position:static; translate:none; opacity:1; background:none; color:inherit; padding:0; font-size:14.5px; align-self:center }
+  #rail nav small { display:block; margin-left:auto; align-self:center; font-size:12.5px; color:#657289; font-weight:450; white-space:nowrap }
+  #rail nav a[aria-current] small { color:var(--jade) }
   #rail .privacy { width:100%; height:auto; display:flex; gap:12px; padding:12px; justify-content:flex-start; font-size:13px }
   #rail .privacy small { display:block; font-size:12px; color:#7a869d }
   #tools {
@@ -75,7 +76,7 @@ footer { color:#5f6c85; font-size:12.5px; padding:28px 0 14px }
     display:flex; align-items:center; justify-content:center; gap:7px; min-width:46px; min-height:46px; padding:0; color:#56637c;
     font-size:13px; font-weight:600; border-radius:999px; background:none; box-shadow:none; transform:none
   }
-  #tools a[aria-current] { color:#fff; background:var(--jade); padding:0 16px 0 13px; box-shadow:0 6px 16px #2348d04d; transform:none; font-weight:620 }
+  #tools a[aria-current] { color:#fff; background:var(--jade); padding:0 16px 0 13px; box-shadow:0 6px 16px #1a45cc4d; transform:none; font-weight:620 }
   #tools a:active { transform:scale(.94) }
   #tools .tool-glyph { height:auto }
   #tools .tool-glyph svg { width:22px; height:22px }
