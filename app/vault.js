@@ -95,19 +95,20 @@ export function connectVault(ctx,r) {
   const starts=span=>data.map((p,i)=>i&&Math.floor(p.t/span)!==Math.floor(data[i-1].t/span)?i:0).filter(Boolean)
   const spans=[86400000,604800000,2592000000,31536000000].map(starts),fit=Math.max(0,spans.findIndex(list=>list.length<=48))
   const coarse=new Set(spans[Math.min(3,fit+1)]),ticks=spans[fit].map(i=>[i,coarse.has(i)])
-  const targets={...names,tag,from:edges[0],to:edges[1],marks:[...jump,...steps],pins:()=>(mode==='recovery'?steps:jump).filter(node=>node.style.visibility!=='hidden')}
+  const targets={...names,tag,from:edges[0],to:edges[1],marks:[...jump,...steps],pins:()=>(mode==='recovery'?steps:jump).filter(node=>node.style.visibility!=='hidden'),limit:()=>q('.vault-bar').getBoundingClientRect().top-6}
   function preview(i){
     if(i===null||i===index){if(!tag.classList.contains('side')){tag.textContent='';tag.classList.remove('on')}return}
     const value=mode==='recovery'?percent(-series[i].dd):signed(gaps[i])
     tag.innerHTML='<b>'+value+'</b><span>'+day(data[i].t)+' '+time(data[i].t)+'</span>'
     tag.classList.toggle('below',(mode==='recovery'?declines[i]:gaps[i])<0)
-    tag.classList.remove('side')
+    tag.classList.remove('side','right')
     tag.classList.add('on')
   }
   // The height of one bar read on the shared scale.
-  function gauge(level){
+  function gauge(level,pile){
     tag.classList.toggle('on',level!==null)
     tag.classList.toggle('side',level!==null)
+    tag.classList.toggle('right',level!==null&&pile===1)
     tag.classList.remove('below')
     tag.innerHTML=level===null?'':'<span>Level</span><b>'+amount(level)+'</b>'
   }

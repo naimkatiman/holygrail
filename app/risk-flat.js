@@ -1,20 +1,32 @@
 import { moved } from './stage-kit.js'
 import { phone } from './clay-world.js'
 
-// Keeps marker chips apart when two snapshots sit next to each other.
-// A chip that would cover another moves down a row while there is room.
+// Keeps marker chips apart when two snapshots sit next to each other. Chips
+// first slide sideways, never past their own leader, then one that still
+// covers another moves down a row while there is room above the limit.
 export function arrange(nodes,limit){
-  const boxes=[]
-  for(const node of nodes){
+  const items=nodes.map(node=>{
     node.style.setProperty('--stack','0px')
+    node.style.setProperty('--shift','0px')
     const box=node.getBoundingClientRect()
-    let shift=0
-    for(const other of boxes){
-      if(box.left<other.right+6&&box.right>other.left-6&&box.top+shift<other.bottom+2&&box.bottom+shift>other.top-2)shift=other.bottom-box.top+5
+    return {node,left:box.left,right:box.right,top:box.top,bottom:box.bottom,dx:0,dy:0,cap:Math.max(0,(box.right-box.left)/2-14)}
+  })
+  const line=[...items].sort((a,b)=>a.left+a.right-b.left-b.right),wide=document.documentElement.clientWidth
+  for(let pass=0;pass<4;pass++)for(let k=1;k<line.length;k++){
+    const a=line[k-1],b=line[k],need=a.right+a.dx+6-b.left-b.dx
+    if(need<=0)continue
+    a.dx=Math.max(-a.cap,Math.min(0,6-a.left),a.dx-need/2)
+    b.dx=Math.min(b.cap,Math.max(0,wide-6-b.right),b.dx+need/2)
+  }
+  const placed=[]
+  for(const item of items){
+    for(const other of placed){
+      if(item.left+item.dx<other.right+other.dx+6&&item.right+item.dx>other.left+other.dx-6&&item.top+item.dy<other.bottom+other.dy+2&&item.bottom+item.dy>other.top+other.dy-2)item.dy=other.bottom+other.dy-item.top+5
     }
-    if(shift&&box.bottom+shift>limit)shift=0
-    if(shift)node.style.setProperty('--stack',shift+'px')
-    boxes.push({left:box.left,right:box.right,top:box.top+shift,bottom:box.bottom+shift})
+    if(item.dy&&item.bottom+item.dy>limit)item.dy=0
+    if(item.dy)item.node.style.setProperty('--stack',item.dy+'px')
+    if(item.dx)item.node.style.setProperty('--shift',Math.round(item.dx)+'px')
+    placed.push(item)
   }
 }
 
@@ -22,7 +34,7 @@ export function arrange(nodes,limit){
 // after a lost context. Same zero, same scale rule, same colours, same selection.
 export function flatVault(host,targets,handlers){
   const svg=host.querySelector('svg'),seen={x:NaN,y:NaN}
-  let data=null,selected=-1,hovered=-1,area=null
+  let data=null,selected=-1,hovered=-1,area=null,lit=null,jog=null
   const put=(node,x,y,show=true)=>{
     node.style.visibility=show?'':'hidden'
     node.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px)'
@@ -41,7 +53,6 @@ export function flatVault(host,targets,handlers){
     const reach=lip-top-(data.minimum<0?14:0),range=data.maximum-data.minimum
     const scale=reach/range,zero=top+data.maximum*scale
     const y=value=>zero-value*scale
-    area={left,right,lip,niche,n}
     let body=rect('vault-base',left-24,lip,right-left+48,niche+30,12)+rect('vault-niche',left-9,lip+5,right-left+18,niche-1,7)
     // Relief: one column per snapshot, or the largest of each group when they would be thinner than three pixels.
     const per=Math.max(1,Math.ceil(n*3/(right-left))),count=Math.ceil(n/per),step=(right-left)/count,deep=(niche-14)/data.level,e=data.episode
@@ -77,10 +88,14 @@ export function flatVault(host,targets,handlers){
       const level=data.maximum*k/20
       for(const [cx,value] of [[one,balance],[two,Math.max(balance,equity)]])if(level<value-range*.004)lines+='M'+(cx-wide/2)+' '+y(level).toFixed(1)+'h'+wide
     }
-    body+=column('vault-bar stone',one,0,balance)+column('vault-bar ink',two,0,Math.min(equity,Math.max(balance,0)))
-    if(equity>balance)body+=column('vault-bar gain',two,Math.max(balance,0),equity)
+    body+=column('vault-pile stone',one,0,balance)+column('vault-pile ink',two,0,Math.min(equity,Math.max(balance,0)))
+    if(equity>balance)body+=column('vault-pile gain',two,Math.max(balance,0),equity)
     if(equity<balance)body+=column('vault-ghost',two,Math.max(equity,0),balance)
     body+='<path class="vault-seam" d="'+lines+'"/>'
+    area={left,right,lip,niche,n,one,two,wide,zero,scale,top:y(Math.max(balance,equity,0)),tops:[balance,Math.max(balance,equity)]}
+    // The bar under the pointer, lit, with its level on the shared scale.
+    if(lit&&lit.bar*data.maximum/20>=area.tops[lit.pile])lit=null
+    if(lit)body+=column('vault-lit',lit.pile?two:one,lit.bar*data.maximum/20,Math.min((lit.bar+1)*data.maximum/20,area.tops[lit.pile]))
     if(data.minimum<0)body+='<path class="vault-zero" d="M'+(one-wide*.7)+' '+zero.toFixed(1)+'H'+(two+wide*.7)+'"/>'
     body+='<path class="vault-cord" d="M'+(one-wide/2-12)+' '+y(balance).toFixed(1)+'H'+(two+wide/2+12)+'"/>'
     if(selected>=0){
@@ -104,9 +119,10 @@ export function flatVault(host,targets,handlers){
     host.parentElement.style.setProperty('--lead','30px')
     put(targets.from,left-8,lip+niche+19)
     put(targets.to,right+8,lip+niche+19)
-    if(hovered>=0)put(targets.tag,x(hovered),(data.values[hovered]||0)<0?lip+9+Math.abs(data.values[hovered])*deep:lip-4-Math.abs(data.values[hovered]||0)*deep)
+    if(lit)put(targets.tag,lit.pile?two+wide/2:one-wide/2,y((lit.bar+.5)*data.maximum/20))
+    else if(hovered>=0)put(targets.tag,x(hovered),(data.values[hovered]||0)<0?lip+9+Math.abs(data.values[hovered])*deep:lip-4-Math.abs(data.values[hovered]||0)*deep)
     else put(targets.tag,0,0,false)
-    arrange(targets.pins(),host.getBoundingClientRect().top+h-(small?Math.min(292,h*.345)+2:104))
+    arrange(targets.pins(),targets.limit())
   }
   const index=event=>{
     const box=host.getBoundingClientRect()
@@ -116,33 +132,63 @@ export function flatVault(host,targets,handlers){
     const box=host.getBoundingClientRect(),x=event.clientX-box.left,y=event.clientY-box.top
     return area&&x>=area.left-12&&x<=area.right+12&&y>=area.lip-34&&y<=area.lip+area.niche+34
   }
+  // A stack answers too: the bar under the pointer, or nothing to read between the stacks.
+  const probe=event=>{
+    const box=host.getBoundingClientRect(),x=event.clientX-box.left,y=event.clientY-box.top
+    if(!area||y>area.lip||y<area.top-4||x<area.one-area.wide/2||x>area.two+area.wide/2)return null
+    const pile=Math.abs(x-area.one)<=area.wide/2?0:Math.abs(x-area.two)<=area.wide/2?1:-1,value=(area.zero-y)/area.scale
+    if(pile<0||data.minimum<0||value<0||value>area.tops[pile])return {pile:-1,bar:-1}
+    return {pile,bar:Math.min(19,Math.floor(value/(data.maximum/20)))}
+  }
   function hover(i){
     if(i===hovered)return
     hovered=i
     layout()
     handlers.preview(i<0?null:i)
   }
+  function read(next){
+    if(!next||next.pile<0)next=null
+    if(lit?.pile===next?.pile&&lit?.bar===next?.bar)return
+    lit=next
+    layout()
+    handlers.gauge(lit?Math.min((lit.bar+1)*data.maximum/20,area.tops[lit.pile]):null,lit?.pile)
+  }
   host.onpointerdown=event=>{
-    if(!event.isPrimary||event.button>0||!inside(event))return
+    if(!event.isPrimary||event.button>0||!area)return
+    const relief=inside(event),stack=relief?null:probe(event)
+    jog=null
+    if(!relief&&!stack){read(null);return}
     try{host.setPointerCapture(event.pointerId)}catch{}
     hover(-1)
-    handlers.select(index(event))
+    if(relief){read(null);handlers.select(index(event));return}
+    // A sideways drag on the stacks steps through the snapshots at the pace of the relief.
+    jog={x:event.clientX,from:selected,pace:Math.max(1.5,(area.right-area.left)/area.n)}
+    if(event.pointerType!=='mouse')read(stack)
   }
   host.onpointermove=event=>{
-    if(host.hasPointerCapture(event.pointerId)){if(area)handlers.select(index(event));return}
+    if(host.hasPointerCapture(event.pointerId)){
+      if(!area)return
+      if(!jog){handlers.select(index(event));return}
+      const i=Math.max(0,Math.min(area.n-1,jog.from+Math.round((event.clientX-jog.x)/jog.pace)))
+      if(i!==selected){read(null);handlers.select(i)}
+      return
+    }
     if(event.pointerType!=='mouse'||!moved(event,seen))return
-    hover(inside(event)?index(event):-1)
+    const relief=inside(event)
+    hover(relief?index(event):-1)
+    read(relief?null:probe(event))
   }
-  host.onpointerleave=()=>hover(-1)
+  host.onpointerup=host.onpointercancel=()=>{jog=null}
+  host.onpointerleave=()=>{hover(-1);read(null)}
   const watch=new ResizeObserver(layout)
   watch.observe(host)
   return {
     set(next){data=next;layout()},
     point(i){if(i!==selected){selected=i;layout()}},
-    clear(){hover(-1)},
+    clear(){hover(-1);read(null)},
     destroy(){
       watch.disconnect()
-      host.onpointerdown=host.onpointermove=host.onpointerleave=null
+      host.onpointerdown=host.onpointermove=host.onpointerleave=host.onpointerup=host.onpointercancel=null
       svg.innerHTML=''
     }
   }

@@ -22,8 +22,7 @@ export function layers(value,maximum) {
 // balance and equity at the chosen snapshot, one zero, one scale for every
 // date. Bars the equity stack lacks are glass. The plinth front carries the
 // whole history as a low relief hanging from its lip.
-const ROOF=.03,DROP=1.24,BASE=.4,FRONT=.6,BACK=-1.95,WALL=.2,MARGIN=.26,CAP=.34,ROW=-.9
-const FLOOR=-(DROP+BASE),FACE=FRONT-.09,DEEP=DROP-.16
+const ROOF=.03,BASE=.4,FRONT=.6,BACK=-1.95,WALL=.34,MARGIN=.26,CAP=.34,ROW=-.9,FACE=FRONT-.09
 
 // Writes one relief column. y runs from the lip to the signed height.
 function shape(geometry,template,slot,b,fillet){
@@ -45,7 +44,8 @@ function shape(geometry,template,slot,b,fillet){
     color[o]=b.cr*shade;color[o+1]=b.cg*shade;color[o+2]=b.cb*shade
   }
 }
-function plinth(side,span){
+function plinth(side,span,DROP){
+  const FLOOR=-(DROP+BASE)
   const outline=new Shape(),hole=new Shape()
   const round=(path,x0,y0,x1,y1,radius)=>{
     path.moveTo(x0+radius,y0)
@@ -68,8 +68,8 @@ const noise=k=>((Math.sin(k*12.9898)*43758.5453)%1+1)%1
 
 let rough=null,fine=null
 function model(host,targets,handlers,small){
-  const L=small?{length:6.2,half:1,offset:0,spread:1.2,bins:66,rise:5}:{length:11.6,half:1.2,offset:2.9,spread:1.52,bins:168,rise:4.4}
-  const RISE=L.rise,GRID=RISE/3
+  const L=small?{length:6.2,half:1,offset:0,spread:1.2,bins:66,rise:5,drop:1.5}:{length:11.6,half:1.2,offset:2.9,spread:1.52,bins:168,rise:4.4,drop:1.9}
+  const RISE=L.rise,GRID=RISE/3,DROP=L.drop,FLOOR=-(DROP+BASE),DEEP=DROP-.16
   const SIDE=L.length/2+MARGIN+CAP,DEPTH=L.half*1.06,NOSE=ROW+.575*DEPTH,LEFT=L.offset-L.spread,RIGHT=L.offset+L.spread
   const {matte,glaze,porcelain,line}=materials()
   rough||=corners(5)
@@ -85,7 +85,7 @@ function model(host,targets,handlers,small){
   const glass=new MeshPhysicalMaterial({color:paint.loss,transparent:true,opacity:.56,roughness:.2,metalness:0,clearcoat:1,clearcoatRoughness:.12,envMapIntensity:1.6,depthWrite:false})
   const piles=[new InstancedMesh(bar,cast,21),new InstancedMesh(bar,cast,42),new InstancedMesh(bar,glass,21)]
   const row=blocks(rough,L.bins),hero=blocks(fine,1)
-  const [frame,fill]=plinth(SIDE,L.length/2+MARGIN)
+  const [frame,fill]=plinth(SIDE,L.length/2+MARGIN,DROP)
   const ground=bed(FLOOR)
   // The balance level is a cord strung across both stacks.
   const strand=new CylinderGeometry(.014,.014,1,8)
@@ -110,7 +110,7 @@ function model(host,targets,handlers,small){
 
   const at=i=>-L.length/2+(i+.5)/data.values.length*L.length
   const home=size=>phone(size)
-    ?{azimuth:.16,elevation:.2,box:[[-SIDE,FLOOR,BACK],[SIDE,RISE*.9,FRONT]],inset:{top:Math.min(218,size.height*.26),bottom:Math.min(300,size.height*.355),left:4,right:4}}
+    ?{azimuth:.16,elevation:.2,box:[[-SIDE,FLOOR,BACK],[SIDE,RISE*.9,FRONT]],inset:{top:Math.min(218,size.height*.26),bottom:Math.min(282,size.height*.335),left:4,right:4}}
     :{azimuth:.17,elevation:.19,box:[[-SIDE,FLOOR,BACK],[SIDE,RISE*.92,FRONT]],inset:{top:104,bottom:Math.max(150,size.height*.17),left:size.width*.03,right:size.width*.03}}
   function tint(target,i,glow){
     const value=data.values[i]||0,e=data.episode
@@ -126,7 +126,7 @@ function model(host,targets,handlers,small){
     for(let b=0;b<count;b++){
       let pick=b*per
       for(let i=pick+1;i<Math.min(n,(b+1)*per);i++)if(Math.abs(data.values[i]||0)>Math.abs(data.values[pick]||0))pick=i
-      const target={x:-L.length/2+(b+.5)*step,w:Math.min(step*.78,.6),h:(data.values[pick]||0)*scale,d:.2,lift:0,pick,cr:0,cg:0,cb:0}
+      const target={x:-L.length/2+(b+.5)*step,w:Math.min(step*.78,.6),h:(data.values[pick]||0)*scale,d:FACE-WALL,lift:0,pick,cr:0,cg:0,cb:0}
       const over=hovered>=0&&Math.floor(hovered/per)===b
       if(over)target.lift=.04
       tint(target,pick,over?1.14:1)
@@ -156,6 +156,7 @@ function model(host,targets,handlers,small){
       if(base)mesh.setColorAt(from+j,shade.copy(base).multiplyScalar((.93+.14*noise(k+3))*(Math.floor(p.start/.15+1e-6)===lit?1.5:1)))
     })
     mesh.count=from+pieces.length
+    mesh.visible=mesh.count>0
     mesh.instanceMatrix.needsUpdate=true
     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
     return pieces.length
@@ -177,8 +178,8 @@ function model(host,targets,handlers,small){
       else shape(row,rough,i,b,.03)
     }
     if(bin>=0){
-      const b=now[bin],own={x:slide,w:Math.min(Math.max(b.w*1.25,.075),L.length/goal.length),h:(data.values[selected]||0)*DEEP/data.level*grow,d:.24,lift:.03+.03*press,cr:0,cg:0,cb:0}
-      tint(own,selected,1.1)
+      const b=now[bin],own={x:slide,w:Math.min(Math.max(b.w*1.3,.09),L.length/goal.length),h:(data.values[selected]||0)*DEEP/data.level*grow,d:FACE-WALL+.04,lift:.04+.03*press,cr:0,cg:0,cb:0}
+      tint(own,selected,1.2)
       shape(hero,fine,0,own,.04)
     }
     for(const g of [row,hero]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
@@ -249,18 +250,26 @@ function model(host,targets,handlers,small){
     for(const [k,cx,value] of [[0,LEFT,have.balance],[1,RIGHT,Math.max(have.balance,have.equity)]]){
       if(Math.abs(x-cx)<=L.half&&y<=value/data.maximum*RISE+.03)return {pile:k,bar:Math.min(19,Math.floor(y/(RISE/20)))}
     }
-    return null
+    // Between the stacks there is no bar to read, yet a sideways drag still scrubs.
+    return x>LEFT&&x<RIGHT&&y<=Math.max(have.balance,have.equity)/data.maximum*RISE?{pile:-1,bar:-1,at:hit(ray,false)}:null
+  }
+  // Above the plinth the pointer still reads the snapshot under it, like a hairline on a chart.
+  function air(ray){
+    const o=ray.origin,d=ray.direction
+    if(!data||Math.abs(d.z)<1e-9)return null
+    const t=(FACE-o.z)/d.z,x=o.x+d.x*t,y=o.y+d.y*t
+    return y>0&&y<RISE+1.2&&Math.abs(x)<=L.length/2?hit(ray,false):null
   }
   function read(next){
     if(gauge?.pile===next?.pile&&gauge?.bar===next?.bar)return
     gauge=next
     stage?.invalidate()
-    if(!next){handlers.gauge(null);return}
+    if(!next||next.pile<0){gauge=null;handlers.gauge(null);return}
     const top=next.pile?Math.max(data.balance[selected],data.equity[selected]):data.balance[selected]
-    handlers.gauge(Math.min((next.bar+1)*data.maximum/20,top))
+    handlers.gauge(Math.min((next.bar+1)*data.maximum/20,top),next.pile)
   }
   function hover(h){
-    const next=typeof h==='number'?h:-1
+    const next=typeof h==='number'?h:h&&h.pile<0?h.at:-1
     read(h!==null&&typeof h==='object'?h:null)
     if(next===hovered)return
     hovered=next
@@ -277,13 +286,13 @@ function model(host,targets,handlers,small){
     out.set(at(i),h<0?h-.05:h+.08,FACE)
   }
   const rise=value=>value/data.maximum*RISE*grow
-  const edge=()=>phone(stage)?[Math.min(236,stage.height*.28)+20,56,stage.height*.36,56]:[110,70,120,70]
+  const edge=()=>phone(stage)?[Math.min(236,stage.height*.28)+20,56,stage.height*.3,56]:[110,70,120,70]
   function start(){
     stage=createStage(host,{
-      look:{...daylight,aperture:.00014,blur:.0035,drift:.028,orbit:{azimuth:.5,elevation:.16,rest:.8}},
+      look:{...daylight,aperture:.00014,blur:.0035,drift:.028,orbit:{azimuth:.34,elevation:.12,rest:.8}},
       home,
       pointer:{
-        hit:ray=>hit(ray,true)??probe(ray),
+        hit:(ray,event)=>hit(ray,true)??probe(ray)??(event?.type==='pointermove'&&event.buttons===0?air(ray):null),
         hover,
         press(h,event){
           hover(null)
@@ -307,7 +316,7 @@ function model(host,targets,handlers,small){
       drawn(){
         const span=Math.round((spot.set(0,-DROP,FRONT).project(stage.camera).y-spot.set(0,FLOOR,FRONT).project(stage.camera).y)/2*stage.height)
         if(span!==lead){lead=span;host.parentElement.style.setProperty('--lead',span+'px')}
-        arrange(targets.pins(),host.getBoundingClientRect().top+stage.height-(phone(stage)?Math.min(292,stage.height*.345)+2:104))
+        arrange(targets.pins(),targets.limit())
       },
       lost(){fallback()},
       restored(){if(flat)revive()}
@@ -335,7 +344,7 @@ function model(host,targets,handlers,small){
     })
     stage.anchor(targets.tag,out=>{
       if(!data)return false
-      if(gauge){out.set((gauge.pile?RIGHT:LEFT)-L.half,(gauge.bar+.5)*RISE/20,NOSE);return}
+      if(gauge){out.set(gauge.pile?RIGHT+L.half:LEFT-L.half,(gauge.bar+.5)*RISE/20,NOSE);return}
       if(hovered<0)return false
       tip(hovered,out)
     })
