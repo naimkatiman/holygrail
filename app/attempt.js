@@ -1,0 +1,91 @@
+import { icon, price, date, exact, multiple, escape, tone } from './ui.js'
+import { states, direction, resultBadge } from './proof-view.js'
+import { timeline, bindTimeline } from './timeline.js'
+import { explanations } from '../lib/proof.js'
+
+function outcomeRoute(row,market) {
+  const bar=market.bars[row.observedCount-1]
+  if(row.net==null) return explanations[row.state]
+  if(row.state==='manual')return market.step?(row.entryAt===row.t?'The close and next open share a timestamp. Both fills use opening midpoints.':'Entry and exit use opening midpoints.'):'Entry and manual exit use the next observed midpoint.'
+  if(row.state==='time')return explanations.time
+  if(!market.step)return 'Resolved at the recorded tick. '+explanations[row.state]
+  if(bar.t===row.at) {
+    if(row.state==='target'&&row.exit!==bar.o)return 'Target filled at the modeled level when the candle opened beyond it.'
+    return 'Resolved at the opening quote. Later prices in that candle are hidden.'
+  }
+  return 'Resolved by candle close. The exact touch time is unknown.'
+}
+
+function reviewStrip(history,index) {
+  let worst=null,maximum=0
+  history.forEach((row,i)=>{
+    if(!Number.isFinite(row.net))return
+    maximum=Math.max(maximum,Math.abs(row.net))
+    if(row.net<0&&(worst==null||row.net<history[worst].net))worst=i
+  })
+  const start=Math.max(0,Math.min(index-3,history.length-7))
+  const jump=(label,i,inner,extra='')=>`<button type="button" data-action="review-attempt" data-index="${i}"
+    aria-label="${escape(label)}" ${i<0||i>=history.length?'disabled':''} ${extra}>${inner}</button>`
+  const list=history.slice(start,start+7).map((x,j)=>{
+    const i=start+j
+    const size=x.net==null||x.net===0?0:Math.max(2,Math.abs(x.net)/maximum*24)
+    const name='Order '+(i+1)+', '+states[x.state]+(x.net==null?', unscored':', '+multiple(x.net))
+    const style=x.net==null?'skipped':x.net===0?'even':tone(x.net)
+    return jump(name,i,`<i class="${style}" style="height:${size}px"></i><span>${i+1}</span>`,
+      `aria-pressed="${index===i}" title="${escape(name)}"`)
+  }).join('')
+  return `<div class="order-strip">
+    <div><h3>Order ${index+1} of ${history.length}</h3>
+      ${worst==null?'':jump('Review largest loss',worst,icon('drop',15)+'Largest loss')}</div>
+    ${history.length>1?`<div class="order-rail">${jump('Previous order',index-1,icon('left',16))}
+      <div class="order-bars">${list}</div>${jump('Next order',index+1,icon('right',16))}</div>`:''}
+  </div>`
+}
+
+export function attemptReview(history,index,market) {
+  const row=history[index]
+  const cost=Number.isFinite(row.net)?`<div class="fill-equation">
+    <span>Gross<b>${multiple(row.gross)}</b></span>
+    <span>Spread<b>${multiple(-row.spread)}</b></span>
+    <span>Slip + fees<b>${multiple(-row.charges)}</b></span>
+    <span>Net<b class="${tone(row.net)}">${multiple(row.net)}</b></span>
+  </div>`:''
+  const decision=market.step?row.t:row.t-1
+  const oneDay=[row.entryAt,row.at].every(t=>t==null||date(t)===date(decision))
+  const clock=t=>t==null?'Unresolved':exact(t).replace('.000','').slice(oneDay?11:0,-4)
+  const event=(name,p,t)=>`<div><span>${name}</span><strong>${price(p)}</strong>
+    <small title="${exact(t)}">${clock(t)}</small></div>`
+  const proof=timeline(row,market,true)
+  return `<article class="inspect practice-review">
+    ${reviewStrip(history,index)}
+    <div class="inspect-head">
+      <div class="row">${direction(row.dir)} <strong>${escape(row.symbol)}</strong> ${resultBadge(row)}</div>
+      <div><span>Net</span><strong class="${tone(row.net)}">${row.net==null?'Unscored':multiple(row.net)}</strong></div>
+    </div>
+    <div class="review-time">${oneDay?date(decision)+' · ':''}UTC · Simulated midpoints</div>
+    <div class="review-fills">${event(market.step?'Decision close':'Decision tick',row.planned,decision)}
+      ${event(market.step?'Next open':'Next tick',row.entry,row.entryAt)}${event('Exit',row.exit,row.exit==null?null:row.at)}</div>
+    ${proof}
+    ${cost}
+    <p class="review-note">${icon('info',15)}${escape(outcomeRoute(row,market))}</p>
+  </article>`
+}
+
+export function bindAttempt(dialog,row,market) {
+  const body=dialog.querySelector('.practice-review')
+  bindTimeline(body)
+  body.onclick=event=>{
+    const fit=event.target.closest('.fit-choice')
+    if(!fit)return
+    const at=body.querySelector('#trace-at')?.value
+    const mode=fit.getAttribute('data-fit')!=='true'
+    body.querySelector('.trace').outerHTML=timeline(row,market,mode)
+    bindTimeline(body)
+    if(at!=null){
+      const slider=body.querySelector('#trace-at')
+      slider.value=at
+      slider.dispatchEvent(new Event('input'))
+    }
+    body.querySelector('.fit-choice').focus({preventScroll:true})
+  }
+}

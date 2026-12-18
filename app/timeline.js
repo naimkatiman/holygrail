@@ -37,12 +37,13 @@ export function evidenceWindow(row,market,limit=38) {
   return packed
 }
 
-export function timeline(row,market) {
+export function timeline(row,market,fit=false) {
   const bars=evidenceWindow(row,market)
   if (!bars.length) return ''
-  const max=Math.max(row.exit??row.planned,row.target,row.stop,...bars.map(b=>b.h))
-  const min=Math.min(row.exit??row.planned,row.target,row.stop,...bars.map(b=>b.l))
-  const y=v=>15+(max-v)*162/(max-min||1)
+  const plan=fit?[]:[row.target,row.stop]
+  const max=Math.max(row.exit??row.planned,row.planned,...plan,...bars.map(b=>b.h))
+  const min=Math.min(row.exit??row.planned,row.planned,...plan,...bars.map(b=>b.l))
+  const y=v=>max===min?96:15+(max-v)*162/(max-min)
   const x=i=>18+384*(i+0.5)/bars.length
   const high=row.dir===1?row.target:row.stop, low=row.dir===1?row.stop:row.target
   const mint='#83eec2',peach='#ff9a86'
@@ -52,12 +53,12 @@ export function timeline(row,market) {
   const through=b=>b.through??b.t+(b.instant?0:market.step)
   const candles=bars.map((b,i)=>{
     const cx=x(i), color=b.t<row.t?'#83a29f':b.c>=b.o?mint:peach
-    return `<g class="path-candle" data-step="${i}" data-t="${through(b)}" data-price="${price(b.c)}" data-x="${cx}">
+    return `<g class="path-candle" data-step="${i}" data-instant="${Boolean(b.instant)}" data-t="${through(b)}" data-price="${price(b.c)}" data-x="${cx}">
       <path d="M${cx} ${y(b.h)}V${y(b.l)}" stroke="${color}" stroke-width="1.4"/>
       <rect x="${cx-w/2}" width="${w}" y="${y(Math.max(b.o,b.c))}" height="${Math.max(2,Math.abs(y(b.c)-y(b.o)))}" fill="${color}" rx="1.5"/>
       <rect x="${cx-192/bars.length}" width="${384/bars.length}" height="193" fill="transparent"/></g>`
   }).join('')
-  const levelLines=levels.map(([v,ink])=>`<path d="M5 ${y(v)}H415" stroke="${ink}" stroke-width="1.25" opacity=".75" stroke-dasharray="6 4"/>`).join('')
+  const levelLines=levels.filter(([v])=>v>=min&&v<=max).map(([v,ink])=>`<path d="M5 ${y(v)}H415" stroke="${ink}" stroke-width="1.25" opacity=".75" stroke-dasharray="6 4"/>`).join('')
   const last=bars.at(-1)
   const stage=entered===-1?'':`<path d="M${x(entered)} 3V186" stroke="#ffd083" stroke-width="1" stroke-dasharray="4 3"/>
     <path d="M${x(entered)-6} 3h12l-6 8Z" fill="#ffd083"/>`
@@ -67,17 +68,27 @@ export function timeline(row,market) {
     </g>`:''
   const cursor=`<rect id="trace-cursor" x="${x(bars.length-1)-w}" width="${2*w}" y="0" height="192" fill="white" opacity="0.09" rx="4" data-radius="${w}"/>`
   const mode=Number.isInteger(row.observedCount)
-  const note=mode&&last.instant?'Last point is the open':bars.some(b=>b.group)?'Grouped midpoint candles':market.step?'Midpoint at close':'Midpoint ticks'
+  const mark=mode&&entered>=0&&Number.isFinite(row.entry)?`<circle cx="${x(entered)}" cy="${y(row.entry)}" r="7" stroke="#132e25" stroke-width="2" fill="#ffd083" pointer-events="none"/>`:''
+  const timeAt=t=>exact(t).slice(11,t%1000?23:t%60000?19:16)
+  const from=mark?`<span class="trade-in" style="--anchor:${100*x(entered)/420}%">Entry ${timeAt(row.entryAt)} · ${price(row.entry)}</span>`:''
+  const to=mode&&exit?`<span class="trade-out" style="--anchor:${100*x(bars.length-1)/420}%">Exit ${timeAt(row.at)} · ${price(row.exit)}</span>`:''
+  const labels=max===min?[max]:[max,(max+min)/2,min]
+  const scale=labels.map(v=>`<span style="top:${100*y(v)/192}%">${price(v)}</span>`).join('')
+  const note=mode&&last.instant?'Last bar · opening quote only':bars.some(b=>b.group)?'Grouped midpoint candles':market.step?'Midpoint at close':'Midpoint ticks'
   return `<section class="trace" data-scope="${mode?'practice':'signal'}">
     <div class="trace-levels">
       <div>Stop<b>${price(row.stop)}</b></div>
       <div>Planned entry<b>${price(row.planned)}</b></div>
       <div>Target<b>${price(row.target)}</b></div>
     </div>
+    ${mode?`<div class="trace-price"><div class="trace-scale" aria-hidden="true">${scale}</div><div class="marked-path">${from}${to}`:''}
     <svg viewBox="0 0 420 192" preserveAspectRatio="none" role="img" aria-label="Price path with stop, planned entry and target">
-      ${levelLines}${cursor}${candles}${stage}${exit}
-    </svg>
-    <div class="trace-labels"><span>${note}</span>${exit?'<span class="exit-key">Exit midpoint</span>':''}${entered>=0?'<span class="entry-key">Entry bucket</span>':''}</div>
+      ${levelLines}${cursor}${candles}${stage}${mark}${exit}
+    </svg>${mode?'</div></div>':''}
+    <div class="trace-labels">
+      ${mode?'<button type="button" class="fit-choice" aria-label="'+(fit?'Show full plan':'Fit prices')+'" data-fit="'+fit+'">'+(fit?'Show full plan':'Fit prices')+'</button>':'<span>'+note+'</span>'}
+      ${mode?'<span>'+note+'</span>':(exit?'<span class="exit-key">Exit midpoint</span>':'')+(entered>=0?'<span class="entry-key">Entry bucket</span>':'')}
+    </div>
     <div class="trace-readout"><output for="trace-at">${stamp(through(last))} UTC · ${price(last.c)}</output>
       ${bars.length>1?`<input id="trace-at" type="range" aria-label="Inspect price observation" min="0" max="${bars.length-1}" value="${bars.length-1}" step="1">`:''}
     </div>
@@ -93,7 +104,9 @@ export function bindTimeline(panel) {
     const bar=steps[i].dataset
     slider.value=i
     const detailed=slider.closest('.trace').dataset.scope==='practice'
-    const label=(detailed?exact(Number(bar.t)).replace('.000',''):stamp(Number(bar.t))+' UTC')+' · '+bar.price
+    const clock=detailed?exact(Number(bar.t)).replace('.000',''):stamp(Number(bar.t))+' UTC'
+    const open=detailed&&bar.instant==='true'?'Open ':''
+    const label=clock+' · '+open+bar.price
     slider.setAttribute('aria-valuetext',label)
     panel.querySelector('.trace-readout output').textContent=label
     cursor.setAttribute('x',String(+bar.x-Number(cursor.dataset.radius)))

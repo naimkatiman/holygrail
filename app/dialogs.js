@@ -1,3 +1,4 @@
+import { attemptReview, bindAttempt } from './attempt.js'
 import { bindTimeline } from './timeline.js'
 import { names, icon, button, note, small, escape, option, badge } from './ui.js'
 import { detail } from './proof-view.js'
@@ -85,6 +86,7 @@ export function dialogContent(action,ctx,r,index) {
   switch(action) {
     case 'records':return ['Public records',recordsForm]
     case 'import':return ['Use my data',importForm(ctx.view)]
+    case 'review-attempt':return ['Practice review',attemptReview(r.history,index,ctx.data.market)]
     case 'detail':return ['Signal '+escape(r.rows[index].id),detail(r.rows[index],ctx.data.market)]
     case 'source':return ['Choose a dataset',`<p>Switching datasets clears the current files and practice session. Export a report first if you need a record.</p>
       <div class="choices">${['XAUUSD','BTCUSDT'].map((key,i)=>`<button data-action="sample" data-key="${key}">${icon(i?'btc':'gold',22)} <span>${key}<small>${i?'Bitcoin / Tether':'Gold / US dollar'} · Synthetic</small></span>${icon('right')}</button>`).join('')}
@@ -122,6 +124,7 @@ export function openDialog(el,action,ctx,r,index) {
   el.innerHTML='<header><h2 id="dialog-title">'+title+'</h2>'+small('dismiss','Close window','close')+'</header><div class="dialog-body">'+contents+'</div>'
   if(action==='import')syncImport(el.querySelector('form'))
   if(action==='detail')bindTimeline(el)
+  if(action==='review-attempt')bindAttempt(el,r.history[index],ctx.data.market)
   if (!el.open) el.showModal()
   el.scrollTop=0
   el.querySelector('.small').focus()

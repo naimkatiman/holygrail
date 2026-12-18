@@ -19,6 +19,8 @@ test('manual exit shows one opening midpoint and keeps the previous close as a s
   const path=evidenceWindow(row,market)
   assert.deepEqual(path.at(-1),{...bar(3,100.5),instant:true})
   assert.equal(path.at(-2).c,100)
+  assert.match(timeline(row,market),/Entry 00:02 · 100</)
+  assert.match(timeline(row,market),/Exit 00:03 · 100.5</)
   const altered=tape({...bar(3,100.5),h:105,l:20,c:21},bar(4,600))
   assert.equal(timeline(row,market),timeline(row,altered))
   // The portable report remains compatible with 0.1 for the same decisions.

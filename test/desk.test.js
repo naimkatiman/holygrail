@@ -23,6 +23,7 @@ test('practice displays the known close time and has no price or timestamps from
   }
   assert.equal(graph.points.at(-1).t,last.t)
   const html=replay(ctx,r)
+  assert.ok(html.includes('14:45 to 15:00 UTC'))
   assert.ok(html.includes(new Date(now).toISOString().replace('T',' ').replace('.000Z',' UTC')))
   const trial=analyze('replay',changed,ctx.controls,practice)
   assert.deepEqual(chartData({...ctx,data:changed},trial),graph)
