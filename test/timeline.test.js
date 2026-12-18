@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { evidenceWindow,timeline } from '../app/timeline.js'
+import { evidenceWindow,timeline,bindTimeline } from '../app/timeline.js'
 const bar=(i,n)=>({t:i*60000,o:n,h:n+1,l:n-1,c:n})
 const market={symbol:'X',step:60000,bars:[bar(0,10),bar(1,11),bar(2,12),bar(3,20),bar(4,5)]}
 const row={symbol:'X',id:'1',dir:1,t:60000,entryAt:60000,at:180000,end:300000,
@@ -49,4 +49,20 @@ test('resolution at the open only shows that price for an opening exit',()=>{
   assert.equal(path.at(-1).instant,true)
   assert.equal(path.at(-1).h,20)
   assert.doesNotMatch(timeline(s,market),/data-t="240000"/)
+})
+
+test('opening a timeline under a stationary pointer keeps the last inspected price',()=>{
+  const output={textContent:''}
+  const cursor={dataset:{radius:'1'},setAttribute(){}}
+  const slider={value:0,closest:()=>({dataset:{scope:'signal'}}),setAttribute(){},style:{setProperty(){}}}
+  const points=['8.20','9.10'].map((price,i)=>({dataset:{price,t:String(i*60000),x:String(i*100)}}))
+  const controls={'#trace-cursor':cursor,'#trace-at':slider,'.trace-readout output':output}
+  bindTimeline({querySelector:key=>controls[key],querySelectorAll:()=>points})
+  points[0].onpointerenter?.({})
+  points[0].onpointermove?.({movementX:0,movementY:0})
+  assert.match(output.textContent,/9\.10$/)
+  points[0].onpointermove({movementX:2,movementY:0})
+  assert.match(output.textContent,/8\.20$/)
+  points[1].onclick()
+  assert.match(output.textContent,/9\.10$/)
 })

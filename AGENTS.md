@@ -30,3 +30,5 @@ Past mistakes
 2026-12-18. Crossing the doubled-cost limit moved the dial by 51 pixels during a drag. Keep the unavailable state in the existing control, show comparisons after the inputs, and track a gesture from its initial bounds. Verify a 16.7 to 3.3 to 10 bps gesture at 320, 390 and 1440 pixels.
 
 2026-12-18. A file edit during a slow price read could mix selections. Read files from the same submit snapshot and keep the form open if any input changes. In Lite, capture the visible ID before closing the tooltip. Test a delayed price read with a changed signal file and Enter on a hovered point when the slider is elsewhere.
+
+2026-12-18. A 320px detail dialog could appear under a stationary pointer, selecting the first candle upon opening. Require movement or a click to inspect a different price. Confirm the opening observation is the last, then test Home and End.

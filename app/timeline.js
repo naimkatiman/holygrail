@@ -114,6 +114,10 @@ export function bindTimeline(panel) {
     slider.style.setProperty('--pct',100*i/(steps.length-1)+'%')
   }
   slider.oninput=()=>inspect(Number(slider.value))
-  steps.forEach((g,i)=>{g.onpointerenter=()=>inspect(i); g.onclick=()=>inspect(i)})
+  steps.forEach((g,i)=>{
+    // The dialog itself can appear under a stationary mouse.
+    g.onpointermove=e=>{if(e.movementX||e.movementY)inspect(i)}
+    g.onclick=()=>inspect(i)
+  })
   inspect(steps.length-1)
 }
