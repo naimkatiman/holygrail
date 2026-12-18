@@ -1,3 +1,5 @@
+import { landscape } from './surface.js'
+import { horizons } from './horizons.js'
 import { flags } from './currency.js'
 import { exposures } from '../lib/reference.js'
 import { referenceScene } from './reference-scene.js'
@@ -47,7 +49,7 @@ export function mountMarket(el,lite,save){
     </div>
     <div class="fx-interact">
       <div class="fx-head"><h2>Rolling exposure</h2><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list([1,5,10,20].map(n=>[n,n+'d']),'steps')}</div></div>
-      <div class="fx-subline"><span id="fx-sample"></span><label class="fx-depth">3D depth <input aria-label="3D depth" type="range" min="0" max="45" value="24"></label></div>
+      <div class="fx-subline"><span id="fx-sample"></span><label class="fx-depth">Tilt <input aria-label="Tilt terrain" type="range" min="10" max="65" value="30"></label></div>
       <div class="fx-scene" aria-hidden="true"><svg width="100%" height="100%"></svg><i></i><span class="fx-tag"></span></div>
       <div class="fx-axis"></div>
       <div class="fx-scrub"><button aria-label="Earlier period">${icon('left')}</button><input id="fx-time" type="range" min="0" step="1" aria-label="Period ending"><button aria-label="Later period">${icon('right')}</button></div>
@@ -61,7 +63,7 @@ export function mountMarket(el,lite,save){
   </div>
   <div class="fx-attribution"><span>Free daily rates from the ${link} · ${day(rows[0][0])} – ${day(last)}</span>
     <details><summary>How this works</summary>
-      <p>Each bar spans the selected number of ECB publication intervals. The dashed line marks the selected loss level when it falls within the scale. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
+      <p>Time runs left to right. Each ridge shows a holding period between 1 and 20 ECB intervals, shortest at the front. The mint line follows your selection. Height is the percentage change and curves connect observations. In Lite view, the horizontal dashed line marks the loss level when in range. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
       <p>These are historical reference values. Actual trading costs, execution prices and leverage are excluded. “Worst” selects the lowest observed change in this sample. Losses can exceed it.</p>
     </details>
   </div>`
@@ -77,6 +79,30 @@ export function mountMarket(el,lite,save){
   const pair=q('#fx-pair')
   pair.value=fx.pair
   let periods,scene,indices
+  const plot=q('.fx-scene')
+  const knob=q('.fx-depth input')
+  let flat=lite
+  plot.addEventListener('probe',({detail:{x}})=>{
+    q('.fx-tag').style.left=Math.max(0,Math.min(plot.clientWidth-116,x-58))+'px'
+  })
+  plot.addEventListener('flat',()=>{flat=true;update()})
+  function makeScene(){
+    plot.classList.toggle('terrain',!flat)
+    q('.fx-depth').hidden=flat
+    if(!flat){
+      try{
+        const model=landscape(plot,horizons(rows,fx),point)
+        knob.oninput=()=>model.camera(0,+knob.value)
+        if(+knob.value!==30)knob.oninput()
+        return model
+      }catch(error){
+        console.warn('Switching to the flat exposure view.',error)
+        flat=true
+        plot.classList.remove('terrain')
+      }
+    }
+    return referenceScene(plot,periods.map(p=>p.change),true,point,fx.limit/100)
+  }
   function point(i){
     const p=periods[i]
     fx.end=p.end
@@ -123,7 +149,7 @@ export function mountMarket(el,lite,save){
       b.innerHTML=['Worst','Best','Latest'][j]+'<b>'+signed(result)+'</b>'
     }
     scene?.destroy()
-    scene=referenceScene(q('.fx-scene'),periods.map(p=>p.change),lite,point,fx.limit/100)
+    scene=makeScene()
     const keep=periods.findIndex(p=>p.end===fx.end)
     point(keep<0?size-1:keep)
   }

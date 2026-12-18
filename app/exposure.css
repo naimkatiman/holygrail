@@ -78,3 +78,15 @@ body[data-view=market] #topbar .primary:hover { background:#d2c6ff }
 @media(max-width:959px){
   body[data-view=market] #page { padding-block:10px 90px }
 }
+.fx-scene.terrain>svg,.fx-scene.terrain>i { display:none }
+.fx-scene.terrain { height:clamp(290px,36svh,455px) }
+.fx-interact { min-width:0 }
+.fx-head .fx-switch button[aria-pressed=true] { background:var(--orchid); color:#191526 }
+.fx-head h2 { font-size:20px; letter-spacing:-.03em }
+.fx-board .fx-subline #fx-sample { display:flex; align-items:center; gap:8px }
+.fx-board .fx-subline #fx-sample:before { content:""; width:19px; height:2px; background:#a4ffef; border-radius:2px }
+.fx-scene.terrain .fx-tag { z-index:1; box-shadow:0 3px 12px #0003; background:#e1dcff }
+@media(max-width:820px){
+ .fx-scene.terrain { height:clamp(190px,26svh,285px) }
+ .fx-board .fx-head h2 { font-size:16px }
+}
