@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Live quotes · TradingRail</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%23122344'/%3E%3Cpath fill='%23eef5ff' d='M1 18 16 3 24 11 34 1H39V6L24 21 16 13 1 28Z'/%3E%3Cpath fill='%23718eff' d='M1 34 16 19 24 27 39 12V22L24 37 16 29 6 39H1Z'/%3E%3C/svg%3E">
+<style>
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body { margin:0; background:#f4f6fb; color:#14233c; font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; font-variant-numeric:tabular-nums }
+main,nav { width:min(1160px,92%); margin:auto }
+nav,nav a,.lead,.actions,#state,.line,.instrument,.stamp,footer { display:flex; align-items:center; gap:12px }
+nav,.lead,.line,.stamp,footer { justify-content:space-between }
+header { background:linear-gradient(115deg,#13274b,#0c172c) }
+nav { min-height:72px }
+a { color:#2d4fae; text-underline-offset:3px }
+nav a { color:#dce8ff; font-size:14px; font-weight:600; text-decoration:none; gap:8px }
+nav a:first-child { color:white; font-size:22px; letter-spacing:-.05em; font-weight:680; gap:11px }
+nav a:hover { text-decoration:underline }
+h1,h2,h3,p { margin:0 }
+h1 { font-size:clamp(29px,3.3vw,41px); letter-spacing:-.046em; line-height:1.2; margin-bottom:6px }
+h2 { font-size:21px; letter-spacing:-.03em; font-weight:640 }
+p,small,#state,.stamp { color:#53637c }
+.lead { margin:clamp(22px,4vw,44px) 0 24px; flex-wrap:wrap; gap:18px }
+.actions { flex-wrap:wrap; gap:18px }
+button { cursor:pointer; border:0; color:inherit; font:inherit; border-radius:12px }
+:focus-visible { outline:3px solid #cd7905; outline-offset:4px }
+.actions button { display:flex; align-items:center; justify-content:center; gap:10px; background:#3456ca; color:white; font-weight:620; min-height:46px; min-width:146px; box-shadow:0 2px 6px #142a7a24 }
+#start:hover { background:#233fa6 }
+#stop { background:white; border:1px solid #cdd6e8; color:#223963 }
+#stop:hover { background:#ecf1ff }
+#state { font-size:14px; gap:9px; font-weight:560 }
+#state:before { content:""; width:8px; height:8px; border-radius:50%; background:#7f90aa }
+#state[data-mode=waiting]:before { background:#c37e13 }
+#state[data-mode=ready]:before { background:#048466; box-shadow:0 0 0 4px #d5f0e9 }
+.board { display:grid; grid-template-columns:1fr 1fr; gap:20px }
+section { min-width:0; padding:24px; background:white; border-radius:22px; box-shadow:0 6px 20px #1223510d; border:1px solid #dce2ee }
+.line { flex-wrap:wrap; gap:4px 12px }
+small,#count,.stamp,#origin { font-size:13px }
+#markets { margin-top:16px; display:grid; gap:10px }
+.row { border:1px solid #dce2ee; background:white; padding:13px 18px; text-align:left }
+.row:hover { border-color:#849be2 }
+.row[aria-pressed=true] { border-color:#4264d3; box-shadow:inset 0 0 0 1px #4264d3; background:#f0f4ff }
+.instrument { font-weight:650; gap:8px; font-size:16px; color:#14233c }
+.instrument svg { height:26px; width:26px }
+.stamp { gap:4px 8px; flex-wrap:wrap }
+.method { margin-left:auto }
+.method[data-snapshot] { color:#81530a }
+.values { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:6px }
+.values b { display:block; font-weight:630; font-size:clamp(18px,1.75vw,24px); letter-spacing:-.03em; line-height:1.25; overflow-wrap:anywhere }
+.bid { color:#02755e }
+.ask { color:#a4461f }
+.values > :last-child { text-align:right }
+.chart { background:radial-gradient(ellipse at 58% 15%,#1d3969,#0b1931 80%); color:white; border:0; display:flex; flex-direction:column; gap:18px }
+.chart p,.chart small,#count,#origin { color:#bfceeb }
+.chart .values b { font-size:clamp(20px,2vw,28px); margin-top:4px }
+#latest { color:#ffce81 }
+.plot { flex:1; position:relative; margin-top:8px; min-height:148px; border-bottom:1px solid #788fb5; background:linear-gradient(#94afe637 1px,transparent 1px) 0 0/100% 25% }
+#bars,.empty { position:absolute; inset:0; width:100%; height:100% }
+#bars rect { fill:url(#blue) }
+#bars rect:last-child { fill:#ffce81 }
+.empty { display:grid; align-content:center; justify-items:center; gap:10px; color:#dce8ff; font-size:14px; text-align:center }
+.empty svg { color:#a5c3ff }
+#origin { min-height:20px; overflow-wrap:anywhere }
+.chart p { border-top:1px solid #b6cdff36; padding-top:14px; font-size:14px }
+footer { align-items:start; margin:22px 0 32px; gap:20px; font-size:14px }
+footer p { flex:1; padding-inline:4px }
+@media (max-width:990px) {
+  section { padding:18px }
+  .board { gap:14px }
+  .row { padding:12px }
+}
+@media (max-width:840px) {
+  main { max-width:620px }
+  .board { grid-template-columns:1fr }
+  .lead { margin-bottom:16px }
+  .actions { flex-direction:row-reverse; justify-content:space-between; width:100%; gap:8px }
+  footer { display:grid; gap:10px }
+  .chart { gap:12px }
+}
+@media (max-width:480px) {
+  nav { min-height:60px }
+  nav a:first-child { font-size:19px; gap:7px }
+  nav a,small,#state,.stamp { font-size:12px }
+  .actions button { min-width:128px }
+  section { padding:14px; border-radius:17px }
+  h2 { font-size:18px }
+  .row { padding:10px }
+  .instrument { font-size:14px; gap:5px }
+  .instrument svg { width:21px; height:21px }
+  .values { gap:4px }
+  .values b,.chart .values b { font-size:clamp(15px,4.6vw,20px) }
+  #markets { gap:8px; margin-top:12px }
+  time { font-size:11px }
+}
+.share-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
+#share { display:inline-flex; align-items:center; gap:7px; padding:9px 12px; border-radius:9px; background:#c6d9ff; color:#102545; font-weight:620; font-size:14px; min-height:40px }
+#share:hover { background:#e7efff }
+#share-url { width:100%; min-height:40px; font:inherit; font-size:14px; border-radius:7px; border:0; padding-inline:8px }
+.actions button { min-width:107px }
+@media(max-width:480px){ .lead { margin:17px 0 13px; gap:11px } .lead p { font-size:14px } .actions button { min-height:40px } }
+</style>
+</head>
+<body>
+<header><nav>
+  <a href="/"><svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true"><path fill="#eef5ff" d="M1 18 16 3 24 11 34 1H39V6L24 21 16 13 1 28Z"/><path fill="#718eff" d="M1 34 16 19 24 27 39 12V22L24 37 16 29 6 39H1Z"/></svg>TradingRail</a>
+  <a href="/"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3 2 10l7 7M2 10h16"/></svg>Workspace</a>
+</nav></header>
+<main>
+  <div class="lead">
+    <div><h1>Live quotes</h1><p>Free to view. No account or API key required. Indicative quotes expire after 10 seconds.</p></div>
+    <div class="actions">
+      <span id="state" role="status">Connecting…</span>
+      <button id="start" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16"/></svg>Resume</button>
+      <button id="stop">Pause</button>
+    </div>
+  </div>
+  <div class="board">
+    <section aria-labelledby="market-heading">
+      <div class="line"><h2 id="market-heading">Markets</h2><small>Choose a spread to inspect</small></div>
+      <div id="markets"></div>
+    </section>
+    <section class="chart" aria-labelledby="focus">
+      <div class="line"><h2 id="focus">XAU/USD spread</h2><span id="count"></span></div>
+      <div class="values">
+        <div><small>Latest</small><b id="latest"></b></div>
+        <div><small>Median</small><b id="median"></b></div>
+        <div><small>Peak</small><b id="peak"></b></div>
+      </div>
+      <div class="plot">
+        <svg id="bars" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id="blue" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#a2d6ff"/><stop offset="1" stop-color="#547be3"/></linearGradient></defs>
+          <g></g>
+        </svg>
+        <div class="empty">
+          <svg viewBox="0 0 52 38" width="52" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M1 20h12l8-16 8 30 7-14h8"/><circle cx="47" cy="20" r="3"/></svg>
+          <span id="message">Waiting for a fresh quote</span>
+        </div>
+      </div>
+      <div id="origin"></div>
+      <div class="share-row">
+      <button id="share" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 15l6-6m-4-2 2-2a5 5 0 0 1 7 7l-3 3m-10-6-3 3a5 5 0 0 0 7 7l2-2"/></svg><span>Copy market link</span></button>
+      <small id="share-status" role="status"></small>
+      <input id="share-url" readonly hidden aria-label="Public market link">
+    </div>
+    <p>Each bar shows ask minus bid in USD, scaled from zero to the peak. The newest bar is amber. The chart keeps up to 60 observations.</p>
+    </section>
+  </div>
+  <footer>
+    <p>Market data by <a href="https://biquote.io/" target="_blank" rel="noopener noreferrer">BiQuote</a>. Prices may differ from your broker’s. If the stream drops, this page requests HTTPS snapshots from BiQuote as it reconnects.</p>
+    <p>Opening this page requests the three symbols directly from BiQuote. This page has no account or order access. Hiding the tab pauses the feed and clears the chart.</p>
+  </footer>
+</main>
+<script src="./quotes.js"></script>
+</body>
+</html>

@@ -1,11 +1,25 @@
 TradingRail
 ===========
 
-[Open TradingRail](https://tradingrail.com/) · [Use Lite without WebGL](https://tradingrail.com/?lite=1) · [Download TradingRail for offline use](https://github.com/naimkatiman/holygrail/releases/download/tradingrail-v1.2.0/TradingRail.html) · [Browse the original 21 versions](docs/releases.md)
+[Open TradingRail](https://tradingrail.com/) · [Live quotes](https://tradingrail.com/quotes/) · [Use Lite without WebGL](https://tradingrail.com/?lite=1) · [Download TradingRail for offline use](https://github.com/naimkatiman/holygrail/releases/download/tradingrail-v1.3.1/TradingRail.html) · [Browse the original 21 versions](docs/releases.md)
 
 Inspect historical currency exposure and measure what your broker actually quoted. TradingRail runs in your browser without a broker login. It places no orders.
 
 ![FX exposure with dated ECB reference data](docs/exposure.png)
+
+Live indicative quotes
+----------------------
+
+Open [Live quotes](https://tradingrail.com/quotes/) for immediate access without an account, token or signup. Share [gold](https://tradingrail.com/quotes/#XAUUSD), [EUR/USD](https://tradingrail.com/quotes/#EURUSD) or [Bitcoin](https://tradingrail.com/quotes/#BTCUSD) directly. Copy market link shares only the selected symbol. Select gold, EUR/USD or BTC/USD to compare the latest spread with up to 60 observations. A quiet market can leave an instrument blank. The screen hides prices after ten seconds and labels fallback snapshots. Pause clears the session. [BiQuote](https://biquote.io/docs/) supplies indicative prices. Its [terms](https://biquote.io/terms.html) include upstream restrictions and no uptime guarantee. Your broker may quote different prices.
+
+Connect an R StocksTrader demo
+------------------------------
+
+Only for your own account, open [Checkup](https://tradingrail.com/#journal) and select Private sync. The public tools work without this step. Create a fresh token under [Settings → API integration](https://help.stockstrader.com/en/support/solutions/articles/33000290140-how-to-gain-access-to-the-api) using a dedicated demo-only login. The token may have trading permissions. Never share it in chat or use a live account token. If exposed, invalidate it using the broker’s [logout instructions](https://help.stockstrader.com/en/support/solutions/articles/33000294486-guide-to-stockstrader-api-error-codes).
+
+Select an enabled demo account and choose 7, 30 or 90 days. Import opens Checkup with settled deals. The form sends the token directly to StocksTrader via two read-only API paths. Cloudflare serves the form and never needs a broker secret. The connector forgets the token on success, error, close or timeout. Reconnect to refresh. Clear data removes the imported ledger from the workspace.
+
+The hosted site keeps the quote screen, demo connection and private review separate. The downloadable HTML keeps the dated ECB snapshot and local imports. It has no online connection controls.
 
 Review your trading history
 ---------------------------
@@ -56,6 +70,8 @@ Use Node.js 22.13 or newer. The required browser modules are included. No packag
 Open http://127.0.0.1:4173 in your browser. To build a self-contained copy, run the command below and open dist/TradingRail.html.
 
     npm run build
+
+For the hosted version run `npm run build:hosted` in a clean checkout. Only the three HTML documents in dist/public are served by the Worker in edge/wrangler.toml. Use the Worker to preview the sandbox, security headers and routes. The default local server intentionally serves only the offline workspace.
 
 Lite uses flat charts throughout the workspace. It works with keyboard navigation, has a dated exit selector and skips WebGL initialization. To start in this mode, add ?lite=1 before the route fragment.
 

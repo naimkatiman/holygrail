@@ -4,20 +4,21 @@ import { positionContext } from '../lib/portfolio.js'
 const labels={ quick:'Larger after loss',size:'≥ 2× median',stop:'No recorded stop',all:'All positions' }
 const minutes=ms=>ms<60000?Math.floor(ms/1000)+' s':ms<3600000?Math.floor(ms/60000)+' min':ms<86400000?(ms/3600000).toFixed(1)+' h':Math.floor(ms/86400000)+' days'
 
-function historyPlot(entry, history) {
+function historyPlot(entry, history, unit) {
   const rows=[...history,entry]
   const max=Math.max(...rows.map(x=>x.lots))
   const bars=rows.map((tr,index)=>{
     const active=index===history.length
-    const label=stamp(tr.t)+' UTC · '+price(tr.lots)+' lots · '+amount(tr.net)
+    const label=stamp(tr.t)+' UTC · '+price(tr.lots)+' '+unit+' · '+amount(tr.net)
     return `<span class="size-column ${active?'current':''}" style="--h:${tr.lots/max*100}%" title="${escape(label)}"></span>`
   }).join('')
   const marker=entry.baseline?`<span class="typical" style="bottom:${entry.baseline/max*100}%"><b>Median ${price(entry.baseline)}</b></span>`:''
-  return `<div class="size-plot" role="img" aria-label="Lot sizes for ${history.length} earlier closes and the current position, which used ${price(entry.lots)} lots">
+  return `<div class="size-plot" role="img" aria-label="Sizes for ${history.length} earlier closes and the current position, which used ${price(entry.lots)} ${unit}">
     ${bars}${marker}</div><div class="size-axis"><span>${history.length} prior closes</span><span>This entry</span></div>`
 }
 
 export function patternPanel(ctx,r) {
+  const unit=ctx.data?.broker?'units':'lots'
   const counts=Object.fromEntries(r.flags.map(x=>[x.key,x.n]))
   counts.all=r.rows.length
   const key=ctx.pattern??Object.keys(labels).find(k=>counts[k])
@@ -38,21 +39,21 @@ export function patternPanel(ctx,r) {
    <div class="movement">
     <header><h2>Position size</h2>${select}</header>
     <div class="scale-top"><div><small>Entry vs ${history.length}-trade median</small><strong>${change}</strong></div>
-      <div><b>${escape(e.symbol)} · ${e.dir===1?'Buy':'Sell'}</b><span>${price(e.lots)} lots</span></div></div>
-    ${historyPlot(e,history)}
+      <div><b>${escape(e.symbol)} · ${e.dir===1?'Buy':'Sell'}</b><span>${price(e.lots)} ${unit}</span></div></div>
+    ${historyPlot(e,history,unit)}
     ${nav}
    </div>
    <div class="sequence">
-    <h2 class="trade-identity-heading">Position ${escape(e.id)}</h2>
+    <h2 class="trade-identity-heading">${ctx.data?.broker?'Deal':'Position'} ${escape(e.id)}</h2>
     <small>${exact(e.open)} · ${escape(e.symbol)}</small>
     <div class="event">
       <small>Last ${escape(e.symbol)} close</small>
       <strong class="${tone(prior?.net)}">${prior?amount(prior.net):'–'}</strong>
-      <span>${prior?stamp(prior.t)+' UTC · '+price(prior.lots)+' lots':'No prior close'}</span>
+      <span>${prior?stamp(prior.t)+' UTC · '+price(prior.lots)+' '+unit:'No prior close'}</span>
     </div>
     <div class="elapsed">${icon('clock',15)} ${prior?minutes(elapsed)+' later':'First observed entry'}</div>
     <div class="event">
-      <small>New position</small><strong>${price(e.lots)} lots</strong>
+      <small>New position</small><strong>${price(e.lots)} ${unit}</strong>
       <span>${stamp(e.open)} UTC</span>
       <span class="entry-sizes">${compared}${vsMedian?' · '+vsMedian:''}</span>
     </div>

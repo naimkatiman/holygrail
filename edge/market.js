@@ -29,7 +29,24 @@ async function load(cache,key,requestFeed,state) {
 // No client query, header, credential or uploaded file is sent to the ECB.
 export async function withReference(request,assets,cache,requestFeed) {
   const url=new URL(request.url)
-  if(!['HEAD','GET'].includes(request.method)||url.pathname!=='/')return assets.fetch(request)
+  if(!['HEAD','GET'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}})
+  if(url.pathname!=='/'){
+    const match=url.pathname.match(/^\/(demo|quotes)(\/)?$/)
+    if(!match)return new Response(null,{status:404})
+    const path='/'+match[1]+'/'
+    if(!match[2]||url.search)return Response.redirect(url.origin+path,302)
+    const asset=await assets.fetch(new Request(url.origin+path))
+    if(!asset.ok)return new Response(null,{status:503})
+    const demo=match[1]==='demo'
+    const headers=new Headers({
+      'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
+      'Content-Security-Policy':demo?"frame-ancestors 'self'; sandbox allow-scripts":"frame-ancestors 'none'",
+      'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
+      'X-Frame-Options':demo?'SAMEORIGIN':'DENY',
+      'Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=()'
+    })
+    return new Response(request.method==='HEAD'?null:asset.body,{headers})
+  }
   const key=new Request(url.origin+'/.ecb/reference-v1')
   const asset=await assets.fetch(new Request(url.origin+'/'))
   if(!asset.ok)return asset

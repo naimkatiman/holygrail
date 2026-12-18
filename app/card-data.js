@@ -2,8 +2,8 @@ import { names, multiple, amount, percent } from './ui.js'
 
 // Build the image from a fixed list of aggregates. Never pass source labels,
 // timestamps, symbols or individual orders to the canvas.
-export function cardInfo(view,demo,r,counts) {
-  const base={tool:names[view],sample:demo,counts}
+export function cardInfo(view,demo,r,counts,broker=false) {
+  const base={tool:names[view],sample:demo,counts,...(broker?{broker:true}:{})}
   if(view==='risk'){
     const n=r.series.length
     const linked=r.series.filter(x=>Number.isFinite(x.dd)).length
@@ -16,11 +16,11 @@ export function cardInfo(view,demo,r,counts) {
   }
   if(view==='journal'){
     const n=r.rows.length
-    return {...base,title:counts?'Closed positions':'Reported net result',value:counts?String(n):amount(r.net),
+    return {...base,title:broker?(counts?'Settled deals':'Settled P&L'):counts?'Closed positions':'Reported net result',value:counts?String(n):amount(r.net),
       negative:!counts&&r.net<0,gauge:'Positive',part:r.wins,total:n,
       details:counts?[['Positive',r.wins],['Zero or loss',n-r.wins],['Flagged',r.flagged]]:
-        [['Positions',n],['Drawdown',amount(-r.drawdown)],['Flagged',r.flagged]],
-      foot:counts?'Flags can overlap positive or losing trades':'Account currency · Closed positions only'}
+        [[broker?'Deals':'Positions',n],['Drawdown',amount(-r.drawdown)],['Flagged',r.flagged]],
+      foot:counts?'Flags can overlap positive or losing trades':broker?'Account currency · Settled demo deals':'Account currency · Closed positions only'}
   }
   const s=r.summary,practice=view==='replay'
   const unit=practice?'attempts':'signals'
@@ -38,5 +38,5 @@ export function cardInfo(view,demo,r,counts) {
 export function cardLabel(info) {
   const ratio=info.total?info.part+' of '+info.total:'No observations'
   const fields=info.details.map(([label,v])=>label+' '+v)
-  return [info.tool,info.sample?'Synthetic data':'Local data',info.title+' '+info.value,info.gauge+' '+ratio,...fields,info.foot,'Research only'].join('. ')
+  return [info.tool,info.broker?'StocksTrader demo':info.sample?'Synthetic data':'Local data',info.title+' '+info.value,info.gauge+' '+ratio,...fields,info.foot,'Research only'].join('. ')
 }

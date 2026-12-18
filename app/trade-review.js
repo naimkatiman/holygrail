@@ -31,7 +31,9 @@ export const reviewPanel=`<section class="personal" data-review aria-label="Pers
   </div>
 </section>`
 
-function explanation(lens,group,model,demo){
+function explanation(lens,group,model,demo,broker){
+  if(broker&&lens==='costs')return 'The broker supplies settled P&L without itemized charges. Missing charges are unknown.'
+  if(broker&&lens==='size'&&model.eligible)return 'Model only. Caps use up to 20 prior same-symbol closes. Reported P&L scales with broker units.'
   if(lens==='timing')return 'Grouped by entry hour, including winning trades. Hours alone cannot explain a loss.'
   if(lens==='size')return model.eligible?
     'Model only. Each cap uses the last 5–20 earlier closes in that market. Net and costs scale with lots.':
@@ -40,10 +42,11 @@ function explanation(lens,group,model,demo){
   return (demo?'Simulated charges. ':'')+'Signed amounts are already in net. Swap is financing. Spread and slippage cannot be inferred.'
 }
 
-function summary(lens,g,r,model,index){
+function summary(lens,g,r,model,index,broker){
   const n=g.indices.length, total=r.rows.length
   const size=lens==='size', time=lens==='timing'
-  const signal=time?(index===model.initial.timing?'Lowest net':'Selected net'):size?'Modeled change':'Signed impact'
+  const measure=broker?'P&L':'net'
+  const signal=time?(index===model.initial.timing?'Lowest ':'Selected ')+measure:size?'Modeled change':'Signed impact'
   const label=time?g.label:size?g.label:g.label
   const left=time?'Losses':size?'Smaller losses':'Debits'
   const right=time?'Gains':size?'Gains given up':'Credits'
@@ -51,7 +54,7 @@ function summary(lens,g,r,model,index){
     size?count(n)+' resized · '+model.eligible+' eligible':n+' of '+count(total)+' itemized'
   const lines=(a,b)=>`<div><span>${a}</span><b class="${shade(b)}">${money(b)}</b></div>`
   const detail=size?lines(left,g.positive)+lines(right,g.negative):lines(left,g.negative)+lines(right,g.positive)
-  const note=size&&g.value!==null?'Modeled net '+money(r.net+g.value):'Account net '+money(r.net)
+  const note=size&&g.value!==null?'Modeled '+measure+' '+money(r.net+g.value):(broker?'Settled P&L ':'Account net ')+money(r.net)
   return `<div class="review-main"><span>${signal}</span>
     <strong class="${shade(g.value)}" data-review-value>${money(g.value)}</strong>
     <b>${label}</b></div>
@@ -59,9 +62,9 @@ function summary(lens,g,r,model,index){
     <div class="review-coverage">${n?'<button type="button" class="review-jump">'+sample+icon('down',14)+'</button>':'<span>'+sample+'</span>'}<span>${note}</span></div>`
 }
 
-function rowButton(lens,g,row,index){
+function rowButton(lens,g,row,index,broker){
   const delta=contribution(lens,g,row)
-  const description=lens==='size'?price(row.lots)+' → '+price(row.baseline*g.key)+' lots':
+  const description=lens==='size'?price(row.lots)+' → '+price(row.baseline*g.key)+(broker?' units':' lots'):
     lens==='timing'?stamp(row.open)+' UTC':g.label+' · Net '+money(row.net)
   return `<button class="review-trade" type="button" data-action="inspect-position" data-index="${index}" title="${escape(row.id)} · ${exact(row.open)}">
     <span><b>${escape(row.symbol)} · ${row.dir===1?'Buy':'Sell'}</b><small>${escape(row.id)}</small></span>
@@ -71,6 +74,7 @@ function rowButton(lens,g,row,index){
 export function connectReview(ctx,r,save){
   const root=document.querySelector('[data-review]')
   if(!root)return
+  const broker=ctx.data.broker
   const data=tradeReview(r.rows)
   const state=ctx.review??={lens:'timing',group:{...data.initial},page:0}
   let scene,group,indices
@@ -83,7 +87,7 @@ export function connectReview(ctx,r,save){
   function evidence(){
     const n=indices.length,start=state.page*cut
     get('.review-list-head h2').textContent=n?'Trades behind this result · '+n:'Trade details'
-    list.innerHTML=n?indices.slice(start,start+cut).map(i=>rowButton(state.lens,group,r.rows[i],i)).join(''):
+    list.innerHTML=n?indices.slice(start,start+cut).map(i=>rowButton(state.lens,group,r.rows[i],i,broker)).join(''):
       '<p class="review-missing">'+(group.value===null?'No supporting trades in this file.':'No positions exceeded this size cap.')+'</p>'
     pages.hidden=n<=cut
     prev.disabled=start===0
@@ -99,7 +103,7 @@ export function connectReview(ctx,r,save){
     if(!keep)state.page=0
     scene?.point(i)
     for(const b of axis.children)b.setAttribute('aria-pressed',String(+b.dataset.group===i))
-    get('.review-readout').innerHTML=summary(lens,group,r,data,i)
+    get('.review-readout').innerHTML=summary(lens,group,r,data,i,broker)
     const jump=get('.review-jump')
     if(jump)jump.onclick=()=>{
       const first=list.querySelector('button')
@@ -108,7 +112,7 @@ export function connectReview(ctx,r,save){
         first.focus({preventScroll:true})
       }
     }
-    get('.review-note').textContent=explanation(lens,group,data,ctx.data.demo)+' All amounts in account currency.'
+    get('.review-note').textContent=explanation(lens,group,data,ctx.data.demo,broker)+' All amounts in account currency.'
     // Preserve original journal indices when ordering by absolute impact.
     const delta=j=>Math.abs(contribution(lens,group,r.rows[j]))
     indices=[...group.indices].sort((a,b)=>delta(b)-delta(a)||b-a)
@@ -117,7 +121,7 @@ export function connectReview(ctx,r,save){
   function change(lens,keep=false){
     state.lens=lens
     for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.lens===lens))
-    const title=lenses.find(row=>row[0]===lens)[3]
+    const title=broker&&lens!=='costs'?(lens==='size'?'Change in P&L by size cap':'P&L by entry time · UTC'):lenses.find(row=>row[0]===lens)[3]
     get('.review-chart h2').textContent=title
     axis.setAttribute('aria-label',title)
     const groups=data[lens]
@@ -149,7 +153,7 @@ export function connectReview(ctx,r,save){
     evidence()
     if(b.disabled)(b===prev?next:prev).focus({preventScroll:true})
   }
-  download.onclick=()=>save('tradingrail-'+state.lens+'-trades.csv',reviewCSV(state.lens,group,r.rows,ctx.data.demo),'text/csv')
+  download.onclick=()=>save('tradingrail-'+state.lens+'-trades.csv',reviewCSV(state.lens,group,r.rows,ctx.data.demo,broker),'text/csv')
   change(state.lens,true)
   return ()=>scene?.destroy()
 }

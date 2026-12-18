@@ -1,3 +1,4 @@
+import { connections, connectDemo } from './connections.js'
 import { connectReview } from './trade-review.js'
 import { mountMarket } from './reference-market.js'
 import { openSpread } from './spread-review.js'
@@ -65,7 +66,7 @@ function intervalText(market) {
 function header() {
   const { data:d, view }=ctx
   const m=d.market
-  const source=view==='risk'||view==='journal'?'Account':m?.symbol??'Account'
+  const source=d.broker?d.broker.currency:view==='risk'||view==='journal'?'Account':m?.symbol??'Account'
   if(!el('rail').querySelector('nav')) {
     el('rail').querySelector('.brand').insertAdjacentHTML('beforeend',small('menu','Close menu','close'))
     const tool=(action,label,ico)=>`<button type="button" class="rail-link" data-action="${action}" aria-label="${label}">${icon(ico,20)}<span class="tool-title">${label}</span></button>`
@@ -89,17 +90,17 @@ function header() {
     el('topbar').dataset.key='market'
     el('topbar').innerHTML=small('menu','Open navigation','menu')+'<span class="spacer"></span>'+lite+
       '<button class="btn primary" data-action="import" aria-label="Use my data">'+icon('import')+'<span>Use my data</span></button>'
-    el('heading').innerHTML='<h1>FX exposure</h1>'
+    el('heading').innerHTML='<h1>FX exposure</h1>'+connections()
     document.title='FX exposure · TradingRail'
     return
   }
   const invite=view==='signals'?'Test my signals':view==='journal'?'Import trades':view==='risk'?'Import equity':'Import data'
-  const key=JSON.stringify([source,d.demo,Boolean(current),invite])
+  const key=JSON.stringify([source,Boolean(d.broker),d.demo,Boolean(current),invite])
   if (key!==el('topbar').dataset.key) el('topbar').innerHTML=`${small('menu','Open navigation','menu')}
     <button class="asset" data-action="source" aria-label="Select dataset. Current ${escape(source)}">
       <span class="asset-symbol">${icon(source.startsWith('BTC')?'btc':source.includes('XAU')?'gold':'stack',20)}</span>
       <b>${escape(source)}</b> ${icon('down',15)}
-      ${badge(d.demo?'Synthetic data':'Local files',d.demo?'sample':'positive')}
+      ${badge(d.broker?'StocksTrader demo':d.demo?'Synthetic data':'Local files',d.demo||d.broker?'sample':'positive')}
     </button>
     <span class="spacer"></span>
     <button class="btn" data-action="export" aria-label="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export</span></button>
@@ -107,7 +108,7 @@ function header() {
   el('topbar').dataset.key=key
   document.title=names[view]+' · TradingRail'
   const rows=view==='journal'?d.trades:view==='risk'?d.equity:m?.bars
-  const count={ journal:d.trades.length+' positions',risk:d.equity.length+' snapshots',replay:'Practice session',
+  const count={ journal:d.trades.length+(d.broker?' settled deals':' positions'),risk:d.equity.length+' snapshots',replay:'Practice session',
     signals:d.signals.length+' signals', lab:(current?.rows?.length??0)+' candidates' }[view]
   const sub=[names[view]===titles[view]?'':names[view],count,!['journal','risk'].includes(view)&&m?intervalText(m):'','UTC'].filter(Boolean)
   const last=view==='replay'&&ctx.practice?ctx.practice.cursor-1:rows?.length-1
@@ -173,6 +174,7 @@ function render(focus='') {
   }
   header()
   el('content').innerHTML=html
+  if(ctx.view==='journal')el('heading').insertAdjacentHTML('beforeend',connections(true))
   refreshChart()
   connectDial(ctx.lite)
   connectDivider()
@@ -420,6 +422,12 @@ async function action(btn) {
     render('lite')
     return
   }
+  if(a==='connect-demo')return connectDemo(dialog,data=>{
+    ctx.view='journal'
+    history.replaceState(null,'','#journal')
+    replace(data)
+    el('page').focus({preventScroll:true})
+  })
   if(a==='spread-review')return openSpread(dialog)
   if(a==='review-file')return openDialog(dialog,'import',{...ctx,view:'journal'},current,0)
   if(a==='dismiss') {dialog.close();return}

@@ -48,7 +48,7 @@ export function drawCard(canvas,info) {
   c.beginPath()
   c.roundRect(1000,59,374,80,40)
   c.fill()
-  text(info.sample?'Synthetic data':'Local data',1187,98,40,info.sample?gold:ice,650,326,'center')
+  text(info.broker?'StocksTrader demo':info.sample?'Synthetic data':'Local data',1187,98,40,info.sample?gold:ice,650,326,'center')
   line(68,188,1372,188,'#455d84',2)
   text(info.title,69,309,54,muted,550,790)
   text(info.value,60,454,148,info.negative?'#ffa59c':ice,720,800)
@@ -100,7 +100,7 @@ export function connectCard(panel,ctx,result) {
   const canvas=panel.querySelector('#evidence-image')
   const controls=panel.querySelectorAll('button[data-card-mode]')
   function display(counts){
-    const info=cardInfo(ctx.view,ctx.data.demo,result,counts)
+    const info=cardInfo(ctx.view,ctx.data.demo,result,counts,!!ctx.data.broker)
     drawCard(canvas,info)
     controls.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cardMode===(counts?'counts':'full'))))
     panel.querySelector('.card-coverage').textContent=info.foot

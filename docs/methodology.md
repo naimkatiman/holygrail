@@ -10,6 +10,17 @@ The source is the European Central Bank, which provides free euro reference rate
 
 The time selector counts ECB publications. Holidays, weekends and missing publications can lengthen an interval. Each bar ends on the selected date. The loss count uses overlapping windows, including matches exactly at the threshold. No intraday path, spread, margin, funding or actual fill is inferred. The server uses a one-hour feed cache. Failed validation, source outage or an older series uses the embedded snapshot. Check its date before use.
 
+Hosted connections
+------------------
+
+Opening the public Live quotes page connects directly to BiQuote. No account is required. Pause stops the connection and clears quotes. Shared links select one public symbol without including a price or account history. The browser sends public instrument names over one WebSocket. If the connection drops, a labeled HTTPS snapshot from the same provider can appear during retry. Bid and ask must be positive, ordered and recent. Quotes older than ten seconds and future timestamps over two seconds ahead are suppressed. A connected socket does not mean every symbol is fresh. The median uses the lower central spread for an even sample. This display is separate from the broker and file workspaces.
+
+Private sync in Checkup uses an isolated frame without access to the workspace document or storage. It makes only GET requests to the official StocksTrader account list and deals history, at least half a second apart per connection. The broker receives the access token in an authorization header. The connector requests no quotes, order changes or trading access. Its local timeout does not revoke a token at the broker.
+
+The account list must confirm an enabled demo. History uses a fixed UTC window and 500-record pages. The import rejects invalid or repeated deals, failed pages and histories over 50,000 records. Offset pagination cannot establish that the broker’s history stayed unchanged during all requests. The import uses only settled trade records in account currency. A recently closed deal awaits end-of-day conversion and appears only in the pending count. Open and closing deals are excluded.
+
+Checkup uses the original quantity in broker units and the broker’s reported settled profit once. No separate charges, broker stops, equity or execution prices are inferred. Netting and partial closes can produce several deals. The review therefore measures the selected deal history and does not reconstruct whole positions. No token or account ID is included in the journal. Exports can contain private trading information.
+
 Local spread review
 -------------------
 
@@ -18,7 +29,7 @@ Each paired quote contributes one ask minus bid. Hours group all records by UTC 
 Evidence and privacy
 --------------------
 
-The browser keeps files in memory. Reloading clears personal inputs. FX exposure uses the dated reference series. The other views show labelled examples until you import records. Importing a new dataset replaces all previous inputs. The app makes no price requests in the browser. The hosted page receives public rates in its initial HTML. The separate records command contacts public APIs when invoked with --live. No credentials are needed.
+The browser keeps files in memory. Reloading clears personal inputs. FX exposure uses the dated reference series. The other views show labelled examples until you import records. Importing a new dataset replaces all previous inputs. The main workspace and downloaded HTML make no browser price requests. The hosted page receives public ECB rates in its initial HTML. An optional, separate quotes page makes its own requests to BiQuote. The separate records command contacts public APIs when invoked with --live. No credentials are needed.
 
 A JSON report includes aggregate results, a fingerprint of normalized inputs and a digest of the report body. Open the same view with the same data and settings to compare. The digest covers JSON property order. A reformatted document with changed key order will fail. Keep the original. A person can fabricate an input or recompute a checksum. This is a reproducibility check, not an attestation. Trade totals, filenames in screenshots and detailed CSVs may be sensitive.
 
