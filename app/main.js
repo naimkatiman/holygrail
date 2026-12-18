@@ -173,7 +173,7 @@ function render(focus='') {
   }
   header()
   el('content').innerHTML=html
-  if(ctx.view==='journal'&&connections())el('heading').insertAdjacentHTML('beforeend',connections())
+  if(ctx.view==='journal')el('heading').insertAdjacentHTML('beforeend',connections(true))
   refreshChart()
   connectDial(ctx.lite)
   connectDivider()

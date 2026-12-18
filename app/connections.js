@@ -3,11 +3,12 @@ import { demoLedger } from '../lib/demo-ledger.js'
 
 const hosted=document.documentElement.hasAttribute('data-online')
 
-export function connections(){
+export function connections(journal=false){
   if(!hosted)return ''
   return `<div class="connections">
-    <a href="/quotes/" target="_blank" rel="noopener noreferrer">${icon('trend',17)}Live quotes${icon('arrow',14)}</a>
-    <button type="button" data-action="connect-demo">${icon('stack',17)}Sync demo</button>
+    <a class="public-quotes" href="/quotes/" target="_blank" rel="noopener noreferrer" title="Free live quotes · No account needed">${icon('trend',17)}Live quotes${icon('arrow',14)}</a>
+    ${journal?'<button type="button" data-action="connect-demo" title="Optional private demo import">'+icon('lock',15)+'Private sync</button>':
+      '<a href="#journal" title="Open trade checkup">'+icon('journal',17)+'Checkup</a>'}
   </div>`
 }
 

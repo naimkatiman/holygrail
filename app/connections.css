@@ -1,9 +1,9 @@
 .connections,.connections a,.connections button,.demo-notice { display:flex; align-items:center; gap:8px }
 .connections a,.connections button { min-height:41px; padding:8px 14px; border-radius:11px; font-size:14px; font-weight:620; white-space:nowrap; justify-content:center }
-.connections a { color:#2749ac; background:#fff; border:1px solid #c9d4ef }
-.connections a:hover { background:#e9efff; text-decoration:none }
-.connections button { background:#173567; color:white; box-shadow:inset 0 1px #5f7ab2 }
-.connections button:hover { background:#274c90 }
+.connections a,.connections button { color:#2749ac; background:#fff; border:1px solid #c9d4ef }
+.connections a:hover,.connections button:hover { background:#e9efff; text-decoration:none }
+.connections .public-quotes { background:#274bc1; color:white; border-color:#274bc1; box-shadow:inset 0 1px #7b98f9 }
+.connections .public-quotes:hover { background:#18368e }
 body[data-view=journal] #heading:has(.connections) { display:flex; align-items:center; flex-wrap:wrap; gap:12px }
 body[data-view=journal] #heading .view-tools { margin-left:auto }
 .demo-notice { flex-wrap:wrap; justify-content:space-between; color:#274073; background:#e6edff; border:1px solid #c9d6fb; border-radius:13px; font-size:14px; padding:12px 17px }
@@ -27,7 +27,7 @@ body[data-view=journal] #heading .view-tools { margin-left:auto }
   body[data-view=journal] .connections>* { flex:1 }
   body[data-view=market] #heading:has(.connections) h1 { font-size:20px }
   body[data-view=market] .connections>* { padding-inline:8px; font-size:12px }
-  body[data-view=market] .connections button svg { display:none }
+  body[data-view=market] .connections a:not(.public-quotes) svg { display:none }
   #dialog:has(#demo-connect) h2 { font-size:18px }
 }
 @media(max-width:360px){
