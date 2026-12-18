@@ -3,7 +3,7 @@ import { icon, multiple, exact, day, time } from './ui.js'
 export const railInspector = `<div class="rail-inspector" role="group" aria-label="Scored exits">
   <div class="rail-selection">
     <div class="rail-readout">
-      <span><time><span class="rail-day"></span><span class="rail-clock"></span></time><b class="rail-index"></b></span>
+      <span><span class="rail-id"></span><b class="rail-index"></b></span>
       <span>Trade net <b class="rail-result"></b></span>
       <span>Running net <b class="rail-total"></b></span>
     </div>
@@ -42,10 +42,14 @@ export function bindRail(el,points,x,y,openRow,selection=null) {
   const initial=selected>0?selected:last
   const tooltip=el.querySelector('.tooltip'), ruler=el.querySelector('.cross')
   track.max=String(last)
-  const pin=document.createElement('span'), tag=el.querySelector('.cost-pin')
+  const pin=document.createElement('span'), tag=document.createElement('span')
+  tag.className='cost-pin'
+  tag.setAttribute('aria-hidden','true')
+  tag.innerHTML='<time></time><b></b><span></span>'
+  const [date,net,fees]=tag.children
   pin.className='rail-pin'
   pin.setAttribute('aria-hidden','true')
-  el.append(pin)
+  el.append(pin,tag)
   for(const event of ['pointerdown','pointermove','pointerup','pointercancel','click']) el.addEventListener(event,scrub,true)
 
   function sync(i) {
@@ -56,14 +60,18 @@ export function bindRail(el,points,x,y,openRow,selection=null) {
     pin.style.left=x(i)+'px'
     pin.style.top=y(p.gross)+'px'
     pin.style.height=(y(p.net)-y(p.gross))+'px'
-    if(tag)tag.hidden=i!==last
+    date.textContent=day(p.t)+' · '+time(p.t)
+    net.textContent=total+' net'
+    fees.textContent=cost+' costs'
+    tag.style.setProperty('--point',x(i)+'px')
+    tag.style.setProperty('--lead',Math.max(0,y(p.gross)-29)+'px')
     track.value=i
     track.style.setProperty('--pct',(last===1?100:100*(i-1)/(last-1))+'%')
     track.setAttribute('aria-valuetext',`Exit ${i} of ${last}, ${exact(p.t)}, trade net ${result}, running net ${total}, costs so far ${cost}`)
     prev.disabled=i===1
     next.disabled=i===last
-    rail.querySelector('.rail-day').textContent=day(p.t)
-    rail.querySelector('.rail-clock').textContent=' · '+time(p.t)+' UTC'
+    const id=rail.querySelector('.rail-id')
+    id.textContent=id.title=p.id
     rail.querySelector('.rail-index').textContent=`Exit ${i} / ${last}`
     rail.querySelector('.rail-result').textContent=result
     rail.querySelector('.rail-total').textContent=total

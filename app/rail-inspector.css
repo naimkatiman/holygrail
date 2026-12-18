@@ -1,5 +1,21 @@
 .plot:has(.rail-pin) { user-select:none; touch-action:pan-y pinch-zoom }
-.plot:has(.rail-pin) .fee-span { display:none }
+.plot .cost-pin {
+  --span:min(274px,100% - 4px); --start:clamp(2px,calc(var(--point) - var(--span)/2),calc(100% - var(--span) - 2px));
+  position:absolute; inset:1px auto auto var(--start); width:var(--span); height:29px; display:flex;
+  align-items:center; justify-content:space-evenly; gap:6px; padding-inline:7px; white-space:nowrap;
+  font-size:12px; color:#d8e6ff; background:#20375f; border:1px solid #4c6da1; border-radius:8px;
+  pointer-events:none; box-shadow:0 3px 8px #050a1924
+}
+.plot .cost-pin b { color:#f3f7ff; font-size:14px }
+.plot .cost-pin span { color:#ffda90; font-weight:580 }
+.plot .cost-pin>* { min-width:0; overflow:hidden; text-overflow:ellipsis }
+.plot .cost-pin:before { content:""; position:absolute; left:calc(var(--point) - var(--start) - 1px);
+  height:var(--lead); top:100%; border-left:1px dashed #91afdc }
+.plot:has(.tooltip:not([hidden])) .cost-pin { visibility:hidden }
+@media(max-width:354px) {
+  .plot .cost-pin { gap:4px; font-size:11px; padding-inline:4px }
+  .plot .cost-pin b { font-size:12px }
+}
 .rail-pin { pointer-events:none; position:absolute; z-index:2; transform:translateX(-50%); width:2px;
   background:#ffcf7e; box-shadow:0 0 0 1px #0d192e55 }
 .rail-pin::before,.rail-pin::after { content:""; position:absolute; left:50%; transform:translate(-50%,-50%);
@@ -10,9 +26,9 @@
 .rail-selection { display:grid; grid-template-columns:320px minmax(0,1fr) auto; align-items:center; gap:16px;
   border-top:1px solid #c6d9ff29; padding-block:8px }
 .rail-readout { display:grid; grid-template-columns:1.6fr 1fr 1.1fr; gap:6px; color:#afbfdd;
-  font-size:12px; line-height:16px; white-space:nowrap }
+  font-size:13px; line-height:17px; white-space:nowrap }
 .rail-readout>span { display:grid; grid-template-columns:minmax(0,1fr); gap:2px }
-.rail-readout b,.rail-readout time { overflow:hidden; text-overflow:ellipsis }
+.rail-readout b,.rail-readout .rail-id { overflow:hidden; text-overflow:ellipsis }
 .rail-readout b { color:#c9dcff; font-size:16px; line-height:19px; font-weight:610 }
 .rail-readout .rail-index { color:#f5f8ff }
 .rail-readout .rail-total { color:#f5f8ff }
@@ -49,10 +65,8 @@
   .rail-readout { grid-template-columns:1.54fr 1fr 1.12fr }
   .rail-readout { font-size:12px }
   .rail-readout b { font-size:15px }
-  .rail-clock { letter-spacing:-.025em }
 }
 @container (max-width:329px) {
-  .rail-clock { display:none }
   .rail-readout { grid-template-columns:1.15fr 1fr 1.05fr }
   .rail-readout b { font-size:13px }
   .rail-open .icon { display:none }

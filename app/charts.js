@@ -108,8 +108,8 @@ export function plot(el,data,openRow=null,spatial=false,practice=null,selection=
   const axis=(candle?Math.min(100,Math.max(52,price(high).length*7.3+10)):format==='r'?43:56)
   const depth=spatial?Math.min(54,width*0.067,height*0.2):0
   const showCosts=!!openRow&&format==='r'&&lines.length===2
-  const endLabel=spatial&&showCosts&&el.closest('.workbench')&&points.at(-1).cost>0
-  const left=axis,right=width-(levels&&candle?52:showCosts?22:13),top=endLabel?32:13,bottom=height-30,size=right-left
+  const rail=showCosts&&el.closest('.plot-panel')?.querySelector('.rail-inspector input')
+  const left=axis,right=width-(levels&&candle?52:showCosts?22:13),top=rail?38:13,bottom=height-30,size=right-left
   const unit=size/(points.length-(candle?0:1)||1)
   const x=i=>left+(i+(candle?0.5:0))*unit
   const y=v=>bottom-(v-min)/(max-min||1)*(bottom-top)
@@ -164,27 +164,16 @@ export function plot(el,data,openRow=null,spatial=false,practice=null,selection=
   const highlight=candle&&practice?candleScene(el,{width,height,points,x,y,unit},practice):null
   if(spatial) showRelief(el,{width,height,points,x,y,depth})
   const box=el.querySelector('.tooltip'), ruler=el.querySelector('.cross')
-  const bracket=showCosts?document.createElement('span'):null
+  const bracket=showCosts&&!rail?document.createElement('span'):null
   if(bracket){
     bracket.className='fee-span'
     bracket.setAttribute('aria-hidden','true')
     el.append(bracket)
   }
-  const tag=endLabel?document.createElement('span'):null
-  if(tag){
-    const last=points.at(-1)
-    let clear=y(last.gross)
-    for(let i=points.length-2;i>=0&&x(i)>right-125;i--)clear=Math.min(clear,y(points[i].gross))
-    tag.className='cost-pin'
-    tag.textContent=multiple(last.cost,false)+' costs'
-    tag.style.cssText='right:'+(width-right-14)+'px;top:'+(clear-30)+'px;--lead:'+(y(last.gross)-clear+7)+'px'
-    el.append(tag)
-  }
   const setBracket=i=>{
     if(!bracket)return
     const p=points[i],cost=y(p.net)-y(p.gross)
-    if(tag)tag.hidden=i!==points.length-1
-    bracket.hidden=cost<3&&(!tag||tag.hidden)
+    bracket.hidden=cost<3
     bracket.style.cssText='left:'+(x(i)+6)+'px;top:'+y(p.gross)+'px;height:'+cost+'px'
   }
   setBracket(points.length-1)
@@ -220,7 +209,6 @@ export function plot(el,data,openRow=null,spatial=false,practice=null,selection=
     details.setAttribute('aria-label',name)
     details.title=name
   }
-  const rail=showCosts&&el.closest('.plot-panel')?.querySelector('.rail-inspector input')
   const sync=rail?bindRail(el,points,x,y,openRow,selection):null
   let index=rail?+rail.value:points.length-1
   const show=(i,commit=false)=>{
