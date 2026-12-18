@@ -33,7 +33,7 @@ export function replay(ctx,r) {
     `<button type="button" class="rp-buy${armed===1?' armed':''}" id="desk-buy" data-action="buy">${icon('trend')}Buy</button>
       <button type="button" class="rp-sell${armed===-1?' armed':''}" id="desk-sell" data-action="sell">${icon('drop')}Sell</button>`
   const shown=Math.min(r.cursor,55)
-  const counts=[12,24,55].filter(n=>n===55||n<shown)
+  const counts=[12,24,40,55].filter(n=>n===55||n<shown)
   const review=i=>`<button type="button" class="review-link" data-action="review-attempt" data-index="${i}">Review ${icon('right',14)}</button>`
   const rows=[...r.history].reverse().slice(10*ctx.page,10*ctx.page+10).map((x,i)=>tr([
     stamp(x.t),direction(x.dir),price(x.entry),price(x.exit),resultBadge(x),multiple(x.net),review(r.history.length-1-10*ctx.page-i)
@@ -62,7 +62,7 @@ export function replay(ctx,r) {
     </div>
     <div class="rp-side">
     <button type="button" class="rp-info" id="desk-info" aria-expanded="false" aria-controls="rp-more" aria-label="Progress, costs and how this works">
-      ${icon('info',17)}<span data-rp="progress"><b data-revealed="${r.cursor}">${r.cursor.toLocaleString('en-US')}</b> of ${market.bars.length.toLocaleString('en-US')}</span></button>
+      ${icon('info',17)}<span data-rp="progress"><b data-revealed="${r.cursor}">${r.cursor.toLocaleString('en-US')}</b> of ${market.bars.length.toLocaleString('en-US')}<i style="--at:${(100*r.cursor/market.bars.length).toFixed(2)}%"></i></span></button>
     <button type="button" class="rp-history" id="desk-history" data-rpa="history" aria-expanded="false" aria-controls="rp-log" aria-label="Practice history" ${r.history.length?'':'hidden'}>
       ${icon('history',17)}<span data-rp="net">${r.history.length} <b class="${tone(r.summary.net)}">${net}</b></span></button>
     </div>
@@ -73,8 +73,8 @@ export function replay(ctx,r) {
         ${slider('practiceStop','Stop distance',STOP.min,STOP.max,STOP.step,ctx.practiceStop,' bps')}
         ${slider('practiceReward','Target',REWARD.min,REWARD.max,REWARD.step,ctx.practiceReward,'R')}
       </div>
-      <dl class="rp-fills" data-rp="fills" ${signal?'':'hidden'}>${signal?[['Entry',position.entry],['Stop',signal.stop],['Target',signal.target],['Last',last.c]]
-        .map(([name,value])=>'<div><dt>'+name+'</dt><dd>'+price(value)+'</dd></div>').join(''):''}</dl>
+      <dl class="rp-fills" data-rp="fills" ${signal?'':'hidden'}>${signal?[['Entry',price(position.entry)],['Stop',model.show(signal.stop)],['Target',model.show(signal.target)],['Last',price(last.c)]]
+        .map(([name,value])=>'<div><dt>'+name+'</dt><dd>'+value+'</dd></div>').join(''):''}</dl>
       <label class="rp-window">Candles shown<select id="desk-window" data-rp="window" ${counts.length<2?'disabled':''}>${counts.map(n=>
         '<option value="'+n+'"'+(ctx.candles===n?' selected':'')+'>Last '+Math.min(shown,n)+'</option>').join('')}</select></label>
     </div>

@@ -1,5 +1,5 @@
 import { replay } from './desk.js'
-import { deskModel, fromStop, fromTarget, STOP, REWARD } from './replay-model.js'
+import { deskModel, fromStop, fromTarget, STOP, REWARD, SHOWN } from './replay-model.js'
 import { candleScene } from './candle-scene.js'
 import { states } from './proof-view.js'
 import { price, multiple, exact, tone } from './ui.js'
@@ -221,7 +221,7 @@ export function mountDesk(el,ctx,first){
 
   function settle(){
     const shown=q('#desk-window')
-    if(ctx.candles==null&&shown.options.length)shown.value=String(Array.from(shown.options).map(o=>+o.value).find(n=>n>=(narrow.matches?24:55))??shown.options[shown.options.length-1].value)
+    if(ctx.candles==null&&shown.options.length)shown.value=String(Array.from(shown.options).map(o=>+o.value).find(n=>n>=(narrow.matches?SHOWN.narrow:SHOWN.wide))??shown.options[shown.options.length-1].value)
   }
   draw()
   settle()

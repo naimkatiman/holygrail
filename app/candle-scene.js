@@ -6,7 +6,7 @@ import { flatDesk, settle } from './replay-flat.js'
 // The revealed candles as clay pieces in a porcelain case on the desk. Height
 // is linear in price on one scale, the newest candle is at the right and the
 // case beyond it stays empty: nothing here knows a later observation.
-const RISE=5.9,EDGE=.42,TOP=RISE+EDGE*2,BASE=.82,RIM=.3,FRONT=.56,WALL=.5,DESK=.34,REACH=2.3,SHEET=FRONT+.3,BODY=.3,THIN=.19,SLOTS=56,TICKS=10
+const RISE=5.9,EDGE=.42,TOP=RISE+EDGE*2,BASE=.82,RIM=.3,FRONT=.46,WALL=.46,DESK=.34,REACH=2.3,SHEET=FRONT+.3,BODY=.3,THIN=.19,SLOTS=56,TICKS=10
 const hash=t=>((Math.sin(t*.0001+12.9898)*43758.5453)%1+1)%1
 const round=(path,x0,y0,x1,y1,radius)=>{
   path.moveTo(x0+radius,y0)
@@ -36,11 +36,11 @@ function model(host,targets,handlers){
   fine||=corners(8)
   let stage,data=null,now=[],goal=[],lay=null,hovered=-1,picked=-1,born=0,held=null,over='',flat=false,chart=null,ray=null,pitch=.3
   const view={min:0,max:1},aim={min:0,max:1},lv={},lg={}
-  const row=blocks(rough,SLOTS*3),marks=blocks(rough,TICKS),slab=blocks(fine,1),hero=blocks(fine,3)
+  const row=blocks(rough,SLOTS*3),marks=blocks(rough,TICKS+3),slab=blocks(fine,1),hero=blocks(fine,3)
   const ground=bed(-BASE-DESK)
   const pane=new BoxGeometry(1,1,1),rod=new CylinderGeometry(1,1,1,12)
   rod.rotateZ(Math.PI/2)
-  const glass=color=>new MeshStandardMaterial({color,transparent:true,opacity:.36,roughness:.18,metalness:0,depthWrite:false})
+  const glass=color=>new MeshStandardMaterial({color,transparent:true,opacity:.44,roughness:.18,metalness:0,depthWrite:false})
   const solid=color=>new MeshStandardMaterial({color,roughness:.5,metalness:0})
   const sheets={},made=[]
   for(const [kind,color] of [['stop',paint.deep],['target',paint.gain]]){
@@ -55,6 +55,7 @@ function model(host,targets,handlers){
   for(const mesh of solids){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
   solids[1].castShadow=entry.castShadow=latest.castShadow=false
   let shell=[]
+  const touch=()=>stage?.invalidate()
   const Y=value=>EDGE+(value-view.min)/(view.max-view.min||1)*RISE
   // A level beyond the scale waits on the edge of the case.
   const shelf=value=>Math.max(.1,Math.min(TOP-.1,Y(value)))
@@ -64,7 +65,7 @@ function model(host,targets,handlers){
   // gets a tall case with fewer candles instead of a shrunken wide one.
   function fit(size){
     const narrow=phone(size)
-    const inset=narrow?{top:Math.min(178,size.height*.212),bottom:Math.min(262,size.height*.312),left:2,right:2}:
+    const inset=narrow?{top:Math.min(152,size.height*.182),bottom:Math.min(262,size.height*.312),left:2,right:2}:
       {top:Math.max(182,size.height*.2),bottom:Math.max(112,size.height*.122),left:Math.max(22,size.width*.024),right:Math.max(160,size.width*.118)}
     const roomW=Math.max(40,size.width-inset.left-inset.right),roomH=Math.max(40,size.height-inset.top-inset.bottom)
     const tall=TOP+RIM+BASE+DESK+.42
@@ -76,7 +77,7 @@ function model(host,targets,handlers){
     const unit=roomW/(wide+label+RIM+.5)
     const next={wide,label,small:narrow,future:narrow?Math.min(wide*.36,112/unit):Math.max(.7,52/unit)}
     if(!lay||Math.abs(next.wide-lay.wide)>.01||Math.abs(next.label-lay.label)>.01||next.small!==lay.small){lay=next;relay()}
-    return {azimuth:.035,elevation:.21,box:[[-wide/2-label-.25,-BASE-DESK,-WALL],[wide/2+RIM+.25,TOP+RIM,REACH]],inset}
+    return {azimuth:0,elevation:.2,box:[[-wide/2-label-.25,-BASE-DESK,-WALL],[wide/2+RIM+.25,TOP+RIM,REACH]],inset}
   }
   function relay(){
     for(const item of shell)item.dispose()
@@ -123,18 +124,27 @@ function model(host,targets,handlers){
       block(marks,rough,k,tick&&y>.12&&y<TOP-.12?{x:0,y,z:.002,hx:lay.wide/2-.12,hy:.011,hz:.006,r:groove.r*.88,g:groove.g*.88,b:groove.b*.88}:none,.005)
     }
     const chosen=now[hovered>=0?hovered:picked],free=data.plan&&!data.plan.locked
+    // The chosen candle stands in a lit column of the back wall.
+    block(marks,rough,TICKS,chosen?{x:chosen.x,y:TOP/2,z:.003,hx:Math.max(.09,pitch*.5),hy:TOP/2-.1,hz:.005,r:1.08,g:1.08,b:1.1}:none,.004)
     block(hero,fine,0,chosen?{...none,x:chosen.x,y:-.03,z:FRONT+.01,hx:Math.max(.1,pitch*.42),hy:.028,hz:.03}:none,.02)
     ;['stop','target'].forEach((kind,k)=>{
       const {top,rail}=sheets[kind],y=shelf(lv[kind]),on=Number.isFinite(lv[kind])&&Boolean(data.plan),hot=over===kind||held?.kind===kind
       top.visible=rail.visible=on
       top.position.set(0,y,SHEET/2)
       rail.position.set(0,y,SHEET)
-      top.material.opacity=hot?.58:.36
+      top.material.opacity=hot?.64:.44
       block(hero,fine,1+k,on&&free?{...none,x:lay.wide/2-.36,y,z:SHEET,hx:hot?.25:.2,hy:.075,hz:.075}:none,.07)
     })
     entry.visible=Number.isFinite(lv.entry)
     entry.position.set(0,entry.visible?shelf(lv.entry):0,BODY+.1)
-    const newest=now.at(-1)
+    const newest=now.at(-1),mark=entry.visible?now[data.filled]:null
+    // An open position: a stud on the candle it was filled on, and a gauge on
+    // the right wall from the entry to the last close, coloured by the result.
+    block(marks,rough,TICKS+1,mark?{x:mark.x,y:shelf(lv.entry),z:BODY+.1,hx:.075,hy:.075,hz:.05,r:.08,g:.12,b:.22}:none,.05)
+    if(entry.visible&&newest&&data.open){
+      const a=shelf(lv.entry),b=shelf(lv.last),tint=data.open.net<0?paint.loss:paint.gain
+      block(marks,rough,TICKS+2,{x:lay.wide/2-.13,y:(a+b)/2,z:.1,hx:.085,hy:Math.max(Math.abs(a-b)/2,.03),hz:.1,r:tint.r,g:tint.g,b:tint.b},.03)
+    }else block(marks,rough,TICKS+2,none,.03)
     if(newest){
       const from=newest.x+newest.w,to=lay.wide/2
       latest.scale.set(Math.max(.01,to-from),.02,.02)
@@ -146,20 +156,22 @@ function model(host,targets,handlers){
     if(!data)return false
     let moving=false
     const snap=stage.still
-    const reach=(value,target,speed)=>{
-      const next=snap?target:ease(value,target,dt,speed)
+    // Prices settle within a thousandth of the scale, whatever the quote size.
+    const near=(aim.max-aim.min)*.001
+    const reach=(value,target,speed,close=.002)=>{
+      const next=snap||Math.abs(target-value)<close?target:ease(value,target,dt,speed)
       if(next!==target)moving=true
       return next
     }
-    view.min=reach(view.min,aim.min,7)
-    view.max=reach(view.max,aim.max,7)
+    view.min=reach(view.min,aim.min,7,near)
+    view.max=reach(view.max,aim.max,7,near)
     for(let i=0;i<goal.length;i++){
       const c=now[i],t=goal[i]
       if(!snap&&time<born+i/goal.length*520){moving=true;continue}
       c.x=reach(c.x,t.x,10);c.w=reach(c.w,t.w,12);c.lift=reach(c.lift,t.lift,16)
-      c.o=reach(c.o,t.o,9);c.h=reach(c.h,t.h,7);c.l=reach(c.l,t.l,7);c.c=reach(c.c,t.c,9)
+      c.o=reach(c.o,t.o,9,near);c.h=reach(c.h,t.h,7,near);c.l=reach(c.l,t.l,7,near);c.c=reach(c.c,t.c,9,near)
     }
-    for(const key of Object.keys(lg))lv[key]=held||!Number.isFinite(lg[key])?lg[key]:reach(lv[key],lg[key],12)
+    for(const key of Object.keys(lg))lv[key]=held||!Number.isFinite(lg[key])?lg[key]:reach(lv[key],lg[key],12,near)
     rebuild()
     return moving
   }
@@ -187,7 +199,7 @@ function model(host,targets,handlers){
     if(next===hovered&&name===over)return
     hovered=next
     over=name
-    if(data){aims();stage?.invalidate()}
+    if(data){aims();touch()}
     handlers.tag(hovered>=0?hovered:picked,false)
   }
   const pills=()=>[targets.target,targets.last,targets.entry,targets.stop]
@@ -195,7 +207,7 @@ function model(host,targets,handlers){
   const pad=()=>[84,8,small()?stage.height*.34:96,8]
   function start(){
     stage=createStage(host,{
-      look:{...daylight,drift:.02,orbit:{azimuth:.5,elevation:.16,rest:.8}},
+      look:{...daylight,sunFrom:[-.4,.6,.69],softness:8,orbit:{azimuth:.5,elevation:.16,rest:.8}},
       home:fit,
       pointer:{
         hit,hover,
@@ -205,20 +217,20 @@ function model(host,targets,handlers){
             held={kind:found,from:lv[found],y:cross(SHEET)[1],span:(view.max-view.min)/RISE}
             handlers.grab(found)
           }else{picked=found===picked?-1:found;aims();handlers.tag(picked,true)}
-          stage.invalidate()
+          touch()
         },
         drag(next){
           ray=next
           if(held){handlers.level(held.kind,held.from+(cross(SHEET)[1]-held.y)*held.span);return}
           const i=column(cross(BODY)[0])
-          if(i!==picked){picked=i;aims();stage.invalidate();handlers.tag(i,true)}
+          if(i!==picked){picked=i;aims();touch();handlers.tag(i,true)}
         },
         release(){
           if(!held)return
           held=null
           handlers.drop()
         },
-        miss(){if(picked>=0){picked=-1;aims();stage.invalidate();handlers.tag(-1,true)}}
+        miss(){if(picked>=0){picked=-1;aims();touch();handlers.tag(-1,true)}}
       },
       drawn(){settle(pills(),16)},
       lost(){fallback()},
@@ -266,7 +278,7 @@ function model(host,targets,handlers){
   }
   const api={
     set(next){
-      if(chart){data=next;chart.set(next);if(!flat)stage.invalidate();return}
+      if(chart){data=next;chart.set(next);if(!flat)touch();return}
       const old=new Map(now.map(c=>[c.t,c])),first=!data||!next.points.some(p=>old.has(p.t))
       data=next
       if(!next.live)hovered=-1
@@ -276,12 +288,12 @@ function model(host,targets,handlers){
         return from?{...from}:{...t,x:first?t.x:t.x+pitch,h:t.o,l:t.o,c:t.o,w:first?t.w:0,lift:0}
       })
       if(first){born=performance.now();view.min=aim.min;view.max=aim.max;Object.assign(lv,lg)}
-      stage.invalidate()
+      touch()
     },
     pick(i){
       picked=i
       if(chart)chart.pick(i)
-      else if(data){aims();stage.invalidate()}
+      else if(data){aims();touch()}
     },
     // Pixels on screen for one unit of price, for a tag dragged in the page.
     span(){
@@ -293,7 +305,7 @@ function model(host,targets,handlers){
     paper(on){
       if(flat||Boolean(chart)===on)return
       if(on){host.classList.remove('rp-live');chart=flatDesk(host,targets,handlers);if(data)chart.set(data)}
-      else{chart.destroy();chart=null;host.classList.add('rp-live');stage.invalidate()}
+      else{chart.destroy();chart=null;host.classList.add('rp-live');touch()}
     },
     destroy(){
       chart?.destroy()

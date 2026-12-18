@@ -54,7 +54,7 @@ export function flatDesk(host,targets,handlers) {
     const small=phone({width:w}),{points,min,max,plan}=model,n=points.length
     // Outer case, then the well the candles sit in. The left rim holds the scale.
     const left=small?8:Math.max(30,w*.03),right=w-(small?8:Math.max(170,w*.125))
-    const top=small?Math.min(178,h*.212)+4:Math.max(186,h*.205),bottom=h-(small?Math.min(262,h*.312)+10:Math.max(112,h*.122)+14)
+    const top=small?Math.min(152,h*.182)+4:Math.max(186,h*.205),bottom=h-(small?Math.min(262,h*.312)+10:Math.max(112,h*.122)+14)
     const wellLeft=left+(small?52:66),wellRight=right-10,wellTop=top+10,wellBottom=bottom-34,future=small?112:52
     const pitch=Math.min(44,(wellRight-wellLeft-future-10)/Math.max(n,8)),edge=wellRight-future,half=Math.max(1.5,Math.min(14,pitch*.35))
     const X=i=>edge-(n-i-.5)*pitch,span=(wellBottom-wellTop-40)/(max-min),Y=v=>wellBottom-20-(v-min)*span
@@ -63,6 +63,7 @@ export function flatDesk(host,targets,handlers) {
     let body='<defs><linearGradient id="rp-well" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#dfe4ed"/><stop offset=".16" stop-color="#eef1f6"/><stop offset="1" stop-color="#f4f6f9"/></linearGradient></defs>'+
       '<rect class="rp-board" x="'+left+'" y="'+top+'" width="'+(right-left)+'" height="'+(bottom-top)+'" rx="14"/>'+
       '<rect class="rp-well" x="'+wellLeft+'" y="'+wellTop+'" width="'+(wellRight-wellLeft)+'" height="'+(wellBottom-wellTop)+'" rx="8"/>'
+    if(points[hovered>=0?hovered:picked])body+='<rect class="rp-column" x="'+(X(hovered>=0?hovered:picked)-pitch/2)+'" y="'+(wellTop+4)+'" width="'+pitch+'" height="'+(wellBottom-wellTop-8)+'" rx="3"/>'
     for(const tick of model.ticks)body+='<path class="rp-groove" d="M'+(wellLeft+6)+' '+Y(tick.v)+'H'+(wellRight-6)+'"/>'
     points.forEach((p,i)=>{
       const up=p.c>=p.o,kind=(up?'up':'down')+(i===hovered||i===picked?' on':''),high=Y(Math.max(p.o,p.c)),tall=Math.max(2,Math.abs(Y(p.o)-Y(p.c))),cap=Math.min(3,tall/2)
@@ -73,7 +74,12 @@ export function flatDesk(host,targets,handlers) {
     const a=hovered>=0?hovered:picked
     if(points[a])body+='<rect class="rp-inlay" x="'+(X(a)-Math.max(5,pitch*.42))+'" y="'+(wellBottom+3)+'" width="'+Math.max(10,pitch*.84)+'" height="5" rx="2.5"/>'
     if(plan)for(const kind of ['target','stop'])body+='<rect class="rp-glass '+kind+(over===kind||held?.kind===kind?' on':'')+'" x="'+(wellLeft+2)+'" width="'+(wellRight-wellLeft-4)+'" y="'+(shelf(plan[kind])-6)+'" height="12" rx="6"/><path class="rp-rail '+kind+'" d="M'+(wellLeft+2)+' '+shelf(plan[kind])+'H'+(wellRight-2)+'"/>'
-    if(model.entry!=null)body+='<path class="rp-cord" d="M'+(wellLeft+4)+' '+shelf(model.entry)+'H'+(wellRight-2)+'"/>'
+    if(model.entry!=null){
+      body+='<path class="rp-cord" d="M'+(wellLeft+4)+' '+shelf(model.entry)+'H'+(wellRight-2)+'"/>'
+      if(points[model.filled])body+='<circle class="rp-stud" cx="'+X(model.filled)+'" cy="'+shelf(model.entry)+'" r="4.5"/>'
+      const a=shelf(model.entry),b=shelf(model.last.c)
+      if(model.open)body+='<rect class="rp-gauge'+(model.open.net<0?' down':'')+'" x="'+(wellRight-12)+'" width="8" y="'+Math.min(a,b)+'" height="'+Math.max(3,Math.abs(a-b))+'" rx="3"/>'
+    }
     body+='<path class="rp-now" d="M'+(X(n-1)+half)+' '+Y(model.last.c)+'H'+(wellRight-2)+'"/>'
     svg.innerHTML=body
     targets.ticks.forEach((node,k)=>{const tick=model.ticks[k];put(node,wellLeft-8,tick?Y(tick.v):0,Boolean(tick))})

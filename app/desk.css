@@ -18,6 +18,7 @@ body[data-view=replay] footer { position:absolute; z-index:4; right:clamp(16px,2
 .rp-stage .rp-scene:focus-visible { outline:2px solid #2348d0; outline-offset:-8px; border-radius:26px }
 .rp-board { fill:#f6f7fa; stroke:#fff; stroke-width:1.5; filter:drop-shadow(0 22px 34px #1b2a4a26) }
 .rp-well { fill:url(#rp-well); stroke:#d9dfea }
+.rp-column { fill:#fff; opacity:.9 }
 .rp-groove { stroke:#d5dbe7; stroke-width:1.25; fill:none }
 .rp-body.up { fill:#4d9c82 }
 .rp-body.down { fill:#c98466 }
@@ -34,6 +35,9 @@ body[data-view=replay] footer { position:absolute; z-index:4; right:clamp(16px,2
 .rp-cord { stroke:#1b2947; stroke-width:1.5; fill:none }
 .rp-now { stroke:#1a45cc; stroke-width:1.5; fill:none }
 .rp-inlay { fill:#1a45cc }
+.rp-stud { fill:#131f38; stroke:#fff; stroke-width:1.5 }
+.rp-gauge { fill:#4d9c82 }
+.rp-gauge.down { fill:#c98466 }
 
 .rp-result { position:absolute; z-index:3; left:clamp(20px,3.2vw,48px); top:clamp(58px,7.4svh,82px); pointer-events:none }
 .rp-result p { margin:0 }
@@ -104,16 +108,18 @@ body[data-view=replay] footer { position:absolute; z-index:4; right:clamp(16px,2
 .rp-go { background:var(--ink); color:#fff }
 .rp-go:hover { background:#24345a }
 .rp-done { padding:0 6px 0 12px; font-size:14px; font-weight:600; color:#56637c; white-space:nowrap }
-.rp-side { position:absolute; z-index:4; left:clamp(20px,3.2vw,48px); bottom:clamp(22px,4.4svh,44px); display:flex; gap:8px; margin-bottom:9px }
-.rp-side button { display:flex; align-items:center; gap:8px; min-height:40px; padding:0 15px 0 11px; border-radius:999px; font-size:12.5px; color:#56637c; white-space:nowrap }
+.rp-side { position:absolute; z-index:4; right:clamp(16px,2.4vw,36px); top:94px; display:flex; flex-direction:row-reverse; gap:8px }
+.rp-side button { display:flex; align-items:center; gap:9px; min-height:44px; padding:0 16px 0 12px; border-radius:999px; font-size:12.5px; color:#56637c; white-space:nowrap }
 .rp-side button:hover,.rp-side button[aria-expanded=true] { background:#fff; color:var(--ink) }
 .rp-side svg { color:var(--jade) }
 .rp-side b { color:var(--ink); font-size:13px }
 .rp-side b.up { color:#1c7458 }
 .rp-side b.down { color:#ae4329 }
+.rp-side i { display:block; width:108px; height:4px; margin-top:5px; border-radius:2px; background:linear-gradient(90deg,var(--jade) var(--at),#cfd6e3 var(--at)) }
 
 .rp-sheet { position:absolute; z-index:7; left:clamp(20px,3.2vw,48px); bottom:calc(clamp(22px,4.4svh,44px) + 70px); width:min(380px,calc(100vw - 24px)); max-height:calc(100svh - 170px); overflow:auto; padding:18px; border-radius:22px; background:#fffffff2; box-shadow:0 28px 80px #1b2a4a38,0 2px 6px #1b2a4a1a; outline:0 }
 #rp-ticket { left:50%; translate:-50% 0 }
+#rp-more,#rp-log { left:auto; right:clamp(16px,2.4vw,36px); top:146px; bottom:auto }
 #rp-log { width:min(680px,calc(100vw - 24px)); padding:18px 6px 6px }
 .rp-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:14px }
 #rp-log .rp-head { margin-inline:12px }
@@ -143,16 +149,15 @@ body[data-view=replay] footer { position:absolute; z-index:4; right:clamp(16px,2
   body[data-view=replay] footer { position:static; width:auto; padding:18px 20px calc(var(--dock,0px) + 14px); text-align:center; pointer-events:auto }
   .rp-side span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
   .rp-side button { width:44px; padding:0; justify-content:center }
-  .rp-bar { translate:-50% 0; left:calc(50% + 40px) }
 }
 @media screen and (max-width:959px) {
   body[data-view=replay] #topbar { height:64px; padding-inline:10px 12px }
   body[data-view=replay] #heading>div:first-child { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
   body[data-view=replay] #heading .view-tools { right:12px; top:66px }
-  .rp-bar,.rp-side { bottom:calc(var(--dock) + 4px) }
-  .rp-bar { left:50% }
+  .rp-bar { bottom:calc(var(--dock) + 4px) }
   .rp-sheet { bottom:calc(var(--dock) + 74px) }
-  .rp-side { margin-bottom:9px }
+  .rp-side { top:118px; right:12px }
+  #rp-more,#rp-log { top:170px; right:12px }
 }
 @media screen and (max-width:699px) {
   .rp-stage { min-height:600px }
@@ -161,6 +166,7 @@ body[data-view=replay] footer { position:absolute; z-index:4; right:clamp(16px,2
   .rp-figure b { display:none }
   .rp-stage[data-state=open] .rp-figure b { display:block; font-size:15px }
   .rp-line { margin-top:7px; font-size:14px; gap:2px 12px }
+  .rp-stage[data-state=open] .rp-line time { display:none }
   .rp-bar { left:10px; right:10px; translate:none; flex-wrap:wrap; gap:6px; padding:8px; border-radius:26px }
   .rp-transport { order:1; flex:1 1 100%; gap:4px }
   .rp-transport button { min-height:44px; flex:1 }
@@ -171,9 +177,9 @@ body[data-view=replay] footer { position:absolute; z-index:4; right:clamp(16px,2
   .rp-orders button { flex:1; min-height:48px; font-size:16px }
   .rp-chip { order:3; flex:1 1 100%; justify-content:flex-start; padding-right:104px; background:#eef1f6 }
   .rp-chip svg { display:none }
-  .rp-side { left:auto; right:18px; bottom:calc(var(--dock) + 12px); margin:0; gap:0; z-index:5 }
+  .rp-side { top:auto; right:18px; bottom:calc(var(--dock) + 12px); gap:0; z-index:5 }
   .rp-side button { height:44px; min-height:0; background:none; border:0; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none }
-  .rp-sheet,#rp-ticket,#rp-log { left:10px; right:10px; width:auto; translate:none; bottom:calc(var(--dock) + 4px); max-height:calc(100svh - var(--dock) - 90px); z-index:8 }
+  .rp-sheet,#rp-ticket,#rp-log,#rp-more { left:10px; right:10px; top:auto; width:auto; translate:none; bottom:calc(var(--dock) + 4px); max-height:calc(100svh - var(--dock) - 90px); z-index:8 }
   .rp-level { padding:5px 10px 6px; gap:6px; translate:calc(-100% - 16px) calc(-50% + var(--stack,0px)) }
   .rp-level i { right:auto; left:100%; transform-origin:0 50%; rotate:calc(var(--tilt,0rad) * -1) }
   .rp-level[role=slider] { min-height:36px; padding-right:26px }
