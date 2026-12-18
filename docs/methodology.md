@@ -53,7 +53,22 @@ Positions
 
     id,open_time,close_time,symbol,side,lots,net,sl
 
-Use closed positions in one account currency. The net column already includes costs. Alternatively supply profit plus signed commission, swap and fee columns. Charges are usually negative. Omitted charges are treated as zero. Never use both representations together. For English MT5 HTML, use the Positions table with both Time columns, Position, Symbol, Type, Volume and Profit. The importer reads table text only. Raw order and deal tables, localized reports and Excel workbooks require conversion. Use at most 50,000 rows.
+Use closed positions in one account currency. The net column already includes costs. Alternatively supply profit plus signed commission, swap and fee columns. Charges are usually negative. Omitted charges contribute zero to the net calculation. Checkup marks them unavailable. An explicitly reported zero counts as an observation. Never use both representations together. For English MT5 HTML, use the Positions table with both Time columns, Position, Symbol, Type, Volume and Profit. The importer reads table text only. Raw order and deal tables, localized reports and Excel workbooks require conversion. Use at most 50,000 rows.
+
+For an itemized file use the following header.
+
+    id,open_time,close_time,symbol,side,lots,profit,commission,fee,swap,sl
+
+TraderDNA Checkup
+-----------------
+
+Entry time groups trades by their opening timestamp in four-hour UTC windows. The left boundary is inclusive. Selecting the lowest observed window uses hindsight. Its net includes winners as well as losers and cannot establish that trading at another time would have improved the result.
+
+Size cap uses the median lots of up to 20 same-symbol positions closed strictly before the new entry. Five prior closes are required. The modeled lots are the smaller of actual lots and the selected multiple of that median. Each affected position contributes its reported net multiplied by the modeled-to-actual lot ratio minus its original net. The calculation keeps the original entries, exits and historical medians. It assumes costs and profit scale linearly and ignores broker lot increments, minimum commissions, margin constraints and changes to later decisions. A smaller loss contributes positively. A smaller gain contributes negatively. Only resized positions appear in the selection.
+
+Charges sums each reported field separately with its original sign. Positive credits offset debits. Swap represents financing. The file does not establish actual spread, slippage or the cause of a loss. Entry, sizing and charge groups can overlap. Never add their results as potential savings.
+
+The selected Trade CSV includes the contributing trades and can contain private data. The entry-time selection key runs from 0 through 5 for the four-hour windows starting at 00, 04, 08, 12, 16 and 20 UTC. The size selection key is a median multiple. The original 0.1 JSON report verifies the net ledger and its aggregate metrics, excluding the diagnostic charge breakdown and size scenarios. Reclassifying charges without changing net leaves that fingerprint unchanged.
 
 Account snapshots
 

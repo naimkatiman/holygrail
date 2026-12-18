@@ -1,11 +1,22 @@
 TradingRail
 ===========
 
-[Open TradingRail](https://tradingrail.com/) · [Use Lite without WebGL](https://tradingrail.com/?lite=1) · [Download TradingRail for offline use](https://github.com/naimkatiman/holygrail/releases/download/tradingrail-v1.1.0/TradingRail.html) · [Browse the original 21 versions](docs/releases.md)
+[Open TradingRail](https://tradingrail.com/) · [Use Lite without WebGL](https://tradingrail.com/?lite=1) · [Download TradingRail for offline use](https://github.com/naimkatiman/holygrail/releases/download/tradingrail-v1.2.0/TradingRail.html) · [Browse the original 21 versions](docs/releases.md)
 
 Inspect historical currency exposure and measure what your broker actually quoted. TradingRail runs in your browser without a broker login. It places no orders.
 
 ![FX exposure with dated ECB reference data](docs/exposure.png)
+
+Review your trading history
+---------------------------
+
+[Open Checkup](https://tradingrail.com/#journal) and choose Import trades. You can also use Review my trades from the home page. Start with a closed-positions CSV or an English MT5 Positions report in one account currency. Use the With charges example for the itemized CSV format. All processing happens in your browser.
+
+![Personal trade checkup using synthetic positions](docs/checkup.png)
+
+Select an entry window to see the net result of positions opened then. Size cap lets you compare the effects on losing and winning trades separately. Charges shows reported commissions, fees and overnight financing. Net-only files cannot provide this breakdown.
+
+Select a column or use the arrow keys below it. Open the trade count to jump to the contributing rows, ordered by absolute impact. Choose one to inspect its position ID, timestamps and earlier trades in the same instrument. Trade CSV includes identifiers and the selected group’s evidence. Keep that file private.
 
 Check a position
 ----------------
@@ -58,7 +69,7 @@ Six tools
 | FX exposure | How much did an exposure change over real historical windows? | ECB daily rates included. Optional MT5 ticks for a separate spread check |
 | SignalProof | Which signals had an entry after publication, and which are uncertain? | One market's candles or bid/ask ticks plus signal CSV or a supported Telegram Desktop JSON export |
 | Strategy Lab | Do the results hold up in a later period, after costs or in another market regime? | Candles for built-in rules, or prices with your own signal history |
-| TraderDNA | How often did position size increase after a loss? | Completed trades in CSV or an English MT5 Positions HTML table |
+| TraderDNA | Which trades contributed to a result by entry time, size cap or reported charge? | Completed trades in CSV or an English MT5 Positions HTML table |
 | CopyRisk | Did the closed balance hide open losses? | Time-aligned equity, balance and external cash flows |
 | MarketReplay | What would I do before the next observation? | Candle or tick history for a simulated session |
 
