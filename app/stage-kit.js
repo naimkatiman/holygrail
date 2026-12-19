@@ -275,10 +275,13 @@ const defaults={
   environment:.5,sun:'#fff7ec',sunPower:2.3,sunFrom:[-.55,.62,.56],softness:5,shadowSize:2048,shadowSamples:14,shadowBias:-.0002,shadowLift:.02,
   fill:'#dbe6ff',bounce:'#f1efea',fillPower:.9,
   occlusion:.85,occlusionRadius:.45,aperture:0,blur:0,haze:null,studio:null,studioPower:1,studioTurn:null,shadowDepth:1,
-  // At rest: samples to converge, the sun's angular radius in radians and the
-  // shadow filter of one sample in texels. keepShadow lifts the sun until the
-  // home box's shadow lands inside the frame.
-  samples:32,sunSize:.07,restSoftness:1.5,keepShadow:true,settle:150,
+  // At rest: samples to converge, the sun's angular radius in radians (the
+  // penumbra grows with distance from the caster, so contacts stay crisp) and
+  // the shadow filter of one sample in texels, wide enough that neighbouring
+  // sun positions merge. keepShadow swings, then lifts the sun until the home
+  // box's shadow lands inside the frame. settle is the quiet time in ms
+  // before converging starts.
+  samples:32,sunSize:.06,restSoftness:4,keepShadow:true,settle:150,
   orbit:{azimuth:.5,elevation:.22,rest:.9},drift:0
 }
 
@@ -621,7 +624,7 @@ export function createStage(host,options={}){
           began||=now
           const compiled=renderer.info.programs?.length??0
           if(compiled!==programs){programs=compiled;heavy=0}
-          else heavy=now-began>900&&now-born>1500&&gap>60?heavy+1:0
+          else heavy=now-began>900&&now-born>3000&&gap>60?heavy+1:0
           if(!lean&&heavy>5)degrade()
           if(g.tier===POST_AT_REST&&!g.capped&&!lean&&streak>24&&speed<19){g.tier=POST_ALWAYS;streak=3}
           else if(g.tier===POST_ALWAYS&&!g.proven&&streak>18){

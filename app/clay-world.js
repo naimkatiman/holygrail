@@ -24,8 +24,8 @@ export const daylight={
 
 // A fine micro-surface: a world-space bump a few pixels across and a little
 // roughness drift, so clay reads as a made thing and fillets catch broken
-// highlights. It fades out wherever its grain would fall below about three
-// pixels, so phones and far cameras never shimmer.
+// highlights. It shows only where its grain spans about 2.5 to 14 pixels:
+// finer it would shimmer, coarser it reads as dirt on close cameras.
 const GRAIN_VERTEX='#include <project_vertex>\n#ifdef USE_INSTANCING\nvGrain=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\nvGrain=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif'
 const GRAIN_NOISE=`varying vec3 vGrain;
 uniform float grainSize,grainDepth,grainDrift;
@@ -35,7 +35,7 @@ float grainNoise(vec3 x){
   return mix(mix(mix(grainHash(i),grainHash(i+vec3(1,0,0)),f.x),mix(grainHash(i+vec3(0,1,0)),grainHash(i+vec3(1,1,0)),f.x),f.y),
     mix(mix(grainHash(i+vec3(0,0,1)),grainHash(i+vec3(1,0,1)),f.x),mix(grainHash(i+vec3(0,1,1)),grainHash(i+vec3(1,1,1)),f.x),f.y),f.z);
 }
-float grainFade(){return 1.-smoothstep(.22,.42,length(fwidth(vGrain))/grainSize);}`
+float grainFade(){float r=length(fwidth(vGrain))/grainSize;return (1.-smoothstep(.22,.42,r))*smoothstep(.035,.07,r);}`
 const GRAIN_BUMP=`#include <normal_fragment_maps>
 {
   float fade=grainFade()*grainDepth;
@@ -56,15 +56,8 @@ function grain(shader,size,depth,drift){
 }
 // Matte clay for data. A subclass, so clone() keeps the micro-surface.
 export class ClayMaterial extends MeshStandardMaterial{
-  onBeforeCompile(shader){grain(shader,.07,.1,.32)}
+  onBeforeCompile(shader){grain(shader,.07,.07,.32)}
   customProgramCacheKey(){return 'clay-grain'}
-}
-// Porcelain for the set: smoother than clay, with a soft sheen that lifts
-// at grazing angles and a thin satin coat, so the set and the data never
-// read as one material.
-export class PorcelainMaterial extends MeshPhysicalMaterial{
-  onBeforeCompile(shader){grain(shader,.16,.05,.16)}
-  customProgramCacheKey(){return 'porcelain-grain'}
 }
 // Translucent sheet for thresholds: a tinted film that thickens and glows
 // at grazing angles, so its edge and any block passing through it read.
@@ -88,7 +81,10 @@ export function materials(){
   kit={
     matte:new ClayMaterial({vertexColors:true,roughness:.62,metalness:0}),
     glaze:new MeshPhysicalMaterial({color:paint.glaze,roughness:.16,metalness:0,ior:1.8,clearcoat:1,clearcoatRoughness:.1,envMapIntensity:3.2}),
-    porcelain:new PorcelainMaterial({color:paint.clay,roughness:.56,metalness:0,sheen:.7,sheenRoughness:.42,sheenColor:new Color('#ffffff'),clearcoat:.22,clearcoatRoughness:.4}),
+    // Porcelain for the set: smoother than clay and without grain, with a soft
+    // sheen that lifts at grazing angles and a thin satin coat, so the set and
+    // the data never read as one material.
+    porcelain:new MeshPhysicalMaterial({color:paint.clay,roughness:.56,metalness:0,sheen:.7,sheenRoughness:.42,sheenColor:new Color('#ffffff'),clearcoat:.22,clearcoatRoughness:.4}),
     ground:new MeshStandardMaterial({color:paint.ground,roughness:.92,metalness:0,envMapIntensity:.55}),
     line:new MeshStandardMaterial({color:paint.cord,roughness:.6,metalness:0}),
     sheet,
