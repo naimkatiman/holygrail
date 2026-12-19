@@ -233,6 +233,7 @@ export function mountMarket(el,lite,save){
   view.onclick=()=>{
     preferredFlat=flat=!flat
     update()
+    if(!flat&&!theatre.open&&matchMedia('(max-width: 530px)').matches)expand.click()
   }
   plot.addEventListener('probe',({detail:{x}})=>{
     q('.fx-tag').style.left=Math.max(0,Math.min(plot.clientWidth-116,x-58))+'px'
@@ -353,7 +354,11 @@ export function mountMarket(el,lite,save){
   }
   function choiceAmount(button,comparison){
     const amount=button.querySelector('small')
-    amount.textContent=comparison?signed(comparison.pnl)+' '+fx.pair.slice(-3):'—'
+    const cash=comparison?signed(comparison.pnl):'—'
+    const quote=fx.pair.slice(-3)
+    const compact=cash.length>8?comparison.pnl.toLocaleString('en-US',{notation:'compact',maximumFractionDigits:1,signDisplay:'exceptZero'}):cash
+    amount.textContent=compact
+    amount.dataset.quote=comparison?' '+quote:''
   }
   function point(i,playing=false){
     clearPreview()
@@ -376,7 +381,7 @@ export function mountMarket(el,lite,save){
       const unavailable=pinnedIndex>=0&&terrain[n-1][pinnedIndex]==null
       button.disabled=value==null||unavailable
       button.title=span+(button.disabled?' · Insufficient history for '+day(unavailable?pinned:p.end):' ending '+day(p.end)+' · '+amount)
-      button.setAttribute('aria-label',button.title)
+      button.setAttribute('aria-label',button.title+(comparison&&!button.disabled?', '+signed(comparison.pnl)+' '+fx.pair.slice(-3):''))
     }
     time.value=String(i)
     time.style.setProperty('--progress',100*i/(periods.length-1)+'%')

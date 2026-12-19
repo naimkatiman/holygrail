@@ -670,3 +670,12 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
  .screen-readout b,.screen-readout small { font-size:12px }
  .screen-price { flex-direction:row-reverse; padding:0; border:0; margin:0 }
 }
+@media(min-width:900px) and (min-height:610px) {
+ #fx-theatre .fx-head .fx-switch small:after { content:attr(data-quote) }
+}
+@media(max-width:899px) and (min-height:690px) {
+ #fx-theatre .fx-head .fx-switch small { display:block; color:inherit; font-size:11px; font-weight:550 }
+}
+@media(max-width:530px) {
+ #fx-theatre #fx-focus { background:#2b2a3d; border-radius:10px; height:36px; min-width:30px }
+}
