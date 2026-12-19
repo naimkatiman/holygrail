@@ -131,6 +131,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
     <path stroke="#a4ffef" stroke-width="2.5" style="filter:drop-shadow(0 0 4px #5fdfe3)"/>
     <g class="fx-crossings"></g>
     <g class="fx-highlight"><path stroke="#111127" stroke-width="6"/><path stroke-width="2.5"/></g>
+    <g class="fx-changes"></g>
     <g class="fx-slice">
       <polyline stroke="#e4ddff" opacity=".8" stroke-width="1.5"/>
       ${[1,5,10,20].map(n=>'<circle data-step="'+n+'" r="3.25" stroke="#191729" stroke-width="1.5" fill="#e5dcff"/>').join('')}
@@ -148,6 +149,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
   const axis=layer.querySelector('.fx-levels')
   const profile=layer.querySelector('.fx-slice polyline')
   const stops=layer.querySelectorAll('.fx-slice circle')
+  const changes=layer.querySelector('.fx-changes')
   const delta=document.createElement('div')
   delta.style.cssText='position:absolute;transform:translateX(-50%);width:2px;border-radius:2px'
   let zero,targets=[]
@@ -157,22 +159,36 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
     selected=index
     const p=screen[index*divisions]
     if(!p)return
-    // At the level starting angle all four stops sit on one vertical
-    // line. Only project the depth profile when that line opens up.
-    profile.parentElement.style.display=Math.abs(yaw)<3?'none':''
+    // The four lanes are separate comparisons, not one continuous curve.
+    const lanesVisible=!all&&!solo
+    const marks=lanesVisible||Math.abs(yaw)>=3
+    profile.parentElement.style.display=marks?'':'none'
+    profile.style.display=lanesVisible?'none':''
     const nodes=slice(index).map(node=>node&&project(node))
     profile.setAttribute('points',nodes.filter(Boolean).map(node=>node.x+','+node.y).join(' '))
     targets=[]
+    const stems=[]
     for(const stop of stops){
       const step=Number(stop.dataset.step)-1
       const node=nodes[step]
       stop.style.display=node&&step!==series.active?'':'none'
       if(!node)continue
-      if(Math.abs(yaw)>=3&&step!==series.active)targets.push({...node,step:step+1})
+      if(marks&&step!==series.active)targets.push({...node,step:step+1})
+      const sign=series[step][index]<0?'#ff929c':series[step][index]>0?'#7ff8d7':'#ebeaf6'
+      if(lanesVisible){
+        const origin=project(level(0,index/(series[0].length-1),step))
+        const d='M'+node.x+' '+node.y+'V'+origin.y
+        stems.push(`<path d="${d}" stroke="#141427" stroke-width="5" opacity=".8"/>
+          <path d="${d}" stroke="${sign}" stroke-width="2.5"/>
+          <path d="M${node.x-5} ${origin.y}h10" stroke="#18182b" stroke-width="4"/>
+          <path d="M${node.x-5} ${origin.y}h10" stroke="${sign}" stroke-width="2"/>`)
+      }
       stop.setAttribute('cx',node.x)
       stop.setAttribute('cy',node.y)
-      stop.setAttribute('fill',series[step][index]<0?'#ff9399':'#89efcd')
+      stop.setAttribute('fill',sign)
+      stop.setAttribute('r',lanesVisible?4:3.25)
     }
+    changes.innerHTML=stems.join('')
     dot.style.left=probe.style.left=p.x+'px'
     dot.style.top=p.y+'px'
     const loss=series[series.active][index]<0
@@ -228,7 +244,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
         if(start<0)continue
         const a=project(level(0,start/(series[k].length-1),k))
         const b=project(level(0,1,k))
-        guides.push(`<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="${tone(k)}" opacity=".48" stroke-width="1" stroke-dasharray="2 5"/>`)
+        guides.push(`<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="${tone(k)}" opacity=".74" stroke-width="1.15" stroke-dasharray="3 5"/>`)
       }
     }
     tick(0,'zero')
@@ -323,7 +339,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
       top=Math.max(top,p.y);bottom=Math.min(bottom,p.y)
     }
     const margin=w<440?50:54
-    const gutter=!all&&!solo&&w>=500?48:12
+    const gutter=!all&&!solo&&(w>=500||host.closest("#fx-theatre"))?(w<500?36:48):12
     const pad=(right-left)/Math.max(1,w-margin-gutter)
     const slope=(top-bottom)/Math.max(1,h-50)
     lens.left=left-pad*margin;lens.right=right+pad*gutter
@@ -362,9 +378,9 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
       for(const p of markers.reverse())edge=p.s=Math.min(edge-22,p.s)
       endsAt=markers
       ends.innerHTML=markers.map(({k,x,y,s})=>{
-        const fg=tone(k)
-        return `<path d="M${x+4} ${y}L${w-34} ${s}" stroke="${fg}" opacity=".62"/>
-          <text x="${w-28}" y="${s+4}" style="fill:${fg};font:650 12px system-ui">${k+1}</text>`
+        const fg=tone(k),anchor=w-(w<500?26:34)
+        return `<path d="M${x+4} ${y}L${anchor} ${s}" stroke="${fg}" opacity=".62"/>
+          <text x="${anchor+6}" y="${s+4}" style="fill:${fg};font:650 12px system-ui">${k+1}</text>`
       }).join('')
     }
     const path=screen.map((p,i)=>(i?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2)).join('')
