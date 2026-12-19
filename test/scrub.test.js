@@ -104,3 +104,25 @@ test('swipes render once per frame with immediate release and no work after canc
   stop()
   assert.equal(queue.size,0)
 })
+
+test('the touch readout is present only during a horizontal scan',()=>{
+  const host=new EventTarget(),active=new Set()
+  host.classList={add:name=>active.add(name),remove:name=>active.delete(name)}
+  host.setPointerCapture=()=>{}
+  const stop=scrub(host,()=>({index:5}),()=>{})
+  const emit=(type,x,y)=>host.dispatchEvent(Object.assign(new Event('pointer'+type),{
+    button:0,pointerType:'touch',pointerId:4,isPrimary:true,clientX:x,clientY:y
+  }))
+  for(const end of ['up','cancel']){
+    emit('down',10,10)
+    emit('move',12,11)
+    assert.equal(active.size,0)
+    emit('move',30,11)
+    assert.ok(active.has('fx-scanning'))
+    emit(end,40,10)
+    assert.equal(active.size,0)
+  }
+  emit('down',0,0);emit('move',2,15)
+  assert.equal(active.size,0)
+  stop()
+})

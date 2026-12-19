@@ -280,3 +280,19 @@
  #fx-theatre .fx-handheld .fx-pinned button { min-width:44px; min-height:44px }
  .fx-board .fx-pinned #fx-recall { min-height:44px }
 }
+
+.scan-reading { display:none }
+@media(max-width:960px) {
+ .fx-board .fx-scene.fx-scanning .fx-tag { visibility:hidden }
+ .fx-scene.fx-scanning .scan-reading {
+  display:flex; position:absolute; z-index:3; top:0; left:50%; transform:translateX(-50%); pointer-events:none;
+  align-items:baseline; justify-content:center; gap:12px; width:max-content; max-width:100%;
+  border:1px solid #457471; border-radius:11px; padding:5px 12px; color:#8dffe2;
+  background:#102527fa; font-size:14px; line-height:20px; letter-spacing:-.02em;
+  white-space:nowrap; font-variant-numeric:tabular-nums; box-shadow:0 4px 12px #05061555
+ }
+ .fx-scene.fx-scanning .scan-reading.loss { background:#331d2bfa; border-color:#934659; color:#ffaeb6 }
+ .scan-reading span { color:#efefff; font-size:13px }
+ .scan-reading strong { letter-spacing:-.03em }
+ .fx-scene.fx-scanning .scan-reading.compact { padding-inline:6px; gap:7px; font-size:12px }
+}

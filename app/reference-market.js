@@ -156,6 +156,11 @@ export function mountMarket(el,lite,save){
   plot.append(cue)
   plot.addEventListener('pointerdown',()=>cue.remove(),{once:true})
   const instruction=guide.textContent
+  const scan=document.createElement('div')
+  scan.className='scan-reading'
+  scan.setAttribute('aria-hidden','true')
+  scan.innerHTML='<span></span><b></b><strong></strong>'
+  plot.append(scan)
   const traceTag=document.createElement('div')
   traceTag.className='fx-trace-tag'
   traceTag.hidden=true
@@ -544,6 +549,11 @@ export function mountMarket(el,lite,save){
     scene?.point(i)
     q('.fx-tag').classList.toggle('below',p.pnl<0)
     q('.fx-tag').textContent=date(p.end)+' · '+signed(100*p.change)+'%'
+    scan.firstChild.textContent=date(p.end)
+    scan.children[1].textContent=signed(100*p.change)+'%'
+    scan.lastChild.textContent=signed(p.pnl)+' '+fx.pair.slice(-3)
+    scan.classList.toggle('loss',p.pnl<0)
+    scan.classList.toggle('compact',scan.lastChild.textContent.length>15)
     write('pnl',signed(p.pnl))
     const large=signed(p.pnl).length>10
     q('.fx-config').classList.toggle('wide-amount',large)

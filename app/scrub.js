@@ -37,6 +37,8 @@ export function scrub(host,inspect,onSelect,beginTilt) {
         gesture.tilt=beginTilt?.()
         if(!gesture.tilt){gesture=null;return}
         host.classList?.add('fx-orbiting')
+      }else if(event.pointerType==='touch'){
+        host.classList?.add('fx-scanning')
       }
     }
     // Decide the gesture from its first movement. Only the most recent
@@ -70,6 +72,7 @@ export function scrub(host,inspect,onSelect,beginTilt) {
     unschedule()
     gesture=null
     host.classList?.remove('fx-orbiting')
+    host.classList?.remove('fx-scanning')
   }
   host.addEventListener('pointercancel',reset,options)
   host.addEventListener('lostpointercapture',reset,options)
