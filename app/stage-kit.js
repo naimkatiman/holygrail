@@ -158,6 +158,13 @@ function post(g){
     const composer=new EffectComposer(g.renderer,target)
     const render=new RenderPass(new Scene(),new PerspectiveCamera())
     const shade=new GTAOPass(render.scene,render.camera,4,4)
+    // The denoiser turns its kernel by a random angle per pixel. Where a thin
+    // block stands in front of a wall only some taps pass the depth test, so a
+    // random turn leaves a fixed salt-and-pepper speckle that no amount of
+    // accumulation removes. One turn for every pixel keeps it a smooth,
+    // edge-aware blur.
+    shade.pdNoiseTexture.image.data.fill(0)
+    shade.pdNoiseTexture.needsUpdate=true
     const lens=new BokehPass(render.scene,render.camera,{focus:10,aperture:0,maxblur:0})
     composer.addPass(render)
     composer.addPass(shade)

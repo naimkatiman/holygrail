@@ -35,7 +35,7 @@ float grainNoise(vec3 x){
   return mix(mix(mix(grainHash(i),grainHash(i+vec3(1,0,0)),f.x),mix(grainHash(i+vec3(0,1,0)),grainHash(i+vec3(1,1,0)),f.x),f.y),
     mix(mix(grainHash(i+vec3(0,0,1)),grainHash(i+vec3(1,0,1)),f.x),mix(grainHash(i+vec3(0,1,1)),grainHash(i+vec3(1,1,1)),f.x),f.y),f.z);
 }
-float grainFade(){float r=length(fwidth(vGrain))/grainSize;return (1.-smoothstep(.22,.42,r))*smoothstep(.035,.07,r);}`
+float grainFade(){float r=length(fwidth(vGrain))/grainSize;return smoothstep(.22,.34,r)*(1.-smoothstep(.62,.85,r));}`
 const GRAIN_BUMP=`#include <normal_fragment_maps>
 {
   float fade=grainFade()*grainDepth;
@@ -56,7 +56,7 @@ function grain(shader,size,depth,drift){
 }
 // Matte clay for data. A subclass, so clone() keeps the micro-surface.
 export class ClayMaterial extends MeshStandardMaterial{
-  onBeforeCompile(shader){grain(shader,.07,.07,.32)}
+  onBeforeCompile(shader){grain(shader,.07,.05,.32)}
   customProgramCacheKey(){return 'clay-grain'}
 }
 // Translucent sheet for thresholds: a tinted film that thickens and glows
