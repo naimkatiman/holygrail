@@ -108,6 +108,7 @@
  .fx-board :is(#tour-limit,#tour-next,#fx-save) { min-height:44px }
  .fx-board .fx-scrub .return-strip,.fx-board .fx-scrub .return-strip #fx-time { height:44px }
  #fx-theatre .phone-dock button { touch-action:manipulation }
+ #fx-theatre .fx-handheld { overscroll-behavior:contain }
 }
 @media(max-width:355px) {
  .fx-board .fx-market { gap:2px; grid-template-columns:auto minmax(0,1fr) }
@@ -149,6 +150,7 @@
 .swipe-cue,#fx-duration { display:none }
 @media(max-width:530px) {
  #fx-duration { display:inline }
+ #fx-duration:before { content:"P&L · "; color:#e0dbf5 }
  .result-name { display:none }
  .fx-board>.fx-interact .fx-scene.fx-terrain>.swipe-cue:not([hidden]) {
   position:absolute; display:flex; align-items:center; gap:7px; left:0; top:0; height:28px;
@@ -161,7 +163,7 @@
  .fx-board .fx-config .fx-rates { display:grid; padding-top:2px }
  .fx-board .fx-config.wide-amount .fx-rates { display:flex }
  .fx-board>.fx-interact .fx-scene.fx-terrain:before {
-  content:""; position:absolute; inset:22px -12px 0; pointer-events:none;
+  content:""; position:absolute; inset:20px 0 0; pointer-events:none; mask-image:radial-gradient(ellipse 62% 65%,black 44%,transparent 90%);
   background:radial-gradient(ellipse at 60% 38%,#5d3fba26,transparent 67%),radial-gradient(ellipse at 32% 70%,#17457435,transparent 60%)
  }
  .fx-board .fx-keyed .fx-switch button[aria-pressed=true] { background:linear-gradient(155deg,#bbfff0,#78ecdd); box-shadow:0 0 14px #7bfce52f }
@@ -171,4 +173,12 @@
 @media(prefers-reduced-motion:no-preference) {
  .swipe-cue circle { animation:scan-hint 1.65s ease-in-out 2 }
  @keyframes scan-hint { 28% { transform:translateX(-8px) } 70% { transform:translateX(8px) } }
+}
+@media(max-width:355px) {
+ .fx-board .fx-config .fx-result>span { font-size:11px }
+}
+@media(max-height:650px) and (max-width:530px) {
+ #fx-theatre .fx-handheld:has(.fx-pinned:not([hidden])) .fx-directions { display:none }
+ #fx-theatre .fx-handheld .fx-head .fx-switch button { min-height:44px }
+ #fx-theatre .fx-handheld .fx-scene { min-height:116px }
 }
