@@ -63,7 +63,7 @@ export function mountMarket(el,lite,save){
       <div class="screen-readout"><b id="fx-detail"></b><span id="fx-value"></span></div>
       <div class="fx-head"><div class="fx-title"><h2>Rolling exposure</h2>
         <div class="fx-gesture"><svg width="18" height="16" viewBox="0 0 20 16" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round"><path d="M2 8h16M6 4 2 8l4 4M14 4l4 4-4 4"/></svg><span></span></div>
-      </div><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list(intervals.map(n=>[n,n+(n===1?' interval':' intervals')+'<b></b>']),'steps')}</div></div>
+      </div><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list(intervals.map(n=>[n,'<span>'+n+'<span class="fx-unit">'+(n===1?' interval':' intervals')+'</span></span><b></b>']),'steps')}</div></div>
       <div class="loss-tour"><label>Loss ≥ <select id="tour-limit" aria-label="Loss threshold"><option value="0.5">0.5%</option><option value="1">1%</option><option value="2">2%</option></select></label>
         <button id="tour-next"><span></span>${icon('right',15)}</button></div>
       <div class="fx-subline"><span id="fx-sample"></span><button id="fx-solo" aria-pressed="false" title="Isolate the selected holding period">Solo</button><button type="button" class="ridge-key" title="Show every holding period from 1 to 20 intervals" aria-pressed="false"><span>Show </span>all 20</button><button id="fx-pin" aria-pressed="false" aria-label="Pin this window for comparison" title="Pin this window for comparison">

@@ -608,3 +608,23 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
  #fx-theatre .fx-head .fx-switch b { font-size:17px }
  #fx-theatre .fx-head .fx-switch button { gap:4px }
 }
+
+/* Keep the timeline reachable when the pinned comparison takes a row. */
+@media(min-height:521px) {
+ #fx-theatre .fx-interact { display:flex; flex-direction:column; height:min(95dvh,1250px); overflow-y:auto }
+ #fx-theatre .fx-interact > * { flex-shrink:0 }
+ #fx-theatre .fx-interact .fx-scene { flex:1 1 auto; min-height:136px; max-height:890px }
+}
+@media(max-width:530px) {
+ #fx-theatre .fx-interact { height:100dvh }
+}
+@media(max-height:520px) and (min-width:531px) {
+ #fx-theatre .fx-pinned { display:flex; flex-wrap:nowrap; justify-content:space-between; padding-block:1px }
+ #fx-theatre .fx-subline #fx-pin svg,#fx-theatre .fx-subline #fx-chart-mode svg { display:none }
+}
+@media(max-height:520px) and (min-width:531px) and (max-width:700px) {
+ #fx-theatre .fx-head .fx-switch { gap:1px; padding:2px }
+ #fx-theatre .fx-head .fx-switch button { padding-inline:0; white-space:nowrap }
+ #fx-theatre .fx-unit { font-size:0 }
+ #fx-theatre .fx-unit:after { content:"×"; font-size:11px }
+}
