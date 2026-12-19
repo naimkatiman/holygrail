@@ -110,7 +110,7 @@ function header() {
     </button>`
     const tools=`<div class="bar-tools">${lite}${exporting?`<button type="button" class="btn quiet" data-action="export" aria-label="Export report" title="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export</span></button>`:''}</div>`
     el('topbar').innerHTML=`${menuButton}<h1 class="view-title">${titles[view]??names[view]}</h1>${chip}<span class="spacer"></span>${tools}
-      <button type="button" class="btn primary" data-action="import" aria-label="${invite}" title="${invite}">${icon('import')}<span>${invite}</span></button>`
+      <button type="button" class="btn primary" data-action="import" aria-label="${invite}" title="${invite}">${icon('import')}<span>${invite}</span><b class="bar-short" aria-hidden="true">Import</b></button>`
     el('topbar').dataset.key=key
   }
   document.title=names[view]+' · TradingRail'
