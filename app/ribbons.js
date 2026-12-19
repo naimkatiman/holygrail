@@ -1,7 +1,7 @@
 import { Scene, Mesh, BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, LineSegments, LineBasicMaterial, DoubleSide, Vector3 } from '../lib/three.js'
 
 // Four lanes correspond to the interval presets in the comparison strip.
-const palette=[[.26,.43,1],[.33,.33,1],[.55,.30,1],[.85,.31,.99]]
+const palette=[[.19,.56,1],[.36,.36,1],[.64,.34,1],[.97,.30,.68]]
 export function ribbons(series,along,solo=false) {
   const lanes=solo?[series.active]:[0,4,9,19]
   const all=lanes.flatMap(k=>series[k]).filter(Number.isFinite)
@@ -38,40 +38,45 @@ export function ribbons(series,along,solo=false) {
         return 1.-smoothstep(.0,width,abs(x)/stepSize);
       }
       void main() {
-        float u=grid.x, v=grid.y;
-        float contour=line(v-1.,2.);
-        float bar=line(fract(u+.5)-.5,1.);
+        float u=grid.x, v=clamp(grid.y,0.,1.);
+        // Estimate distance to the front edge from the unclamped UVs.
+        float px=max(length(vec2(dFdx(grid.y),dFdy(grid.y))),.0001);
+        float drop=(1.-v)/px;
+        float rim=1.-smoothstep(.26,1.7,drop);
         float light=smoothstep(.22,.85,elevation);
-        vec3 col=tone;
+        vec3 sky=mix(vec3(.92,.96,1.),tone,.26);
+        vec3 col;
         float alpha;
         if(surface>.5){
-          float tilt=atan(dFdx(elevation)*100.);
-          float fold=cos(tilt*2.2-.75);
-          // A soft overhead reflection across bevel and crest.
-          float reflection=pow(.5+.5*cos(tilt*3.1-.82+v*.84),4.);
-          float glint=pow(1.-abs(2.*v-1.),3.);
-          col*=.37+.39*v+.18*fold;
-          col+=vec3(.15,.14,.24)*light;
-          col+=vec3(.17,.20,.29)*reflection+glint*.07;
-          col=mix(col,vec3(.96,.95,1.),.9*contour+.7*line(v,1.25));
+          // The crest reflects a long strip of light on each bevel.
+          // Using slope per observation keeps it stable as the plot resizes.
+          float slope=dFdx(elevation)*21./max(abs(dFdx(u)),.0001);
+          float tilt=slope*inversesqrt(1.+slope*slope);
+          float rear=1.-smoothstep(.0,1.28,v/px);
+          float key=1.-smoothstep(.0,.41,abs(tilt+v-.72));
+          float accent=1.-smoothstep(.0,.16,abs(tilt*.7-v+.24));
+          float bevel=v*v*v;
+          col=tone*(.51+.23*tilt+.14*light+.25*v);
+          col=mix(col,sky,.34*bevel+.44*key+.24*accent);
+          col=mix(col,sky,.68*rear);
+          col=mix(col,vec3(.97,.98,1.),.82*rim);
           alpha=.95;
-        } else {
-          float top=pow(v,3.);
-          float edge=pow(v,8.);
-          float facet=.5+.5*cos(u*6.2831853+.3);
-          col*=.17+.63*top+.23*light;
-          col+=vec3(.02,.015,.036)+vec3(.084)*bar+tone*facet*.1;
-          col=mix(col,tone+.27,contour*.83);
-          alpha=.014+.51*v*v+.29*edge+.077*bar*v;
-        }
-        if(solo&&surface<.5){
+        } else if(solo){
+          float bar=line(fract(u+.5)-.5,1.);
           col=tone*(.61+.41*v)+vec3(.13)*bar;
           alpha=.08+.67*v*v+.13*bar;
+        } else {
+          // A single soft flute under each observation fades towards the floor.
+          float rib=.5+.5*cos(6.2831853*u);
+          float lip=exp2(-3.*(1.-v));
+          float scatter=exp2(-drop*.35);
+          col=tone*(.47+.36*lip+.17*rib+.12*light);
+          col+=vec3(.012,.02,.07);
+          col=mix(col,sky,.3*scatter+.52*rim);
+          alpha=.59*lip*lip+(.19+.095*rib)*v*v+.22*rim;
         }
-        // Leave the selected mint sheet at full contrast. Subdue the
-        // other specular rims so intersections never hide the selection.
-        if(!solo&&tone.g<.75)alpha*=.81;
-        gl_FragColor=vec4(col,alpha);
+        if(!solo&&tone.g<.75)alpha*=.86;
+        gl_FragColor=vec4(col,min(alpha,1.));
       }`
   }
   // Draw the separate transparent sheets back to front. Each cap follows
@@ -113,7 +118,7 @@ export function ribbons(series,along,solo=false) {
   if(!solo)for(const k of lanes)floor.push(x(0),-1.36,z(k),x(n),-1.36,z(k))
   const plane=new BufferGeometry()
   plane.setAttribute('position',new Float32BufferAttribute(floor,3))
-  const ground=new LineBasicMaterial({color:0x898bda,transparent:true,opacity:.20,depthWrite:false})
+  const ground=new LineBasicMaterial({color:0x898bda,transparent:true,opacity:.126,depthWrite:false})
   scene.add(new LineSegments(plane,ground))
   const level=(r,t,k=series.active)=>new Vector3(x(t*n),y(r),z(k))
   const slice=index=>series.map((row,k)=>!lanes.includes(k)||row[index]==null?null:new Vector3(x(index),y(row[index]),z(k)))

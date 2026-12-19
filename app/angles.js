@@ -18,9 +18,9 @@ export function angleNavigator(host,onChange) {
   const status=control.querySelector('output')
   const controller=new AbortController()
   const {signal}=controller
-  // In portrait, read all four lanes along the same time axis.
+  // A small portrait turn reveals the front edge without merging the lanes.
   const portrait=matchMedia('(max-width: 530px) and (orientation:portrait)')
-  let initial=portrait.matches?[0,48]:[16,30]
+  let initial=portrait.matches?[6,48]:[16,30]
   let [yaw,pitch]=initial,gesture,skipClick=false,canAlign=true
   const home=()=>yaw===initial[0]&&pitch===initial[1]
   const restore=(immediate=false)=>set(...initial,immediate)
@@ -107,7 +107,7 @@ export function angleNavigator(host,onChange) {
   }
   portrait.addEventListener('change',()=>{
     const wasHome=home()
-    initial=portrait.matches?[0,48]:[16,30]
+    initial=portrait.matches?[6,48]:[16,30]
     if(wasHome)restore(true)
     else render()
   },{signal})
