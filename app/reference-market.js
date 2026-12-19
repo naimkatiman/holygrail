@@ -162,7 +162,9 @@ export function mountMarket(el,lite,save){
       highlight(+button.value)
     }
     button.onpointerenter=e=>{if(e.pointerType==='mouse')trace()}
-    button.onfocus=trace
+    // Touch browsers can deliver focus after pointerup. Only a keyboard
+    // focus should open a new trace once the finger has lifted.
+    button.onfocus=()=>{if(button.matches(':focus-visible'))trace()}
     button.onpointerleave=button.onblur=clearPreview
     button.onpointerdown=e=>{
       skipClick=false
@@ -182,7 +184,11 @@ export function mountMarket(el,lite,save){
       clearPreview()
     }
     button.addEventListener('click',e=>{
-      if(skipClick&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
+      if(skipClick&&e.detail){
+        clearPreview()
+        e.preventDefault()
+        e.stopImmediatePropagation()
+      }
       skipClick=false
     },true)
   }
