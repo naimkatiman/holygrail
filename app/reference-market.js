@@ -351,7 +351,7 @@ export function mountMarket(el,lite,save){
   }
   plot.onkeydown=e=>{
     if(e.altKey||e.metaKey||e.ctrlKey)return
-    if(e.key==='Escape'&&!flat&&(angles.yaw!==16||angles.pitch!==30)){e.preventDefault();angles.set(16,30);return}
+    if(e.key==='Escape'&&!flat&&!angles.home()){e.preventDefault();angles.restore();return}
     const cursor=+time.value
     const positions={Home:0,End:+time.max,ArrowLeft:cursor-1,ArrowRight:cursor+1,
       ArrowUp:cursor+1,ArrowDown:cursor-1,PageUp:cursor+5,PageDown:cursor-5}

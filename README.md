@@ -3,7 +3,44 @@ TradingRail
 
 [Open TradingRail](https://tradingrail.com/) · [Live quotes](https://tradingrail.com/quotes/) · [Use Lite without WebGL](https://tradingrail.com/?lite=1) · [Download TradingRail for offline use](https://github.com/naimkatiman/holygrail/releases/download/tradingrail-v1.3.1/TradingRail.html) · [Browse the original 21 versions](docs/releases.md)
 
-Inspect historical currency exposure and measure what your broker actually quoted. TradingRail runs in your browser without a broker login. It places no orders.
+Open-source, local-first execution-cost verification. Replay trading signals after spread and slippage, measure what your broker actually quoted, gate AI trading agents in CI or over MCP, and contribute anonymized receipts to the Open Broker Spread Index. Runs in your browser or Node 22+ with zero dependencies and no broker login. Places no orders.
+
+![SignalProof showing the cost of execution on synthetic gold data](docs/signalproof.png)
+
+CLI, CI cost gate & MCP server for AI agents
+--------------------------------------------
+
+TradingRail ships a unified CLI (`bin/tradingrail.js`), programmatic ESM SDK (`index.js`), and zero-dependency stdio Model Context Protocol (MCP) server (`mcp.js`) so quant pipelines and AI trading agents verify strategies after real spread, slippage, and delay before touching capital.
+
+    # Replay signals and fail CI (exit code 3) if net expectancy or R drops below threshold
+    node bin/tradingrail.js audit --demo XAUUSD --fail-if-net-lte 40
+    node bin/tradingrail.js audit --prices quotes.csv --signals ideas.csv --spread 2.0 --slip 0.5 --fail-if-net-lte 0
+
+    # Measure MT5 tick spreads by UTC hour or export a signed anonymized receipt
+    node bin/tradingrail.js spreads --ticks mt5-ticks.tsv --symbol XAUUSD --offset 120 --units 100
+    node bin/tradingrail.js spreads --ticks mt5-ticks.tsv --symbol XAUUSD --offset 120 --broker "Broker Name" --account raw --receipt > receipt.json
+
+    # Verify and aggregate community receipts into the Open Broker Spread Index
+    node bin/tradingrail.js index verify data/spread-index/*.json
+    node bin/tradingrail.js index merge data/spread-index/*.json
+
+Connect any MCP client (Claude Desktop, Claude Code, Codex, Cursor) to run local verification with zero network egress:
+
+    {
+      "mcpServers": {
+        "tradingrail": {
+          "command": "node",
+          "args": ["mcp.js"]
+        }
+      }
+    }
+
+Exposed MCP tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit_trade_journal`, and `verify_public_record`.
+
+Open Broker Spread Index (`tradingrail-spread/0.1`)
+---------------------------------------------------
+
+In MT5 Spreads (`Broker spread check -> Export anonymized Open Spread Index receipt`) or via `tradingrail spreads --receipt`, TradingRail computes nearest-rank median, P95, peak, and UTC-hour spreads in basis points, strips all raw ticks, timestamps, units, and account IDs, and signs the canonical summary with SHA-256. See [data/spread-index/README.md](data/spread-index/README.md) and [data/spread-index/SCHEMA.json](data/spread-index/SCHEMA.json) to contribute verified receipts via PR. Rankings sort strictly by ascending tick-weighted `medianBps`, then `p95Bps`.
 
 ![FX exposure with dated ECB reference data](docs/exposure.png)
 
@@ -77,7 +114,7 @@ Open http://127.0.0.1:4173 in your browser. To build a self-contained copy, run 
 
     npm run build
 
-For the hosted version run `npm run build:hosted` in a clean checkout. Only the three HTML documents in dist/public are served by the Worker in edge/wrangler.toml. Use the Worker to preview the sandbox, security headers and routes. The default local server intentionally serves only the offline workspace.
+For the hosted version run `npm run build:hosted` in a clean checkout. Only the allowlisted public assets (`index.html`, `demo/index.html`, `quotes/index.html`, `og.png`, `robots.txt`, `sitemap.xml`, `llms.txt`) in dist/public are served by the Worker in edge/wrangler.toml. Use the Worker to preview the sandbox, security headers and routes. The default local server intentionally serves only the offline workspace.
 
 Lite uses flat charts throughout the workspace. It works with keyboard navigation, has a dated exit selector and skips WebGL initialization. To start in this mode, add ?lite=1 before the route fragment.
 

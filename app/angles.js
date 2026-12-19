@@ -18,8 +18,12 @@ export function angleNavigator(host,onChange) {
   const status=control.querySelector('output')
   const controller=new AbortController()
   const {signal}=controller
-  let yaw=16,pitch=30,gesture,skipClick=false,canAlign=true
-  const home=()=>yaw===16&&pitch===30
+  // In portrait, read all four lanes along the same time axis.
+  const portrait=matchMedia('(max-width: 530px) and (orientation:portrait)')
+  let initial=portrait.matches?[0,48]:[16,30]
+  let [yaw,pitch]=initial,gesture,skipClick=false,canAlign=true
+  const home=()=>yaw===initial[0]&&pitch===initial[1]
+  const restore=(immediate=false)=>set(...initial,immediate)
   function render(){
     // Same orthographic projection as surface.js, with the near edge in mint.
     const a=yaw*Math.PI/180,b=pitch*Math.PI/180
@@ -52,14 +56,17 @@ export function angleNavigator(host,onChange) {
   left.onclick=()=>set(-30,35)
   right.onclick=()=>set(30,35)
   handle.onclick=e=>{
-    if(!skipClick||!e.detail)set(home()?0:16,home()?(canAlign?0:60):30)
+    if(!skipClick||!e.detail){
+      if(home())set(0,canAlign?0:60)
+      else restore()
+    }
     skipClick=false
   }
   control.onkeydown=e=>{
     if(e.altKey||e.ctrlKey||e.metaKey)return
     const step=e.shiftKey?1:5
     const next={ArrowLeft:[yaw-step,pitch],ArrowRight:[yaw+step,pitch],
-      ArrowDown:[yaw,pitch-step],ArrowUp:[yaw,pitch+step],Home:[16,30]}[e.key]
+      ArrowDown:[yaw,pitch-step],ArrowUp:[yaw,pitch+step],Home:initial}[e.key]
     if(next){
       e.preventDefault()
       set(...next)
@@ -98,13 +105,19 @@ export function angleNavigator(host,onChange) {
     }
     for(const type of ['pointerup','pointercancel','lostpointercapture'])node.addEventListener(type,end,options)
   }
+  portrait.addEventListener('change',()=>{
+    const wasHome=home()
+    initial=portrait.matches?[0,48]:[16,30]
+    if(wasHome)restore(true)
+    else render()
+  },{signal})
   bind(handle)
   render()
   return {
-    set,
+    set,home,restore,
     allowAlignment(available){
       canAlign=available
-      if(!available&&!pitch)set(16,30,true)
+      if(!available&&!pitch)restore(true)
       render()
     },
     get yaw(){return yaw},

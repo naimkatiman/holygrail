@@ -1,6 +1,7 @@
 import { loadFiles } from '../lib/workspace.js'
 import { decode, FILE_LIMIT } from '../lib/files.js'
 import { spreadStats } from '../lib/spreads.js'
+import { buildSpreadReceipt, ACCOUNT_TYPES } from '../lib/spread-index.js'
 import { escape, small } from './ui.js'
 
 const fmt=value=>value!==0 && (value<1e-7 || value>1e9)
@@ -9,7 +10,7 @@ const fmt=value=>value!==0 && (value<1e-7 || value>1e9)
 const ticks=n=>n.toLocaleString('en-US')+(n===1?' tick':' ticks')
 const hourText=h=>String(h).padStart(2,'0')+':00'
 
-function showReview(panel,market,units) {
+function showReview(panel,market,units,save) {
   const {count,median,p95,typicalCost,tailCost,byHour}=spreadStats(market,units)
   const first=market.bars[0].t,last=market.bars.at(-1).t
   const day=t=>new Date(t).toISOString().slice(0,10)
@@ -22,6 +23,19 @@ function showReview(panel,market,units) {
         <i style="height:${100*h.median/scale}%"></i>
       </span>${hourText(h.hour).slice(0,2)}
     </button>`).join('')
+  const tiers=ACCOUNT_TYPES.map(t=>`<option value="${t}">${t}</option>`).join('')
+  const contribute=save?`<details class="tick-contribute">
+    <summary>Export anonymized Open Spread Index receipt</summary>
+    <p>Generates a signed <code>tradingrail-spread/0.1</code> JSON summary locally (hourly median &amp; P95 bps only). Raw ticks, timestamps, units, and account IDs are stripped.</p>
+    <div class="tick-contribute-grid">
+      <label>Broker name<input id="receipt-broker" type="text" maxlength="48" placeholder="Broker name" autocomplete="off"></label>
+      <label>Account tier<select id="receipt-tier">${tiers}</select></label>
+    </div>
+    <div class="tick-contribute-actions">
+      <button type="button" class="btn" id="receipt-export">Download receipt JSON</button>
+      <small id="receipt-status" role="status" aria-live="polite"></small>
+    </div>
+  </details>`:''
   panel.innerHTML=`<div class="tick-summary">
     <div>${escape(market.symbol)} · ${count.toLocaleString('en-US')} ticks</div>
     <small>${day(first)}${day(first)===day(last)?'':' to '+day(last)} UTC</small>
@@ -35,8 +49,8 @@ function showReview(panel,market,units) {
   <div class="tick-legend"><b>UTC hour</b><span>Median</span><span>P95</span></div>
   <div class="tick-hours" role="group" aria-label="Hours with paired quotes">${columns}</div>
   <div class="tick-reading" role="status"></div>
-  <p class="tick-caption">Only hours with data appear. Each tick counts equally. P95 means at least 95% of quotes had this spread or less. Cost is spread × units, before commission or slippage.</p>`
-  const buttons=Array.from(panel.querySelectorAll('button'))
+  <p class="tick-caption">Only hours with data appear. Each tick counts equally. P95 means at least 95% of quotes had this spread or less. Cost is spread × units, before commission or slippage.</p>${contribute}`
+  const buttons=Array.from(panel.querySelectorAll('.tick-hours button'))
   const strip=panel.querySelector('.tick-hours')
   function select(i) {
     const h=byHour[i]
@@ -58,10 +72,30 @@ function showReview(panel,market,units) {
       select(j)
     }
   })
+  const exportBtn=panel.querySelector('#receipt-export')
+  if(exportBtn && save){
+    exportBtn.onclick=async()=>{
+      const brokerInput=panel.querySelector('#receipt-broker')
+      const tierSelect=panel.querySelector('#receipt-tier')
+      const status=panel.querySelector('#receipt-status')
+      exportBtn.disabled=true
+      status.textContent=''
+      try{
+        const receipt=await buildSpreadReceipt(market,{broker:brokerInput.value,accountType:tierSelect.value})
+        const slug=(receipt.broker+'-'+receipt.accountType+'-'+receipt.symbol+'-'+receipt.toDate).toLowerCase().replace(/[^a-z0-9]+/g,'-')
+        save('tradingrail-spread-'+slug+'.json',JSON.stringify(receipt,null,2),'application/json')
+        status.textContent='Saved · sha256 '+receipt.sha256.slice(0,12)+'… · Submit via PR to data/spread-index/'
+      }catch(err){
+        status.textContent=err.message
+      }finally{
+        exportBtn.disabled=false
+      }
+    }
+  }
   select(byHour.indexOf(peak))
 }
 
-export function openSpread(dialog) {
+export function openSpread(dialog,save) {
   dialog.innerHTML=`<header><h2 id="dialog-title">Broker spread check</h2>${small('dismiss','Close window','close')}</header>
     <div class="dialog-body tick-review">
       <section class="tick-fields">
@@ -123,7 +157,7 @@ export function openSpread(dialog) {
       if(options.symbol&&market.symbol!==options.symbol.toUpperCase())throw Error('Entered symbol differs from the tick file.')
       fields.hidden=true
       panel.hidden=back.hidden=false
-      showReview(panel,market,units)
+      showReview(panel,market,units,save)
       dialog.scrollTop=0
       panel.querySelector('[aria-pressed=true]').focus({preventScroll:true})
     } catch(err) {
