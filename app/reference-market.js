@@ -317,9 +317,9 @@ export function mountMarket(el,lite,save){
     <path d="M3 14L8 9L14 11L20 6L25 11L29 10V18H3Z" stroke="#bea4ff" fill="#664da9"/>
     <path d="M1 16L6 14L11 16L16 11L21 15L26 13V20H1Z" stroke="#91ffec" fill="#318078"/>
   </svg>`
-  // Narrow screens start with the loss bars. Keep an explicit view
-  // choice when the user rotates the device or returns from a tool.
-  let flat=lite||(preferredFlat??matchMedia('(max-width: 530px)').matches),unavailable=false
+  // Keep a user's explicit view choice. Respect the lightweight mode
+  // and the browser's data-saving request before allocating a renderer.
+  let flat=lite||(preferredFlat??!!navigator.connection?.saveData),unavailable=false
   view.onclick=()=>{
     preferredFlat=flat=!flat
     update()
@@ -419,6 +419,7 @@ export function mountMarket(el,lite,save){
   function syncView(){
     phone.state(flat,lite||unavailable,angles.pitch===0,solo,all)
   }
+  expand.insertAdjacentHTML('afterbegin','<span>Explore 3D</span>')
   const expandIcon=expand.innerHTML
   expand.onclick=()=>{
     if(theatre.open){theatre.close();return}
