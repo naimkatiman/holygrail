@@ -594,3 +594,17 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
  #fx-theatre .fx-head .fx-switch button { flex:1 }
  #fx-theatre .fx-subline .fx-depth { margin-left:auto }
 }
+.fx-readings { margin:6px -7px; display:grid; grid-template-columns:repeat(3,auto); gap:2px 14px }
+.fx-readings>div { display:grid; grid-column:1/-1; grid-template-columns:subgrid; padding:4px 7px; border-radius:6px; font-size:12px; text-align:right }
+.fx-readings>div.chosen { background:#39354f; color:white }
+.fx-readings b { font-weight:560 }
+.fx-readings b:first-child { text-align:left }
+.fx-readings [data-move=up] b:not(:first-child) { color:var(--gain) }
+.fx-readings [data-move=down] b:not(:first-child) { color:#ffabb0 }
+.fx-head .fx-switch small { display:none }
+@media(min-width:900px) and (min-height:610px){
+ #fx-theatre .fx-head .fx-switch small { display:block; color:inherit; font-size:12px; font-weight:540 }
+ #fx-theatre .fx-head .fx-switch button { padding-inline:15px; min-width:120px }
+ #fx-theatre .fx-head .fx-switch b { font-size:17px }
+ #fx-theatre .fx-head .fx-switch button { gap:4px }
+}

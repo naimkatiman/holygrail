@@ -4,7 +4,7 @@ import { holdingPath } from './pathlet.js'
 import { distribution } from './distribution.js'
 import { comparePairs } from './compare.js'
 import { landscape } from './surface.js'
-import { horizons } from './horizons.js'
+import { horizons, windowsByDate } from './horizons.js'
 import { flags } from './currency.js'
 import { exposures } from '../lib/reference.js'
 import { referenceScene } from './reference-scene.js'
@@ -112,24 +112,29 @@ export function mountMarket(el,lite,save){
     pair.value=value
     pair.dispatchEvent(new Event('change'))
   },compare)
-  let periods,scene,indices,daily,drawn,terrain
+  let periods,scene,indices,daily,drawn,terrain,byDate
   const choices=Array.from(el.querySelectorAll('[data-fx=steps]'))
   const lots=q('#phone-lot')
   lots.onchange=()=>{units.value=lots.value;update()}
+  for(const choice of choices)choice.append(document.createElement('small'))
   const marker=q('.return-strip>div')
   const plot=q('.fx-scene')
   const preview=document.createElement('div')
   preview.className='fx-preview'
   preview.hidden=true
-  preview.innerHTML='<em></em><section><span></span><strong></strong><small></small></section>'
+  preview.innerHTML=`<em></em><section><span></span><strong></strong>
+    <div class="fx-readings">${intervals.map(n=>'<div><b>'+n+' × ECB</b><b></b><b></b></div>').join('')}</div><small></small></section>`
   plot.append(preview)
   const hint=preview.querySelector('section')
+  const readings=hint.querySelector('.fx-readings')
+  let lastPreview=''
   function highlight(step){
     scene?.highlight?.(step)
     for(const button of choices)button.classList.toggle('fx-lit',+button.value===step)
   }
   const clearPreview=()=>{
     preview.hidden=true
+    lastPreview=''
     highlight()
   }
   for(const button of choices){
@@ -144,20 +149,38 @@ export function mountMarket(el,lite,save){
     if(e.pointerType!=='mouse'||e.buttons||timer||!periods)return
     const hit=scene?.inspect?.(e)
     if(!hit||(!hit.step&&hit.index===+time.value)){clearPreview();return}
-    const p=hit.step?exposures(rows,fx.pair,fx.units,hit.step,fx.side).find(p=>p.end===periods[hit.index].end):periods[hit.index]
+    const step=hit.step||fx.steps
+    const dateRows=byDate.get(periods[hit.index].end)
+    const p=dateRows.get(step)
     if(!p){clearPreview();return}
+    const key=p.end+'-'+step
+    if(key===lastPreview)return
+    lastPreview=key
     highlight(hit.step)
     preview.hidden=false
     preview.dataset.sign=p.change<0?'loss':'gain'
     preview.style.left=hit.x+'px'
     preview.style.setProperty('--dot',hit.y+'px')
-    hint.firstChild.textContent=(hit.step?hit.step+' × ECB · ':'')+date(p.start)+' – '+date(p.end)
-    hint.querySelector('strong').textContent=signed(p.pnl)+' '+fx.pair.slice(-3)
-    hint.lastChild.textContent=signed(100*p.change)+'% · Click to select'
+    const quote=fx.pair.slice(-3)
+    const multi=plot.clientWidth>=460&&!flat&&!solo
+    hint.firstChild.textContent=multi?'Ending '+day(p.end)+' · '+quote:step+' × ECB · '+date(p.start)+' – '+date(p.end)
+    hint.querySelector('strong').hidden=multi
+    readings.hidden=!multi
+    if(multi){
+      for(const [i,row] of Array.from(readings.children).entries()){
+        const period=dateRows.get(intervals[i])
+        row.classList.toggle('chosen',intervals[i]===step)
+        row.dataset.move=period?.pnl<0?'down':period?.pnl>0?'up':'flat'
+        row.children[1].textContent=period?signed(period.change*100)+'%':'—'
+        row.children[2].textContent=period?signed(period.pnl):'—'
+      }
+    }else hint.querySelector('strong').textContent=signed(p.pnl)+' '+quote
+    hint.lastChild.textContent=multi?'Click to select '+step+' × ECB':signed(100*p.change)+'% · Click to select'
     const left=hit.x>plot.clientWidth/2?-hint.offsetWidth-15:15
     hint.style.left=Math.max(3-hit.x,Math.min(plot.clientWidth-hint.offsetWidth-hit.x-3,left))+'px'
     hint.style.top=Math.max(4,Math.min(plot.clientHeight-hint.offsetHeight-4,hit.y-hint.offsetHeight/2))+'px'
   })
+  plot.addEventListener('chartlayout',clearPreview)
   const angles=angleNavigator(q('.fx-depth'),(a,b,drag)=>{
     clearPreview()
     scene?.camera?.(a,b,!drag)
@@ -178,6 +201,7 @@ export function mountMarket(el,lite,save){
     solo=single
     layers.setAttribute('aria-pressed',String(all))
     isolate.setAttribute('aria-pressed',String(solo))
+    isolate.textContent=solo?'Exit solo':'Solo'
     isolate.title=solo?'Return to four ribbons':'Isolate the selected holding period'
     layers.innerHTML=all?'Four':'<span>Show </span>all 20'
     layers.title=all?'Return to four ribbons':'Show all 20 holding periods'
@@ -313,6 +337,10 @@ export function mountMarket(el,lite,save){
       if(+time.value===+time.max)pause()
     },480)
   }
+  function choiceAmount(button,comparison){
+    const amount=button.querySelector('small')
+    amount.textContent=comparison?signed(comparison.pnl)+' '+fx.pair.slice(-3):'—'
+  }
   function point(i,playing=false){
     clearPreview()
     if(!playing)pause()
@@ -327,6 +355,8 @@ export function mountMarket(el,lite,save){
       const amount=value==null?'—':signed(100*value)+'%'
       const result=button.querySelector('b')
       result.textContent=amount
+      const comparison=byDate.get(p.end).get(n)
+      choiceAmount(button,comparison)
       result.dataset.move=value==null||value===0?'flat':value<0?'loss':'gain'
       const span=n+' ECB interval'+(n===1?'':'s')
       const unavailable=pinnedIndex>=0&&terrain[n-1][pinnedIndex]==null
@@ -398,6 +428,7 @@ export function mountMarket(el,lite,save){
     sizes[1].disabled=fx.units>50000000
     daily=exposures(rows,fx.pair,1,1,fx.side)
     periods=exposures(rows,fx.pair,fx.units,fx.steps,fx.side)
+    byDate=windowsByDate(rows,fx)
     const size=periods.length
     indices=[periods.reduce((j,p,i)=>p.pnl<periods[j].pnl?i:j,0),periods.reduce((j,p,i)=>p.pnl>periods[j].pnl?i:j,0),size-1]
     time.max=String(size-1)

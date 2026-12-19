@@ -13,3 +13,15 @@ export function horizons(rows,fx){
   series.limit=fx.limit/100
   return series
 }
+
+// Key by end date, never by row number. Longer windows start later.
+export function windowsByDate(rows,fx){
+  const byDate=new Map()
+  for(const n of [1,5,10,20]){
+    for(const window of exposures(rows,fx.pair,fx.units,n,fx.side)){
+      if(!byDate.has(window.end))byDate.set(window.end,new Map())
+      byDate.get(window.end).set(n,window)
+    }
+  }
+  return byDate
+}
