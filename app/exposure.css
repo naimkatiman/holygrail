@@ -767,5 +767,10 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
 .fx-reading:not(.fx-reading-active)>div[aria-hidden=true]>div:not(:first-of-type),
 .fx-reading .fx-slice circle:not(.traced) { opacity:.12 }
 .fx-reading .fx-slice circle.traced { stroke:white; stroke-width:2; r:5px }
-.fx-interact:has(.fx-reading:not(.fx-reading-active)) :is(.screen-price,.fx-pinned) { opacity:.6 }
-@media(max-width:420px) { .fx-trace-tag { font-size:11px; padding-inline:6px } }
+.fx-interact:has(.fx-reading:not(.fx-reading-active)) :is(.screen-price,.fx-pinned,.fx-scrub,.fx-jump,.loss-tour) { opacity:.44 }
+.fx-interact:has(.fx-reading) .trace-guide { font-weight:600; color:#f3eeff }
+.fx-board .fx-trace-tag { font-size:13px; font-weight:670; padding:6px 11px; line-height:17px; letter-spacing:-.01em }
+@media(max-width:420px) {
+ .fx-board .fx-trace-tag { font-size:clamp(12px,3.5vw,13px); padding-inline:8px }
+ .fx-board .fx-trace-tag.long { font-size:clamp(11px,3.2vw,13px); padding-inline:5px }
+}

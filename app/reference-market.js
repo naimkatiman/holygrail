@@ -131,6 +131,8 @@ export function mountMarket(el,lite,save){
   for(const choice of choices)choice.append(document.createElement('small'))
   const marker=q('.return-strip>div')
   const plot=q('.fx-scene')
+  const guide=q('.trace-guide')
+  const instruction=guide.textContent
   const traceTag=document.createElement('div')
   traceTag.className='fx-trace-tag'
   traceTag.hidden=true
@@ -152,6 +154,7 @@ export function mountMarket(el,lite,save){
     preview.hidden=true
     lastPreview=''
     hover=null
+    if(!traceTag.hidden)guide.textContent=instruction
     traceTag.hidden=true
     plot.querySelector('.fx-slice .traced')?.classList.remove('traced')
     plot.classList.remove('fx-reading','fx-reading-active')
@@ -169,8 +172,10 @@ export function mountMarket(el,lite,save){
         plot.classList.toggle('fx-reading-active',step===fx.steps)
         plot.querySelector('.fx-slice [data-step="'+step+'"]')?.classList.add('traced')
         traceTag.hidden=false
+        guide.textContent=step===fx.steps?'Tracing '+step+'×':step+'× preview · '+fx.steps+'× selected'
         traceTag.dataset.direction=sample.pnl<0?'down':sample.pnl>0?'up':'flat'
         traceTag.textContent=step+'× · '+date(sample.end)+' · '+signed(100*sample.change)+'% · '+signed(sample.pnl)+' '+fx.pair.slice(-3)
+        traceTag.classList.toggle('long',traceTag.textContent.length>37)
         traceTag.style.borderColor=getComputedStyle(button).getPropertyValue('--color')
         const width=traceTag.offsetWidth
         const x=parseFloat(q('.fx-tag').style.left)+58
