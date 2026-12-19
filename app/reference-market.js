@@ -54,7 +54,7 @@ export function mountMarket(el,lite,save){
         <small id="fx-error" role="alert" hidden>Enter 1 to 100,000,000 whole units.</small>
       </div>
       <div class="fx-result" role="status" aria-atomic="true">
-        <span>Position change · <b id="fx-quote"></b></span>
+        <span><span class="result-name">Position change</span><span id="fx-duration"></span> · <b id="fx-quote"></b></span>
         <strong id="fx-pnl"></strong>
         <div><b id="fx-pct"></b> <span id="fx-period"></span></div>
         <div class="fx-path"></div>
@@ -149,6 +149,12 @@ export function mountMarket(el,lite,save){
   const marker=q('.return-strip>div')
   const plot=q('.fx-scene')
   const guide=q('.trace-guide')
+  const cue=document.createElement('span')
+  cue.className='swipe-cue'
+  cue.setAttribute('aria-hidden','true')
+  cue.innerHTML='<svg viewBox="0 0 38 20" fill="none" width="38" height="20" aria-hidden="true"><path d="M2 10h34M6 6l-4 4 4 4m26-8 4 4-4 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="10" r="5" fill="#baa8ff" stroke="#312450" stroke-width="2"/></svg>Swipe to scan'
+  plot.append(cue)
+  plot.addEventListener('pointerdown',()=>cue.remove(),{once:true})
   const instruction=guide.textContent
   const traceTag=document.createElement('div')
   traceTag.className='fx-trace-tag'
@@ -343,7 +349,9 @@ export function mountMarket(el,lite,save){
     if(!flat&&!theatre.open&&matchMedia('(max-width: 530px)').matches)expand.click()
   }
   plot.addEventListener('probe',({detail:{x,width}})=>{
-    q('.fx-tag').style.left=Math.max(0,Math.min(width-116,x-58))+'px'
+    const left=Math.max(0,Math.min(width-116,x-58))
+    q('.fx-tag').style.left=left+'px'
+    if(cue.isConnected)cue.hidden=left<137
   })
   plot.addEventListener('flat',()=>{flat=unavailable=true;update()})
   let entering=true
@@ -578,6 +586,7 @@ export function mountMarket(el,lite,save){
     lots.value=units.value
     if(lots.selectedIndex<0)lots.value=''
     write('quote',fx.pair.slice(-3))
+    write('duration',fx.steps+' ECB interval'+(fx.steps===1?'':'s'))
     for(const b of el.querySelectorAll('[data-fx]:not([data-fx="jump"])'))b.setAttribute('aria-pressed',String(+b.value===fx[b.dataset.fx]))
     units.setAttribute('aria-invalid',String(!valid))
     for(const lot of el.querySelectorAll('.fx-lots button'))lot.setAttribute('aria-pressed',String(valid&&+lot.value===units.valueAsNumber))

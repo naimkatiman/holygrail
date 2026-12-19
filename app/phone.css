@@ -145,3 +145,30 @@
 @media(max-width:530px) and (min-height:550px) {
  #fx-theatre .fx-handheld:has(.fx-terrain) .fx-directions { display:flex; margin:0; justify-content:center; gap:20px; font-size:12px; color:#d5d2ea }
 }
+
+.swipe-cue,#fx-duration { display:none }
+@media(max-width:530px) {
+ #fx-duration { display:inline }
+ .result-name { display:none }
+ .fx-board>.fx-interact .fx-scene.fx-terrain>.swipe-cue:not([hidden]) {
+  position:absolute; display:flex; align-items:center; gap:7px; left:0; top:0; height:28px;
+  font-size:12px; font-weight:520; color:#bdb6dc; pointer-events:none
+ }
+ .fx-board .fx-scene .swipe-cue svg { position:static; width:38px; height:20px; color:#9b8acf }
+ .fx-board .fx-scene.fx-reading .swipe-cue { visibility:hidden }
+ .fx-board .fx-config .fx-result:not(.loss) #fx-pnl { text-shadow:0 3px 24px #4affc51e }
+ .fx-board .fx-config .fx-result.loss #fx-pnl { text-shadow:0 3px 24px #ff68802e }
+ .fx-board .fx-config .fx-rates { display:grid; padding-top:2px }
+ .fx-board .fx-config.wide-amount .fx-rates { display:flex }
+ .fx-board>.fx-interact .fx-scene.fx-terrain:before {
+  content:""; position:absolute; inset:22px -12px 0; pointer-events:none;
+  background:radial-gradient(ellipse at 60% 38%,#5d3fba26,transparent 67%),radial-gradient(ellipse at 32% 70%,#17457435,transparent 60%)
+ }
+ .fx-board .fx-keyed .fx-switch button[aria-pressed=true] { background:linear-gradient(155deg,#bbfff0,#78ecdd); box-shadow:0 0 14px #7bfce52f }
+ .fx-board>.fx-interact:has(.fx-terrain) .fx-subline #fx-focus { box-shadow:inset 0 1px #f1ecffad }
+ .fx-board .fx-head .fx-switch button:active,.fx-board>.fx-interact #fx-focus:active { transform:scale(.97) }
+}
+@media(prefers-reduced-motion:no-preference) {
+ .swipe-cue circle { animation:scan-hint 1.65s ease-in-out 2 }
+ @keyframes scan-hint { 28% { transform:translateX(-8px) } 70% { transform:translateX(8px) } }
+}
