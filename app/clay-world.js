@@ -9,15 +9,15 @@ export const paint=Object.fromEntries(Object.entries(ink).map(([key,value])=>[ke
 export const phone=size=>size.width<700
 
 // Stage look for createStage(host,{look:{...daylight,...}}).
-// One warm key from the front left, high enough that every shadow lands on
-// the set; a cool sky fill and a warm floor bounce from the hemisphere; the
-// day studio for reflections, swung so its brightest window sits with the
-// key. Measured on the journal floor at rest: open floor about 3.2 times
-// brighter than the floor in a block's shadow, so shadows stay open and keep
-// the sky's blue without going grey.
+// One warm key from the front left at about 41 degrees, which the stage
+// keeps (it lifts a key at most 5 degrees to keep a shadow in frame); a
+// softly cool sky fill and a warm floor bounce from the hemisphere, so
+// shadow sides keep a colour without going lavender; the day studio for
+// reflections, swung so its brightest window sits with the key. Open floor
+// stays about three times brighter than floor in a block's shadow.
 export const daylight={
   fov:17,softness:7,background:'#f3f5f9',haze:[1.02,1.8],
-  sun:'#fff5ea',sunFrom:[-.6,.66,.45],sunPower:5.2,fill:'#b3c9ff',bounce:'#efe3d2',fillPower:.85,environment:.2,
+  sun:'#fff5ea',sunFrom:[-.6,.66,.45],sunPower:5.2,fill:'#c9d3ea',bounce:'#f3e4cf',fillPower:.95,environment:.2,
   studio:'day',studioPower:.12,
   panels:[[[-.55,.62,.56],26,18,'#fff8ee',7],[[.8,.25,-.5],6,20,'#d5e4ff',1.6],[[-.3,-.12,.95],16,9,'#ffffff',2.4]]
 }
