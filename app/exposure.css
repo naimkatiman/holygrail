@@ -496,3 +496,48 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
  .fx-board .fx-subline .fx-angle-drag { width:auto }
  .fx-angles .fx-angle-drag { min-width:42px }
 }
+.fx-board .ridge-key span { margin-right:-4px }
+.fx-interact:not(:has(.fx-terrain)) #fx-chart-mode { gap:8px; background:linear-gradient(100deg,#34274d,#29253e); border-color:#60517d }
+.fx-board .fx-subline #fx-chart-mode svg { display:block }
+.fx-interact:not(:has(.fx-terrain)) #fx-chart-mode svg { overflow:visible }
+@media(max-width:700px),(min-width:821px) and (max-width:1010px) {
+ .fx-board .fx-subline .ridge-key:not([hidden]) { display:flex; margin-right:auto; padding-inline:6px; font-size:12px; justify-content:center }
+ .fx-board .ridge-key:before,.fx-board .ridge-key span { display:none }
+ .fx-board .fx-interact:has(.fx-terrain) .fx-subline #fx-sample { display:none }
+ .fx-board .fx-subline .fx-angles button { padding-inline:3px }
+ .fx-board .fx-interact:has(.fx-terrain) .fx-subline { justify-content:space-between; gap:2px }
+}
+@media(max-width:530px) {
+ .fx-board .fx-subline .fx-angles button,.fx-board .fx-subline>button { min-height:36px }
+ .fx-board .fx-subline #fx-pin { padding-inline:6px; min-width:36px }
+ .fx-board #fx-focus { width:34px; min-height:36px }
+ .fx-board .fx-subline .fx-angles button:not(#orbit) { min-width:32px }
+ .fx-board .fx-subline .ridge-key:not([hidden]) { margin-right:0 }
+ .fx-board .fx-scene.fx-terrain { height:clamp(170px,25svh,265px) }
+ .fx-board .fx-subline #fx-chart-mode { padding-inline:8px }
+ #fx-theatre { width:100%; height:100dvh; max-height:100dvh; border-radius:0 }
+ #fx-theatre .fx-interact { border:0; border-radius:0; min-height:100dvh; padding:12px 14px max(14px,env(safe-area-inset-bottom)); gap:7px }
+ #fx-theatre .fx-interact .fx-scene { height:clamp(195px,calc(100dvh - 370px),695px) }
+ #fx-theatre .screen-readout { font-size:12px; gap:3px; padding:3px 0 10px }
+}
+@media(max-width:370px) {
+ .fx-board .fx-subline .fx-angles button:not(#orbit) { min-width:25px }
+ .fx-board .fx-subline #fx-chart-mode { padding-inline:4px }
+ .fx-board .fx-interact:has(.fx-terrain) #fx-chart-mode svg { display:none }
+ .fx-board .fx-subline .ridge-key:not([hidden]) { font-size:11px; padding-inline:4px }
+ #fx-theatre .fx-interact { padding-inline:9px }
+}
+@media(max-height:520px) and (min-width:531px) {
+ #fx-theatre[open] { width:100%; max-height:100dvh; border-radius:0 }
+ #fx-theatre .fx-interact { border-radius:0; padding:7px 13px; gap:2px; grid-template-columns:minmax(0,1fr) auto; min-height:100dvh; align-content:center }
+ #fx-theatre .screen-readout { margin:0; padding:0; grid-column:1/-1; font-size:12px; border:0 }
+ #fx-theatre .fx-head h2,#fx-theatre .loss-tour,#fx-theatre .fx-interact .fx-subline #fx-sample,#fx-theatre .ridge-key span,#fx-theatre .fx-jump { display:none }
+ #fx-theatre .fx-head .fx-switch button { padding:3px 5px; min-width:0; font-size:11px }
+ #fx-theatre .fx-head .fx-switch b { font-size:12px }
+ #fx-theatre .fx-axis,#fx-theatre .fx-scene,#fx-theatre .fx-scrub,#fx-theatre .fx-pinned { grid-column:1/-1 }
+ #fx-theatre .fx-interact .fx-scene { height:calc(100dvh - 175px) }
+ #fx-theatre .fx-interact:has(.fx-pinned:not([hidden])) .fx-scene { height:calc(100dvh - 210px) }
+ #fx-theatre .fx-angle-drag span { display:none }
+ #fx-theatre .fx-angles .fx-angle-drag svg { display:block!important }
+ #fx-theatre .fx-subline { flex-wrap:nowrap }
+}

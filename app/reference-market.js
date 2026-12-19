@@ -64,7 +64,7 @@ export function mountMarket(el,lite,save){
       <div class="fx-head"><h2>Rolling exposure</h2><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list(intervals.map(n=>[n,n+(n===1?' interval':' intervals')+'<b></b>']),'steps')}</div></div>
       <div class="loss-tour"><label>Loss ≥ <select id="tour-limit" aria-label="Loss threshold"><option value="0.5">0.5%</option><option value="1">1%</option><option value="2">2%</option></select></label>
         <button id="tour-next"><span></span>${icon('right',15)}</button></div>
-      <div class="fx-subline"><span id="fx-sample"></span><button type="button" class="ridge-key" title="Show every holding period from 1 to 20 intervals" aria-pressed="false">Show all 20</button><button id="fx-pin" aria-pressed="false" aria-label="Pin this window for comparison" title="Pin this window for comparison">
+      <div class="fx-subline"><span id="fx-sample"></span><button type="button" class="ridge-key" title="Show every holding period from 1 to 20 intervals" aria-pressed="false"><span>Show </span>All 20</button><button id="fx-pin" aria-pressed="false" aria-label="Pin this window for comparison" title="Pin this window for comparison">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3h12v3h-2l-3 7 2 4H6l2-4 3-7H9zM12 17v6"/></svg>Pin</button>
       <button id="fx-chart-mode" title="Switch chart view"></button><div class="fx-depth"></div><button id="fx-focus" title="Expand chart" aria-label="Expand chart">
         <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg></button></div>
@@ -173,11 +173,16 @@ export function mountMarket(el,lite,save){
   layers.onclick=()=>{
     all=!all
     layers.setAttribute('aria-pressed',String(all))
-    layers.textContent=all?'Show four':'Show all 20'
+    layers.innerHTML=all?'Four only':'<span>Show </span>All 20'
     layers.title=all?'Return to four ribbons':'Show all 20 holding periods'
     update()
   }
   const view=q('#fx-chart-mode')
+  const miniature=`<svg width="32" height="22" viewBox="0 0 32 22" fill="none" stroke-linejoin="round" stroke-width="1.5" aria-hidden="true">
+    <path d="M5 10L12 5L16 8L22 2L27 8L31 5V15H5Z" stroke="#eeb3ff" fill="#9050bd"/>
+    <path d="M3 14L8 9L14 11L20 6L25 11L29 10V18H3Z" stroke="#bea4ff" fill="#664da9"/>
+    <path d="M1 16L6 14L11 16L16 11L21 15L26 13V20H1Z" stroke="#91ffec" fill="#318078"/>
+  </svg>`
   // Narrow screens start with the loss bars. Keep an explicit view
   // choice when the user rotates the device or returns from a tool.
   let flat=lite||(preferredFlat??matchMedia('(max-width: 530px)').matches),unavailable=false
@@ -191,7 +196,7 @@ export function mountMarket(el,lite,save){
   plot.addEventListener('flat',()=>{flat=unavailable=true;update()})
   function makeScene(){
     view.hidden=lite||unavailable
-    view.innerHTML=flat?icon('stack',15)+'Explore 3D':icon('bars',15)+'2D'
+    view.innerHTML=flat?miniature+'Explore 3D':icon('bars',15)+'2D'
     view.setAttribute('aria-label',flat?'Explore 3D surface':'Switch to 2D bars')
     plot.classList.toggle('fx-terrain',!flat)
     q('.fx-depth').hidden=flat
