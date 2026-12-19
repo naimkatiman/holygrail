@@ -1,3 +1,4 @@
+import { angleNavigator } from './angles.js'
 import { scrub } from './scrub.js'
 import { holdingPath } from './pathlet.js'
 import { distribution } from './distribution.js'
@@ -65,10 +66,7 @@ export function mountMarket(el,lite,save){
         <button id="tour-next"><span></span>${icon('right',15)}</button></div>
       <div class="fx-subline"><span id="fx-sample"></span><button type="button" class="ridge-key" title="Show every holding period from 1 to 20 intervals" aria-pressed="false">All 20</button><button id="fx-pin" aria-pressed="false" aria-label="Pin this window for comparison" title="Pin this window for comparison">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3h12v3h-2l-3 7 2 4H6l2-4 3-7H9zM12 17v6"/></svg>Pin</button>
-      <button id="fx-chart-mode" title="Switch chart view"></button><div class="fx-depth">
-        <button id="orbit" aria-pressed="false" title="Rotate by dragging the chart or using arrow keys">${icon('reset',15)}Rotate</button>
-        <button id="home-view" hidden>Reset</button>
-      </div><button id="fx-focus" title="Expand chart" aria-label="Expand chart">
+      <button id="fx-chart-mode" title="Switch chart view"></button><div class="fx-depth"></div><button id="fx-focus" title="Expand chart" aria-label="Expand chart">
         <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg></button></div>
       <div class="fx-scene" role="slider" tabindex="0" aria-label="Inspect a window ending on" aria-valuemin="0"><svg width="100%" height="100%"></svg><i></i><span class="fx-tag"></span></div>
       <div class="fx-axis"></div>
@@ -84,7 +82,7 @@ export function mountMarket(el,lite,save){
   </div>
   </div><div class="fx-attribution"><span>Free daily rates from the ${link} · ${day(rows[0][0])} – ${day(last)}</span>
     <details><summary>How this works</summary>
-      <p>Time runs left to right. An interval runs between consecutive ECB publications. The buttons compare returns ending on the selected date. A dash means there is no earlier fixing for that period. At an angle, select a dot on the cross section to inspect the same date at a different interval. The ribbons show 1, 5, 10 and 20 ECB intervals, shortest at the front. Each has its own dotted break-even guide. The labelled percentage scale and dashed zero line apply to the mint selection. Choose All 20 to reveal the intermediate periods. The mint line follows your selection. Height is the percentage change and curves connect observations. The timeline below the chart shows gains above zero and losses below. Bright coral bars reached the selected loss threshold. The coral dashed line marks the loss limit when in range. Compare the highlighted line with the dashed zero line to distinguish gains from losses. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
+      <p>Time runs left to right. An interval runs between consecutive ECB publications. The buttons compare returns ending on the selected date. A dash means there is no earlier fixing for that period. Select a camera arrow or drag the Tilt control to turn the view. Shift-drag on the chart also rotates it. Reset brings you back to level. At an angle, select a dot on the cross section to inspect the same date at a different interval. The ribbons show 1, 5, 10 and 20 ECB intervals, shortest at the front. Each has its own dotted break-even guide. The labelled percentage scale and dashed zero line apply to the mint selection. Choose All 20 to reveal the intermediate periods. The mint line follows your selection. Height is the percentage change and curves connect observations. The timeline below the chart shows gains above zero and losses below. Bright coral bars reached the selected loss threshold. The coral dashed line marks the loss limit when in range. Compare the highlighted line with the dashed zero line to distinguish gains from losses. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
       <p>These are historical reference values. Actual trading costs, execution prices and leverage are excluded. “Worst” selects the lowest observed change in this sample. Losses can exceed it.</p>
     </details>
   </div>`
@@ -129,7 +127,7 @@ export function mountMarket(el,lite,save){
     plot.addEventListener(event,clearPreview)
   }
   plot.addEventListener('pointermove',e=>{
-    if(e.pointerType!=='mouse'||rotating||e.buttons||timer||!periods)return
+    if(e.pointerType!=='mouse'||e.buttons||timer||!periods)return
     const hit=scene?.inspect?.(e)
     if(!hit||(!hit.step&&hit.index===+time.value)){clearPreview();return}
     const p=hit.step?exposures(rows,fx.pair,fx.units,hit.step,fx.side).find(p=>p.end===fx.end):periods[hit.index]
@@ -145,41 +143,11 @@ export function mountMarket(el,lite,save){
     hint.style.left=Math.max(3-hit.x,Math.min(plot.clientWidth-hint.offsetWidth-hit.x-3,left))+'px'
     hint.style.top=Math.max(4,Math.min(plot.clientHeight-hint.offsetHeight-4,hit.y-hint.offsetHeight/2))+'px'
   })
-  const orbit=q('#orbit'), home=q('#home-view')
-  let yaw=0,pitch=30,rotating=false,origin
-  function orient(a,b){
-    yaw=Math.min(35,Math.max(-35,a))
-    pitch=Math.min(65,Math.max(10,b))
-    scene?.camera?.(yaw,pitch)
-    home.hidden=!yaw&&pitch===30
-  }
-  orbit.onclick=()=>{
+  const angles=angleNavigator(q('.fx-depth'),(a,b,drag)=>{
     clearPreview()
-    rotating=!rotating
-    orbit.setAttribute('aria-pressed',String(rotating))
-    plot.classList.toggle('rotating',rotating)
-    orbit.lastChild.textContent=rotating?'Done':'Rotate'
-  }
-  orbit.onkeydown=e=>{
-    if(!rotating)return
-    const move={ArrowUp:[0,5],ArrowDown:[0,-5],ArrowRight:[5,0],ArrowLeft:[-5,0]}[e.key]
-    if(move){e.preventDefault();orient(yaw+move[0],pitch+move[1])}
-  }
-  home.onclick=()=>{if(rotating)orbit.click();orient(0,30);orbit.focus({preventScroll:true})}
-  orbit.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&rotating){e.preventDefault();orbit.click()}
+    scene?.camera?.(a,b,!drag)
   })
-  plot.addEventListener('pointerdown',e=>{
-    if(flat||!rotating||!e.isPrimary)return
-    e.stopImmediatePropagation()
-    plot.setPointerCapture(e.pointerId)
-    origin=[e.clientX,e.clientY,yaw,pitch]
-  },true)
-  plot.addEventListener('pointermove',e=>{
-    if(flat||!rotating||!origin||!plot.hasPointerCapture(e.pointerId))return
-    e.stopImmediatePropagation()
-    orient(origin[2]+(e.clientX-origin[0])*.19,origin[3]+(e.clientY-origin[1])*.23)
-  },true)
+  angles.bindPlot(plot)
   const detachScrub=scrub(plot,(e,markers)=>scene?.inspect(e,markers),(i,step)=>{
     if(step){
       fx.steps=step
@@ -199,7 +167,6 @@ export function mountMarket(el,lite,save){
   // choice when the user rotates the device or returns from a tool.
   let flat=lite||(preferredFlat??matchMedia('(max-width: 530px)').matches),unavailable=false
   view.onclick=()=>{
-    if(rotating)orbit.click()
     preferredFlat=flat=!flat
     update()
   }
@@ -212,12 +179,11 @@ export function mountMarket(el,lite,save){
     view.innerHTML=flat?icon('stack',15)+'Explore 3D':icon('bars',15)+'2D'
     view.setAttribute('aria-label',flat?'Explore 3D surface':'Switch to 2D bars')
     plot.classList.toggle('fx-terrain',!flat)
-    plot.classList.toggle('rotating',!flat&&rotating)
     q('.fx-depth').hidden=flat
     if(!flat){
       try{
         const model=landscape(plot,terrain,all)
-        if(yaw||pitch!==30)model.camera(yaw,pitch)
+        angles.applyTo(model)
         return model
       }catch(error){
         console.warn('Switching to the flat exposure view.',error)
@@ -230,7 +196,7 @@ export function mountMarket(el,lite,save){
   }
   plot.onkeydown=e=>{
     if(e.altKey||e.metaKey||e.ctrlKey)return
-    if(e.key==='Escape'&&rotating){e.preventDefault();orbit.click();return}
+    if(e.key==='Escape'&&!flat&&(angles.yaw||angles.pitch!==30)){e.preventDefault();angles.set(0,30);return}
     const cursor=+time.value
     const positions={Home:0,End:+time.max,ArrowLeft:cursor-1,ArrowRight:cursor+1,
       ArrowUp:cursor+1,ArrowDown:cursor-1,PageUp:cursor+5,PageDown:cursor-5}
@@ -430,5 +396,5 @@ export function mountMarket(el,lite,save){
     save('tradingrail-'+fx.pair.replace('/','')+'-'+last+'.csv',csv.join('\r\n'),'text/csv')
   }
   update()
-  return ()=>{detachScrub();pause();theatre.onclose=null;theatre.close();scene?.destroy()}
+  return ()=>{angles.destroy();detachScrub();pause();theatre.onclose=null;theatre.close();scene?.destroy()}
 }

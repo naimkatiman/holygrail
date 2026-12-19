@@ -260,8 +260,9 @@ export function landscape(host,series,all=false) {
     lens.top=Math.max(lens.top,origin.y+(origin.y-lens.bottom)*54/(h-54))
     lens.bottom=Math.min(lens.bottom,origin.y-(lens.top-origin.y)*26/(h-26))
     lens.updateProjectionMatrix()
-    gl.setPixelRatio(Math.min(window.devicePixelRatio||1,2))
-    gl.setSize(w,h,false)
+    const pixels=Math.min(window.devicePixelRatio||1,2)
+    if(gl.getPixelRatio()!==pixels)gl.setPixelRatio(pixels)
+    if(canvas.width!==Math.floor(w*pixels)||canvas.height!==Math.floor(h*pixels))gl.setSize(w,h,false)
     gl.render(scene,lens)
     screen=active.map(project)
     scale()
@@ -290,10 +291,24 @@ export function landscape(host,series,all=false) {
     }).join('')
     point(selected)
   }
-  function camera(a,b){
-    yaw=Math.max(-35,Math.min(35,a))
-    pitch=Math.max(10,Math.min(65,b))
-    draw()
+  let frame=0
+  function camera(a,b,animate=false){
+    cancelAnimationFrame(frame)
+    const x=Math.max(-35,Math.min(35,a)),y=Math.max(10,Math.min(65,b))
+    if(!animate||matchMedia('(prefers-reduced-motion: reduce)').matches){
+      yaw=x;pitch=y;draw()
+      return
+    }
+    const start=performance.now(),fromX=yaw,fromY=pitch
+    function step(now){
+      const t=Math.max(0,Math.min(1,(now-start)/390))
+      const ease=t*t*(3-2*t)
+      yaw=fromX+(x-fromX)*ease
+      pitch=fromY+(y-fromY)*ease
+      draw()
+      frame=t<1?requestAnimationFrame(step):0
+    }
+    frame=requestAnimationFrame(step)
   }
   function inspect(e,markers=true){
     if(!screen.length)return
@@ -317,6 +332,7 @@ export function landscape(host,series,all=false) {
   resize.observe(host)
   draw()
   return {point,camera,inspect,destroy(){
+    cancelAnimationFrame(frame)
     resize.disconnect()
     canvas.removeEventListener('webglcontextlost',lost)
     canvas.remove();layer.remove();release()

@@ -92,8 +92,6 @@ body[data-view=market] #topbar .primary:hover { background:#d2c6ff }
 .fx-market .fx-switch button { display:flex; align-items:center; justify-content:center; gap:6px }
 .fx-board .fx-result>span b { color:#d7d7e2 }
 @media(max-width:420px) { .fx-market .fx-switch svg { display:none } }
-.fx-scene.rotating.fx-terrain { touch-action:none!important; cursor:grab }
-.fx-scene.rotating.fx-terrain:active { cursor:grabbing }
 .fx-depth button { display:flex; align-items:center; gap:6px; min-height:31px; color:var(--orchid); padding:4px 8px; font-size:13px; font-weight:500 }
 .fx-depth button[aria-pressed=true] { color:white; background:#453379 }
 .fx-depth { gap:1px }
@@ -427,3 +425,51 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
 .fx-board .ridge-key[aria-pressed=true] { background:#3d335d; border-color:#9384d7; color:white }
 .fx-board .fx-head .fx-switch button:enabled:hover { background:#3b3556; color:white }
 .fx-board .fx-head .fx-switch button[aria-pressed=true]:hover { background:#d2c7ff; color:#191526 }
+.fx-angles {
+  display:inline-flex;
+  align-items:center;
+  background:#181823;
+  border:1px solid #3d3b50;
+  border-radius:10px;
+  user-select:none;
+}
+.fx-angles button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-width:28px;
+  min-height:30px;
+  padding:0 4px;
+  gap:5px;
+  border:0;
+  border-radius:8px;
+  font:500 12px system-ui,sans-serif;
+  color:#c4b6ff;
+  background:transparent;
+  cursor:pointer;
+}
+.fx-angles button:hover { background:#302c45; color:#f0ecff }
+.fx-angles button[aria-pressed=true] { color:#fff; background:#463b73 }
+.fx-angles button:focus-visible { outline:2px solid #a4ffef; outline-offset:1px }
+.fx-angles button.fx-angle-drag { cursor:grab; touch-action:none }
+.fx-angles .fx-angle-drag span { width:34px }
+.fx-angles button svg { display:block; pointer-events:none }
+.fx-angles output { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+@media(max-width:700px) {
+  .fx-angles .fx-angle-drag span { display:none }
+  .fx-angles button { min-height:34px }
+}
+@media(max-width:380px) {
+  .fx-board .fx-subline:has(.fx-angles) #fx-sample:before { display:none }
+  .fx-board .fx-subline:has(.fx-angles) { gap:1px }
+  .fx-angles button { min-width:25px; padding-inline:2px }
+}
+.fx-angles button.fx-angle-drag:active { cursor:grabbing }
+.fx-board .fx-angles button { min-height:32px }
+.fx-board .fx-angles button svg { display:block }
+.fx-board .fx-scene { overflow:hidden }
+@media(max-width:415px){
+ .fx-subline:has(.fx-angles) #fx-sample { font-size:11px }
+ .fx-board .fx-subline { gap:2px }
+ .fx-board .fx-angle-drag { width:34px }
+}
