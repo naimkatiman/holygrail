@@ -1,110 +1,229 @@
-/* One light world for the shell: porcelain surfaces, ink text, one cobalt accent. */
+/* Shell chrome: tokens, the layout contract, the rail, the top bar, the phone dock, the drawer and the toast.
+   Stylesheet order (index.html): legacy sheets, then world.css and clay.css (the shell), then one stage sheet
+   per view. A view sheet wins ties so it can place its own first screen. Every rule here that a view must not
+   override is scoped to #shell or body>#rail, which no single-ID view selector can beat.
+
+   Layout contract, read by view sheets:
+     --rail-w   width of the desktop rail on the left (0 below 960px). --nav is the same value.
+     --top-h    height of the top bar. It floats over the stage; keep interactive view content below it.
+     --dock-h   height of the phone dock including the safe-area inset (0 from 960px). --dock is the same value.
+     --gutter   left and right inset of the top bar; align view edges to it.
+     --stage-top / --stage-bottom   the first and last y a view control may use on a full-height stage. */
 :root {
   --bg:#eef1f6; --ink:#131f38; --muted:#56637c; --line:#d8deea; --rail:#f7f9fc;
-  --jade:#1a45cc; --pale:#e6ecfc; --mint:#1a45cc; --nav:72px; --clay-shadow:0 10px 34px #1b2a4a1f,0 1px 2px #1b2a4a14;
+  --jade:#1a45cc; --pale:#e6ecfc; --mint:#1a45cc; --clay-shadow:0 10px 34px #1b2a4a1f,0 1px 2px #1b2a4a14;
+  /* text colours: every one is at least 4.5:1 on white, --bg and --well-2 */
+  --text:#131f38; --text-2:#3a4763; --text-3:#56637c; --text-4:#5a6781;
+  /* type scale: controls 14px, secondary 13px, nothing under 12px */
+  --fs-title:17px; --fs-control:14px; --fs-secondary:13px; --fs-min:12px;
+  --h-control:40px; --h-touch:44px;
+  --rail-w:84px; --nav:var(--rail-w); --top-h:72px; --dock-h:0px; --dock:var(--dock-h);
+  --gutter:clamp(20px,2.8vw,40px);
+  --stage-top:var(--top-h); --stage-bottom:var(--dock-h);
 }
-#rail { background:var(--rail); color:var(--ink); box-shadow:inset -1px 0 var(--line); border:0; padding:0 14px; overflow:visible }
-#rail .brand { height:72px; padding:0; justify-content:center; gap:11px; font-size:19px; font-weight:680; letter-spacing:-.04em; color:var(--ink) }
-#rail .brand img { background:var(--ink); border-radius:12px; padding:8px; width:40px; height:40px }
-#rail .brand .small { color:var(--muted) }
-#rail .brand .small:hover { background:#e9edf5 }
-#rail nav { display:grid; gap:4px; justify-items:center }
-#rail nav h2 { display:none }
-#rail nav h2:not(:first-child)+a { margin-top:14px }
-#rail nav a,#rail .rail-link {
-  position:relative; display:grid; place-items:center; grid-template-columns:none; gap:0; width:44px; height:44px; padding:0; margin:0;
-  color:#5a6781; background:none; border-radius:14px; box-shadow:none; font-size:13px; font-weight:560
-}
-#rail nav a:hover,#rail .rail-link:hover { background:#e7ebf3; color:var(--ink); text-decoration:none }
-#rail nav a[aria-current] { color:var(--jade); background:var(--pale); box-shadow:none }
-#rail nav a[aria-current]:after { display:none }
-#rail .tool-glyph,#rail a[aria-current] .tool-glyph { width:auto; height:auto; grid-row:auto; background:none; box-shadow:none; color:inherit; border-radius:0 }
-#rail nav small { display:none }
-#rail .tool-title {
-  position:absolute; left:calc(100% + 12px); top:50%; translate:0 -50%; white-space:nowrap; pointer-events:none; opacity:0;
-  background:var(--ink); color:#fff; font-size:12.5px; font-weight:560; line-height:1; padding:8px 10px; border-radius:9px; z-index:3
-}
-#rail a:hover .tool-title,#rail a:focus-visible .tool-title,#rail .rail-link:hover .tool-title,#rail .rail-link:focus-visible .tool-title { opacity:1 }
-#rail nav a.needs-data .tool-glyph:after,#tools a.needs-data .tool-glyph:after {
-  content:""; width:7px; height:7px; top:-3px; right:-5px; background:var(--rail); border:1.5px solid #8a96ad; border-radius:50%
-}
-#rail nav a:focus-visible,#tools a:focus-visible,#rail .rail-link:focus-visible { outline:3px solid var(--jade); outline-offset:2px }
-#rail .rail-bottom { display:grid; gap:4px; justify-items:center; padding:20px 0 16px }
-#rail .privacy { border:0; margin:6px 0 0; padding:0; width:44px; height:36px; display:grid; place-items:center; color:#7a869d }
-#rail .privacy .icon { margin:0; color:inherit }
-#rail .privacy>div { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-#rail .brand span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-#topbar { height:72px; background:none; border:0; gap:10px }
-#topbar>.small { color:var(--ink-2) }
-#topbar .asset { min-height:44px; padding:0 16px 0 6px; gap:10px; border:1px solid #fff; border-radius:999px; background:#ffffffd6; box-shadow:var(--clay-shadow); font-size:15px; color:var(--ink) }
-#topbar .asset:hover { background:#fff; color:var(--ink) }
-#topbar .asset-symbol { width:32px; height:32px; background:var(--pale); color:var(--jade) }
-#topbar .asset>.icon { color:#8a96ad }
-#topbar .asset .tag { margin-left:2px; padding:4px 10px; font-size:12px; background:#e8ecf4; color:#3a4763 }
-#topbar .btn { min-height:44px; padding:0 18px; border:1px solid #fff; border-radius:999px; background:#ffffffd6; box-shadow:var(--clay-shadow); font-size:14px }
-#topbar .btn:enabled:hover { background:#fff }
-#topbar .primary,body[data-view=signals] #topbar .primary { min-height:44px; padding:0 20px; background:var(--jade); border-color:var(--jade); box-shadow:0 6px 18px #1a45cc33; color:#fff; line-height:1.2 }
-#topbar .primary:enabled:hover,body[data-view=signals] #topbar .primary:enabled:hover { background:#1638a8 }
-#lite { min-height:40px; padding:0 15px 0 12px; gap:8px; color:var(--muted); background:#ffffffd6; border:1px solid #fff; box-shadow:var(--clay-shadow); border-radius:999px; font-size:13.5px; font-weight:580 }
-#lite:hover { background:#fff; color:var(--ink) }
-#lite i { border-color:#8a96ad }
-#lite i:before { background:#8a96ad }
-#lite[aria-pressed=true] { color:#fff; background:var(--ink); border-color:var(--ink) }
-#lite[aria-pressed=true] i { border-color:#aebbd6 }
-#lite[aria-pressed=true] i:before { background:#fff }
-#backdrop { background:#131f3847 }
-footer { color:#5f6c85; font-size:12.5px; padding:28px 0 14px }
-
 @media screen and (max-width:959px) {
-  :root { --nav:0px; --dock:calc(78px + env(safe-area-inset-bottom)) }
-  #rail { width:264px; padding:0 16px; overflow:auto; box-shadow:0 0 60px #131f3833 }
-  #rail .brand { justify-content:flex-start; padding:0 4px }
-  #rail .brand span,#rail .privacy>div { position:static; width:auto; height:auto; clip-path:none }
-  #rail nav,#rail .rail-bottom { justify-items:stretch }
-  #rail nav a,#rail .rail-link { display:flex; justify-content:flex-start; gap:14px; width:100%; height:48px; padding:0 12px }
-  #rail nav .tool-title,#rail .tool-title { position:static; translate:none; opacity:1; background:none; color:inherit; padding:0; font-size:14.5px; align-self:center }
-  #rail nav small { display:block; margin-left:auto; align-self:center; font-size:12.5px; color:#657289; font-weight:450; white-space:nowrap }
-  #rail nav a[aria-current] small { color:var(--jade) }
-  #rail .privacy { width:100%; height:auto; display:flex; gap:12px; padding:12px; justify-content:flex-start; font-size:13px }
-  #rail .privacy small { display:block; font-size:12px; color:#7a869d }
-  #tools {
-    display:flex; justify-content:space-between; align-items:center; gap:2px; left:50%; right:auto; margin:0; translate:-50% 0; bottom:calc(12px + env(safe-area-inset-bottom));
-    width:min(calc(100vw - 24px),420px); max-width:none; padding:6px; border-radius:999px; border:1px solid #fff;
-    background:#ffffffd1; -webkit-backdrop-filter:blur(18px) saturate(1.3); backdrop-filter:blur(18px) saturate(1.3); box-shadow:var(--clay-shadow)
-  }
-  #tools a {
-    display:flex; align-items:center; justify-content:center; gap:7px; min-width:46px; min-height:46px; padding:0; color:#56637c;
-    font-size:13px; font-weight:600; border-radius:999px; background:none; box-shadow:none; transform:none
-  }
-  #tools a[aria-current] { color:#fff; background:var(--jade); padding:0 16px 0 13px; box-shadow:0 6px 16px #1a45cc4d; transform:none; font-weight:620 }
-  #tools a:active { transform:scale(.94) }
-  #tools .tool-glyph { height:auto }
-  #tools .tool-glyph svg { width:22px; height:22px }
-  #tools a:not([aria-current]) .tool-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-  body[data-view=signals] #tools a { min-height:46px }
-}
-@media screen and (max-width:660px) {
-  #topbar { height:64px; gap:8px; padding-inline:8px 12px }
-  #topbar>.small { width:44px; height:44px }
-  #topbar .asset { display:grid; grid-template-columns:auto 15px; gap:0 6px; min-height:48px; padding:5px 14px 6px 16px; border-radius:20px; font-size:14px; line-height:1.3; text-align:left }
-  #topbar .asset b { max-width:30vw }
-  #topbar .asset .tag { grid-column:1/-1; margin:0; padding:0; gap:5px; background:none; color:var(--muted); font-size:12px; font-weight:520 }
-  #topbar .asset .tag:before { display:inline-block }
-  #topbar .btn,#topbar .primary,body[data-view=signals] #topbar .primary { width:44px; min-width:44px; padding:0 }
-  #topbar .btn span,#topbar .primary span { position:absolute; display:block; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-  #topbar .primary svg { display:block }
-  #heading .phone-brand { display:none }
-  #lite { min-height:44px }
+  :root { --rail-w:0px; --top-h:64px; --dock-h:calc(64px + env(safe-area-inset-bottom)); --gutter:16px; --h-control:44px }
 }
 @media screen and (max-width:360px) {
-  #tools a { min-width:40px; font-size:12px }
-  #tools a[aria-current] { padding:0 12px 0 10px }
+  :root { --gutter:10px }
 }
 @media screen and (max-height:610px) and (max-width:959px) and (orientation:landscape) {
-  #tools a { min-height:40px }
-  #tools { border-radius:999px }
+  :root { --dock-h:calc(52px + env(safe-area-inset-bottom)) }
 }
+
+html { scroll-padding-top:var(--top-h); scroll-padding-bottom:var(--dock-h) }
+body>#shell { margin-left:var(--rail-w); padding-bottom:var(--dock-h) }
+footer { color:var(--text-3); font-size:var(--fs-min); padding:28px 0 14px }
+#backdrop { background:#131f3847 }
+
+/* Page area: a full-height stage starts at y=0 under the floating top bar; anything else starts below it */
+body:not(.staged) #shell>#page { padding-top:calc(var(--top-h) + 8px) }
+body.staged #shell>#page { max-width:none; padding:0; position:relative }
+
+/* ---------- Top bar ---------- */
+#shell>#topbar {
+  position:absolute; z-index:7; top:0; left:var(--rail-w); right:0; height:var(--top-h); margin:0;
+  display:flex; align-items:center; gap:10px; padding:0 var(--gutter); background:none; border:0; pointer-events:none
+}
+#shell>#topbar>:not(.spacer) { pointer-events:auto }
+#shell>#topbar .view-title { margin:0 6px 0 0; font-size:var(--fs-title); font-weight:650; line-height:1.2; letter-spacing:-.02em; color:var(--text); white-space:nowrap }
+#shell>#topbar .menu-button { display:none; flex:none; width:var(--h-touch); height:var(--h-touch); border-radius:50%; color:var(--text-2) }
+#shell>#topbar .menu-button:hover { background:#ffffffb3; color:var(--text) }
+#shell>#topbar .asset {
+  display:inline-flex; align-items:center; gap:8px; min-height:var(--h-control); max-width:min(320px,40vw); margin:0; padding:0 12px 0 5px;
+  border:0; border-radius:999px; background:#ffffffe6; color:var(--text); box-shadow:0 0 0 1px #131f3814,0 1px 3px #1b2a4a14;
+  font-size:var(--fs-control); font-weight:650; letter-spacing:-.01em; line-height:1.2; text-align:left
+}
+#shell>#topbar .asset:hover { background:#fff }
+#shell>#topbar .asset-symbol { flex:none; display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--pale); color:var(--jade) }
+#shell>#topbar .asset-name { display:flex; align-items:baseline; gap:8px; min-width:0 }
+#shell>#topbar .asset b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:650 }
+#shell>#topbar .asset .tag { margin:0; padding:0; gap:5px; background:none; color:var(--text-3); font-size:var(--fs-secondary); font-weight:520; border-radius:0 }
+#shell>#topbar .asset .tag.sample:before { background:#c98466 }
+#shell>#topbar .asset .tag.positive:before { background:#4d9c82 }
+#shell>#topbar .asset>.icon { flex:none; color:var(--text-4) }
+#shell>#topbar .bar-tools { display:flex; align-items:center; gap:4px; margin-right:6px }
+#shell>#topbar .btn { min-height:var(--h-control); padding:0 18px; border:0; border-radius:999px; font-size:var(--fs-control); font-weight:620; line-height:1.2; gap:8px }
+#shell>#topbar .btn.quiet { width:var(--h-control); min-width:var(--h-control); padding:0; background:none; color:var(--text-2); box-shadow:none }
+#shell>#topbar .btn.quiet:enabled:hover { background:#ffffffc7; color:var(--text); box-shadow:0 0 0 1px #131f3814 }
+#shell>#topbar .btn.quiet span,#shell>#topbar .view-title.hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+#shell>#topbar .btn.primary { background:var(--jade); color:#fff; box-shadow:0 6px 18px #1a45cc33 }
+#shell>#topbar .btn.primary:enabled:hover { background:#1638a8 }
+#shell>#topbar .btn.primary small { display:none }
+#shell>#topbar :focus-visible { outline:3px solid var(--jade); outline-offset:2px }
+
+/* Lite is a labelled switch. Its width never changes with its state. */
+.lite-switch>i { position:relative; flex:none; display:block; width:30px; height:18px; padding:0; border:1.5px solid #7a869d; border-radius:9px; background:#fff; transition:none }
+.lite-switch>i:before { content:""; position:absolute; top:2px; left:2px; width:11px; height:11px; margin:0; border-radius:50%; background:#5a6781 }
+.lite-switch[aria-pressed=true]>i { background:var(--jade); border-color:var(--jade) }
+.lite-switch[aria-pressed=true]>i:before { left:14px; background:#fff }
+#shell>#topbar #lite {
+  display:inline-flex; align-items:center; gap:8px; min-height:var(--h-control); padding:0 12px 0 10px; border:0; border-radius:999px;
+  background:none; color:var(--text-2); box-shadow:none; font-size:var(--fs-control); font-weight:580
+}
+#shell>#topbar #lite:hover { background:#ffffffc7; color:var(--text); box-shadow:0 0 0 1px #131f3814 }
+#shell>#topbar #lite[aria-pressed=true] { color:var(--text); background:none; border:0 }
+
+/* ---------- Desktop rail: labelled tools in three groups, utilities behind More ---------- */
+body>#rail { width:var(--rail-w); padding:0 8px; background:var(--rail); color:var(--text); box-shadow:inset -1px 0 var(--line); border:0; overflow:visible; display:flex; flex-direction:column }
+#rail .brand { flex:none; height:var(--top-h); padding:0; justify-content:center; gap:11px; font-size:19px; font-weight:680; letter-spacing:-.04em; color:var(--text) }
+#rail .brand img { background:var(--ink); border-radius:12px; padding:8px; width:40px; height:40px }
+#rail .brand span,#rail .rail-view,#rail nav .tool-title,#rail nav small,#rail .brand .small { display:none }
+body>#rail nav { display:grid; gap:2px; justify-items:stretch; margin-top:4px }
+body>#rail nav h2 { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; font-size:var(--fs-min) }
+body>#rail nav h2:not(:first-child)+a { margin-top:15px }
+body>#rail nav h2:not(:first-child)+a:before { content:""; position:absolute; left:20px; right:20px; top:-9px; height:1px; background:#d5dbe7 }
+body>#rail nav a {
+  position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; width:auto; height:auto; min-height:58px; margin:0; padding:5px 2px;
+  color:var(--text-2); background:none; border-radius:14px; box-shadow:none; text-decoration:none; font-size:var(--fs-min); font-weight:580; line-height:1.15
+}
+body>#rail nav a .tool-glyph { display:grid; place-items:center; width:48px; height:30px; margin:0; border-radius:999px; background:none; box-shadow:none; color:inherit }
+body>#rail nav a .tool-short { display:block; font-size:var(--fs-min); white-space:nowrap }
+body>#rail nav a:hover { background:none; color:var(--text) }
+body>#rail nav a:hover .tool-glyph { background:#e7ebf3 }
+body>#rail nav a[aria-current] { color:var(--jade); background:none; font-weight:680; box-shadow:none }
+body>#rail nav a[aria-current] .tool-glyph,body>#rail a[aria-current] .tool-glyph { background:var(--pale); color:var(--jade); box-shadow:none }
+body>#rail nav a[aria-current]:after { display:none }
+#rail nav a.needs-data .tool-glyph:after,#tools a.needs-data .tool-glyph:after {
+  content:""; position:absolute; width:7px; height:7px; top:2px; right:10px; background:var(--rail); border:1.5px solid #7a869d; border-radius:50%; font-size:0
+}
+#rail :focus-visible,#tools a:focus-visible { outline:3px solid var(--jade); outline-offset:1px }
+body>#rail .rail-bottom { position:relative; margin-top:auto; padding:12px 0 14px; display:grid; justify-items:stretch; gap:0 }
+body>#rail .rail-more {
+  display:flex; flex-direction:column; align-items:center; gap:3px; min-height:58px; padding:5px 2px; border-radius:14px;
+  color:var(--text-2); font-size:var(--fs-min); font-weight:580; line-height:1.15
+}
+body>#rail .rail-more .icon { width:48px; height:30px; padding:5px 13px; border-radius:999px }
+/* the grid glyph sits under its own divider; the name stays for assistive tech and the tooltip */
+body>#rail .rail-more .tool-short { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+body>#rail .rail-more:hover .icon,body>#rail .rail-more[aria-expanded=true] .icon { background:#e7ebf3; color:var(--text) }
+body>#rail .rail-menu {
+  position:absolute; z-index:12; left:calc(100% + 6px); bottom:12px; width:260px; padding:8px; display:grid; gap:2px;
+  background:#fff; border-radius:18px; box-shadow:var(--float),0 0 0 1px #131f3810
+}
+body>#rail .rail-more[aria-expanded=false]+.rail-menu { display:none }
+body>#rail .rail-menu .rail-link {
+  display:flex; align-items:center; justify-content:flex-start; gap:12px; width:100%; height:auto; min-height:44px; margin:0; padding:0 12px;
+  color:var(--text); background:none; border-radius:12px; font-size:var(--fs-control); font-weight:560; box-shadow:none; text-decoration:none
+}
+body>#rail .rail-menu .rail-link .icon { color:var(--text-3) }
+body>#rail .rail-menu .rail-link:hover { background:var(--well) }
+body>#rail .rail-menu .tool-title { position:static; display:inline; opacity:1; translate:none; padding:0; background:none; color:inherit; font-size:inherit; pointer-events:auto }
+body>#rail .privacy { display:flex; align-items:flex-start; gap:12px; width:auto; height:auto; margin:6px 0 0; padding:12px 12px 6px; border:0; border-top:1px solid var(--hair); color:var(--text-2); font-size:var(--fs-secondary) }
+body>#rail .privacy .icon { margin-top:2px; color:var(--jade) }
+body>#rail .privacy>div { position:static; width:auto; height:auto; overflow:visible; clip-path:none }
+body>#rail .privacy b { display:block; font-weight:620; color:var(--text) }
+body>#rail .privacy small { display:block; font-size:var(--fs-secondary); color:var(--text-3) }
+#rail .rail-link.lite-switch>i { margin-left:auto }
+
+/* ---------- Below 960px: the rail becomes a drawer, the dock appears ---------- */
+@media screen and (max-width:959px) {
+  body>#rail { width:min(300px,86vw); padding:0 12px calc(16px + env(safe-area-inset-bottom)); overflow:auto; box-shadow:0 0 60px #131f3833 }
+  #rail .brand { justify-content:flex-start; padding:0 4px; height:var(--top-h) }
+  #rail .brand span { display:inline; position:static; width:auto; height:auto; clip-path:none }
+  #rail .brand .small { display:inline-flex; width:var(--h-touch); height:var(--h-touch); margin-left:auto; color:var(--text-2); border-radius:50% }
+  #rail .brand .small:hover { background:#e7ebf3 }
+  body>#rail nav { gap:2px; margin-top:0 }
+  body>#rail nav h2,body>#rail nav h2:not(:first-child),body>#rail .rail-view h2 {
+    display:block; position:static; width:auto; height:auto; margin:14px 12px 6px; overflow:visible; clip-path:none; color:var(--text-3); font-size:var(--fs-min); font-weight:620; line-height:1.4; letter-spacing:.02em
+  }
+  body>#rail nav h2:not(:first-child)+a { margin-top:0 }
+  body>#rail nav h2:not(:first-child)+a:before { display:none }
+  body>#rail nav a { flex-direction:row; justify-content:flex-start; gap:12px; min-height:48px; padding:0 10px 0 4px; border-radius:14px; font-size:var(--fs-control) }
+  body>#rail nav a .tool-glyph { width:40px; height:32px }
+  body>#rail nav .tool-title { display:block; position:static; opacity:1; font-size:15px; font-weight:600; background:none; color:inherit; padding:0 }
+  body>#rail nav a .tool-short { display:none }
+  body>#rail nav small { display:block; margin-left:auto; font-size:var(--fs-secondary); color:var(--text-3); font-weight:450; white-space:nowrap }
+  body>#rail nav a[aria-current] { background:var(--pale) }
+  body>#rail nav a[aria-current] small { color:var(--jade) }
+  body>#rail .rail-view { display:grid; gap:2px }
+  body>#rail .rail-view .rail-link,body>#rail .rail-menu .rail-link { display:flex; align-items:center; gap:12px; min-height:48px; padding:0 12px; border-radius:14px; color:var(--text); font-size:15px; font-weight:560 }
+  body>#rail .rail-view .rail-link .icon { color:var(--text-3) }
+  body>#rail .rail-view .tool-title { position:static; opacity:1; background:none; color:inherit; padding:0; font-size:inherit }
+  body>#rail .rail-view .rail-link:enabled:hover,body>#rail .rail-menu .rail-link:hover { background:#e7ebf3 }
+  body>#rail .rail-bottom { margin-top:0; padding:0 }
+  body>#rail .rail-more { display:none }
+  body>#rail .rail-more[aria-expanded=false]+.rail-menu,body>#rail .rail-menu { position:static; display:grid; width:auto; margin-top:14px; padding:12px 0 0; background:none; border-top:1px solid var(--hair); border-radius:0; box-shadow:none }
+
+  #shell>#topbar .menu-button { display:inline-flex; align-items:center; justify-content:center }
+  #shell>#topbar { gap:8px }
+
+  /* Dock: a fixed bar on the bottom edge with the safe-area inset inside it */
+  #shell>#tools {
+    position:fixed; z-index:8; inset:auto 0 0 0; translate:none; width:auto; max-width:none; height:var(--dock-h); margin:0;
+    display:flex; justify-content:center; align-items:stretch; gap:0; padding:3px max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left));
+    background:#fbfcfeeb; -webkit-backdrop-filter:blur(18px) saturate(1.3); backdrop-filter:blur(18px) saturate(1.3);
+    border:0; border-top:1px solid #dfe4ee; border-radius:0; box-shadow:0 -8px 24px #1b2a4a12
+  }
+  #shell>#tools a {
+    flex:1 1 0; max-width:132px; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    min-height:44px; height:auto; padding:0; color:var(--text-2); background:none; border-radius:14px; box-shadow:none; transform:none;
+    font-size:var(--fs-min); font-weight:580; line-height:1.2; text-decoration:none
+  }
+  #shell>#tools .tool-glyph { display:grid; place-items:center; width:52px; height:30px; border-radius:999px; position:relative }
+  #shell>#tools .tool-glyph svg { width:22px; height:22px }
+  #shell>#tools .tool-short { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100% }
+  #shell>#tools a[aria-current] { color:var(--text); font-weight:700; background:none; box-shadow:none; transform:none; padding:0 }
+  #shell>#tools a[aria-current] .tool-glyph { background:var(--pale); color:var(--jade) }
+  #shell>#tools a[aria-current] svg { stroke-width:2.1 }
+  #shell>#tools a:active .tool-glyph { background:#dfe5f3 }
+  #shell[inert]>#tools { visibility:hidden }
+}
+@media screen and (max-height:610px) and (max-width:959px) and (orientation:landscape) {
+  #shell>#tools a { flex-direction:row; gap:6px }
+  #shell>#tools .tool-glyph { width:34px; height:28px }
+}
+
+/* Phone: menu, dataset and one primary action stay in the bar; Lite and Export move into the menu drawer */
+@media screen and (max-width:660px) {
+  #shell>#topbar { padding:0 12px 0 6px }
+  #shell>#topbar .view-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; margin:0 }
+  #shell>#topbar .bar-tools { display:none }
+  #shell>#topbar .asset { min-height:48px; max-width:58vw; padding:0 12px 0 5px; gap:7px; border-radius:24px }
+  #shell>#topbar .asset-name { flex-direction:column; align-items:flex-start; gap:1px }
+  #shell>#topbar .asset .tag { font-size:var(--fs-min); line-height:1.2 }
+  #shell>#topbar .btn.primary { width:var(--h-touch); min-width:var(--h-touch); min-height:var(--h-touch); padding:0 }
+  #shell>#topbar .btn.primary span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+  #shell>#topbar .btn.primary svg { display:block }
+}
+@media screen and (max-width:360px) {
+  #shell>#topbar .asset-symbol { display:none }
+  #shell>#topbar .asset { padding-left:14px }
+}
+
+/* Toast: under the top bar, or above the dock when that would cover the control that raised it */
+body>#toast {
+  position:fixed; z-index:12; top:calc(var(--top-h) + 6px); bottom:auto; left:calc(50% + var(--rail-w) / 2); right:auto; translate:-50% 0;
+  max-width:min(520px,calc(100vw - var(--rail-w) - 24px)); padding:12px 20px; border-radius:999px; background:var(--ink); color:#fff;
+  font-size:var(--fs-control); font-weight:540; line-height:1.4; text-align:center; box-shadow:var(--float)
+}
+body>#toast[data-place=bottom] { top:auto; bottom:calc(var(--dock-h) + 16px) }
+
 @media (prefers-reduced-motion:no-preference) {
-  #rail .tool-title { transition:opacity .12s }
-  #tools a { transition:background-color .18s,color .18s,padding .18s }
+  #shell>#tools a,#shell>#tools .tool-glyph,body>#rail nav .tool-glyph { transition:background-color .18s,color .18s }
+}
+@media print {
+  body>#shell { margin:0; padding:0 }
+  #shell>#topbar { position:static; pointer-events:auto }
+  #shell>#topbar :is(.menu-button,.bar-tools,.btn) { display:none }
 }
