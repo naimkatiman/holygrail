@@ -210,14 +210,12 @@ function spin(pass,turn){
 
 // Linear render of the scene with occlusion and focus when fine is set.
 // Returns the target that holds it.
-function dq(g,label,fn){if(!globalThis.__gpuDetail){fn();return}const gl=g.renderer.getContext(),x=gl.getExtension('EXT_disjoint_timer_query_webgl2'),q=gl.createQuery();gl.beginQuery(x.TIME_ELAPSED_EXT,q);fn();gl.endQuery(x.TIME_ELAPSED_EXT);(globalThis.__dq||=[]).push([label,q,gl])}
-globalThis.__dqPoll=()=>{const out=[];for(const [l,q,gl] of globalThis.__dq||[]){if(gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE))out.push(l+'='+(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6).toFixed(2))}globalThis.__dq=[];return out}
 function chain(g,fine,read=g.composer.readBuffer,write=g.composer.writeBuffer){
   const {renderer,passes}=g
-  dq(g,'scene',()=>passes.render.render(renderer,write,read))
+  passes.render.render(renderer,write,read)
   if(fine)for(const pass of [passes.shade,passes.lens]){
     if(!pass.enabled)continue
-    dq(g,pass===passes.shade?'gtao':'bokeh',()=>pass.render(renderer,write,read,0,false))
+    pass.render(renderer,write,read,0,false)
     const swap=read;read=write;write=swap
   }
   return read
@@ -299,7 +297,7 @@ export function createStage(host,options={}){
   const g=device()
   if(!g)return null
   owner?.stage.dispose()
-  const look={...defaults,...options.look,...(globalThis.__stageLook||{})}
+  const look={...defaults,...options.look}
   const {renderer,canvas}=g
   const scene=new Scene()
   const camera=new PerspectiveCamera(look.fov,1,look.near,look.far)
@@ -517,7 +515,7 @@ export function createStage(host,options={}){
     // Live frames go through the same linear target as the samples at rest,
     // so every material compiles once and transparent sheets blend alike.
     if(lean)renderer.render(scene,camera)
-    else{const tq=timeStart();quad(g,null,2,{source:chain(g,fine).texture,falloff:keySide()});timeEnd(tq,fine?'fine':'live')}
+    else quad(g,null,2,{source:chain(g,fine).texture,falloff:keySide()})
     polished=lean
     placed()
   }
@@ -553,7 +551,7 @@ export function createStage(host,options={}){
       batch=1
     }else batch=pace(batch,gap,look.samples-samples)
     if(!jittered){polish(true);jittered=true}
-    const tq=timeStart(),r=renderer.getPixelRatio()
+    const r=renderer.getPixelRatio()
     // A thin lens matched to the bokeh filter: the same blur at the focus.
     const focus=hasFocus?Math.max(camera.near*2,g.passes.lens.uniforms.focus.value):pose.distance
     const pixels=height/(2*Math.tan(camera.fov*Math.PI/360)),aperture=look.aperture>0?look.aperture*width*focus*focus/pixels:0
@@ -576,7 +574,6 @@ export function createStage(host,options={}){
       store.latest=into
     }
     if(aperture){camera.position.copy(eye);camera.updateMatrixWorld()}
-    timeEnd(tq,'rest'+batch);globalThis.__why?.push('b'+batch+':'+Math.round(performance.now()))
     camera.setViewOffset(width,height,-pose.shiftX,-pose.shiftY,width,height)
     quad(g,null,1,{base:base.texture,previous:store.latest.texture,fade:reveal(samples),falloff:keySide()})
     placed()
@@ -607,12 +604,7 @@ export function createStage(host,options={}){
     }
     return true
   }
-  const timerExt=renderer.getContext().getExtension('EXT_disjoint_timer_query_webgl2'),timings=[]
-  function timeStart(){if(!globalThis.__gpuTime||globalThis.__gpuDetail||!timerExt)return null;const gl=renderer.getContext(),q=gl.createQuery();gl.beginQuery(timerExt.TIME_ELAPSED_EXT,q);return q}
-  function timeEnd(q,label){if(!q)return;const gl=renderer.getContext();gl.endQuery(timerExt.TIME_ELAPSED_EXT);timings.push([label,q])}
-  function timePoll(){const gl=renderer.getContext();for(let i=timings.length-1;i>=0;i--){const [label,q]=timings[i];if(gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE)){(globalThis.__gpu||=[]).push(label+'='+(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6).toFixed(2));timings.splice(i,1)}}}
   function tick(now){
-    timePoll()
     frame=0
     if(dead||gpu.lost)return
     const gap=last?now-last:16.7
@@ -620,10 +612,9 @@ export function createStage(host,options={}){
     last=now
     let moving=nudged
     nudged=false
-    let ui=0;for(const update of updaters){ui++;if(update(dt,now)===true){moving=owed=true;globalThis.__why?.push('u'+ui+':'+Math.round(now))}}
-    if(swing(dt)){moving=true;globalThis.__why?.push('swing:'+Math.round(now))}
-    if(follow(dt)){moving=true;globalThis.__why?.push('follow:'+Math.round(now))}
-    if(stage.stale&&!moving)globalThis.__why?.push('stale:'+Math.round(now))
+    for(const update of updaters)if(update(dt,now)===true)moving=owed=true
+    if(swing(dt))moving=true
+    if(follow(dt))moving=true
     aim()
     // The lean path redraws shadows once things stop, not on every frame.
     if(owed&&!(lean&&moving)){shadowsDue=true;owed=false}
