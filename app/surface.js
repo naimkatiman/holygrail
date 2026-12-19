@@ -1,3 +1,4 @@
+import { ribbons } from './ribbons.js'
 import { Scene, OrthographicCamera, WebGLRenderer, Mesh, BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, LineSegments, LineBasicMaterial, Vector3 } from '../lib/three.js'
 
 // The renderer survives size, pair and horizon changes. Its geometry, pointer
@@ -111,16 +112,18 @@ function relief(series) {
   }}
 }
 
-export function landscape(host,series) {
+export function landscape(host,series,all=false) {
   const gl=device(),canvas=gl.domElement
-  const {scene,active,level,slice,min,divisions,release}=relief(series)
+  const {scene,active,level,slice,min,divisions,release}=all?relief(series):ribbons(series,along)
+  const lanes=[0,4,9,19]
+  const tone=k=>k===series.active?'#a4ffef':['#8eacff','#978eff','#bc94ff','#f5a2ff'][lanes.indexOf(k)]
   const lens=new OrthographicCamera(-1,1,1,-1,.1,80)
   let w,h,yaw=0,pitch=30,selected=series[0].length-1,screen=[]
   const layer=document.createElement('div')
   layer.setAttribute('aria-hidden','true')
   layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden'
   layer.innerHTML=`<svg width="100%" height="100%" fill="none" stroke-linejoin="round" stroke-linecap="round">
-    <g class="fx-levels"></g>
+    <g class="fx-levels"></g><g class="fx-ends"></g>
     <path stroke="#1c2144" opacity=".57" stroke-width="5"/>
     <path stroke="#a4ffef" stroke-width="2.5" style="filter:drop-shadow(0 0 4px #5fdfe3)"/>
     <g class="fx-crossings"></g>
@@ -207,6 +210,17 @@ export function landscape(host,series) {
         <text x="${a.x-10}" y="${y+size*.35}" text-anchor="end" stroke="#10111c" stroke-width="4"
           style="paint-order:stroke;fill:${fg};font:${heavy?700:560} ${size}px system-ui">${label}</text>`)
     }
+    if(!all){
+      // Break-even belongs to the same depth plane as its ribbon.
+      for(const k of lanes){
+        if(k===series.active)continue
+        const start=series[k].findIndex(Number.isFinite)
+        if(start<0)continue
+        const a=project(level(0,start/(series[k].length-1),k))
+        const b=project(level(0,1,k))
+        guides.push(`<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="${tone(k)}" opacity=".48" stroke-width="1" stroke-dasharray="2 5"/>`)
+      }
+    }
     tick(0,'zero')
     tick(step)
     if(risk)tick(-risk,'risk')
@@ -235,9 +249,10 @@ export function landscape(host,series) {
       top=Math.max(top,p.y);bottom=Math.min(bottom,p.y)
     }
     const margin=w<440?50:54
-    const pad=(right-left)/Math.max(1,w-margin-12)
+    const gutter=!all&&w>=500?48:12
+    const pad=(right-left)/Math.max(1,w-margin-gutter)
     const slope=(top-bottom)/Math.max(1,h-50)
-    lens.left=left-pad*margin;lens.right=right+pad*12
+    lens.left=left-pad*margin;lens.right=right+pad*gutter
     lens.top=top+slope*38;lens.bottom=bottom-slope*12
     // Preserve room for the two adjacent labels when the axis starts
     // near a corner of the plot at a steep viewing angle.
@@ -250,6 +265,21 @@ export function landscape(host,series) {
     gl.render(scene,lens)
     screen=active.map(project)
     scale()
+    const ends=layer.querySelector('.fx-ends')
+    ends.replaceChildren()
+    if(gutter>12){
+      const last=slice(series[0].length-1)
+      const markers=lanes.map(k=>({k,...project(last[k])})).sort((a,b)=>a.y-b.y)
+      let edge=21
+      for(const p of markers)edge=p.s=Math.max(edge+22,p.y)
+      edge=h+10
+      for(const p of markers.reverse())edge=p.s=Math.min(edge-22,p.s)
+      ends.innerHTML=markers.map(({k,x,y,s})=>{
+        const fg=tone(k)
+        return `<path d="M${x+4} ${y}L${w-34} ${s}" stroke="${fg}" opacity=".62"/>
+          <text x="${w-28}" y="${s+4}" style="fill:${fg};font:650 12px system-ui">${k+1}</text>`
+      }).join('')
+    }
     const path=screen.map((p,i)=>(i?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2)).join('')
     for(const trace of layer.querySelectorAll('svg > path')) trace.setAttribute('d',path)
     // Mark only observed breaches. Interpolated samples are for the curve.

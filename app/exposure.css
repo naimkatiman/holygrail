@@ -423,3 +423,7 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
 .fx-scene:has(.fx-preview:not([hidden])) .fx-tag { opacity:.35 }
 .fx-scene:focus-visible { outline:2px solid var(--orchid); outline-offset:2px; border-radius:10px }
 .fx-board .fx-head button:disabled { opacity:.48; cursor:default }
+.fx-board .ridge-key { min-height:32px; padding:3px 9px; color:#c7bcfc; border:1px solid #42395c; border-radius:8px; font-size:12px }
+.fx-board .ridge-key[aria-pressed=true] { background:#3d335d; border-color:#9384d7; color:white }
+.fx-board .fx-head .fx-switch button:enabled:hover { background:#3b3556; color:white }
+.fx-board .fx-head .fx-switch button[aria-pressed=true]:hover { background:#d2c7ff; color:#191526 }
