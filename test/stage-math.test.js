@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {halton,tent,disc,restSample,weight,reveal,pace,toward,bearing,spread,footprint,keepInFrame,worldPerPixel,minHalf,tapped} from '../lib/stage-math.js'
+import {halton,tent,disc,restSample,weight,reveal,pace,toward,bearing,spread,footprint,keepInFrame,worldPerPixel,minHalf,tapped,approach} from '../lib/stage-math.js'
 
 const close=(a,b,e=1e-9)=>assert.ok(Math.abs(a-b)<=e,`${a} != ${b}`)
 const length=v=>Math.hypot(v[0],v[1],v[2])
@@ -137,7 +137,25 @@ test('tapped tells a tap from a scroll',()=>{
   const at={x:10,y:10,t:0,type:'touch'}
   assert.equal(tapped(at,{x:14,y:13,t:120}),true)
   assert.equal(tapped(at,{x:10,y:40,t:120}),false)
-  assert.equal(tapped(at,{x:11,y:11,t:900}),false)
+  // A finger that rested and lifted in place is a tap, not a scroll.
+  assert.equal(tapped(at,{x:11,y:11,t:900}),true)
+  assert.equal(tapped(at,{x:11,y:11,t:5000}),true)
+  // An explicit hold limit still refuses a long press.
+  assert.equal(tapped(at,{x:11,y:11,t:900},10,500),false)
   assert.equal(tapped({...at,type:'mouse'},{x:10,y:80,t:900}),true)
   assert.equal(tapped(null,at),false)
+})
+
+test('approach glides sub-unit quotes and lands within its snap',()=>{
+  // A one pip move on EURUSD must take many frames, not one.
+  let value=1.0850,frames=0
+  while(value!==1.0855&&frames<500){value=approach(value,1.0855,1/60,7);frames++}
+  assert.ok(frames>10,`landed in ${frames} frames`)
+  // Each frame closes the same share of the gap, whatever the frame rate.
+  close(approach(0,1,.1,10),1-Math.exp(-1),1e-12)
+  close(approach(approach(0,1,.05,10),1,.05,10),1-Math.exp(-1),1e-12)
+  // Within snap it lands; a caller tolerance wins over the default.
+  assert.equal(approach(1,1.00005,1/60),1.00005)
+  assert.equal(approach(100,100.4,1/60,11,.5),100.4)
+  assert.notEqual(approach(100,100.4,1/60),100.4)
 })

@@ -1,5 +1,5 @@
 import { cove } from './stage-kit.js'
-import { BoxGeometry, BufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, DataTexture, LinearFilter, DoubleSide, Color, Vector3 } from '../lib/three.js'
+import { BoxGeometry, BufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, DataTexture, LinearFilter, DoubleSide, Color, Vector2, Vector3, Vector4 } from '../lib/three.js'
 
 // The one visual world every view shares: daylight studio, porcelain set,
 // matte clay data, one glazed cobalt accent. A view changes its subject,
@@ -61,10 +61,26 @@ export class ClayMaterial extends MeshStandardMaterial{
 }
 // Translucent sheet for thresholds: a tinted film that thickens and glows
 // at grazing angles, so its edge and any block passing through it read.
+// rimColor and rimStrength are constructor options with defaults, live
+// uniforms (a change shows on the next frame) and carried by copy(), so a
+// clone tinted for one threshold renders like the original.
+//   const stop=materials().sheet.clone();stop.color.set('#9fb3e6');stop.rimColor='#dbe6ff'
 export class SheetMaterial extends MeshPhysicalMaterial{
+  constructor({rimColor='#ffd9c4',rimStrength=.9,...parameters}={}){
+    super(parameters)
+    this.rim={rimColor:{value:new Color(rimColor)},rimStrength:{value:rimStrength}}
+  }
+  get rimColor(){return this.rim.rimColor.value}
+  set rimColor(value){this.rim.rimColor.value.set(value)}
+  get rimStrength(){return this.rim.rimStrength.value}
+  set rimStrength(value){this.rim.rimStrength.value=Number.isFinite(value)?value:0}
+  copy(source){
+    super.copy(source)
+    if(source.rim){this.rimColor=source.rimColor;this.rimStrength=source.rimStrength}
+    return this
+  }
   onBeforeCompile(shader){
-    shader.uniforms.rimColor={value:this.rimColor}
-    shader.uniforms.rimStrength={value:this.rimStrength}
+    Object.assign(shader.uniforms,this.rim)
     shader.fragmentShader='uniform vec3 rimColor;\nuniform float rimStrength;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
       '{float rim=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),2.5);outgoingLight+=rimColor*rim*rimStrength;diffuseColor.a=mix(diffuseColor.a,1.,rim*.55);}\n#include <opaque_fragment>')
   }
@@ -78,9 +94,7 @@ let kit=null
 // Shared materials. They live for the page, so a view never disposes them.
 export function materials(){
   if(kit)return kit
-  const sheet=new SheetMaterial({color:'#f2a083',roughness:.12,metalness:0,transparent:true,opacity:.34,depthWrite:false,side:DoubleSide,envMapIntensity:1.6})
-  sheet.rimColor=new Color('#ffd9c4')
-  sheet.rimStrength=.9
+  const sheet=new SheetMaterial({color:'#f2a083',roughness:.12,metalness:0,transparent:true,opacity:.34,depthWrite:false,side:DoubleSide,envMapIntensity:1.6,rimColor:'#ffd9c4',rimStrength:.9})
   kit={
     matte:new ClayMaterial({vertexColors:true,roughness:.62,metalness:0}),
     glaze:new MeshPhysicalMaterial({color:paint.glaze,roughness:.16,metalness:0,ior:1.8,clearcoat:1,clearcoatRoughness:.1,envMapIntensity:3.2}),
@@ -307,23 +321,41 @@ export function shade({boxes,sunFrom,spread=.11,level=0,lift=.01,front=8,back=-9
 // A studio floor whose backdrop holds a pool of light: brightest behind the
 // subject, a little deeper and cooler toward the corners. pool is [x, height
 // on the wall, radius]; depth is how far the corners fall off.
+// The pool is computed per pixel from the sweep's own uv, so the backdrop
+// costs only its geometry (well under a millisecond) and its gradient has no
+// texture steps to band.
 export function backdrop({level=0,back=-9,radius=5,front=70,width=300,height=80,pool=[0,4,16],depth=.2}={}){
-  const wide=1024,long=512,pixels=new Uint8Array(wide*long*4),flat=front-back-radius,total=flat+Math.PI/2*radius+height-radius
+  const flat=front-back-radius,total=flat+Math.PI/2*radius+height-radius
   const centre=flat+Math.PI/2*radius+Math.max(0,pool[1]-radius)
-  for(let j=0;j<long;j++)for(let i=0;i<wide;i++){
-    const x=((i+.5)/wide-.5)*width-pool[0],along=(j+.5)/long*total-centre
-    const far=Math.hypot(x,along*(along<0?.55:1))/pool[2],t=Math.min(1,Math.max(0,(far-.3)/1.5)),fall=t*t*(3-2*t)*depth
-    const o=(j*wide+i)*4
-    pixels[o]=Math.round(255*(1-fall*1.1));pixels[o+1]=Math.round(255*(1-fall*1.02));pixels[o+2]=Math.round(255*(1-fall*.86));pixels[o+3]=255
-  }
-  const map=new DataTexture(pixels,wide,long)
-  map.magFilter=map.minFilter=LinearFilter
-  map.needsUpdate=true
-  const material=materials().ground.clone()
-  material.map=map
+  const material=new BackdropMaterial({color:STUDIO,roughness:.92,metalness:0,envMapIntensity:.55})
+  material.backSize.value.set(width,total)
+  material.backPool.value.set(pool[0],centre,pool[2],depth)
   const mesh=new Mesh(cove({level,back,radius,front,width,height}),material)
-  mesh.release=()=>{material.dispose();map.dispose()}
+  mesh.release=()=>material.dispose()
   return mesh
+}
+// The backdrop's pool of light: x across the sweep, along the sweep from its
+// front edge, falling off past a third of the radius, the far side faster
+// below the pool than above it, a little cooler as it darkens.
+export class BackdropMaterial extends MeshStandardMaterial{
+  constructor(parameters){
+    super(parameters)
+    this.backSize={value:new Vector2(300,100)}
+    this.backPool={value:new Vector4(0,0,16,0)}
+  }
+  copy(source){
+    super.copy(source)
+    if(source.backSize){this.backSize.value.copy(source.backSize.value);this.backPool.value.copy(source.backPool.value)}
+    return this
+  }
+  onBeforeCompile(shader){
+    shader.uniforms.backSize=this.backSize
+    shader.uniforms.backPool=this.backPool
+    shader.vertexShader='varying vec2 vBack;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvBack=uv;')
+    shader.fragmentShader='varying vec2 vBack;\nuniform vec2 backSize;\nuniform vec4 backPool;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\n{vec2 d=vec2((vBack.x-.5)*backSize.x-backPool.x,vBack.y*backSize.y-backPool.y);d.y*=d.y<0.?.55:1.;float t=clamp((length(d)/backPool.z-.3)/1.5,0.,1.);diffuseColor.rgb*=1.-t*t*(3.-2.*t)*backPool.w*vec3(1.1,1.02,.86);}')
+  }
+  customProgramCacheKey(){return 'backdrop-pool'}
 }
 
 // Grounds a view's static set in one call. boxes are the static solids as
@@ -333,10 +365,13 @@ export function backdrop({level=0,back=-9,radius=5,front=70,width=300,height=80,
 // boxes laid over it (the floor itself takes no shadow-map shadow, so the
 // two never double), and the sphere the shadow map should cover. With a
 // stage, both meshes are added and the shadow map is fitted at once.
-// Cost: one texture of about 36k texels; each texel traces only the boxes
-// whose shadow or sky cover can reach it, and sky cover is traced at half
-// resolution. Measured in Node (best of 15): 5 ms for a plinth, 12 ms for a
-// tall frame, 15 to 19 ms for 20 boxes.
+// Cost: the backdrop is geometry only; the shadow is one texture of about
+// 36k texels where each texel traces only the boxes whose shadow or sky cover
+// can reach it, and sky cover is traced at half resolution. Measured in
+// Chrome on this machine (best of 15): about 10 ms for a plinth, of which
+// the backdrop is under 1 ms; more for tall frames and many boxes.
+// With a stage and no sunFrom, the shadow follows the stage's key: when a
+// resize moves the key (phone to desktop), the shadow is rebaked by itself.
 // Call it again only when the static layout changes, after release().
 //   const set=ground(stage,{boxes:[[-6,-1,-2,6,0,2]]})
 //   ... set.release()
@@ -347,17 +382,30 @@ export function ground(stage,{boxes,level,sunFrom,pool,depth=.36,back,tint='#394
   const y1=Math.max(...boxes.map(b=>b[4])),z0=Math.min(...boxes.map(b=>b[2])),z1=Math.max(...boxes.map(b=>b[5]))
   const tall=Math.max(.5,y1-floorAt),wide=x1-x0,radius=Math.max(3,Math.min(8,tall*1.2))
   const wall=back??z0-Math.max(4,tall*1.6)
-  const light=sunFrom??stage?.light??daylight.sunFrom
   const floor=backdrop({level:floorAt,back:wall,radius,pool:pool??[(x0+x1)/2,tall*.4,Math.max(10,wide*.7)],depth})
   const run=tall*2.6+4
   const size=[Math.round(224*detail),Math.round(160*detail)]
-  const shadow=shade({boxes,sunFrom:light,level:floorAt,lift:.012,back:wall,radius,front:z1+run,top:floorAt+tall*2.2+radius,span:[x0-run,x1+run],size,sun,sky,tint})
+  const bake=light=>shade({boxes,sunFrom:light,level:floorAt,lift:.012,back:wall,radius,front:z1+run,top:floorAt+tall*2.2+radius,span:[x0-run,x1+run],size,sun,sky,tint})
+  let shadow=bake(sunFrom??stage?.light??daylight.sunFrom)
   const centre=[(x0+x1)/2,(floorAt+y1)/2,(z0+z1)/2],reach=Math.hypot(wide,y1-floorAt,z1-z0)/2+1.2
   floor.receiveShadow=false
-  if(stage){stage.add(floor,shadow);stage.cover(centre,reach)}
+  let unfollow=null
+  if(stage){
+    stage.add(floor,shadow)
+    stage.cover(centre,reach)
+    if(!sunFrom&&stage.relit)unfollow=stage.relit(light=>{
+      const old=shadow
+      shadow=bake(light)
+      stage.scene.remove(old)
+      old.geometry.dispose();old.release()
+      stage.add(shadow)
+    })
+  }
   return {
-    floor,shadow,centre,radius:reach,
+    floor,centre,radius:reach,
+    get shadow(){return shadow},
     release(){
+      unfollow?.()
       if(stage)stage.scene.remove(floor,shadow)
       floor.geometry.dispose();floor.release()
       shadow.geometry.dispose();shadow.release()

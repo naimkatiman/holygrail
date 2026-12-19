@@ -1,6 +1,6 @@
 import { WebGLRenderer, PerspectiveCamera, OrthographicCamera, Scene, Color, Vector2, Vector3, Vector4, Raycaster, DirectionalLight, HemisphereLight, PMREMGenerator, Mesh, SphereGeometry, PlaneGeometry, MeshBasicMaterial, ShaderMaterial, BackSide, DoubleSide, VSMShadowMap, NeutralToneMapping, WebGLRenderTarget, HalfFloatType, EffectComposer, RenderPass, GTAOPass, BokehPass, BufferGeometry, Float32BufferAttribute, Fog } from '../lib/three.js'
 import { studioLight, studioKey } from './studio-light.js'
-import { restSample, reveal, pace, spread, footprint, keepInFrame, bearing, worldPerPixel, minHalf, tapped } from '../lib/stage-math.js'
+import { restSample, reveal, pace, spread, footprint, keepInFrame, bearing, worldPerPixel, minHalf, tapped, approach } from '../lib/stage-math.js'
 
 // One WebGL context serves every view. A view borrows it with createStage()
 // and returns it with dispose(). Nothing is drawn unless something moved.
@@ -311,7 +311,7 @@ export function createStage(host,options={}){
   const scene=new Scene()
   const camera=new PerspectiveCamera(look.fov,1,look.near,look.far)
   const motion=matchMedia('(prefers-reduced-motion: reduce)')
-  const updaters=new Set(),anchors=new Set(),owned=new Set()
+  const updaters=new Set(),anchors=new Set(),owned=new Set(),relights=new Set()
   const ray=new Raycaster(),ndc=new Vector2(),spot=new Vector3(),eye=new Vector3(),side=new Vector3(),rise=new Vector3(),centre=new Vector3(),focusPoint=new Vector3(),drawing=new Vector2()
   const pose={azimuth:0,elevation:.3,distance:0,shiftX:0,shiftY:0,target:new Vector3()}
   const turn={azimuth:0,elevation:0,va:0,ve:0,held:false,rest:0,drift:motion.matches?0:look.drift,age:0}
@@ -438,7 +438,10 @@ export function createStage(host,options={}){
         return spot.x>=x0&&spot.x<=x1&&spot.y>=y0&&spot.y<=y1
       })
       const next=keepInFrame(home0,fits,home.azimuth)
-      if(next.some((v,i)=>Math.abs(v-light[i])>1e-6)){light=next;shine(light);shadowsDue=true}
+      if(next.some((v,i)=>Math.abs(v-light[i])>1e-6)){
+        light=next;shine(light);shadowsDue=true
+        for(const listener of relights)listener(light.slice())
+      }
     }
     ;[turn.azimuth,turn.elevation]=saved
     if(glide&&!motion.matches&&keep.distance){
@@ -769,7 +772,9 @@ export function createStage(host,options={}){
     grip=null
     turn.held=false
     turn.rest=0
-    // A finger that waited only counts when it lifted as a tap, not after a scroll.
+    // A finger that waited counts when it lifts where it landed, however long
+    // it rested: a scroll travels, and a browser that takes the gesture over
+    // sends pointercancel instead.
     if(held.wait&&event.type==='pointerup'&&tapped(held.from,{x:event.clientX,y:event.clientY,t:event.timeStamp}))options.pointer.press?.(held.hit,event)
     if(!held.moved&&held.hit===null&&event.type==='pointerup')options.pointer.miss?.(event)
     if(held.hit!==null)options.pointer.release?.(event)
@@ -790,6 +795,10 @@ export function createStage(host,options={}){
     get turning(){return turn.held},
     // The key light direction in use, after keepShadow lifted it if needed.
     get light(){return light.slice()},
+    // Calls back with the new key direction whenever a resize moves it (for
+    // example phone to desktop). Returns the unsubscribe. ground() uses it to
+    // rebake, so a view does not have to.
+    relit(listener){relights.add(listener);return ()=>relights.delete(listener)},
     add(...items){scene.add(...items);invalidate();return items[0]},
     own(...items){for(const item of items)owned.add(item);return items[0]},
     cover,invalidate,
@@ -837,7 +846,7 @@ export function createStage(host,options={}){
       sun.dispose()
       sky.dispose()
       for(const item of owned)item.dispose()
-      owned.clear();updaters.clear();anchors.clear()
+      owned.clear();updaters.clear();anchors.clear();relights.clear()
       if(canvas.parentNode===host)canvas.remove()
       delete canvas.dataset.rest
       if(owner?.stage===stage)owner=null
@@ -886,12 +895,13 @@ export function moved(event,seen){
 
 // Tells a tap from a scroll for flat charts and other touch targets. Call
 // down() on pointerdown and act on pointerup only when up() returns true: a
-// finger that travelled or held was scrolling the page. Mouse and pen
-// presses always count.
+// finger that travelled was scrolling the page. A finger that rested and
+// lifted in place still counts, as in the 3D stage; pass hold (ms) to refuse
+// long presses. Mouse and pen presses always count.
 //   const touch=tap()
 //   node.addEventListener('pointerdown',event=>touch.down(event))
 //   node.addEventListener('pointerup',event=>{if(touch.up(event))select(event)})
-export function tap(slop=10,hold=500){
+export function tap(slop=10,hold=Infinity){
   let from=null
   return {
     down(event){from={x:event.clientX,y:event.clientY,t:event.timeStamp,type:event.pointerType}},
@@ -902,7 +912,8 @@ export function tap(slop=10,hold=500){
   }
 }
 
-// Frame-rate independent approach to a target. Returns the new value.
-export function ease(value,target,dt,speed=11){
-  return Math.abs(target-value)<1e-3?target:value+(target-value)*(1-Math.exp(-dt*speed))
+// Frame-rate independent approach to a target. Returns the new value. It
+// lands within 1e-4, absolute: pass snap for values on a larger scale.
+export function ease(value,target,dt,speed=11,snap=1e-4){
+  return approach(value,target,dt,speed,snap)
 }
