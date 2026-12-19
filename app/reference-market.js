@@ -76,7 +76,7 @@ export function mountMarket(el,lite,save){
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3h12v3h-2l-3 7 2 4H6l2-4 3-7H9zM12 17v6"/></svg>Pin</button>
       <button id="fx-chart-mode" title="Switch chart view"></button><div class="fx-depth"></div><button id="fx-focus" title="Expand chart" aria-label="Expand chart">
         <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg></button></div>
-      <div class="fx-directions" aria-hidden="true"><span>↔ &nbsp;Date</span><span>↕ &nbsp;Tilt</span></div>
+      <div class="fx-directions" aria-hidden="true"><span>↔ &nbsp;Date</span><span>↕ &nbsp;Tilt</span><span class="trace-guide">Hold an interval to trace it</span></div>
       <div class="fx-scene" role="slider" tabindex="0" aria-label="Inspect a window ending on" aria-valuemin="0"><svg width="100%" height="100%"></svg><i></i><span class="fx-tag"></span></div>
       <div class="fx-axis"></div>
       <div class="fx-pinned" hidden><button id="fx-recall"></button><span id="fx-diff"></span><button id="fx-unpin" aria-label="Clear pinned date">${icon('close',16)}</button></div>
@@ -91,7 +91,7 @@ export function mountMarket(el,lite,save){
   </div>
   </div><div class="fx-attribution"><span>Free daily rates from the ${link} · ${day(rows[0][0])} – ${day(last)}</span>
     <details><summary>How this works</summary>
-      <p>Time runs left to right. An interval runs between consecutive ECB publications. The buttons compare returns ending on the selected date. A dash means there is no earlier fixing for that period. Choose Align to see all returns on a single zero line and date axis. Depth restores 3D. Bars shows just the selected holding period as gains and losses. Select a camera arrow or drag the camera control to turn the view. Shift-drag on the chart also rotates it. In the expanded view, drag up or down to tilt and left or right to change dates. Reset brings you back to level. At an angle, select a dot on the cross section to inspect the same date at a different interval. The ribbons show 1, 5, 10 and 20 ECB intervals, shortest at the front. Tap a ribbon to select its date and interval. Each has its own dashed zero line. The short bars start at zero on the selected date. Mint rises for a gain and coral drops for a loss. The labelled percentage scale and dashed zero line apply to the mint selection. Pin keeps the end date fixed. Both amounts use the current pair, size, direction and interval. Choose Show all 20 to reveal the intermediate periods. Solo shows only the selected interval, with gains above zero in mint and losses below in coral. Select Solo again to restore four ribbons. Height is the percentage change and curves connect observations. The timeline below the chart shows gains above zero and losses below. Bright coral bars reached the selected loss threshold. The coral dashed line marks the loss limit when in range. Compare the highlighted line with the dashed zero line to distinguish gains from losses. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
+      <p>Time runs left to right. An interval runs between consecutive ECB publications. The buttons compare returns ending on the selected date. A dash means there is no earlier fixing for that period. Choose Align to see all returns on a single zero line and date axis. Hold an interval button to trace its line without changing the selection. Release to see all four again. Depth restores 3D. Bars shows just the selected holding period as gains and losses. Select a camera arrow or drag the camera control to turn the view. Shift-drag on the chart also rotates it. In the expanded view, drag up or down to tilt and left or right to change dates. Reset brings you back to level. At an angle, select a dot on the cross section to inspect the same date at a different interval. The ribbons show 1, 5, 10 and 20 ECB intervals, shortest at the front. Tap a ribbon to select its date and interval. Each has its own dashed zero line. The short bars start at zero on the selected date. Mint rises for a gain and coral drops for a loss. The labelled percentage scale and dashed zero line apply to the mint selection. Pin keeps the end date fixed. Both amounts use the current pair, size, direction and interval. Choose Show all 20 to reveal the intermediate periods. Solo shows only the selected interval, with gains above zero in mint and losses below in coral. Select Solo again to restore four ribbons. Height is the percentage change and curves connect observations. The timeline below the chart shows gains above zero and losses below. Bright coral bars reached the selected loss threshold. The coral dashed line marks the loss limit when in range. Compare the highlighted line with the dashed zero line to distinguish gains from losses. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
       <p>These are historical reference values. Actual trading costs, execution prices and leverage are excluded. “Worst” selects the lowest observed change in this sample. Losses can exceed it.</p>
     </details>
   </div>`
@@ -148,12 +148,43 @@ export function mountMarket(el,lite,save){
     preview.hidden=true
     lastPreview=''
     hover=null
+    plot.classList.remove('fx-reading','fx-reading-active')
     highlight()
   }
   for(const button of choices){
-    button.onpointerenter=e=>{if(e.pointerType==='mouse'&&!button.disabled)highlight(+button.value)}
-    button.onfocus=()=>highlight(+button.value)
+    let pressed,skipClick=false
+    function trace(){
+      if(button.disabled)return
+      if(plot.classList.contains('fx-aligned')){
+        plot.classList.add('fx-reading')
+        plot.classList.toggle('fx-reading-active',+button.value===fx.steps)
+      }
+      highlight(+button.value)
+    }
+    button.onpointerenter=e=>{if(e.pointerType==='mouse')trace()}
+    button.onfocus=trace
     button.onpointerleave=button.onblur=clearPreview
+    button.onpointerdown=e=>{
+      skipClick=false
+      if(!e.isPrimary||e.button!==0||button.disabled||!plot.classList.contains('fx-aligned'))return
+      pause()
+      pressed={id:e.pointerId,time:e.timeStamp}
+      button.setPointerCapture(e.pointerId)
+      trace()
+    }
+    button.oncontextmenu=e=>{if(pressed)e.preventDefault()}
+    button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
+      if(pressed?.id!==e.pointerId)return
+      const rect=button.getBoundingClientRect()
+      skipClick=e.type!=='pointerup'||e.timeStamp-pressed.time>=350||
+        e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom
+      pressed=null
+      clearPreview()
+    }
+    button.addEventListener('click',e=>{
+      if(skipClick&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
+      skipClick=false
+    },true)
   }
   for(const event of ['pointerdown','pointerleave','pointercancel','lostpointercapture']){
     plot.addEventListener(event,clearPreview)
@@ -218,7 +249,7 @@ export function mountMarket(el,lite,save){
     clearPreview()
     scene?.camera?.(a,b,!drag)
     plot.classList.toggle('fx-aligned',b===0)
-    if(!flat&&!all&&!solo)q('.fx-gesture span').textContent=b===0?'One scale · Depth restores 3D':'Drag to scan dates · Align to compare'
+    if(!flat&&!all&&!solo)q('.fx-gesture span').textContent=b===0?'Hold an interval to trace it':'Drag to scan dates · Align to compare'
   })
   angles.bindPlot(plot)
   const detachScrub=scrub(plot,(e,markers)=>scene?.inspect(e,markers),(i,step)=>{
@@ -514,7 +545,7 @@ export function mountMarket(el,lite,save){
       scene=makeScene()
       drawn=sceneKey()
     }
-    q('.fx-gesture span').textContent=angles.pitch===0?'One scale · Depth restores 3D':flat?'Drag across bars to inspect a date':solo?'Drag through dates · Color shows gain or loss':all?'Drag through dates · Tilt to see depth':'Drag to scan dates · Align to compare'
+    q('.fx-gesture span').textContent=angles.pitch===0?'Hold an interval to trace it':flat?'Drag across bars to inspect a date':solo?'Drag through dates · Color shows gain or loss':all?'Drag through dates · Tilt to see depth':'Drag to scan dates · Align to compare'
     isolate.hidden=layers.hidden=flat
     plot.classList.toggle('fx-single',solo&&!flat)
     q('.fx-head').classList.toggle('fx-keyed',!flat&&!all&&!solo)

@@ -744,3 +744,15 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
  .fx-board .fx-interact:has(.fx-terrain) #fx-chart-mode svg { display:none }
  .fx-board .fx-interact:has(.fx-terrain) #fx-chart-mode { padding-inline:3px }
 }
+
+/* Keep the axes and all signed values visible during a temporary trace. */
+.fx-directions .trace-guide { display:none }
+.fx-interact:has(.fx-aligned) .trace-guide { display:block; color:#d9ceff }
+.fx-board .fx-interact:has(.fx-aligned) .fx-head [data-fx=steps] { user-select:none; -webkit-touch-callout:none }
+.fx-board .fx-scene.fx-reading canvas { opacity:.13; transition:none }
+.fx-reading .fx-overlays,.fx-reading .fx-crossings,
+.fx-reading:not(.fx-reading-active) svg>path { opacity:.13 }
+.fx-reading .fx-highlight path:last-child { stroke-width:2.8 }
+@media(max-width:530px) {
+ .fx-interact:has(.fx-aligned) .fx-directions span:not(.trace-guide) { display:none }
+}
