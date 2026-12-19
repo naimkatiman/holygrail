@@ -40,10 +40,14 @@ export function referenceScene(host,values,limit){
     }
     svg.innerHTML=grid
     point(selected)
+    host.dispatchEvent(new Event('chartlayout'))
   }
   const inspect=e=>{
     const i=Math.floor((e.clientX-host.getBoundingClientRect().left-left)/step)
     const index=Math.min(values.length-1,Math.max(0,i))
+    return {index,...coordinate(index)}
+  }
+  function coordinate(index){
     const bar=svg.querySelector('[data-index="'+index+'"]')
     if(!bar)return
     const bounds=bar.getBBox()
@@ -52,7 +56,7 @@ export function referenceScene(host,values,limit){
   const resize=new ResizeObserver(layout)
   resize.observe(host)
   layout()
-  return {point,inspect,destroy(){
+  return {point,inspect,coordinate,destroy(){
     resize.disconnect()
     svg.replaceChildren()
   }}

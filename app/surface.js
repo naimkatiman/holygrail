@@ -361,6 +361,7 @@ export function landscape(host,series,all=false) {
       return '<circle cx="'+x+'" cy="'+y+'" r="'+(w<440?1.85:2.85)+'" fill="#ff8d91" stroke="#321e32" stroke-width="1"/>'
     }).join('')
     point(selected)
+    host.dispatchEvent(new Event('chartlayout'))
   }
   let frame=0
   function camera(a,b,animate=false){
@@ -406,7 +407,7 @@ export function landscape(host,series,all=false) {
   const resize=new ResizeObserver(draw)
   resize.observe(host)
   draw()
-  return {point,camera,inspect,highlight,destroy(){
+  return {point,camera,inspect,highlight,coordinate:index=>screen[index*divisions],destroy(){
     cancelAnimationFrame(frame)
     host.classList.remove('fx-tracing')
     resize.disconnect()
