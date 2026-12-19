@@ -167,7 +167,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
     const nodes=slice(index).map(node=>node&&project(node))
     profile.setAttribute('points',nodes.filter(Boolean).map(node=>node.x+','+node.y).join(' '))
     targets=[]
-    const stems=[]
+    const stems=[],origins=[]
     for(const stop of stops){
       const step=Number(stop.dataset.step)-1
       const node=nodes[step]
@@ -177,6 +177,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
       const sign=series[step][index]<0?'#ff929c':series[step][index]>0?'#7ff8d7':'#ebeaf6'
       if(lanesVisible&&pitch>4){
         const origin=project(level(0,index/(series[0].length-1),step))
+        origins.push(origin.x+','+origin.y)
         const d='M'+node.x+' '+node.y+'V'+origin.y
         stems.push(`<path d="${d}" stroke="#141427" stroke-width="5" opacity=".8"/>
           <path d="${d}" stroke="${sign}" stroke-width="2.5"/>
@@ -188,6 +189,8 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
       stop.setAttribute('fill',sign)
       stop.setAttribute('r',lanesVisible?4:3.25)
     }
+    // The sloped section joins the same end date on the four planes.
+    if(origins.length>1)stems.unshift(`<polyline points="${origins.join(' ')}" stroke="#d7e6ff" stroke-width="1.3" stroke-dasharray="2 3" opacity=".75"/>`)
     changes.innerHTML=stems.join('')
     labelReturns(nodes,index)
     dot.style.left=probe.style.left=p.x+'px'
@@ -215,7 +218,8 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
     const spacing=size+5
     const risk=series.limit>0&&series.limit<=-min+1e-12 ? series.limit*100 : 0
     const nice=[.1,.2,.25,.5,1,1.5,2,2.5,3,4,5,6,8,10,15,20,25,40,50,75,100]
-    const step=nice.find(n=>n*gap>=Math.max(spacing,h*.075))||100
+    const shared=solo||pitch===0
+    const step=nice.find(n=>n*gap>=Math.max(spacing,h*(shared ? .128 : .075)))||100
     const labels=[],guides=[]
     function tick(value,type='scale'){
       const [a,b]=line(value/100)
@@ -227,6 +231,10 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
           <path d="${path}" stroke-dasharray="${dashes}" stroke="${fg}" stroke-opacity="${heavy ? .9 : .78}" stroke-width="${heavy?1.4:1}"/>`)
       }
       if(a.y<30||a.y>h)return
+      if(shared&&type==='scale'){
+        if(a.y<38||a.y>h-11)return
+        guides.push(`<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="#ccc7ff" opacity=".15" stroke-width="1" stroke-dasharray="2 5"/>`)
+      }
       // A foreshortened axis can bring the threshold almost onto zero.
       // Keep the leader anchored to the real value and fan the labels out.
       const pos=zero[0].y-Math.sign(value)*Math.max(spacing,Math.abs(value*gap))
@@ -249,9 +257,17 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
       }
     }
     tick(0,'zero')
-    tick(step)
-    if(risk)tick(-risk,'risk')
-    else tick(-step)
+    if(shared){
+      for(let i=-8;i<=8;i++){
+        if(i===0||risk&&Math.abs(i*step+risk)*gap<spacing)continue
+        tick(Number((i*step).toFixed(2)))
+      }
+      if(risk)tick(-risk,'risk')
+    }else{
+      tick(step)
+      if(risk)tick(-risk,'risk')
+      else tick(-step)
+    }
     axis.innerHTML=guides.join('')+labels.join('')
   }
   // Project the same samples used by the ribbon geometry. Hit testing

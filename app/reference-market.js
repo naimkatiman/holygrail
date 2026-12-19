@@ -218,6 +218,7 @@ export function mountMarket(el,lite,save){
     clearPreview()
     scene?.camera?.(a,b,!drag)
     plot.classList.toggle('fx-aligned',b===0)
+    if(!flat&&!all&&!solo)q('.fx-gesture span').textContent=b===0?'One scale · Reset to restore depth':'Drag to scan dates · Align to compare'
   })
   angles.bindPlot(plot)
   const detachScrub=scrub(plot,(e,markers)=>scene?.inspect(e,markers),(i,step)=>{
@@ -513,7 +514,7 @@ export function mountMarket(el,lite,save){
       scene=makeScene()
       drawn=sceneKey()
     }
-    q('.fx-gesture span').textContent=flat?'Drag across bars to inspect a date':solo?'Drag through dates · Color shows gain or loss':all?'Drag through dates · Tilt to see depth':'Drag through dates or select a ribbon'
+    q('.fx-gesture span').textContent=angles.pitch===0?'One scale · Reset to restore depth':flat?'Drag across bars to inspect a date':solo?'Drag through dates · Color shows gain or loss':all?'Drag through dates · Tilt to see depth':'Drag to scan dates · Align to compare'
     isolate.hidden=layers.hidden=flat
     plot.classList.toggle('fx-single',solo&&!flat)
     q('.fx-head').classList.toggle('fx-keyed',!flat&&!all&&!solo)
