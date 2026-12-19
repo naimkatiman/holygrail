@@ -700,3 +700,10 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
 .fx-wide .fx-readings>div { display:grid; grid-template-columns:1fr; justify-items:center; flex:1 0 auto; padding:3px 8px; gap:1px }
 .fx-wide .fx-readings b:first-child { font-size:11px; font-weight:530 }
 .fx-wide .fx-readings b:nth-child(2) { font-size:13px; font-weight:690 }
+
+@media(min-width:1080px) {
+ .fx-board > .fx-interact .fx-scene.fx-terrain { height:clamp(265px,min(37svh,100svh - 615px),480px) }
+}
+.fx-board .fx-interact:has(.fx-terrain) {
+ background:radial-gradient(ellipse at 36% 56%,#1b426142,transparent 57%),radial-gradient(ellipse at 73% 42%,#432a6e59,transparent 62%),#11121e;
+}

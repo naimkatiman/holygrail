@@ -7,8 +7,8 @@ export function ribbons(series,along,solo=false) {
   const all=lanes.flatMap(k=>series[k]).filter(Number.isFinite)
   const min=Math.min(0,...all),span=(Math.max(0,...all)-min)||1
   const n=series[0].length-1
-  const x=t=>9.6*(t/n-.5), y=r=>2.65*((r-min)/span-.5), z=k=>solo?0:4.45*(.5-lanes.indexOf(k)/3)
-  const divisions=8, active=[],scene=new Scene(),depth=solo?.62:.29
+  const x=t=>9.6*(t/n-.5), y=r=>2.65*((r-min)/span-.5), z=k=>solo?0:5.95*(.5-lanes.indexOf(k)/3)
+  const divisions=8, active=[],scene=new Scene(),depth=solo?.62:.31
   const material=new MeshBasicMaterial({side:DoubleSide,transparent:true,depthWrite:false})
   material.forceSinglePass=true
   material.onBeforeCompile=shader=>{
@@ -47,17 +47,22 @@ export function ribbons(series,along,solo=false) {
         if(surface>.5){
           float tilt=atan(dFdx(elevation)*100.);
           float fold=cos(tilt*2.2-.75);
-          col*=.43+.41*v+.19*fold;
-          col+=vec3(.22,.21,.24)*light;
-          col+=vec3(.06)*bar;
-          col=mix(col,vec3(.94,.94,1.),.71*contour+.48*line(v,1.35));
-          alpha=.84;
+          // A soft overhead reflection across bevel and crest.
+          float reflection=pow(.5+.5*cos(tilt*3.1-.82+v*.84),4.);
+          float glint=pow(1.-abs(2.*v-1.),3.);
+          col*=.37+.39*v+.18*fold;
+          col+=vec3(.15,.14,.24)*light;
+          col+=vec3(.17,.20,.29)*reflection+glint*.07;
+          col=mix(col,vec3(.96,.95,1.),.9*contour+.7*line(v,1.25));
+          alpha=.95;
         } else {
           float top=pow(v,3.);
-          col*=.19+.58*top+.17*light;
-          col+=vec3(.03,.02,.046)+vec3(.078)*bar;
-          col=mix(col,tone+.22,contour*.73);
-          alpha=.012+.69*v*v+.065*bar*v;
+          float edge=pow(v,8.);
+          float facet=.5+.5*cos(u*6.2831853+.3);
+          col*=.17+.63*top+.23*light;
+          col+=vec3(.02,.015,.036)+vec3(.084)*bar+tone*facet*.1;
+          col=mix(col,tone+.27,contour*.83);
+          alpha=.014+.51*v*v+.29*edge+.077*bar*v;
         }
         if(solo&&surface<.5){
           col=tone*(.61+.41*v)+vec3(.13)*bar;
@@ -65,7 +70,7 @@ export function ribbons(series,along,solo=false) {
         }
         // Leave the selected mint sheet at full contrast. Subdue the
         // other specular rims so intersections never hide the selection.
-        if(!solo&&tone.g<.75)alpha*=.73;
+        if(!solo&&tone.g<.75)alpha*=.81;
         gl_FragColor=vec4(col,alpha);
       }`
   }
