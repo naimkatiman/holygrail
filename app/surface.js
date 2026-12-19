@@ -153,7 +153,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
   const section=layer.querySelector('.fx-section')
   const delta=document.createElement('div')
   delta.style.cssText='position:absolute;transform:translateX(-50%);width:2px;border-radius:2px'
-  let zero,targets=[]
+  let zero,targets=[],axisHits=[]
   layer.append(probe,delta,dot)
   host.prepend(canvas,layer)
   function point(index) {
@@ -259,6 +259,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
           style="paint-order:stroke;fill:${fg};font:${heavy?700:560} ${size}px system-ui">${label}</text>`)
     }
     // A lane's height only has meaning relative to its own origin.
+    axisHits=[]
     const railLabels=w<=510&&!all&&!solo&&pitch>=32&&h>=205
     if(!all&&!solo&&pitch>4){
       // Break-even belongs to the same depth plane as its ribbon.
@@ -269,8 +270,10 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
         const a=project(level(0,start/(series[k].length-1),k))
         const b=project(level(0,1,k))
         if(railLabels){
+          axisHits.push({k,y:a.y})
           const y=a.y+3.5
-          labels.push(`<path d="M47 ${a.y}H${a.x}" stroke="${tone(k)}" opacity=".55" stroke-dasharray="1 3"/>
+          labels.push(`<rect x="1" y="${a.y-16}" width="46" height="32" rx="9" fill="${tone(k)}" fill-opacity="${k===series.active?.13:.042}"/>
+            <path d="M47 ${a.y}H${a.x}" stroke="${tone(k)}" opacity=".55" stroke-dasharray="1 3"/>
             <text x="42" y="${y-6}" text-anchor="end" style="fill:${tone(k)};font:700 11px system-ui">${k+1} int.</text>
             <text x="42" y="${y+6}" text-anchor="end" style="fill:#cfcedf;font:500 10px system-ui">0%</text>`)
           if(k===series.active)continue
@@ -375,10 +378,22 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
   }
   function nearRibbon(x,y,touch){
     if(all||solo)return
-    const label=endsAt.find(mark=>Math.abs(mark.s-y)<(touch?21:11)&&x>=mark.left&&x<=mark.left+badge)
+    // Both edges are shortcuts to the same observation, including
+    // while pinned. Pick the nearest label where touch areas intersect.
+    const closest=(items,coord,radius)=>{
+      let best
+      for(const item of items){
+        const distance=Math.abs(coord(item)-y)
+        if(distance<radius){best=item;radius=distance}
+      }
+      return best
+    }
+    const label=x<49?closest(axisHits,m=>m.y,touch?22:16):
+      x>=w-badge-1?closest(endsAt,m=>m.s,touch?22:14):null
     if(label){
       const at=traces.get(label.k).vertices[selected*divisions]
       if(at)return {...at,index:selected,step:label.k+1}
+      return {index:selected,...screen[selected*divisions]}
     }
     let nearest,radius=touch?12:8
     for(const [k,{vertices}] of traces){

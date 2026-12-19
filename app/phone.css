@@ -204,7 +204,7 @@
  #fx-theatre .fx-handheld .screen-readout :is(small,b) { font-size:12px }
  #fx-theatre .fx-handheld .screen-readout .screen-price { width:auto; order:0; margin-left:auto; padding:0; border:0; flex-direction:row-reverse }
  #fx-theatre .fx-handheld .screen-readout #fx-focus { margin:0 }
- #fx-theatre .fx-handheld .screen-readout :is(#fx-focus,#screen-compare) { height:40px; border:0; background:none }
+ #fx-theatre .fx-handheld .screen-readout :is(#fx-focus,#screen-compare) { height:44px; border:0; background:none }
  #fx-theatre .fx-handheld .fx-head .fx-switch { grid-area:2/1; margin:0; padding:1px; gap:2px; width:100% }
  #fx-theatre .fx-handheld .fx-head .fx-switch button { flex:1; min-width:0; padding:2px 0; min-height:44px; gap:1px; font-size:11px }
  #fx-theatre .fx-handheld .fx-unit { font-size:0 }
@@ -226,6 +226,13 @@
  #fx-theatre #phone-settings .fx-subline { padding:10px 0 }
 }
 @media(max-width:630px) and (max-height:520px) and (orientation:landscape) {
- #fx-theatre .fx-handheld .screen-readout>div { display:grid; gap:0 }
+ #fx-theatre .fx-handheld .screen-readout>div,#fx-theatre .fx-handheld .screen-readout .screen-price { display:grid; gap:0 }
  #fx-theatre .fx-handheld .screen-readout .screen-price { justify-items:end; text-align:right }
+}
+@media(min-width:375px) and (max-width:530px) and (orientation:portrait) {
+ #fx-theatre .fx-handheld #screen-compare { width:60px; align-content:center; gap:2px; font-size:10px }
+ #fx-theatre .fx-handheld #screen-compare svg { width:16px; height:16px }
+}
+@media(min-width:700px) and (max-width:960px) and (max-height:520px) and (orientation:landscape) {
+ .fx-board .fx-angles button,.fx-board .fx-lots button,.fx-board>.fx-interact .fx-subline button,.fx-board>.fx-interact .fx-scrub button:not(#fx-play) { min-height:44px; min-width:44px }
 }
