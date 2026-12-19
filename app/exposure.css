@@ -689,3 +689,14 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
 @media(min-width:900px) and (min-height:680px) {
  #fx-theatre .fx-interact:has(.fx-terrain) .fx-directions { align-self:flex-end; margin-top:-80px; margin-bottom:65px; margin-right:8px; pointer-events:none }
 }
+
+.fx-preview .fx-readings b:first-child { color:var(--hue) }
+.fx-preview section.fx-wide {
+ grid-template-columns:auto auto; align-items:center; gap:6px 12px; padding:9px 11px;
+ background:linear-gradient(130deg,#212131f7,#161723f5); border-color:#53526c; box-shadow:0 7px 22px #09091388
+}
+.fx-preview .fx-wide small { grid-area:1/2; text-align:right }
+.fx-wide .fx-readings { display:flex; grid-column:1/-1; gap:3px; margin:0 }
+.fx-wide .fx-readings>div { display:grid; grid-template-columns:1fr; justify-items:center; flex:1 0 auto; padding:3px 8px; gap:1px }
+.fx-wide .fx-readings b:first-child { font-size:11px; font-weight:530 }
+.fx-wide .fx-readings b:nth-child(2) { font-size:13px; font-weight:690 }

@@ -402,10 +402,15 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
       yaw=x;pitch=y;depth=1;draw()
       return
     }
-    const start=performance.now(),fromX=yaw,fromY=pitch,fromDepth=depth
+    const ready=performance.now(),fromX=yaw,fromY=pitch,fromDepth=depth
+    let start=fromDepth<1?null:ready
     const duration=fromDepth<1 ? 420 : 390
     function step(now){
-      const t=motion.matches?1:Math.max(0,Math.min(1,(now-start)/duration))
+      // Avoid drawing the first pose twice or skipping the depth reveal
+      // while the GPU compiles shaders on the first visit.
+      if(now<=ready&&!motion.matches){frame=requestAnimationFrame(step);return}
+      start??=Math.max(ready,now-32)
+      const t=motion.matches?1:Math.min(1,(now-start)/duration)
       depth=1-(1-fromDepth)*(1-t)**3
       const ease=t*t*(3-2*t)
       yaw=fromX+(x-fromX)*ease
@@ -437,7 +442,9 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
   }
   function lost(e){e.preventDefault();renderer=null;host.dispatchEvent(new Event('flat'))}
   canvas.addEventListener('webglcontextlost',lost)
-  const resize=new ResizeObserver(draw)
+  const resize=new ResizeObserver(()=>{
+    if(host.clientWidth!==w||host.clientHeight!==h)draw()
+  })
   resize.observe(host)
   draw()
   if(depth<1)camera(yaw,pitch,true)

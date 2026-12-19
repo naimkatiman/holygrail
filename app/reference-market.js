@@ -178,12 +178,26 @@ export function mountMarket(el,lite,save){
       for(const [i,row] of Array.from(readings.children).entries()){
         const period=dateRows.get(intervals[i])
         row.classList.toggle('chosen',intervals[i]===step)
+        row.style.setProperty('--hue',getComputedStyle(choices[i]).getPropertyValue('--color')||'#d0c5ff')
         row.dataset.move=period?.pnl<0?'down':period?.pnl>0?'up':'flat'
         row.children[1].textContent=period?signed(period.change*100)+'%':'—'
         row.children[2].textContent=period?signed(period.pnl):'—'
       }
     }else hint.querySelector('strong').textContent=signed(p.pnl)+' '+quote
     hint.lastChild.textContent=multi?'Click to select '+step+' × ECB':signed(100*p.change)+'% · Click to select'
+    // A fixed corner keeps the comparison steady while the pointer moves.
+    // Switch sides only if the cursor would collide with the readout.
+    hint.classList.toggle('fx-wide',multi&&plot.clientWidth>=620)
+    if(hint.offsetWidth>plot.clientWidth-14)hint.classList.remove('fx-wide')
+    if(multi){
+      const width=hint.offsetWidth,height=hint.offsetHeight
+      const left=hit.x>plot.clientWidth/2?8:plot.clientWidth-width-8
+      const behind=hit.x>=left-12&&hit.x<=left+width+12
+      const top=behind&&hit.y>plot.clientHeight-height-18
+      hint.style.left=left-hit.x+'px'
+      hint.style.top=(top?4:Math.max(4,plot.clientHeight-height-5))+'px'
+      return
+    }
     const left=hit.x>plot.clientWidth/2?-hint.offsetWidth-15:15
     hint.style.left=Math.max(3-hit.x,Math.min(plot.clientWidth-hint.offsetWidth-hit.x-3,left))+'px'
     hint.style.top=Math.max(4,Math.min(plot.clientHeight-hint.offsetHeight-4,hit.y-hint.offsetHeight/2))+'px'
