@@ -92,6 +92,15 @@ test('named targets win in order and skip ones that cannot take focus', () => {
   assert.equal(doc.activeElement.id, 'lab-probe')
 })
 
+test('closing the drawer at desktop width skips the hidden menu button for the rail link of the current view', () => {
+  const doc = makeDoc(h => [h('nav', { id: 'rail' }, h('a', { href: '#risk', 'aria-current': 'page' })),
+    h('header', { id: 'topbar' }, h('button', { class: 'menu-button' })), h('main', { id: 'page', tabindex: '-1' })])
+  const menuButton = doc.querySelector('.menu-button')
+  menuButton.box = { width: 0, height: 0, left: 0, right: 0 }
+  settle([menuButton, doc.querySelector('a[aria-current]')], null, doc)
+  assert.equal(doc.activeElement.getAttribute('href'), '#risk')
+})
+
 test('keep leaves focus alone when it is already on a live control', () => {
   const doc = makeDoc(h => [h('main', { id: 'page', tabindex: '-1' }, h('div', { id: 'content' }, h('button', { id: 'a' }), h('button', { id: 'b' })))])
   doc.getElementById('b').focus()
