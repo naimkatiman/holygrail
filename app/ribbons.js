@@ -63,6 +63,9 @@ export function ribbons(series,along,solo=false) {
           col=tone*(.61+.41*v)+vec3(.13)*bar;
           alpha=.08+.67*v*v+.13*bar;
         }
+        // Leave the selected mint sheet at full contrast. Subdue the
+        // other specular rims so intersections never hide the selection.
+        if(!solo&&tone.g<.75)alpha*=.73;
         gl_FragColor=vec4(col,alpha);
       }`
   }

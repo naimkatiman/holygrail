@@ -61,10 +61,12 @@ export function mountMarket(el,lite,save){
     <dialog id="fx-theatre" aria-label="Expanded exposure chart"></dialog>
     <div class="fx-interact" role="group" aria-label="Rolling exposure">
       <div class="screen-readout"><b id="fx-detail"></b><span id="fx-value"></span></div>
-      <div class="fx-head"><h2>Rolling exposure</h2><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list(intervals.map(n=>[n,n+(n===1?' interval':' intervals')+'<b></b>']),'steps')}</div></div>
+      <div class="fx-head"><div class="fx-title"><h2>Rolling exposure</h2>
+        <div class="fx-gesture"><svg width="18" height="16" viewBox="0 0 20 16" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round"><path d="M2 8h16M6 4 2 8l4 4M14 4l4 4-4 4"/></svg><span></span></div>
+      </div><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list(intervals.map(n=>[n,n+(n===1?' interval':' intervals')+'<b></b>']),'steps')}</div></div>
       <div class="loss-tour"><label>Loss ≥ <select id="tour-limit" aria-label="Loss threshold"><option value="0.5">0.5%</option><option value="1">1%</option><option value="2">2%</option></select></label>
         <button id="tour-next"><span></span>${icon('right',15)}</button></div>
-      <div class="fx-subline"><span id="fx-sample"></span><button id="fx-solo" aria-pressed="false" title="Isolate the selected holding period">Solo</button><button type="button" class="ridge-key" title="Show every holding period from 1 to 20 intervals" aria-pressed="false"><span>Show </span>All 20</button><button id="fx-pin" aria-pressed="false" aria-label="Pin this window for comparison" title="Pin this window for comparison">
+      <div class="fx-subline"><span id="fx-sample"></span><button id="fx-solo" aria-pressed="false" title="Isolate the selected holding period">Solo</button><button type="button" class="ridge-key" title="Show every holding period from 1 to 20 intervals" aria-pressed="false"><span>Show </span>all 20</button><button id="fx-pin" aria-pressed="false" aria-label="Pin this window for comparison" title="Pin this window for comparison">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3h12v3h-2l-3 7 2 4H6l2-4 3-7H9zM12 17v6"/></svg>Pin</button>
       <button id="fx-chart-mode" title="Switch chart view"></button><div class="fx-depth"></div><button id="fx-focus" title="Expand chart" aria-label="Expand chart">
         <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg></button></div>
@@ -177,7 +179,7 @@ export function mountMarket(el,lite,save){
     layers.setAttribute('aria-pressed',String(all))
     isolate.setAttribute('aria-pressed',String(solo))
     isolate.title=solo?'Return to four ribbons':'Isolate the selected holding period'
-    layers.innerHTML=all?'Four':'<span>Show </span>All 20'
+    layers.innerHTML=all?'Four':'<span>Show </span>all 20'
     layers.title=all?'Return to four ribbons':'Show all 20 holding periods'
     update()
   }
@@ -242,6 +244,7 @@ export function mountMarket(el,lite,save){
     const spot=i<0?null:scene?.coordinate(i)
     anchor.hidden=!spot||fx.end===pinned
     if(anchor.hidden)return
+    anchor.classList.toggle('above',spot.y>plot.clientHeight-45)
     anchor.style.left=spot.x+'px'
     anchor.style.setProperty('--pin-y',spot.y+'px')
     anchor.lastChild.textContent=date(pinned)
@@ -426,6 +429,7 @@ export function mountMarket(el,lite,save){
       scene=makeScene()
       drawn=sceneKey()
     }
+    q('.fx-gesture span').textContent=flat?'Drag across bars to inspect a date':solo?'Drag through dates · Color shows gain or loss':all?'Drag through dates · Tilt to see depth':'Drag through dates or select a ribbon'
     isolate.hidden=layers.hidden=flat
     plot.classList.toggle('fx-single',solo&&!flat)
     q('.fx-head').classList.toggle('fx-keyed',!flat&&!all&&!solo)

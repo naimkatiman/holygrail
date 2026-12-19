@@ -567,3 +567,30 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
  .fx-board .fx-subline .fx-angles button:not(#orbit) { min-width:23px }
  .fx-board .fx-subline #fx-focus { width:28px }
 }
+.fx-anchor.above span { top:0; bottom:auto }
+.fx-title { display:grid; gap:4px; flex-shrink:0 }
+.fx-title .fx-gesture { display:flex; align-items:center; color:#bab9d1; gap:7px; font-size:12px }
+.fx-gesture svg { color:#a9a0e8 }
+.fx-board .fx-interact .fx-head .fx-title h2 { letter-spacing:-.035em; line-height:1.25 }
+.fx-board .ridge-key { text-transform:capitalize }
+.fx-board .ridge-key span { margin-right:-4px }
+.fx-board .fx-interact:has(.fx-terrain) .fx-jump button[aria-pressed=true] { background:linear-gradient(115deg,#332e4b,#252439); border-color:#9888d5 }
+.fx-board .fx-interact { background:radial-gradient(ellipse at 55% 49%,#26233c 0,transparent 67%),#14141f }
+@media(min-width:821px) and (max-width:1080px) {
+ .fx-title .fx-gesture { display:none }
+ .fx-board .fx-head .fx-switch button { padding-inline:4px; font-size:11px }
+ .fx-board .fx-interact .fx-head h2 { max-width:90px }
+}
+@media(max-width:660px) {
+ .fx-title .fx-gesture { display:none }
+ .fx-board .fx-interact .fx-head .fx-title h2 { max-width:82px }
+}
+@media(max-width:530px),(max-height:520px) and (min-width:531px) {
+ .fx-head .fx-title { display:none }
+}
+@media(max-height:520px) and (min-width:531px) {
+ #fx-theatre .fx-subline .ridge-key span,#fx-theatre .fx-subline .ridge-key:before { display:none }
+ #fx-theatre .fx-head .fx-switch { width:100% }
+ #fx-theatre .fx-head .fx-switch button { flex:1 }
+ #fx-theatre .fx-subline .fx-depth { margin-left:auto }
+}
