@@ -126,8 +126,7 @@ body>#rail .rail-more {
   color:var(--text-2); font-size:var(--fs-min); font-weight:580; line-height:1.15
 }
 body>#rail .rail-more .icon { width:48px; height:30px; padding:5px 13px; border-radius:999px }
-/* the grid glyph sits under its own divider; the name stays for assistive tech and the tooltip */
-body>#rail .rail-more .tool-short { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+body>#rail .rail-more .tool-short { display:block; white-space:nowrap }
 body>#rail .rail-more:hover .icon,body>#rail .rail-more[aria-expanded=true] .icon { background:#e7ebf3; color:var(--text) }
 body>#rail .rail-menu {
   position:absolute; z-index:12; left:calc(100% + 6px); bottom:12px; width:260px; padding:8px; display:grid; gap:2px;
