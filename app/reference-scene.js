@@ -1,6 +1,6 @@
 // Accessible without WebGL. The native time slider provides the keyboard
 // and screen-reader equivalent of dragging on the chart.
-export function referenceScene(host,values,select,limit){
+export function referenceScene(host,values,limit){
   const svg=host.querySelector('svg'), cursor=host.querySelector('i')
   const left=46
   let selected=values.length-1,step=1
@@ -49,20 +49,11 @@ export function referenceScene(host,values,select,limit){
     const bounds=bar.getBBox()
     return {index,x:x(index),y:bounds.y+(values[index]<0?bounds.height:0)}
   }
-  const pick=e=>{
-    const hit=inspect(e)
-    if(hit)select(hit.index)
-  }
-  host.onpointerdown=e=>{
-    if(e.isPrimary&&e.button===0){host.setPointerCapture(e.pointerId);pick(e)}
-  }
-  host.onpointermove=e=>{if(host.hasPointerCapture(e.pointerId))pick(e)}
   const resize=new ResizeObserver(layout)
   resize.observe(host)
   layout()
   return {point,inspect,destroy(){
     resize.disconnect()
-    host.onpointerdown=host.onpointermove=null
     svg.replaceChildren()
   }}
 }

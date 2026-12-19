@@ -1,3 +1,4 @@
+import { scrub } from './scrub.js'
 import { holdingPath } from './pathlet.js'
 import { distribution } from './distribution.js'
 import { comparePairs } from './compare.js'
@@ -69,7 +70,7 @@ export function mountMarket(el,lite,save){
         <button id="home-view" hidden>Reset</button>
       </div><button id="fx-focus" title="Expand chart" aria-label="Expand chart">
         <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg></button></div>
-      <div class="fx-scene" aria-hidden="true"><svg width="100%" height="100%"></svg><i></i><span class="fx-tag"></span></div>
+      <div class="fx-scene" role="slider" tabindex="0" aria-label="Inspect a window ending on" aria-valuemin="0"><svg width="100%" height="100%"></svg><i></i><span class="fx-tag"></span></div>
       <div class="fx-axis"></div>
       <div class="fx-pinned" hidden><button id="fx-recall"></button><span id="fx-diff"></span><button id="fx-unpin" aria-label="Clear pinned date">${icon('close',16)}</button></div>
       <div class="fx-scrub"><button id="fx-play" aria-label="Play exposure history" title="Play exposure history">${icon('play',18)}</button><button aria-label="Earlier period">${icon('left')}</button><div class="return-strip"><div aria-hidden="true"></div><input id="fx-time" type="range" min="0" step="1" aria-label="Period ending"></div><button aria-label="Later period">${icon('right')}</button></div>
@@ -163,7 +164,10 @@ export function mountMarket(el,lite,save){
     const move={ArrowUp:[0,5],ArrowDown:[0,-5],ArrowRight:[5,0],ArrowLeft:[-5,0]}[e.key]
     if(move){e.preventDefault();orient(yaw+move[0],pitch+move[1])}
   }
-  home.onclick=()=>{orient(0,30);orbit.focus({preventScroll:true})}
+  home.onclick=()=>{if(rotating)orbit.click();orient(0,30);orbit.focus({preventScroll:true})}
+  orbit.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&rotating){e.preventDefault();orbit.click()}
+  })
   plot.addEventListener('pointerdown',e=>{
     if(flat||!rotating||!e.isPrimary)return
     e.stopImmediatePropagation()
@@ -175,6 +179,7 @@ export function mountMarket(el,lite,save){
     e.stopImmediatePropagation()
     orient(origin[2]+(e.clientX-origin[0])*.19,origin[3]+(e.clientY-origin[1])*.23)
   },true)
+  const detachScrub=scrub(plot,e=>scene?.inspect(e),point)
   const view=q('#fx-chart-mode')
   // Narrow screens start with the loss bars. Keep an explicit view
   // choice when the user rotates the device or returns from a tool.
@@ -197,7 +202,7 @@ export function mountMarket(el,lite,save){
     q('.fx-depth').hidden=flat
     if(!flat){
       try{
-        const model=landscape(plot,terrain,point)
+        const model=landscape(plot,terrain)
         if(yaw||pitch!==30)model.camera(yaw,pitch)
         return model
       }catch(error){
@@ -207,7 +212,17 @@ export function mountMarket(el,lite,save){
       }
     }
     q('.fx-depth').hidden=true
-    return referenceScene(plot,periods.map(p=>p.change),point,fx.limit/100)
+    return referenceScene(plot,periods.map(p=>p.change),fx.limit/100)
+  }
+  plot.onkeydown=e=>{
+    if(e.altKey||e.metaKey||e.ctrlKey)return
+    if(e.key==='Escape'&&rotating){e.preventDefault();orbit.click();return}
+    const cursor=+time.value
+    const positions={Home:0,End:+time.max,ArrowLeft:cursor-1,ArrowRight:cursor+1,
+      ArrowUp:cursor+1,ArrowDown:cursor-1,PageUp:cursor+5,PageDown:cursor-5}
+    if(!Object.hasOwn(positions,e.key))return
+    e.preventDefault()
+    point(Math.max(0,Math.min(+time.max,positions[e.key])))
   }
   const pin=q('#fx-pin')
   let pinned=''
@@ -292,6 +307,9 @@ export function mountMarket(el,lite,save){
     marker.querySelector('.current')?.classList.remove('current')
     marker.children[i].classList.add('current')
     time.setAttribute('aria-valuetext',day(p.start)+' to '+day(p.end)+', '+signed(p.pnl)+' '+fx.pair.slice(-3))
+    plot.setAttribute('aria-valuetext',time.getAttribute('aria-valuetext'))
+    plot.setAttribute('aria-valuenow',String(i))
+    plot.setAttribute('aria-valuemax',time.max)
     arrows[0].disabled=i===0
     arrows[1].disabled=i===periods.length-1
     scene?.point(i)
@@ -397,5 +415,5 @@ export function mountMarket(el,lite,save){
     save('tradingrail-'+fx.pair.replace('/','')+'-'+last+'.csv',csv.join('\r\n'),'text/csv')
   }
   update()
-  return ()=>{pause();theatre.onclose=null;theatre.close();scene?.destroy()}
+  return ()=>{detachScrub();pause();theatre.onclose=null;theatre.close();scene?.destroy()}
 }

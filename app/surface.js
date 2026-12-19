@@ -148,7 +148,7 @@ function relief(series) {
   }}
 }
 
-export function landscape(host,series,onSelect) {
+export function landscape(host,series) {
   const gl=device(),canvas=gl.domElement
   const {scene,active,level,slice,min,divisions,release}=relief(series)
   const lens=new OrthographicCamera(-1,1,1,-1,.1,80)
@@ -307,30 +307,13 @@ export function landscape(host,series,onSelect) {
     const index=Math.round(Math.max(0,Math.min(1,t))*(series[0].length-1))
     return {index,...screen[index*divisions]}
   }
-  function pick(e){
-    const hit=inspect(e)
-    if(hit)onSelect(hit.index)
-  }
-  function start(e){
-    if(!e.isPrimary||e.button!==0||e.target!==host)return
-    host.setPointerCapture(e.pointerId)
-    pick(e)
-  }
-  function drag(e){if(host.hasPointerCapture(e.pointerId))pick(e)}
   function lost(e){e.preventDefault();renderer=null;host.dispatchEvent(new Event('flat'))}
-  const prevTouch=host.style.touchAction
-  host.style.touchAction='pan-y pinch-zoom'
-  host.addEventListener('pointerdown',start)
-  host.addEventListener('pointermove',drag)
   canvas.addEventListener('webglcontextlost',lost)
   const resize=new ResizeObserver(draw)
   resize.observe(host)
   draw()
   return {point,camera,inspect,destroy(){
     resize.disconnect()
-    host.style.touchAction=prevTouch
-    host.removeEventListener('pointerdown',start)
-    host.removeEventListener('pointermove',drag)
     canvas.removeEventListener('webglcontextlost',lost)
     canvas.remove();layer.remove();release()
   }}

@@ -421,3 +421,4 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
 .fx-preview strong { color:var(--tint); font-size:17px }
 .fx-preview small { color:#c5c5dd; font-size:12px }
 .fx-scene:has(.fx-preview:not([hidden])) .fx-tag { opacity:.35 }
+.fx-scene:focus-visible { outline:2px solid var(--orchid); outline-offset:2px; border-radius:10px }
