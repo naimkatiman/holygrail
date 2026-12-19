@@ -479,8 +479,6 @@ dialog .dialog-body>a,.dialog-body details>a { display:inline-flex; align-items:
 .connections a .icon:last-child:not(:first-child) { color:#a3adc0 }
 .connections .public-quotes { background:#ffffffd6; color:var(--ink-2); border-color:#fff; box-shadow:var(--clay-shadow) }
 .connections .public-quotes:hover { background:#fff }
-body[data-view=market] #heading:has(.connections) { display:flex; align-items:center; gap:16px; top:16px; pointer-events:none }
-body[data-view=market] #heading .connections { pointer-events:auto }
 .demo-notice { color:var(--ink-2); background:var(--surface); border:0; border-radius:20px; box-shadow:var(--lift); padding:16px 20px }
 .demo-notice strong { color:var(--ink) }
 .demo-notice small { color:var(--muted) }

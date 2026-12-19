@@ -104,7 +104,7 @@ function header() {
   const key=JSON.stringify([view,source,Boolean(d.broker),d.demo,Boolean(current),ctx.lite])
   if (key!==el('topbar').dataset.key) {
     const kind=d.broker?'StocksTrader demo':d.demo?'Synthetic':'Local files'
-    const chip=view==='market'?'':`<button class="asset" data-action="source" aria-label="Select dataset. Current ${escape(source)}, ${kind}" title="Choose a dataset">
+    const chip=view==='market'?connections():`<button class="asset" data-action="source" aria-label="Select dataset. Current ${escape(source)}, ${kind}" title="Choose a dataset">
       <span class="asset-symbol">${icon(source.startsWith('BTC')?'btc':source.includes('XAU')?'gold':'stack',18)}</span>
       <span class="asset-name"><b>${escape(source)}</b>${badge(kind,d.demo||d.broker?'sample':'positive')}</span>${icon('down',15)}
     </button>`
@@ -115,7 +115,7 @@ function header() {
   }
   document.title=names[view]+' · TradingRail'
   if(view==='market'){
-    el('heading').innerHTML=connections()
+    el('heading').innerHTML=''
     return
   }
   const rows=view==='journal'?d.trades:view==='risk'?d.equity:m?.bars

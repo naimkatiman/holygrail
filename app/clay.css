@@ -63,6 +63,9 @@ body.staged #shell>#page { max-width:none; padding:0; position:relative }
 #shell>#topbar .asset .tag.positive:before { background:#4d9c82 }
 #shell>#topbar .asset>.icon { flex:none; color:var(--text-4) }
 #shell>#topbar .bar-tools { display:flex; align-items:center; gap:4px; margin-right:6px }
+/* hosted FX view: the public links take the dataset chip's place */
+#shell>#topbar .connections { display:flex; align-items:center; gap:8px; min-width:0 }
+#shell>#topbar .connections :is(a,button) { display:inline-flex; align-items:center; gap:7px; min-height:var(--h-control); white-space:nowrap }
 #shell>#topbar .btn { min-height:var(--h-control); padding:0 18px; border:0; border-radius:999px; font-size:var(--fs-control); font-weight:620; line-height:1.2; gap:8px }
 #shell>#topbar .btn.quiet { width:var(--h-control); min-width:var(--h-control); padding:0; background:none; color:var(--text-2); box-shadow:none }
 #shell>#topbar .btn.quiet:enabled:hover { background:#ffffffc7; color:var(--text); box-shadow:0 0 0 1px #131f3814 }
@@ -208,6 +211,8 @@ body>#rail .privacy small { display:block; font-size:var(--fs-secondary); color:
   #shell>#topbar .btn.primary span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
   #shell>#topbar .btn.primary svg { display:block }
   #shell>#topbar .btn.primary .bar-short { display:none }
+  #shell>#topbar .connections a[href="#journal"] { display:none }
+  #shell>#topbar .connections :is(a,button) { min-height:var(--h-touch) }
 }
 /* from 375px the phone action keeps a one-word label so it reads as Import, not as a bare glyph */
 @media screen and (min-width:375px) and (max-width:660px) {
