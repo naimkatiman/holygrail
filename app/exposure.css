@@ -555,3 +555,15 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
  #fx-diff { grid-column:1; margin-left:15px }
  #fx-unpin { grid-column:2; grid-row:1/3; width:34px }
 }
+.fx-board #fx-solo { border-radius:8px; color:#cdc1ff; border:1px solid #42395c; padding:4px 11px; font-size:12px; min-height:32px }
+.fx-board #fx-solo[aria-pressed=true] { background:#403659; border-color:#bfa9fa; color:white }
+.fx-board .fx-interact:has(.fx-single) #fx-sample:before { background:linear-gradient(90deg,#ff7289 50%,#68f0d3 50%) }
+@media(max-width:700px),(min-width:821px) and (max-width:1010px) {
+ .fx-board #fx-solo { padding-inline:6px; min-height:36px }
+}
+@media(max-width:379px) {
+ .fx-board .fx-subline #fx-solo,.fx-board .fx-subline .ridge-key:not([hidden]) { padding-inline:4px; font-size:11px }
+ .fx-board .fx-subline #fx-pin { padding-inline:3px; min-width:24px }
+ .fx-board .fx-subline .fx-angles button:not(#orbit) { min-width:23px }
+ .fx-board .fx-subline #fx-focus { width:28px }
+}

@@ -64,7 +64,7 @@ export function mountMarket(el,lite,save){
       <div class="fx-head"><h2>Rolling exposure</h2><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list(intervals.map(n=>[n,n+(n===1?' interval':' intervals')+'<b></b>']),'steps')}</div></div>
       <div class="loss-tour"><label>Loss ≥ <select id="tour-limit" aria-label="Loss threshold"><option value="0.5">0.5%</option><option value="1">1%</option><option value="2">2%</option></select></label>
         <button id="tour-next"><span></span>${icon('right',15)}</button></div>
-      <div class="fx-subline"><span id="fx-sample"></span><button type="button" class="ridge-key" title="Show every holding period from 1 to 20 intervals" aria-pressed="false"><span>Show </span>All 20</button><button id="fx-pin" aria-pressed="false" aria-label="Pin this window for comparison" title="Pin this window for comparison">
+      <div class="fx-subline"><span id="fx-sample"></span><button id="fx-solo" aria-pressed="false" title="Isolate the selected holding period">Solo</button><button type="button" class="ridge-key" title="Show every holding period from 1 to 20 intervals" aria-pressed="false"><span>Show </span>All 20</button><button id="fx-pin" aria-pressed="false" aria-label="Pin this window for comparison" title="Pin this window for comparison">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3h12v3h-2l-3 7 2 4H6l2-4 3-7H9zM12 17v6"/></svg>Pin</button>
       <button id="fx-chart-mode" title="Switch chart view"></button><div class="fx-depth"></div><button id="fx-focus" title="Expand chart" aria-label="Expand chart">
         <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg></button></div>
@@ -82,7 +82,7 @@ export function mountMarket(el,lite,save){
   </div>
   </div><div class="fx-attribution"><span>Free daily rates from the ${link} · ${day(rows[0][0])} – ${day(last)}</span>
     <details><summary>How this works</summary>
-      <p>Time runs left to right. An interval runs between consecutive ECB publications. The buttons compare returns ending on the selected date. A dash means there is no earlier fixing for that period. Select a camera arrow or drag the Tilt control to turn the view. Shift-drag on the chart also rotates it. Reset brings you back to level. At an angle, select a dot on the cross section to inspect the same date at a different interval. The ribbons show 1, 5, 10 and 20 ECB intervals, shortest at the front. Tap a ribbon to select its date and interval. Each has its own dotted break-even guide. The labelled percentage scale and dashed zero line apply to the mint selection. Pin keeps the end date fixed. Both amounts use the current pair, size, direction and interval. Choose Show all 20 to reveal the intermediate periods. The mint line follows your selection. Height is the percentage change and curves connect observations. The timeline below the chart shows gains above zero and losses below. Bright coral bars reached the selected loss threshold. The coral dashed line marks the loss limit when in range. Compare the highlighted line with the dashed zero line to distinguish gains from losses. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
+      <p>Time runs left to right. An interval runs between consecutive ECB publications. The buttons compare returns ending on the selected date. A dash means there is no earlier fixing for that period. Select a camera arrow or drag the Tilt control to turn the view. Shift-drag on the chart also rotates it. Reset brings you back to level. At an angle, select a dot on the cross section to inspect the same date at a different interval. The ribbons show 1, 5, 10 and 20 ECB intervals, shortest at the front. Tap a ribbon to select its date and interval. Each has its own dotted break-even guide. The labelled percentage scale and dashed zero line apply to the mint selection. Pin keeps the end date fixed. Both amounts use the current pair, size, direction and interval. Choose Show all 20 to reveal the intermediate periods. Solo shows only the selected interval, with gains above zero in mint and losses below in coral. Select Solo again to restore four ribbons. Height is the percentage change and curves connect observations. The timeline below the chart shows gains above zero and losses below. Bright coral bars reached the selected loss threshold. The coral dashed line marks the loss limit when in range. Compare the highlighted line with the dashed zero line to distinguish gains from losses. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
       <p>These are historical reference values. Actual trading costs, execution prices and leverage are excluded. “Worst” selects the lowest observed change in this sample. Losses can exceed it.</p>
     </details>
   </div>`
@@ -169,15 +169,20 @@ export function mountMarket(el,lite,save){
       update()
     }else point(i)
   })
-  let all=false
-  const layers=q('.ridge-key')
-  layers.onclick=()=>{
-    all=!all
+  let all=false,solo=false
+  const layers=q('.ridge-key'),isolate=q('#fx-solo')
+  function mode(single,many){
+    all=many
+    solo=single
     layers.setAttribute('aria-pressed',String(all))
-    layers.innerHTML=all?'Four only':'<span>Show </span>All 20'
+    isolate.setAttribute('aria-pressed',String(solo))
+    isolate.title=solo?'Return to four ribbons':'Isolate the selected holding period'
+    layers.innerHTML=all?'Four':'<span>Show </span>All 20'
     layers.title=all?'Return to four ribbons':'Show all 20 holding periods'
     update()
   }
+  layers.onclick=()=>mode(false,!all)
+  isolate.onclick=()=>mode(!solo,false)
   const view=q('#fx-chart-mode')
   const miniature=`<svg width="32" height="22" viewBox="0 0 32 22" fill="none" stroke-linejoin="round" stroke-width="1.5" aria-hidden="true">
     <path d="M5 10L12 5L16 8L22 2L27 8L31 5V15H5Z" stroke="#eeb3ff" fill="#9050bd"/>
@@ -203,7 +208,7 @@ export function mountMarket(el,lite,save){
     q('.fx-depth').hidden=flat
     if(!flat){
       try{
-        const model=landscape(plot,terrain,all)
+        const model=landscape(plot,terrain,all,solo)
         angles.applyTo(model)
         return model
       }catch(error){
@@ -364,7 +369,7 @@ export function mountMarket(el,lite,save){
     tour.setAttribute('aria-label',tour.textContent+'. '+tour.title)
     tour.onclick=()=>point(losses.find(i=>i>+time.value)??losses[0])
   }
-  const sceneKey=()=>[fx.pair,fx.steps,fx.side,fx.limit,flat,all].join(':')
+  const sceneKey=()=>[fx.pair,fx.steps,fx.side,fx.limit,flat,all,solo].join(':')
   function update(){
     pause()
     const valid=units.validity.valid
@@ -421,8 +426,9 @@ export function mountMarket(el,lite,save){
       scene=makeScene()
       drawn=sceneKey()
     }
-    q('.ridge-key').hidden=flat
-    q('.fx-head').classList.toggle('fx-keyed',!flat&&!all)
+    isolate.hidden=layers.hidden=flat
+    plot.classList.toggle('fx-single',solo&&!flat)
+    q('.fx-head').classList.toggle('fx-keyed',!flat&&!all&&!solo)
     q('#fx-sample').innerHTML=fx.steps+' ECB interval'+(fx.steps===1?'':'s')+'<span> · '+size+' windows</span>'
     const keep=periods.findIndex(p=>p.end===fx.end)
     point(keep<0?size-1:keep)

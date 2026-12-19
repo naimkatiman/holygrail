@@ -112,9 +112,9 @@ function relief(series) {
   }}
 }
 
-export function landscape(host,series,all=false) {
+export function landscape(host,series,all=false,solo=false) {
   const gl=device(),canvas=gl.domElement
-  const {scene,active,level,slice,min,divisions,release}=all?relief(series):ribbons(series,along)
+  const {scene,active,level,slice,min,divisions,release}=all?relief(series):ribbons(series,along,solo)
   const lanes=[0,4,9,19]
   const tone=k=>k===series.active?'#a4ffef':['#8eacff','#978eff','#bc94ff','#f5a2ff'][lanes.indexOf(k)]
   const lens=new OrthographicCamera(-1,1,1,-1,.1,80)
@@ -133,6 +133,12 @@ export function landscape(host,series,all=false) {
       ${[1,5,10,20].map(n=>'<circle data-step="'+n+'" r="3.25" stroke="#191729" stroke-width="1.5" fill="#e5dcff"/>').join('')}
     </g>
   </svg>`
+  if(solo){
+    const edge=layer.querySelector('svg>path:nth-of-type(2)')
+    edge.setAttribute('stroke','#fff6fe')
+    edge.setAttribute('stroke-width','2')
+    edge.style.filter='none'
+  }
   const probe=document.createElement('div'),dot=document.createElement('div')
   probe.style.cssText='position:absolute;top:0;bottom:0;width:1px;background:repeating-linear-gradient(transparent 0 4px,#cffaffaa 4px 8px)'
   dot.style.cssText='position:absolute;transform:translate(-50%,-50%);width:12px;height:12px;border-radius:50%;border:3px solid #f4ffff;background:#4ce5cf;box-shadow:0 0 0 5px #84f9eb35,0 0 18px 5px #58f5ff88'
@@ -211,7 +217,7 @@ export function landscape(host,series,all=false) {
         <text x="${a.x-10}" y="${y+size*.35}" text-anchor="end" stroke="#10111c" stroke-width="4"
           style="paint-order:stroke;fill:${fg};font:${heavy?700:560} ${size}px system-ui">${label}</text>`)
     }
-    if(!all){
+    if(!all&&!solo){
       // Break-even belongs to the same depth plane as its ribbon.
       for(const k of lanes){
         if(k===series.active)continue
@@ -247,7 +253,7 @@ export function landscape(host,series,all=false) {
   }
   function projectRibbons(){
     traces.clear()
-    if(all)return
+    if(all||solo)return
     const n=series[0].length-1
     for(const k of lanes){
       const vertices=[]
@@ -266,7 +272,7 @@ export function landscape(host,series,all=false) {
     highlight(current)
   }
   function nearRibbon(x,y,touch){
-    if(all)return
+    if(all||solo)return
     const label=endsAt.find(mark=>Math.abs(mark.s-y)<11&&x>=w-35)
     if(label){
       const at=traces.get(label.k).vertices[selected*divisions]
@@ -314,7 +320,7 @@ export function landscape(host,series,all=false) {
       top=Math.max(top,p.y);bottom=Math.min(bottom,p.y)
     }
     const margin=w<440?50:54
-    const gutter=!all&&w>=500?48:12
+    const gutter=!all&&!solo&&w>=500?48:12
     const pad=(right-left)/Math.max(1,w-margin-gutter)
     const slope=(top-bottom)/Math.max(1,h-50)
     lens.left=left-pad*margin;lens.right=right+pad*gutter
