@@ -292,7 +292,7 @@ const defaults={
   // (shadowReach of its full run) lands inside the frame; the key never comes
   // from within about 34 degrees of the camera, so it keeps a side. settle is
   // the quiet time in ms before converging starts.
-  samples:32,sunSize:.06,restSoftness:4,keepShadow:true,shadowReach:.6,settle:150,
+  samples:32,sunSize:.06,restSoftness:4,keepShadow:true,shadowReach:.85,settle:150,
   // The picture loses this much light toward the side away from the key.
   falloff:.09,
   orbit:{azimuth:.5,elevation:.22,rest:.9},drift:0
