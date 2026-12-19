@@ -203,8 +203,22 @@ export function shade({boxes,sunFrom,spread=.11,level=0,lift=.01,front=8,back=-9
   const beams=rays.map(([a,b])=>new Vector3().copy(light).addScaledVector(side,a*spread).addScaledVector(up,b*spread).normalize())
   const dome=[]
   for(let k=0;k<24;k++){const r=Math.sqrt((k+.5)/24),a=k*2.39996;dome.push([Math.cos(a)*r,Math.sin(a)*r,Math.sqrt(1-r*r)])}
-  const blocked=(px,py,pz,dx,dy,dz)=>{
-    for(const b of boxes){
+  // Rays test only the boxes that can reach the point: each box keeps one
+  // rectangle for its shadow (its footprint swept along the light, open
+  // toward the wall the shadow runs into) and one for its sky cover. A point
+  // no rectangle holds is open floor and costs nothing.
+  const shadowArea=[],skyArea=[],ly=Math.max(.15,light.y)
+  for(const b of boxes){
+    const tall=Math.max(0,b[4]-level),t=tall/ly,m=spread*t*1.3+.3
+    const xs=[b[0],b[3],b[0]-light.x*t,b[3]-light.x*t],zs=[b[2],b[5],b[2]-light.z*t,b[5]-light.z*t]
+    shadowArea.push([Math.min(...xs)-m,light.z>0?-Infinity:Math.min(...zs)-m,Math.max(...xs)+m,light.z<0?Infinity:Math.max(...zs)+m,b[4]])
+    const r=tall+.5
+    skyArea.push([b[0]-r,b[2]-r,b[3]+r,b[5]+r,b[4]+tall])
+  }
+  const lit=new Int32Array(boxes.length),open=new Int32Array(boxes.length)
+  const blocked=(list,count,px,py,pz,dx,dy,dz)=>{
+    for(let q=0;q<count;q++){
+      const b=boxes[list[q]]
       let t0=1e-4,t1=1e9
       if(dx){const u=(b[0]-px)/dx,v=(b[3]-px)/dx;t0=Math.max(t0,Math.min(u,v));t1=Math.min(t1,Math.max(u,v))}else if(px<b[0]||px>b[3])continue
       if(dy){const u=(b[1]-py)/dy,v=(b[4]-py)/dy;t0=Math.max(t0,Math.min(u,v));t1=Math.min(t1,Math.max(u,v))}else if(py<b[1]||py>b[4])continue
@@ -213,30 +227,50 @@ export function shade({boxes,sunFrom,spread=.11,level=0,lift=.01,front=8,back=-9
     }
     return false
   }
-  // A point further from every box than its shadow and its sky cover can
-  // reach is open: the costly rays are spent only near the boxes.
-  const reach=boxes.map(b=>{
-    const tall=Math.max(0,b[4]-level),run=tall/Math.max(.15,light.y)*Math.hypot(light.x,light.z)+tall*2+1
-    return [b[0]-run,b[2]-run,b[3]+run,b[5]+run,b[4]+tall*2+1]
-  })
-  const near=(x,y,z)=>reach.some(r=>x>=r[0]&&x<=r[2]&&z>=r[1]&&z<=r[3]&&y<=r[4])
+  const within=(r,x,y,z)=>x>=r[0]&&x<=r[2]&&z>=r[1]&&z<=r[3]&&y<=r[4]
   const pixels=new Uint8Array(w*h*4).fill(255),p=[0,0,0],n=[0,0,0]
+  const point=(i,j)=>[span[0]+(span[1]-span[0])*(i+.5)/w+n[0]*.002,p[1]+n[1]*.002,p[2]+n[2]*.002]
+  // Sky cover changes slowly, so it is traced on every other texel each way
+  // and filtered up; the shadow keeps full resolution.
+  const gw=(w>>1)+1,gh=(h>>1)+1,skyGrid=new Float32Array(gw*gh)
+  for(let gj=0;gj<gh;gj++){
+    at((Math.min(h-1,gj*2)+.5)/h*total,p,n)
+    for(let gi=0;gi<gw;gi++){
+      const [px,py,pz]=point(Math.min(w-1,gi*2),0)
+      let skies=0
+      for(let q=0;q<boxes.length;q++)if(within(skyArea[q],px,py,pz))open[skies++]=q
+      if(!skies)continue
+      let cover=0
+      for(const [a,b,c] of dome)if(blocked(open,skies,px,py,pz,a,b*n[2]+c*n[1],c*n[2]-b*n[1]))cover++
+      skyGrid[gj*gw+gi]=cover/dome.length
+    }
+  }
   for(let j=0;j<h;j++){
     at((j+.5)/h*total,p,n)
     const facing=Math.min(1,Math.max(0,n[1]*light.y+n[2]*light.z)*1.6)
+    const gy=Math.min(gh-1.001,j/2),gj=Math.floor(gy),fy=gy-gj
     for(let i=0;i<w;i++){
-      const x=span[0]+(span[1]-span[0])*(i+.5)/w,px=x+n[0]*.002,py=p[1]+n[1]*.002,pz=p[2]+n[2]*.002
-      if(!near(px,py,pz)){pixels[(j*w+i)*4+3]=0;continue}
+      const [px,py,pz]=point(i,j)
+      let shadows=0,skies=0
+      for(let q=0;q<boxes.length;q++){
+        if(facing>0&&within(shadowArea[q],px,py,pz))lit[shadows++]=q
+        if(!skies&&within(skyArea[q],px,py,pz))skies=1
+      }
+      if(!shadows&&!skies){pixels[(j*w+i)*4+3]=0;continue}
       let dark=0
-      for(let k=0;k<5;k++)if(blocked(px,py,pz,beams[k].x,beams[k].y,beams[k].z))dark++
-      if(dark>0&&dark<5){
-        dark=0
-        for(let k=5;k<beams.length;k++)if(blocked(px,py,pz,beams[k].x,beams[k].y,beams[k].z))dark++
-        dark/=beams.length-5
-      }else dark/=5
+      if(shadows){
+        for(let k=0;k<5;k++)if(blocked(lit,shadows,px,py,pz,beams[k].x,beams[k].y,beams[k].z))dark++
+        if(dark>0&&dark<5){
+          dark=0
+          for(let k=5;k<beams.length;k++)if(blocked(lit,shadows,px,py,pz,beams[k].x,beams[k].y,beams[k].z))dark++
+          dark/=beams.length-5
+        }else dark/=5
+      }
       let cover=0
-      for(const [a,b,c] of dome)if(blocked(px,py,pz,a,b*n[2]+c*n[1],c*n[2]-b*n[1]))cover++
-      cover/=dome.length
+      if(skies){
+        const gx=Math.min(gw-1.001,i/2),gi=Math.floor(gx),fx=gx-gi,o=gj*gw+gi
+        cover=(skyGrid[o]*(1-fx)+skyGrid[o+1]*fx)*(1-fy)+(skyGrid[o+gw]*(1-fx)+skyGrid[o+gw+1]*fx)*fy
+      }
       const edge=Math.min(1,Math.min(i,w-1-i,j,h-1-j)/6)
       // No dither here: the picture is dithered once, at output.
       const value=Math.min(1,sun*dark*facing+sky*cover)*edge*255
@@ -299,8 +333,10 @@ export function backdrop({level=0,back=-9,radius=5,front=70,width=300,height=80,
 // boxes laid over it (the floor itself takes no shadow-map shadow, so the
 // two never double), and the sphere the shadow map should cover. With a
 // stage, both meshes are added and the shadow map is fitted at once.
-// Cost: one texture of about 36k texels traced against the boxes, skipping
-// open floor; a few milliseconds for a plinth, about 20 ms for 20 boxes.
+// Cost: one texture of about 36k texels; each texel traces only the boxes
+// whose shadow or sky cover can reach it, and sky cover is traced at half
+// resolution. Measured in Node (best of 15): 5 ms for a plinth, 12 ms for a
+// tall frame, 15 to 19 ms for 20 boxes.
 // Call it again only when the static layout changes, after release().
 //   const set=ground(stage,{boxes:[[-6,-1,-2,6,0,2]]})
 //   ... set.release()
