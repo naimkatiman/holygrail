@@ -473,3 +473,13 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
  .fx-board .fx-subline { gap:2px }
  .fx-board .fx-angle-drag { width:34px }
 }
+.fx-tracing { cursor:pointer }
+.fx-scene .fx-highlight { filter:drop-shadow(0 0 6px #d9cdff) }
+.fx-keyed button[data-fx=steps] { --color:#8eacff }
+.fx-keyed button[data-fx=steps][value="5"] { --color:#978eff }
+.fx-keyed button[data-fx=steps][value="10"] { --color:#bc94ff }
+.fx-keyed button[data-fx=steps][value="20"] { --color:#f5a2ff }
+.fx-keyed button[data-fx=steps][aria-pressed=true] { --color:#a4ffef }
+.fx-board .fx-keyed .fx-switch button[aria-pressed=true] { color:#112827; background:#a4f3e4 }
+.fx-board .fx-keyed button.fx-lit { box-shadow:inset 0 0 0 1px var(--color); color:white; background:#38344a }
+.fx-board .fx-keyed .fx-switch button[aria-pressed=false]:enabled { color:var(--color) }

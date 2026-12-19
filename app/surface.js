@@ -127,6 +127,7 @@ export function landscape(host,series,all=false) {
     <path stroke="#1c2144" opacity=".57" stroke-width="5"/>
     <path stroke="#a4ffef" stroke-width="2.5" style="filter:drop-shadow(0 0 4px #5fdfe3)"/>
     <g class="fx-crossings"></g>
+    <g class="fx-highlight"><path stroke="#111127" stroke-width="6"/><path stroke-width="2.5"/></g>
     <g class="fx-slice">
       <polyline stroke="#e4ddff" opacity=".8" stroke-width="1.5"/>
       ${[1,5,10,20].map(n=>'<circle data-step="'+n+'" r="3.25" stroke="#191729" stroke-width="1.5" fill="#e5dcff"/>').join('')}
@@ -227,6 +228,65 @@ export function landscape(host,series,all=false) {
     else tick(-step)
     axis.innerHTML=guides.join('')+labels.join('')
   }
+  // Project the same samples used by the ribbon geometry. Hit testing
+  // interpolates the crest, then snaps back to an actual observation.
+  const traces=new Map()
+  const glow=layer.querySelector('.fx-highlight')
+  let highlighted,endsAt=[]
+  function highlight(step){
+    if(step===highlighted)return
+    highlighted=step
+    const data=traces.get(step-1)
+    const on=data&&step-1!==series.active
+    glow.style.display=on?'':'none'
+    host.classList.toggle('fx-tracing',!!on)
+    if(!on)return
+    const d=data.path
+    for(const path of glow.children)path.setAttribute('d',d)
+    glow.lastElementChild.setAttribute('stroke',tone(step-1))
+  }
+  function projectRibbons(){
+    traces.clear()
+    if(all)return
+    const n=series[0].length-1
+    for(const k of lanes){
+      const vertices=[]
+      let path=''
+      for(let j=0;j<=n*divisions;j++){
+        const value=along(series[k],j/divisions)
+        if(value==null)continue
+        const p=project(level(value,j/(n*divisions),k))
+        vertices[j]=p
+        path+=(path?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)
+      }
+      traces.set(k,{path,vertices})
+    }
+    const current=highlighted
+    highlighted=null
+    highlight(current)
+  }
+  function nearRibbon(x,y,touch){
+    if(all)return
+    const label=endsAt.find(mark=>Math.abs(mark.s-y)<11&&x>=w-35)
+    if(label){
+      const at=traces.get(label.k).vertices[selected*divisions]
+      if(at)return {...at,index:selected,step:label.k+1}
+    }
+    let nearest,radius=touch?12:8
+    for(const [k,{vertices}] of traces){
+      const end=vertices.length-1
+      const dx=vertices[end].x-vertices[end-1].x
+      const t=end-(vertices[end].x-x)/dx
+      const i=Math.floor(t),a=vertices[i],b=vertices[i+1]||a
+      if(!a)continue
+      const distance=Math.abs(y-(a.y+(b.y-a.y)*(t-i)))
+      if(distance>=radius)continue
+      radius=distance
+      const index=Math.round(t/divisions)
+      nearest={index,...vertices[index*divisions],step:k===series.active?undefined:k+1}
+    }
+    return nearest
+  }
   function draw(){
     w=host.clientWidth;h=host.clientHeight
     if(!w||!h)return
@@ -265,6 +325,8 @@ export function landscape(host,series,all=false) {
     if(canvas.width!==Math.floor(w*pixels)||canvas.height!==Math.floor(h*pixels))gl.setSize(w,h,false)
     gl.render(scene,lens)
     screen=active.map(project)
+    projectRibbons()
+    endsAt=[]
     scale()
     const ends=layer.querySelector('.fx-ends')
     ends.replaceChildren()
@@ -275,6 +337,7 @@ export function landscape(host,series,all=false) {
       for(const p of markers)edge=p.s=Math.max(edge+22,p.y)
       edge=h+10
       for(const p of markers.reverse())edge=p.s=Math.min(edge-22,p.s)
+      endsAt=markers
       ends.innerHTML=markers.map(({k,x,y,s})=>{
         const fg=tone(k)
         return `<path d="M${x+4} ${y}L${w-34} ${s}" stroke="${fg}" opacity=".62"/>
@@ -322,6 +385,10 @@ export function landscape(host,series,all=false) {
       }
       if(nearest)return {...nearest,index:selected}
     }
+    if(markers){
+      const ribbon=nearRibbon(x,y,e.pointerType==='touch')
+      if(ribbon)return ribbon
+    }
     const t=(x-screen[0].x)/(screen.at(-1).x-screen[0].x)
     const index=Math.round(Math.max(0,Math.min(1,t))*(series[0].length-1))
     return {index,...screen[index*divisions]}
@@ -331,8 +398,9 @@ export function landscape(host,series,all=false) {
   const resize=new ResizeObserver(draw)
   resize.observe(host)
   draw()
-  return {point,camera,inspect,destroy(){
+  return {point,camera,inspect,highlight,destroy(){
     cancelAnimationFrame(frame)
+    host.classList.remove('fx-tracing')
     resize.disconnect()
     canvas.removeEventListener('webglcontextlost',lost)
     canvas.remove();layer.remove();release()
