@@ -195,9 +195,9 @@ export function mountMarket(el,lite,save){
         plot.classList.toggle('fx-reading-active',step===fx.steps)
         plot.querySelector('.fx-slice [data-step="'+step+'"]')?.classList.add('traced')
         traceTag.hidden=false
-        guide.textContent=step===fx.steps?'Tracing '+step+'×':step+'× preview · '+fx.steps+'× selected'
+        guide.textContent=step===fx.steps?'Tracing '+step+' intervals':step+' preview · '+fx.steps+' selected'
         traceTag.dataset.direction=sample.pnl<0?'down':sample.pnl>0?'up':'flat'
-        traceTag.textContent=step+'× · '+date(sample.end)+' · '+signed(100*sample.change)+'% · '+signed(sample.pnl)+' '+fx.pair.slice(-3)
+        traceTag.textContent=step+' int. · '+date(sample.end)+' · '+signed(100*sample.change)+'% · '+signed(sample.pnl)+' '+fx.pair.slice(-3)
         traceTag.classList.toggle('long',traceTag.textContent.length>37)
         traceTag.style.borderColor=getComputedStyle(button).getPropertyValue('--color')
         const width=traceTag.offsetWidth
@@ -305,6 +305,12 @@ export function mountMarket(el,lite,save){
     if(!flat&&!all&&!solo)q('.fx-gesture span').textContent=b===0?'Hold an interval to trace it':'Drag to scan dates · Align to compare'
   })
   angles.bindPlot(plot)
+  // A single-finger swipe in the viewer is entirely owned by the plot.
+  // Cancel native fling tracking so the browser doesn't swallow the next
+  // control tap. Leave two-finger zoom and inline page scrolling alone.
+  plot.addEventListener('touchmove',e=>{
+    if(theatre.open&&!flat&&e.touches.length===1&&e.cancelable)e.preventDefault()
+  },{passive:false})
   const detachScrub=scrub(plot,(e,markers)=>scene?.inspect(e,markers),(i,step)=>{
     if(step){
       if(choices.find(button=>+button.value===step)?.disabled&&pinned)return

@@ -243,7 +243,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
         guides.push(`<path d="${path}" stroke-dasharray="${dashes}" stroke="#0d1024" stroke-opacity=".7" stroke-width="3"/>
           <path d="${path}" stroke-dasharray="${dashes}" stroke="${fg}" stroke-opacity="${heavy ? .9 : .78}" stroke-width="${heavy?1.4:1}"/>`)
       }
-      if((railLabels&&heavy)||a.y<30||a.y>h)return
+      if(railLabels&&(heavy||Math.abs(value*gap)<22)||a.y<30||a.y>h)return
       if(shared&&type==='scale'){
         if(a.y<38||a.y>h-11)return
         guides.push(`<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="#ccc7ff" opacity=".15" stroke-width="1" stroke-dasharray="2 5"/>`)
@@ -271,8 +271,8 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
         if(railLabels){
           const y=a.y+3.5
           labels.push(`<path d="M47 ${a.y}H${a.x}" stroke="${tone(k)}" opacity=".55" stroke-dasharray="1 3"/>
-            <text x="20" y="${y}" text-anchor="end" style="fill:${tone(k)};font:700 11px system-ui">${k+1}×</text>
-            <text x="43" y="${y}" text-anchor="end" style="fill:#cfcedf;font:500 10px system-ui">0%</text>`)
+            <text x="42" y="${y-6}" text-anchor="end" style="fill:${tone(k)};font:700 11px system-ui">${k+1} int.</text>
+            <text x="42" y="${y+6}" text-anchor="end" style="fill:#cfcedf;font:500 10px system-ui">0%</text>`)
           if(k===series.active)continue
         }
         guides.push(`<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="${tone(k)}" opacity=".74"  stroke-width="1.15" stroke-dasharray="3 5"/>`)
@@ -287,7 +287,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
       if(risk)tick(-risk,'risk')
     }else{
       if(!railLabels)tick(step)
-      if(risk&&(!railLabels||risk*gap>=15))tick(-risk,'risk')
+      if(risk)tick(-risk,'risk')
       else if(!railLabels)tick(-step)
     }
     axis.innerHTML=guides.join('')+labels.join('')
