@@ -1,6 +1,6 @@
 // On a phone a pointerdown can begin a vertical scroll. Only a completed
 // tap or deliberate horizontal movement should select an observation.
-export function scrub(host,inspect,onSelect) {
+export function scrub(host,inspect,onSelect,beginTilt) {
   const controller=new AbortController()
   const options={signal:controller.signal}
   let gesture
@@ -13,20 +13,27 @@ export function scrub(host,inspect,onSelect) {
   }
   host.addEventListener('pointerdown',event=>{
     if(!event.isPrimary||event.button!==0||event.target!==host)return
-    gesture={id:event.pointerId,x:event.clientX,y:event.clientY,drag:event.pointerType==='mouse'}
+    gesture={id:event.pointerId,x:event.clientX,y:event.clientY}
     host.setPointerCapture(event.pointerId)
-    if(gesture.drag)sample(event)
   },options)
   function track(event,up=false){
     if(!gesture||gesture.id!==event.pointerId)return
     const dx=Math.abs(event.clientX-gesture.x),dy=Math.abs(event.clientY-gesture.y)
-    if(dx>=7)gesture.moved=true
-    if(!gesture.drag){
-      if(dy>=7&&dy>=dx){gesture=null;return}
-      if(dx<7&&!up)return
-      gesture.drag=true
+    if(!gesture.moved){
+      if(Math.max(dx,dy)<7){
+        if(up){sample(event);gesture=null}
+        return
+      }
+      gesture.moved=true
+      if(dy>=dx){
+        // A vertical gesture belongs to the page unless the chart has
+        // explicitly captured the full viewport for camera movement.
+        gesture.tilt=beginTilt?.()
+        if(!gesture.tilt){gesture=null;return}
+      }
     }
-    sample(event)
+    if(gesture.tilt)gesture.tilt(gesture.y-event.clientY)
+    else sample(event)
     if(up)gesture=null
   }
   host.addEventListener('pointermove',e=>track(e),options)

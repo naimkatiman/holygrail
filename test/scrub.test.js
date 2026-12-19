@@ -34,3 +34,24 @@ test('choosing a projected dot consumes the gesture before switching the series'
   assert.deepEqual(hits,[[4,20]])
   stop()
 })
+
+test('vertical tilt and horizontal date drags lock independently until release',()=>{
+  const host=new EventTarget()
+  host.setPointerCapture=()=>{}
+  for(const pointerType of ['mouse','touch']){
+    const dates=[],tilts=[]
+    const stop=scrub(host,(e,markers)=>({index:e.clientX,step:markers?20:undefined}),
+      (i,step)=>dates.push([i,step]),()=>distance=>tilts.push(distance))
+    const send=(event,x,y)=>host.dispatchEvent(Object.assign(new Event('pointer'+event),{
+      button:0,pointerType,pointerId:1,isPrimary:true,clientX:x,clientY:y
+    }))
+    send('down',10,40);send('move',12,27);send('move',50,23);send('up',53,20)
+    assert.deepEqual(tilts,[13,17,20])
+    assert.deepEqual(dates,[])
+    send('down',10,40);send('move',20,41);send('up',24,6)
+    send('down',40,10);send('up',40,10)
+    assert.deepEqual(dates,[[20,undefined],[24,undefined],[40,20]])
+    assert.equal(tilts.length,3)
+    stop()
+  }
+})

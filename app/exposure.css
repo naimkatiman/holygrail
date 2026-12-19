@@ -679,3 +679,13 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
 @media(max-width:530px) {
  #fx-theatre #fx-focus { background:#2b2a3d; border-radius:10px; height:36px; min-width:30px }
 }
+
+/* A vertical touch still scrolls the page outside the expanded view. */
+.fx-directions { display:none }
+#fx-theatre .fx-scene.fx-terrain { touch-action:pinch-zoom }
+@media(min-height:680px) {
+ #fx-theatre .fx-interact:has(.fx-terrain) .fx-directions { display:flex; justify-content:center; gap:18px; color:#c4bedb; font-size:12px; font-weight:520; line-height:1.25 }
+}
+@media(min-width:900px) and (min-height:680px) {
+ #fx-theatre .fx-interact:has(.fx-terrain) .fx-directions { align-self:flex-end; margin-top:-80px; margin-bottom:65px; margin-right:8px; pointer-events:none }
+}

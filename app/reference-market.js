@@ -75,6 +75,7 @@ export function mountMarket(el,lite,save){
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3h12v3h-2l-3 7 2 4H6l2-4 3-7H9zM12 17v6"/></svg>Pin</button>
       <button id="fx-chart-mode" title="Switch chart view"></button><div class="fx-depth"></div><button id="fx-focus" title="Expand chart" aria-label="Expand chart">
         <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg></button></div>
+      <div class="fx-directions" aria-hidden="true"><span>↔ &nbsp;Date</span><span>↕ &nbsp;Tilt</span></div>
       <div class="fx-scene" role="slider" tabindex="0" aria-label="Inspect a window ending on" aria-valuemin="0"><svg width="100%" height="100%"></svg><i></i><span class="fx-tag"></span></div>
       <div class="fx-axis"></div>
       <div class="fx-pinned" hidden><button id="fx-recall"></button><span id="fx-diff"></span><button id="fx-unpin" aria-label="Clear pinned date">${icon('close',16)}</button></div>
@@ -89,7 +90,7 @@ export function mountMarket(el,lite,save){
   </div>
   </div><div class="fx-attribution"><span>Free daily rates from the ${link} · ${day(rows[0][0])} – ${day(last)}</span>
     <details><summary>How this works</summary>
-      <p>Time runs left to right. An interval runs between consecutive ECB publications. The buttons compare returns ending on the selected date. A dash means there is no earlier fixing for that period. Select a camera arrow or drag the Tilt control to turn the view. Shift-drag on the chart also rotates it. Reset brings you back to level. At an angle, select a dot on the cross section to inspect the same date at a different interval. The ribbons show 1, 5, 10 and 20 ECB intervals, shortest at the front. Tap a ribbon to select its date and interval. Each has its own dashed zero line. The short bars start at zero on the selected date. Mint rises for a gain and coral drops for a loss. The labelled percentage scale and dashed zero line apply to the mint selection. Pin keeps the end date fixed. Both amounts use the current pair, size, direction and interval. Choose Show all 20 to reveal the intermediate periods. Solo shows only the selected interval, with gains above zero in mint and losses below in coral. Select Solo again to restore four ribbons. Height is the percentage change and curves connect observations. The timeline below the chart shows gains above zero and losses below. Bright coral bars reached the selected loss threshold. The coral dashed line marks the loss limit when in range. Compare the highlighted line with the dashed zero line to distinguish gains from losses. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
+      <p>Time runs left to right. An interval runs between consecutive ECB publications. The buttons compare returns ending on the selected date. A dash means there is no earlier fixing for that period. Select a camera arrow or drag the Tilt control to turn the view. Shift-drag on the chart also rotates it. In the expanded view, drag up or down to tilt and left or right to change dates. Reset brings you back to level. At an angle, select a dot on the cross section to inspect the same date at a different interval. The ribbons show 1, 5, 10 and 20 ECB intervals, shortest at the front. Tap a ribbon to select its date and interval. Each has its own dashed zero line. The short bars start at zero on the selected date. Mint rises for a gain and coral drops for a loss. The labelled percentage scale and dashed zero line apply to the mint selection. Pin keeps the end date fixed. Both amounts use the current pair, size, direction and interval. Choose Show all 20 to reveal the intermediate periods. Solo shows only the selected interval, with gains above zero in mint and losses below in coral. Select Solo again to restore four ribbons. Height is the percentage change and curves connect observations. The timeline below the chart shows gains above zero and losses below. Bright coral bars reached the selected loss threshold. The coral dashed line marks the loss limit when in range. Compare the highlighted line with the dashed zero line to distinguish gains from losses. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
       <p>These are historical reference values. Actual trading costs, execution prices and leverage are excluded. “Worst” selects the lowest observed change in this sample. Losses can exceed it.</p>
     </details>
   </div>`
@@ -205,6 +206,12 @@ export function mountMarket(el,lite,save){
       fx.steps=step
       update()
     }else point(i)
+  },()=>{
+    if(flat||!theatre.open)return
+    const start=angles.pitch
+    const sensitivity=70/Math.max(180,plot.clientHeight)
+    pause()
+    return distance=>angles.set(angles.yaw,start+distance*sensitivity,true)
   })
   let all=false,solo=false
   const layers=q('.ridge-key'),isolate=q('#fx-solo')

@@ -40,14 +40,14 @@ export function angleNavigator(host,onChange) {
     handle.title=action+' · Drag to rotate or use arrow keys'
     if(!gesture) status.value=(yaw?Math.abs(yaw)+'° '+(yaw<0?'left':'right'):'Centered')+', '+pitch+'° elevation'
   }
-  function set(a,b){
+  function set(a,b,immediate=false){
     const x=Math.max(-35,Math.min(35,Math.round(a)))
     const y=Math.max(10,Math.min(65,Math.round(b)))
     if(x===yaw&&y===pitch)return
     yaw=x
     pitch=y
     render()
-    onChange(yaw,pitch,!!gesture)
+    onChange(yaw,pitch,immediate||!!gesture)
   }
   left.onclick=()=>set(-30,35)
   right.onclick=()=>set(30,35)
