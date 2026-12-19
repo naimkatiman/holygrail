@@ -39,7 +39,8 @@ export function mountMarket(el,lite,save){
       <div class="fx-market"><div class="pair-picker"><span class="pair-flags"></span><select id="fx-pair" aria-label="Currency pair">${pairs.map(p=>`<option>${p}</option>`).join('')}</select>${icon('down',18)}
         <button id="fx-compare" title="Compare pairs" aria-label="Compare pairs">${icon('stack',18)}<span>Compare</span></button></div>
       <div class="fx-switch">${list([[1,'Long'],[-1,'Short']],'side')}</div></div>
-      <div class="fx-amount"><label for="fx-units">Position in <span id="fx-base"></span></label>
+      <button id="edit-size" aria-expanded="false" aria-controls="position-editor"><span></span>${icon('down',15)}</button>
+      <div class="fx-amount" id="position-editor"><label for="fx-units">Position in <span id="fx-base"></span></label>
         <label class="lot-picker"><span>Size · <b></b></span>${icon('down',14)}
           <select id="phone-lot" aria-label="Position size presets">
             <option disabled value="">Select position size</option>
@@ -110,6 +111,20 @@ export function mountMarket(el,lite,save){
   heading.append(download)
   const write=(id,value)=>{q('#fx-'+id).textContent=value}
   const units=q('#fx-units'),time=q('#fx-time')
+  const editSize=q('#edit-size')
+  editSize.onclick=()=>{
+    const expanded=editSize.getAttribute('aria-expanded')==='true'
+    if(expanded&&units.getAttribute('aria-invalid')==='true'){units.focus();return}
+    editSize.setAttribute('aria-expanded',String(!expanded))
+    if(!expanded){units.focus();units.select()}
+  }
+  units.onkeydown=e=>{
+    if(e.key==='Enter'&&editSize.getAttribute('aria-expanded')==='true'){
+      e.preventDefault()
+      editSize.focus()
+      editSize.click()
+    }
+  }
   const jump=Array.from(el.querySelectorAll('[data-fx="jump"]'))
   const sizes=Array.from(el.querySelectorAll('[data-size]'))
   const arrows=Array.from(el.querySelectorAll('.fx-scrub button:not(#fx-play)'))
@@ -543,6 +558,9 @@ export function mountMarket(el,lite,save){
     download.disabled=compare.disabled=!valid
     q('#loss-panel').hidden=!valid
     for(const mark of el.querySelectorAll('.pair-flags'))mark.innerHTML=flags(fx.pair)
+    const sizeLabel=unit(fx.units)+' '+fx.pair.slice(0,3)
+    editSize.querySelector('span').textContent=sizeLabel
+    editSize.setAttribute('aria-label','Edit position size, '+sizeLabel)
     write('base',fx.pair.slice(0,3))
     q('.lot-picker b').textContent=fx.pair.slice(0,3)
     lots.value=units.value
