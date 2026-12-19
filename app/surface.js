@@ -395,8 +395,36 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
     }
     return nearest
   }
-  function draw(){
-    w=host.clientWidth;h=host.clientHeight
+  // With this lens, horizontal position depends on x and z and height
+  // depends on y and z. Two corners per z-plane therefore give the same
+  // projected bounds as traversing every vertex on every camera movement.
+  function frameCorners(){
+    const planes=new Map()
+    for(const child of scene.children){
+      const pos=child.geometry.attributes.position
+      for(let i=0;i<pos.count;i++){
+        const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+        let bounds=planes.get(z)
+        if(!bounds){
+          bounds=[new Vector3(x,y,z),new Vector3(x,y,z)]
+          planes.set(z,bounds)
+        }
+        const [lo,hi]=bounds
+        lo.x=Math.min(lo.x,x);lo.y=Math.min(lo.y,y)
+        hi.x=Math.max(hi.x,x);hi.y=Math.max(hi.y,y)
+      }
+    }
+    return [...planes.values()].flat()
+  }
+  const corners=frameCorners()
+  const handheld=matchMedia('(max-width: 530px), (max-height: 530px) and (pointer: coarse)')
+  let settle
+  function paint(pixels){
+    if(gl.getPixelRatio()!==pixels)gl.setPixelRatio(pixels)
+    if(canvas.width!==Math.floor(w*pixels)||canvas.height!==Math.floor(h*pixels))gl.setSize(w,h,false)
+    gl.render(scene,lens)
+  }
+  function draw(moving=false){
     if(!w||!h)return
     const a=yaw*Math.PI/180,b=pitch*Math.PI/180
     // Oblique orthographic projection keeps time horizontal and equal
@@ -409,13 +437,10 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
     lens.updateMatrixWorld()
     let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity
     const v=new Vector3()
-    for(const child of scene.children) {
-      const pos=child.geometry.attributes.position
-      for(let i=0;i<pos.count;i++){
-        v.fromBufferAttribute(pos,i).applyMatrix4(scene.matrix).applyMatrix4(lens.matrixWorldInverse)
-        left=Math.min(left,v.x); right=Math.max(right,v.x)
-        bottom=Math.min(bottom,v.y); top=Math.max(top,v.y)
-      }
+    for(const corner of corners){
+      v.copy(corner).applyMatrix4(scene.matrix).applyMatrix4(lens.matrixWorldInverse)
+      left=Math.min(left,v.x);right=Math.max(right,v.x)
+      bottom=Math.min(bottom,v.y);top=Math.max(top,v.y)
     }
     for(const t of [0,1]){
       const p=level(0,t).applyMatrix4(scene.matrix).applyMatrix4(lens.matrixWorldInverse)
@@ -441,9 +466,13 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
       scene.matrix.scale({x:1,y:1,z:depth}).setPosition(-Math.tan(a)*shift,0,shift)
     }
     const pixels=Math.min(window.devicePixelRatio||1,2)
-    if(gl.getPixelRatio()!==pixels)gl.setPixelRatio(pixels)
-    if(canvas.width!==Math.floor(w*pixels)||canvas.height!==Math.floor(h*pixels))gl.setSize(w,h,false)
-    gl.render(scene,lens)
+    // Only the glass changes resolution. Labels and the selected
+    // curve stay in CSS pixels at native screen density throughout.
+    clearTimeout(settle)
+    if(moving&&handheld.matches&&pixels>1){
+      paint(1)
+      settle=setTimeout(()=>paint(pixels),220)
+    }else paint(pixels)
     screen=active.map(project)
     const axisRow=host.parentElement.querySelector('.fx-axis')
     axisRow.style.setProperty('--first',screen[0].x+'px')
@@ -467,7 +496,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
     cancelAnimationFrame(frame)
     const x=Math.max(-35,Math.min(35,a)),y=!all&&!solo&&x===0&&b===0?0:Math.max(10,Math.min(65,b))
     if(!animate||motion.matches){
-      yaw=x;pitch=y;depth=1;draw()
+      yaw=x;pitch=y;depth=1;draw(!animate)
       return
     }
     const ready=performance.now(),fromX=yaw,fromY=pitch,fromDepth=depth
@@ -483,7 +512,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
       const ease=t*t*(3-2*t)
       yaw=fromX+(x-fromX)*ease
       pitch=fromY+(y-fromY)*ease
-      draw()
+      draw(t<1)
       frame=t<1?requestAnimationFrame(step):0
     }
     frame=requestAnimationFrame(step)
@@ -510,14 +539,19 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
   }
   function lost(e){e.preventDefault();renderer=null;host.dispatchEvent(new Event('flat'))}
   canvas.addEventListener('webglcontextlost',lost)
-  const resize=new ResizeObserver(()=>{
-    if(host.clientWidth!==w||host.clientHeight!==h)draw()
-  })
+  function measure(){
+    const width=host.clientWidth,height=host.clientHeight
+    if(width===w&&height===h)return
+    w=width;h=height
+    draw()
+  }
+  const resize=new ResizeObserver(measure)
   resize.observe(host)
-  draw()
+  measure()
   if(depth<1)camera(yaw,pitch,true)
   return {point,camera,inspect,highlight,coordinate:index=>screen[index*divisions],destroy(){
     cancelAnimationFrame(frame)
+    clearTimeout(settle)
     host.classList.remove('fx-tracing')
     resize.disconnect()
     canvas.removeEventListener('webglcontextlost',lost)
