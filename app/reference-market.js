@@ -60,8 +60,13 @@ export function mountMarket(el,lite,save){
     </div>
     <dialog id="fx-theatre" aria-label="Expanded exposure chart"></dialog>
     <div class="fx-interact" role="group" aria-label="Rolling exposure">
-      <div class="screen-readout"><b id="fx-detail"></b><span id="fx-value"></span></div>
-      <div class="fx-head"><div class="fx-title"><h2>Rolling exposure</h2>
+      <div class="fx-head">
+        <div class="screen-readout">
+          <span class="pair-flags"></span>
+          <div><b id="fx-detail"></b><small id="fx-direction"></small></div>
+          <div class="screen-price" role="status"><b id="fx-value"></b><small id="fx-dates"></small></div>
+        </div>
+        <div class="fx-title"><h2>Rolling exposure</h2>
         <div class="fx-gesture"><svg width="18" height="16" viewBox="0 0 20 16" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round"><path d="M2 8h16M6 4 2 8l4 4M14 4l4 4-4 4"/></svg><span></span></div>
       </div><div class="fx-switch" aria-label="ECB publication intervals" role="group">${list(intervals.map(n=>[n,'<span>'+n+'<span class="fx-unit">'+(n===1?' interval':' intervals')+'</span></span><b></b>']),'steps')}</div></div>
       <div class="loss-tour"><label>Loss ≥ <select id="tour-limit" aria-label="Loss threshold"><option value="0.5">0.5%</option><option value="1">1%</option><option value="2">2%</option></select></label>
@@ -323,13 +328,13 @@ export function mountMarket(el,lite,save){
     timer=null
     play.innerHTML=icon('play',18)
     play.setAttribute('aria-label',play.title='Play exposure history')
-    q('.fx-result').setAttribute('aria-live','polite')
+    for(const status of el.querySelectorAll('.fx-result,.screen-price'))status.setAttribute('aria-live','polite')
   }
   play.onclick=()=>{
     if(timer){pause();return}
     play.innerHTML=icon('pause',18)
     play.setAttribute('aria-label',play.title='Pause exposure history')
-    q('.fx-result').setAttribute('aria-live','off')
+    for(const status of el.querySelectorAll('.fx-result,.screen-price'))status.setAttribute('aria-live','off')
     if(+time.value===+time.max)point(0)
     timer=setInterval(()=>{
       if(document.hidden||document.querySelector('dialog[open]:not(#fx-theatre),.market-help[open],body:has(#backdrop:not([hidden]))')){pause();return}
@@ -379,8 +384,11 @@ export function mountMarket(el,lite,save){
     q('.fx-tag').textContent=date(p.end)+' · '+signed(100*p.change)+'%'
     write('pnl',signed(p.pnl))
     q('.fx-config').classList.toggle('wide-amount',signed(p.pnl).length>10)
-    write('detail',fx.pair+' · '+(fx.side===1?'Long':'Short')+' '+unit(fx.units))
-    write('value',date(p.start)+' – '+day(p.end)+' · '+signed(p.pnl)+' '+fx.pair.slice(-3))
+    write('detail',fx.pair)
+    write('direction',(fx.side===1?'Long':'Short')+' '+unit(fx.units)+' '+fx.pair.slice(0,3))
+    write('dates',date(p.start)+' – '+day(p.end))
+    write('value',signed(p.pnl)+' '+fx.pair.slice(-3))
+    q('#fx-value').dataset.move=p.pnl<0?'down':p.pnl>0?'up':'flat'
     write('pct',signed(p.change*100)+'%')
     write('period',date(p.start)+' – '+date(p.end))
     q('.fx-path').innerHTML=holdingPath(daily,p,fx.side)
@@ -410,7 +418,7 @@ export function mountMarket(el,lite,save){
     q('.fx-board').classList.toggle('fx-invalid',!valid)
     download.disabled=compare.disabled=!valid
     q('#loss-panel').hidden=!valid
-    q('.pair-flags').innerHTML=flags(fx.pair)
+    for(const mark of el.querySelectorAll('.pair-flags'))mark.innerHTML=flags(fx.pair)
     write('base',fx.pair.slice(0,3))
     q('.lot-picker b').textContent=fx.pair.slice(0,3)
     lots.value=units.value

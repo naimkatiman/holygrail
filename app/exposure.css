@@ -628,3 +628,45 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
  #fx-theatre .fx-unit { font-size:0 }
  #fx-theatre .fx-unit:after { content:"×"; font-size:11px }
 }
+
+/* The expanded chart carries its own live quote after leaving the position panel. */
+#fx-theatre .fx-title { display:none }
+#fx-theatre .screen-readout { flex-wrap:nowrap; gap:12px; justify-content:flex-start; padding:0; border:0; margin:0 }
+.screen-readout>div { display:grid; gap:3px; color:white }
+.screen-readout b { font-size:clamp(18px,1.6vw,26px); line-height:1.25; letter-spacing:-.03em }
+.screen-readout small { font-size:13px; color:var(--fog) }
+#fx-value[data-move=down] { color:var(--loss) }
+#fx-value[data-move=up] { color:var(--gain) }
+.screen-price { margin-left:8px; padding-left:20px; border-left:1px solid #454557 }
+@media(min-height:521px) {
+ #fx-theatre .fx-head { border-bottom:1px solid #343442; padding-bottom:13px; margin-bottom:4px; flex-wrap:wrap; gap:12px }
+ #fx-theatre .loss-tour { justify-content:flex-start; gap:16px; color:var(--fog); font-size:13px }
+ #fx-theatre .loss-tour button { gap:8px }
+}
+@media(min-height:521px) and (max-width:1170px) {
+ #fx-theatre .fx-head .fx-switch button { padding-inline:6px; min-width:85px }
+ #fx-theatre .screen-readout { gap:8px }
+ .screen-price { padding-left:12px; margin-left:4px }
+}
+@media(min-height:521px) and (max-width:899px) {
+ #fx-theatre .screen-readout { width:100% }
+ #fx-theatre .screen-price { margin-left:auto; text-align:right; border:0; padding:0 }
+ #fx-theatre .fx-head .fx-switch { flex-basis:100%; margin:0 }
+ #fx-theatre .fx-head .fx-switch button { flex:1; min-width:0 }
+ #fx-theatre .fx-head { border:0; margin:0; padding:0; gap:9px }
+ #fx-theatre .loss-tour { justify-content:space-between; gap:4px; font-size:12px }
+ .screen-readout small { font-size:12px }
+}
+@media(max-width:379px) {
+ #fx-theatre .screen-readout .pair-flags { display:none }
+ #fx-theatre .screen-readout b { font-size:15px }
+ #fx-theatre .screen-readout small,#fx-theatre .loss-tour { font-size:11px }
+}
+@media(max-height:520px) and (min-width:531px) {
+ #fx-theatre .fx-head { display:contents }
+ #fx-theatre .screen-readout { justify-content:space-between; gap:4px }
+ #fx-theatre .screen-readout .pair-flags { display:none }
+ .screen-readout>div { display:flex; gap:6px; align-items:center }
+ .screen-readout b,.screen-readout small { font-size:12px }
+ .screen-price { flex-direction:row-reverse; padding:0; border:0; margin:0 }
+}
