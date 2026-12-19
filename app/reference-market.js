@@ -64,6 +64,7 @@ export function mountMarket(el,lite,save){
         <div class="screen-readout">
           <span class="pair-flags"></span>
           <div><b id="fx-detail"></b><small id="fx-direction"></small></div>
+          <button id="screen-compare" title="Compare pairs" aria-label="Compare pairs" aria-haspopup="dialog">${icon('stack',16)}Compare</button>
           <div class="screen-price" role="status"><b id="fx-value"></b><small id="fx-dates"></small></div>
         </div>
         <div class="fx-title"><h2>Rolling exposure</h2>
@@ -114,10 +115,15 @@ export function mountMarket(el,lite,save){
   const pair=q('#fx-pair')
   pair.value=fx.pair
   const compare=q('#fx-compare')
-  compare.onclick=()=>comparePairs(rows,fx,value=>{
-    pair.value=value
-    pair.dispatchEvent(new Event('change'))
-  },compare)
+  function compareFrom(event){
+    pause()
+    clearPreview()
+    comparePairs(rows,fx,value=>{
+      pair.value=value
+      pair.dispatchEvent(new Event('change'))
+    },event.currentTarget)
+  }
+  compare.onclick=q('#screen-compare').onclick=compareFrom
   let periods,scene,indices,daily,drawn,terrain,byDate
   const choices=Array.from(el.querySelectorAll('[data-fx=steps]'))
   const lots=q('#phone-lot')
@@ -418,7 +424,9 @@ export function mountMarket(el,lite,save){
     q('.fx-tag').classList.toggle('below',p.pnl<0)
     q('.fx-tag').textContent=date(p.end)+' · '+signed(100*p.change)+'%'
     write('pnl',signed(p.pnl))
-    q('.fx-config').classList.toggle('wide-amount',signed(p.pnl).length>10)
+    const large=signed(p.pnl).length>10
+    q('.fx-config').classList.toggle('wide-amount',large)
+    q('.screen-readout').classList.toggle('wide-amount',large||fx.units>999999)
     write('detail',fx.pair)
     write('direction',(fx.side===1?'Long':'Short')+' '+unit(fx.units)+' '+fx.pair.slice(0,3))
     write('dates',date(p.start)+' – '+day(p.end))

@@ -707,3 +707,24 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
 .fx-board .fx-interact:has(.fx-terrain) {
  background:radial-gradient(ellipse at 36% 56%,#1b426142,transparent 57%),radial-gradient(ellipse at 73% 42%,#432a6e59,transparent 62%),#11121e;
 }
+#screen-compare {
+ display:flex; align-items:center; justify-content:center; gap:6px; border-radius:9px; min-height:34px;
+ font-size:12px; padding:6px 9px; font-weight:570; color:#d0c3ff; background:#262339; border:1px solid #42395e;
+}
+#screen-compare:hover { background:#37304c; color:white }
+@media(max-width:1170px) {
+ #screen-compare svg { display:none }
+ #screen-compare { padding:5px 6px }
+}
+@media(max-width:1060px) {
+ #fx-theatre .screen-readout .pair-flags { display:none }
+ #screen-compare { font-size:11px }
+}
+@media(max-width:530px) {
+ #fx-theatre .screen-readout.wide-amount { display:grid; grid-template-columns:1fr auto; gap:4px }
+ #fx-theatre .wide-amount #screen-compare { grid-area:2/1/3/3 }
+}
+@media(max-height:520px) and (min-width:531px) {
+ #screen-compare { padding:0 5px; min-height:17px; font-size:11px }
+ #screen-compare svg { display:none }
+}
