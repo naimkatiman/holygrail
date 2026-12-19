@@ -34,7 +34,11 @@
 }
 
 html { scroll-padding-top:var(--top-h); scroll-padding-bottom:var(--dock-h) }
-body>#shell { margin-left:var(--rail-w); padding-bottom:var(--dock-h) }
+/* The rail column continues behind the fixed rail, so a full-page capture or a long overscroll never shows it ending */
+@media screen { body { background:linear-gradient(90deg,var(--rail) 0 calc(var(--rail-w) - 1px),var(--line) 0 var(--rail-w),transparent 0) var(--bg) } }
+/* min-width: the narrowest supported layout. Chrome's full-page capture briefly reports a 4px viewport, and without
+   a floor every flat chart laid itself out at 1px and logged negative SVG sizes. */
+body>#shell { margin-left:var(--rail-w); padding-bottom:var(--dock-h); min-width:320px }
 footer { color:var(--text-3); font-size:var(--fs-min); padding:28px 0 14px }
 #backdrop { background:#131f3847 }
 
@@ -176,6 +180,9 @@ body>#rail .privacy small { display:block; font-size:var(--fs-secondary); color:
   body>#rail .rail-bottom { margin-top:0; padding:0 }
   body>#rail .rail-more { display:none }
   body>#rail .rail-more[aria-expanded=false]+.rail-menu,body>#rail .rail-menu { position:static; display:grid; width:auto; margin-top:14px; padding:12px 0 0; background:none; border-top:1px solid var(--hair); border-radius:0; box-shadow:none }
+
+  /* #shell already pads the dock height, so the footer never adds it again (view sheets used + var(--dock)) */
+  #shell>#page>footer { padding-bottom:18px }
 
   #shell>#topbar .menu-button { display:inline-flex; align-items:center; justify-content:center }
   #shell>#topbar { gap:8px }
