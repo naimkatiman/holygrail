@@ -302,7 +302,7 @@ const defaults={
   // converging starts.
   samples:32,restBatch:2,sunSize:.045,restSoftness:3,keepShadow:true,shadowReach:.85,keyRise:.09,keyHighest:1.05,keySwing:false,settle:150,
   // The picture loses this much light toward the side away from the key.
-  falloff:.09,
+  falloff:.13,
   orbit:{azimuth:.5,elevation:.22,rest:.9},drift:0
 }
 
