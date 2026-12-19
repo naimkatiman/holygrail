@@ -36,7 +36,7 @@
 #phone-settings .fx-angles { display:flex; width:100% }
 #phone-settings .fx-angles #orbit { min-width:110px }
 #phone-settings .fx-angles #orbit svg { display:block!important }
-#phone-settings #orbit span { font-size:13px }
+#phone-settings #orbit span { width:auto; min-width:43px; font-size:13px }
 #phone-settings .loss-tour { padding-top:14px; border-top:1px solid #ffffff18; margin-top:8px }
 #phone-settings .loss-tour :is(select,button) { min-height:44px }
 @media(max-width:359px) {
@@ -124,4 +124,15 @@
  .fx-board .fx-config .fx-rates { justify-content:end }
  .fx-board>.fx-interact .fx-jump { margin-top:14px }
  .fx-board .fx-config #edit-size { align-self:center }
+}
+@media(max-width:530px) {
+ .fx-board .fx-amount { gap:5px }
+ .fx-board .fx-amount button { padding:0 }
+ .fx-board .fx-amount input { flex:1 }
+ .fx-board .fx-amount .lot-picker select { min-height:44px }
+ .fx-board .fx-subline button,.fx-board .fx-scrub button,.fx-board .fx-jump button { touch-action:manipulation }
+ .fx-board>.fx-interact .fx-scene.fx-terrain { height:clamp(210px,calc(100svh - 554px - env(safe-area-inset-bottom)),385px) }
+ #fx-theatre .fx-handheld { padding-top:max(10px,env(safe-area-inset-top)) }
+ #phone-settings .fx-angles #orbit { padding-inline:1px }
+ #fx-theatre .fx-handheld .fx-pinned { padding-block:3px }
 }

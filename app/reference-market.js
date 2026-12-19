@@ -558,7 +558,8 @@ export function mountMarket(el,lite,save){
     download.disabled=compare.disabled=!valid
     q('#loss-panel').hidden=!valid
     for(const mark of el.querySelectorAll('.pair-flags'))mark.innerHTML=flags(fx.pair)
-    const sizeLabel=unit(fx.units)+' '+fx.pair.slice(0,3)
+    if(valid)fx.units=units.valueAsNumber
+    const sizeLabel=valid?unit(fx.units)+' '+fx.pair.slice(0,3):'Edit size'
     editSize.querySelector('span').textContent=sizeLabel
     editSize.setAttribute('aria-label','Edit position size, '+sizeLabel)
     write('base',fx.pair.slice(0,3))
@@ -573,7 +574,6 @@ export function mountMarket(el,lite,save){
       sizes.forEach(b=>b.disabled=true)
       return
     }
-    fx.units=units.valueAsNumber
     sizes[0].disabled=fx.units<2
     sizes[1].disabled=fx.units>50000000
     daily=exposures(rows,fx.pair,1,1,fx.side)
