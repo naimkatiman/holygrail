@@ -26,12 +26,12 @@ test('disc maps the unit square inside the unit disc',()=>{
 })
 
 test('sample 0 is the live frame and later samples jitter within a pixel',()=>{
-  assert.deepEqual(restSample(0),{x:0,y:0,sun:[0,0],turn:0})
+  assert.deepEqual(restSample(0),{x:0,y:0,sun:[0,0],lens:[0,0],turn:0})
   let sx=0,sy=0
   for(let k=1;k<=48;k++){
     const s=restSample(k)
     assert.ok(Math.abs(s.x)<=1&&Math.abs(s.y)<=1)
-    assert.ok(Math.hypot(...s.sun)<=1&&s.turn>=0&&s.turn<1)
+    assert.ok(Math.hypot(...s.sun)<=1&&Math.hypot(...s.lens)<=1&&s.turn>=0&&s.turn<1)
     sx+=s.x;sy+=s.y
   }
   // Balanced: the mean offset is near the pixel centre.

@@ -206,12 +206,14 @@ function spin(pass,turn){
 
 // Linear render of the scene with occlusion and focus when fine is set.
 // Returns the target that holds it.
+function dq(g,label,fn){if(!globalThis.__gpuDetail){fn();return}const gl=g.renderer.getContext(),x=gl.getExtension('EXT_disjoint_timer_query_webgl2'),q=gl.createQuery();gl.beginQuery(x.TIME_ELAPSED_EXT,q);fn();gl.endQuery(x.TIME_ELAPSED_EXT);(globalThis.__dq||=[]).push([label,q,gl])}
+globalThis.__dqPoll=()=>{const out=[];for(const [l,q,gl] of globalThis.__dq||[]){if(gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE))out.push(l+'='+(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6).toFixed(2))}globalThis.__dq=[];return out}
 function chain(g,fine,read=g.composer.readBuffer,write=g.composer.writeBuffer){
   const {renderer,passes}=g
-  passes.render.render(renderer,write,read)
+  dq(g,'scene',()=>passes.render.render(renderer,write,read))
   if(fine)for(const pass of [passes.shade,passes.lens]){
     if(!pass.enabled)continue
-    pass.render(renderer,write,read,0,false)
+    dq(g,pass===passes.shade?'gtao':'bokeh',()=>pass.render(renderer,write,read,0,false))
     const swap=read;read=write;write=swap
   }
   return read
@@ -276,7 +278,7 @@ const defaults={
   // At rest: samples to converge, the sun's angular radius in radians and the
   // shadow filter of one sample in texels. keepShadow lifts the sun until the
   // home box's shadow lands inside the frame.
-  samples:48,sunSize:.07,restSoftness:1.5,keepShadow:true,settle:150,
+  samples:32,sunSize:.07,restSoftness:1.5,keepShadow:true,settle:150,
   orbit:{azimuth:.5,elevation:.22,rest:.9},drift:0
 }
 
@@ -294,15 +296,18 @@ export function createStage(host,options={}){
   const camera=new PerspectiveCamera(look.fov,1,look.near,look.far)
   const motion=matchMedia('(prefers-reduced-motion: reduce)')
   const updaters=new Set(),anchors=new Set(),owned=new Set()
-  const ray=new Raycaster(),ndc=new Vector2(),spot=new Vector3(),centre=new Vector3(),focusPoint=new Vector3(),drawing=new Vector2()
+  const ray=new Raycaster(),ndc=new Vector2(),spot=new Vector3(),eye=new Vector3(),side=new Vector3(),rise=new Vector3(),centre=new Vector3(),focusPoint=new Vector3(),drawing=new Vector2()
   const pose={azimuth:0,elevation:.3,distance:0,shiftX:0,shiftY:0,target:new Vector3()}
   const turn={azimuth:0,elevation:0,va:0,ve:0,held:false,rest:0,drift:motion.matches?0:look.drift,age:0}
+  // The shadow coverage is also where the subject is: floors read it from
+  // scene.userData.cover to centre their pool of light.
   const coverage={x:0,y:0,z:0,radius:10}
   const home0=normal(look.sunFrom)
   let light=home0.slice()
   let want=null,width=0,height=0,ratio=1,frame=0,dead=false,gone=false,shadowsDue=true,owed=false,lean=false,polished=false,last=0,streak=0,speed=0,heavy=0,began=0,hasFocus=false
   let samples=0,batch=0,jittered=false,programs=-1,born=performance.now(),quiet=0,nudged=false
   scene.background=new Color(look.background)
+  scene.userData.cover=coverage
   if(look.haze)scene.fog=new Fog(look.background,1,1000)
   scene.environment=room(g,{sky:look.sky,horizon:look.horizon,ground:look.ground,panels:look.panels})
   scene.environmentIntensity=look.environment
@@ -490,9 +495,12 @@ export function createStage(host,options={}){
     const shade=g.passes.shade
     sun.shadow.radius=on?look.restSoftness:look.softness
     sun.shadow.blurSamples=on?4:look.shadowSamples
-    shade.updateGtaoMaterial({samples:on?8:16})
+    shade.updateGtaoMaterial({samples:on?4:16})
     shade.updatePdMaterial(on?{rings:2,samples:4,radius:3}:{rings:4,samples:24,radius:8})
     spin(shade,0)
+    // At rest depth of field comes from moving the eye over the lens, which
+    // converges to a true blur; the bokeh filter serves the live picture.
+    g.passes.lens.enabled=!on&&look.aperture>0
   }
   function draw(fine){
     steady()
@@ -523,10 +531,21 @@ export function createStage(host,options={}){
       batch=1
     }else batch=pace(batch,gap,look.samples-samples)
     if(!jittered){polish(true);jittered=true}
-    const tq=timeStart()
+    const tq=timeStart(),r=renderer.getPixelRatio()
+    // A thin lens matched to the bokeh filter: the same blur at the focus.
+    const focus=hasFocus?Math.max(camera.near*2,g.passes.lens.uniforms.focus.value):pose.distance
+    const pixels=height/(2*Math.tan(camera.fov*Math.PI/360)),aperture=look.aperture>0?look.aperture*width*focus*focus/pixels:0
+    eye.copy(camera.position)
     for(let i=0;i<batch;i++){
-      const k=samples++,p=restSample(k),r=renderer.getPixelRatio()
-      camera.setViewOffset(width,height,-pose.shiftX+p.x/r,-pose.shiftY+p.y/r,width,height)
+      const k=samples++,p=restSample(k)
+      let x=p.x/r,y=p.y/r
+      if(aperture){
+        const ax=p.lens[0]*aperture,ay=p.lens[1]*aperture
+        camera.position.copy(eye).addScaledVector(side.setFromMatrixColumn(camera.matrixWorld,0),ax).addScaledVector(rise.setFromMatrixColumn(camera.matrixWorld,1),ay)
+        camera.updateMatrixWorld()
+        x-=ax*pixels/focus;y+=ay*pixels/focus
+      }
+      camera.setViewOffset(width,height,-pose.shiftX+x,-pose.shiftY+y,width,height)
       shine(spread(light,p.sun[0],p.sun[1],look.sunSize))
       renderer.shadowMap.needsUpdate=true
       spin(g.passes.shade,p.turn)
@@ -534,6 +553,7 @@ export function createStage(host,options={}){
       quad(g,into,0,{source:chain(g,true,read,write).texture,previous:from.texture,base:base.texture,weight:1/(k+1)})
       store.latest=into
     }
+    if(aperture){camera.position.copy(eye);camera.updateMatrixWorld()}
     timeEnd(tq,'rest'+batch);globalThis.__why?.push('b'+batch+':'+Math.round(performance.now()))
     camera.setViewOffset(width,height,-pose.shiftX,-pose.shiftY,width,height)
     quad(g,null,1,{base:base.texture,previous:store.latest.texture,fade:reveal(samples)})
@@ -566,7 +586,7 @@ export function createStage(host,options={}){
     return true
   }
   const timerExt=renderer.getContext().getExtension('EXT_disjoint_timer_query_webgl2'),timings=[]
-  function timeStart(){if(!globalThis.__gpuTime||!timerExt)return null;const gl=renderer.getContext(),q=gl.createQuery();gl.beginQuery(timerExt.TIME_ELAPSED_EXT,q);return q}
+  function timeStart(){if(!globalThis.__gpuTime||globalThis.__gpuDetail||!timerExt)return null;const gl=renderer.getContext(),q=gl.createQuery();gl.beginQuery(timerExt.TIME_ELAPSED_EXT,q);return q}
   function timeEnd(q,label){if(!q)return;const gl=renderer.getContext();gl.endQuery(timerExt.TIME_ELAPSED_EXT);timings.push([label,q])}
   function timePoll(){const gl=renderer.getContext();for(let i=timings.length-1;i>=0;i--){const [label,q]=timings[i];if(gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE)){(globalThis.__gpu||=[]).push(label+'='+(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6).toFixed(2));timings.splice(i,1)}}}
   function tick(now){

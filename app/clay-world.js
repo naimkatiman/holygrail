@@ -1,5 +1,5 @@
 import { cove } from './stage-kit.js'
-import { BoxGeometry, BufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, DataTexture, LinearFilter, Color, Vector3 } from '../lib/three.js'
+import { BoxGeometry, BufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, DataTexture, LinearFilter, DoubleSide, Color, Vector3 } from '../lib/three.js'
 
 // The one visual world every view shares: daylight studio, porcelain set,
 // matte clay data, one glazed cobalt accent. A view changes its subject,
@@ -9,31 +9,125 @@ export const paint=Object.fromEntries(Object.entries(ink).map(([key,value])=>[ke
 export const phone=size=>size.width<700
 
 // Stage look for createStage(host,{look:{...daylight,...}}).
+// One warm key from the front left, high enough that every shadow lands on
+// the set; a cool sky fill and a warm floor bounce from the hemisphere; the
+// day studio for reflections, swung so its brightest window sits with the
+// key. A white face turned to the key reads about 3.4 times brighter than
+// one in its shadow (key to fill about 2.4:1 plus bounce), so shadow sides
+// stay open and keep the sky's blue.
 export const daylight={
   fov:17,softness:7,background:'#f3f5f9',haze:[1.02,1.8],
-  sun:'#fff0dc',sunFrom:[-.6,.66,.45],sunPower:4.2,fill:'#bcd0ff',bounce:'#e8e4dc',fillPower:.55,environment:.3,
+  sun:'#fff5ea',sunFrom:[-.6,.66,.45],sunPower:5.2,fill:'#b3c9ff',bounce:'#efe3d2',fillPower:.5,environment:.2,
+  studio:'day',studioPower:.12,
   panels:[[[-.55,.62,.56],26,18,'#fff8ee',7],[[.8,.25,-.5],6,20,'#d5e4ff',1.6],[[-.3,-.12,.95],16,9,'#ffffff',2.4]]
+}
+
+// A fine micro-surface: a world-space bump a few pixels across and a little
+// roughness drift, so clay reads as a made thing and fillets catch broken
+// highlights. It fades out wherever its grain would fall below about three
+// pixels, so phones and far cameras never shimmer.
+const GRAIN_VERTEX='#include <project_vertex>\n#ifdef USE_INSTANCING\nvGrain=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\nvGrain=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif'
+const GRAIN_NOISE=`varying vec3 vGrain;
+uniform float grainSize,grainDepth,grainDrift;
+float grainHash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float grainNoise(vec3 x){
+  vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+  return mix(mix(mix(grainHash(i),grainHash(i+vec3(1,0,0)),f.x),mix(grainHash(i+vec3(0,1,0)),grainHash(i+vec3(1,1,0)),f.x),f.y),
+    mix(mix(grainHash(i+vec3(0,0,1)),grainHash(i+vec3(1,0,1)),f.x),mix(grainHash(i+vec3(0,1,1)),grainHash(i+vec3(1,1,1)),f.x),f.y),f.z);
+}
+float grainFade(){return 1.-smoothstep(.22,.42,length(fwidth(vGrain))/grainSize);}`
+const GRAIN_BUMP=`#include <normal_fragment_maps>
+{
+  float fade=grainFade()*grainDepth;
+  if(fade>0.){
+    vec3 q=vGrain/grainSize;float n0=grainNoise(q);
+    vec3 g=vec3(grainNoise(q+vec3(.5,0,0))-n0,grainNoise(q+vec3(0,.5,0))-n0,grainNoise(q+vec3(0,0,.5))-n0)*2.;
+    vec3 v=(viewMatrix*vec4(g,0.)).xyz;
+    normal=normalize(normal-(v-normal*dot(v,normal))*fade);
+  }
+}`
+const GRAIN_ROUGH='#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor*(1.+grainDrift*(grainNoise(vGrain/(grainSize*2.7))-.5)*grainFade()),.04,1.);'
+function grain(shader,size,depth,drift){
+  shader.uniforms.grainSize={value:size}
+  shader.uniforms.grainDepth={value:depth}
+  shader.uniforms.grainDrift={value:drift}
+  shader.vertexShader='varying vec3 vGrain;\n'+shader.vertexShader.replace('#include <project_vertex>',GRAIN_VERTEX)
+  shader.fragmentShader=GRAIN_NOISE+'\n'+shader.fragmentShader.replace('#include <normal_fragment_maps>',GRAIN_BUMP).replace('#include <roughnessmap_fragment>',GRAIN_ROUGH)
+}
+// Matte clay for data. A subclass, so clone() keeps the micro-surface.
+export class ClayMaterial extends MeshStandardMaterial{
+  onBeforeCompile(shader){grain(shader,.07,.1,.32)}
+  customProgramCacheKey(){return 'clay-grain'}
+}
+// Porcelain for the set: smoother than clay, with a soft sheen that lifts
+// at grazing angles and a thin satin coat, so the set and the data never
+// read as one material.
+export class PorcelainMaterial extends MeshPhysicalMaterial{
+  onBeforeCompile(shader){grain(shader,.16,.05,.16)}
+  customProgramCacheKey(){return 'porcelain-grain'}
+}
+// Translucent sheet for thresholds: a tinted film that thickens and glows
+// at grazing angles, so its edge and any block passing through it read.
+export class SheetMaterial extends MeshPhysicalMaterial{
+  onBeforeCompile(shader){
+    shader.uniforms.rimColor={value:this.rimColor}
+    shader.uniforms.rimStrength={value:this.rimStrength}
+    shader.fragmentShader='uniform vec3 rimColor;\nuniform float rimStrength;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
+      '{float rim=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),2.5);outgoingLight+=rimColor*rim*rimStrength;diffuseColor.a=mix(diffuseColor.a,1.,rim*.55);}\n#include <opaque_fragment>')
+  }
+  customProgramCacheKey(){return 'sheet-rim'}
 }
 
 let kit=null
 // Shared materials. They live for the page, so a view never disposes them.
 export function materials(){
   if(kit)return kit
+  const sheet=new SheetMaterial({color:'#f2a083',roughness:.12,metalness:0,transparent:true,opacity:.34,depthWrite:false,side:DoubleSide,envMapIntensity:1.6})
+  sheet.rimColor=new Color('#ffd9c4')
+  sheet.rimStrength=.9
   kit={
-    matte:new MeshStandardMaterial({vertexColors:true,roughness:.86,metalness:0}),
+    matte:new ClayMaterial({vertexColors:true,roughness:.62,metalness:0}),
     glaze:new MeshPhysicalMaterial({color:paint.glaze,roughness:.16,metalness:0,ior:1.8,clearcoat:1,clearcoatRoughness:.1,envMapIntensity:3.2}),
-    porcelain:new MeshStandardMaterial({color:paint.clay,roughness:.74,metalness:0}),
+    porcelain:new PorcelainMaterial({color:paint.clay,roughness:.56,metalness:0,sheen:.7,sheenRoughness:.42,sheenColor:new Color('#ffffff'),clearcoat:.22,clearcoatRoughness:.4}),
     ground:new MeshStandardMaterial({color:paint.ground,roughness:.92,metalness:0,envMapIntensity:.55}),
-    line:new MeshStandardMaterial({color:paint.cord,roughness:.6,metalness:0})
+    line:new MeshStandardMaterial({color:paint.cord,roughness:.6,metalness:0}),
+    sheet,
+    rim:new MeshStandardMaterial({color:'#fff2e8',emissive:'#ffb08a',emissiveIntensity:.9,roughness:.3,metalness:0})
   }
+  // The studio floor shared by every bed(): a pool of light under the
+  // subject that falls away, a little cooler, toward the edges and up the
+  // wall; the haze then lifts the far floor into a light horizon.
+  kit.bed=new FloorMaterial({color:paint.ground,roughness:.92,metalness:0,envMapIntensity:.55})
   return kit
 }
 
+// The pool follows the sphere the view gave stage.cover(), so every subject
+// gets light sized to it. Shared values: one stage draws at a time.
+const POOL={poolCentre:{value:new Vector3()},poolRadius:{value:12},poolDepth:{value:.38},poolLevel:{value:0}}
+export class FloorMaterial extends MeshStandardMaterial{
+  onBeforeCompile(shader){
+    Object.assign(shader.uniforms,POOL)
+    shader.vertexShader='varying vec3 vFloor;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvFloor=(modelMatrix*vec4(transformed,1.)).xyz;')
+    shader.fragmentShader='varying vec3 vFloor;\nuniform vec3 poolCentre;\nuniform float poolRadius,poolDepth,poolLevel;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\n{float far=(length(vFloor.xz-poolCentre.xz)+max(0.,vFloor.y-poolLevel)*.8)/poolRadius;float fall=smoothstep(.45,1.8,far)*poolDepth;diffuseColor.rgb*=1.-fall*vec3(1.12,1.02,.8);}')
+  }
+  customProgramCacheKey(){return 'floor-pool'}
+}
+const BED={back:-46,radius:18,front:70,width:300,height:80}
+
 // The seamless studio floor under a subject whose lowest point is level.
+// Its pool of light centres on the stage's shadow coverage.
 export function bed(level){
-  const geometry=cove({level,back:-46,radius:18,front:70,width:300,height:80})
-  const mesh=new Mesh(geometry,materials().ground)
+  const geometry=cove({level,...BED})
+  const mesh=new Mesh(geometry,materials().bed)
   mesh.receiveShadow=true
+  mesh.onBeforeRender=(renderer,scene)=>{
+    const cover=scene.userData.cover
+    if(!cover)return
+    POOL.poolCentre.value.set(cover.x,cover.y,cover.z)
+    POOL.poolRadius.value=cover.radius
+    POOL.poolLevel.value=level+mesh.position.y
+  }
   return mesh
 }
 
@@ -120,12 +214,20 @@ export function shade({boxes,sunFrom,spread=.11,level=0,lift=.01,front=8,back=-9
     }
     return false
   }
+  // A point further from every box than its shadow and its sky cover can
+  // reach is open: the costly rays are spent only near the boxes.
+  const reach=boxes.map(b=>{
+    const tall=Math.max(0,b[4]-level),run=tall/Math.max(.15,light.y)*Math.hypot(light.x,light.z)+tall*2+1
+    return [b[0]-run,b[2]-run,b[3]+run,b[5]+run,b[4]+tall*2+1]
+  })
+  const near=(x,y,z)=>reach.some(r=>x>=r[0]&&x<=r[2]&&z>=r[1]&&z<=r[3]&&y<=r[4])
   const pixels=new Uint8Array(w*h*4).fill(255),p=[0,0,0],n=[0,0,0]
   for(let j=0;j<h;j++){
     at((j+.5)/h*total,p,n)
     const facing=Math.min(1,Math.max(0,n[1]*light.y+n[2]*light.z)*1.6)
     for(let i=0;i<w;i++){
       const x=span[0]+(span[1]-span[0])*(i+.5)/w,px=x+n[0]*.002,py=p[1]+n[1]*.002,pz=p[2]+n[2]*.002
+      if(!near(px,py,pz)){pixels[(j*w+i)*4+3]=0;continue}
       let dark=0
       for(let k=0;k<5;k++)if(blocked(px,py,pz,beams[k].x,beams[k].y,beams[k].z))dark++
       if(dark>0&&dark<5){
@@ -137,7 +239,8 @@ export function shade({boxes,sunFrom,spread=.11,level=0,lift=.01,front=8,back=-9
       for(const [a,b,c] of dome)if(blocked(px,py,pz,a,b*n[2]+c*n[1],c*n[2]-b*n[1]))cover++
       cover/=dome.length
       const edge=Math.min(1,Math.min(i,w-1-i,j,h-1-j)/6)
-      const value=Math.min(1,sun*dark*facing+sky*cover)*edge*255+((i*73856093^j*19349663)>>>0)%997/997-.5
+      // No dither here: the picture is dithered once, at output.
+      const value=Math.min(1,sun*dark*facing+sky*cover)*edge*255
       pixels[(j*w+i)*4+3]=Math.max(0,Math.min(255,Math.round(value)))
     }
   }
@@ -188,4 +291,79 @@ export function backdrop({level=0,back=-9,radius=5,front=70,width=300,height=80,
   const mesh=new Mesh(cove({level,back,radius,front,width,height}),material)
   mesh.release=()=>{material.dispose();map.dispose()}
   return mesh
+}
+
+// Grounds a view's static set in one call. boxes are the static solids as
+// [[x0,y0,z0,x1,y1,z1]]; the floor sits at their lowest point. Returns
+// {floor, shadow, centre, radius, release}: a cove backdrop with a pool of
+// light behind the subject, the baked soft shadow and sky occlusion of the
+// boxes laid over it (the floor itself takes no shadow-map shadow, so the
+// two never double), and the sphere the shadow map should cover. With a
+// stage, both meshes are added and the shadow map is fitted at once.
+// Cost: one texture of about 36k texels traced against the boxes, skipping
+// open floor; a few milliseconds for a plinth, about 20 ms for 20 boxes.
+// Call it again only when the static layout changes, after release().
+//   const set=ground(stage,{boxes:[[-6,-1,-2,6,0,2]]})
+//   ... set.release()
+export function ground(stage,{boxes,level,sunFrom,pool,depth=.36,back,tint='#39425c',sun=.42,sky=.5,detail=1}={}){
+  if(!boxes?.length)throw Error('ground() needs boxes')
+  const low=Math.min(...boxes.map(b=>b[1])),floorAt=level??low
+  const x0=Math.min(...boxes.map(b=>b[0])),x1=Math.max(...boxes.map(b=>b[3]))
+  const y1=Math.max(...boxes.map(b=>b[4])),z0=Math.min(...boxes.map(b=>b[2])),z1=Math.max(...boxes.map(b=>b[5]))
+  const tall=Math.max(.5,y1-floorAt),wide=x1-x0,radius=Math.max(3,Math.min(8,tall*1.2))
+  const wall=back??z0-Math.max(4,tall*1.6)
+  const light=sunFrom??stage?.light??daylight.sunFrom
+  const floor=backdrop({level:floorAt,back:wall,radius,pool:pool??[(x0+x1)/2,tall*.4,Math.max(10,wide*.7)],depth})
+  const run=tall*2.6+4
+  const size=[Math.round(224*detail),Math.round(160*detail)]
+  const shadow=shade({boxes,sunFrom:light,level:floorAt,lift:.012,back:wall,radius,front:z1+run,top:floorAt+tall*2.2+radius,span:[x0-run,x1+run],size,sun,sky,tint})
+  const centre=[(x0+x1)/2,(floorAt+y1)/2,(z0+z1)/2],reach=Math.hypot(wide,y1-floorAt,z1-z0)/2+1.2
+  floor.receiveShadow=false
+  if(stage){stage.add(floor,shadow);stage.cover(centre,reach)}
+  return {
+    floor,shadow,centre,radius:reach,
+    release(){
+      if(stage)stage.scene.remove(floor,shadow)
+      floor.geometry.dispose();floor.release()
+      shadow.geometry.dispose();shadow.release()
+    }
+  }
+}
+
+// Lit rims where blocks pierce a sheet at height y: a thin bright frame
+// around each box's footprint, just proud of the sheet on both faces.
+// boxes as in ground(); returns a mesh with release().
+//   const rims=collars([[0,-1,0,.4,2,.4]],.5)
+export function collars(boxes,y,{width=.022,height=.014,material=materials().rim}={}){
+  const parts=[]
+  for(const b of boxes){
+    const [x0,,z0,x1,,z1]=b,cx=(x0+x1)/2,cz=(z0+z1)/2,hx=(x1-x0)/2+width,hz=(z1-z0)/2+width
+    for(const [px,pz,sx,sz] of [[cx,z0-width/2,hx*2,width],[cx,z1+width/2,hx*2,width],[x0-width/2,cz,width,hz*2-width*2],[x1+width/2,cz,width,hz*2-width*2]]){
+      const piece=new BoxGeometry(sx,height,sz)
+      piece.translate(px,y,pz)
+      parts.push(piece)
+    }
+  }
+  const geometry=merge(parts)
+  const mesh=new Mesh(geometry,material)
+  mesh.release=()=>geometry.dispose()
+  return mesh
+}
+function merge(parts){
+  let count=0,indices=0
+  for(const part of parts){count+=part.getAttribute('position').count;indices+=part.getIndex().count}
+  const position=new Float32Array(count*3),normal=new Float32Array(count*3),index=new Uint32Array(indices)
+  let v=0,k=0
+  for(const part of parts){
+    position.set(part.getAttribute('position').array,v*3)
+    normal.set(part.getAttribute('normal').array,v*3)
+    for(const i of part.getIndex().array)index[k++]=i+v
+    v+=part.getAttribute('position').count
+    part.dispose()
+  }
+  const geometry=new BufferGeometry()
+  geometry.setAttribute('position',new BufferAttribute(position,3))
+  geometry.setAttribute('normal',new BufferAttribute(normal,3))
+  geometry.setIndex(new BufferAttribute(index,1))
+  return geometry
 }
