@@ -195,7 +195,7 @@ export function mountMarket(el,lite,save){
         plot.classList.toggle('fx-reading-active',step===fx.steps)
         plot.querySelector('.fx-slice [data-step="'+step+'"]')?.classList.add('traced')
         traceTag.hidden=false
-        guide.textContent=step===fx.steps?'Tracing '+step+' intervals':step+' preview · '+fx.steps+' selected'
+        guide.textContent=step===fx.steps?'Tracing '+step+(step===1?' interval':' intervals'):step+' preview · '+fx.steps+' selected'
         traceTag.dataset.direction=sample.pnl<0?'down':sample.pnl>0?'up':'flat'
         traceTag.textContent=step+' int. · '+date(sample.end)+' · '+signed(100*sample.change)+'% · '+signed(sample.pnl)+' '+fx.pair.slice(-3)
         traceTag.classList.toggle('long',traceTag.textContent.length>37)

@@ -260,7 +260,10 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
     }
     // A lane's height only has meaning relative to its own origin.
     axisHits=[]
-    const railLabels=w<=510&&!all&&!solo&&pitch>=32&&h>=205
+    const spacingY=w<=510&&!all&&!solo&&pitch>=30
+      ? Math.abs(project(level(0,0,0)).y-project(level(0,0,19)).y)/3 : 0
+    const railLabels=spacingY>=21
+    const slim=spacingY<34
     if(!all&&!solo&&pitch>4){
       // Break-even belongs to the same depth plane as its ribbon.
       for(const k of lanes){
@@ -272,10 +275,11 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
         if(railLabels){
           axisHits.push({k,y:a.y})
           const y=a.y+3.5
-          labels.push(`<rect x="1" y="${a.y-16}" width="46" height="32" rx="9" fill="${tone(k)}" fill-opacity="${k===series.active?.13:.042}"/>
+          const box=slim?20:32
+          labels.push(`<rect x="1" y="${a.y-box/2}" width="46" height="${box}" rx="8" fill="${tone(k)}" fill-opacity="${k===series.active ? .13 : .042}"/>
             <path d="M47 ${a.y}H${a.x}" stroke="${tone(k)}" opacity=".55" stroke-dasharray="1 3"/>
-            <text x="42" y="${y-6}" text-anchor="end" style="fill:${tone(k)};font:700 11px system-ui">${k+1} int.</text>
-            <text x="42" y="${y+6}" text-anchor="end" style="fill:#cfcedf;font:500 10px system-ui">0%</text>`)
+            <text x="${slim?21:42}" y="${slim?y:y-6}" text-anchor="end" style="fill:${tone(k)};font:700 11px system-ui">${k+1}${slim?'':' int.'}</text>
+            <text x="42" y="${slim?y:y+6}" text-anchor="end" style="fill:#cfcedf;font:500 10px system-ui">0%</text>`)
           if(k===series.active)continue
         }
         guides.push(`<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="${tone(k)}" opacity=".74"  stroke-width="1.15" stroke-dasharray="3 5"/>`)
