@@ -132,7 +132,7 @@ export function mountMarket(el,lite,save){
   plot.append(preview)
   const hint=preview.querySelector('section')
   const readings=hint.querySelector('.fx-readings')
-  let lastPreview=''
+  let lastPreview='',hover
   function highlight(step){
     scene?.highlight?.(step)
     for(const button of choices)button.classList.toggle('fx-lit',+button.value===step)
@@ -140,6 +140,7 @@ export function mountMarket(el,lite,save){
   const clearPreview=()=>{
     preview.hidden=true
     lastPreview=''
+    hover=null
     highlight()
   }
   for(const button of choices){
@@ -150,7 +151,7 @@ export function mountMarket(el,lite,save){
   for(const event of ['pointerdown','pointerleave','pointercancel','lostpointercapture']){
     plot.addEventListener(event,clearPreview)
   }
-  plot.addEventListener('pointermove',e=>{
+  function previewAt(e){
     if(e.pointerType!=='mouse'||e.buttons||timer||!periods)return
     const hit=scene?.inspect?.(e)
     if(!hit||(!hit.step&&hit.index===+time.value)){clearPreview();return}
@@ -159,6 +160,7 @@ export function mountMarket(el,lite,save){
     const p=dateRows.get(step)
     if(!p){clearPreview();return}
     const key=p.end+'-'+step
+    hover=e
     if(key===lastPreview)return
     lastPreview=key
     highlight(hit.step)
@@ -184,8 +186,13 @@ export function mountMarket(el,lite,save){
     const left=hit.x>plot.clientWidth/2?-hint.offsetWidth-15:15
     hint.style.left=Math.max(3-hit.x,Math.min(plot.clientWidth-hint.offsetWidth-hit.x-3,left))+'px'
     hint.style.top=Math.max(4,Math.min(plot.clientHeight-hint.offsetHeight-4,hit.y-hint.offsetHeight/2))+'px'
+  }
+  plot.addEventListener('pointermove',previewAt)
+  plot.addEventListener('chartlayout',()=>{
+    if(!hover)return
+    lastPreview=''
+    previewAt(hover)
   })
-  plot.addEventListener('chartlayout',clearPreview)
   const angles=angleNavigator(q('.fx-depth'),(a,b,drag)=>{
     clearPreview()
     scene?.camera?.(a,b,!drag)
@@ -231,6 +238,7 @@ export function mountMarket(el,lite,save){
     q('.fx-tag').style.left=Math.max(0,Math.min(plot.clientWidth-116,x-58))+'px'
   })
   plot.addEventListener('flat',()=>{flat=unavailable=true;update()})
+  let entering=true
   function makeScene(){
     view.hidden=lite||unavailable
     view.innerHTML=flat?miniature+'Explore 3D':icon('bars',15)+'2D'
@@ -239,8 +247,8 @@ export function mountMarket(el,lite,save){
     q('.fx-depth').hidden=flat
     if(!flat){
       try{
-        const model=landscape(plot,terrain,all,solo)
-        angles.applyTo(model)
+        const model=landscape(plot,terrain,all,solo,{yaw:angles.yaw,pitch:angles.pitch,enter:entering})
+        entering=false
         return model
       }catch(error){
         console.warn('Switching to the flat exposure view.',error)
@@ -249,6 +257,7 @@ export function mountMarket(el,lite,save){
       }
     }
     q('.fx-depth').hidden=true
+    entering=true
     return referenceScene(plot,periods.map(p=>p.change),fx.limit/100)
   }
   plot.onkeydown=e=>{

@@ -112,13 +112,16 @@ function relief(series) {
   }}
 }
 
-export function landscape(host,series,all=false,solo=false) {
+export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,enter=false}={}) {
   const gl=device(),canvas=gl.domElement
   const {scene,active,level,slice,min,divisions,release}=all?relief(series):ribbons(series,along,solo)
   const lanes=[0,4,9,19]
   const tone=k=>k===series.active?'#a4ffef':['#8eacff','#978eff','#bc94ff','#f5a2ff'][lanes.indexOf(k)]
   const lens=new OrthographicCamera(-1,1,1,-1,.1,80)
-  let w,h,yaw=16,pitch=30,selected=series[0].length-1,screen=[]
+  const motion=matchMedia('(prefers-reduced-motion: reduce)')
+  const pivot=level(0,0).z
+  let depth=enter&&!solo&&!motion.matches ? .52 : 1
+  let w,h,selected=series[0].length-1,screen=[]
   const layer=document.createElement('div')
   layer.setAttribute('aria-hidden','true')
   layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden'
@@ -331,6 +334,12 @@ export function landscape(host,series,all=false,solo=false) {
     lens.top=Math.max(lens.top,origin.y+(origin.y-lens.bottom)*54/(h-54))
     lens.bottom=Math.min(lens.bottom,origin.y-(lens.top-origin.y)*26/(h-26))
     lens.updateProjectionMatrix()
+    // Frame the full model first. Open the depth around the active plane,
+    // leaving the selected line, date, percentage scale and pin stationary.
+    if(depth<1){
+      const shift=pivot*(1-depth)
+      scene.matrix.scale({x:1,y:1,z:depth}).setPosition(-Math.tan(a)*shift,0,shift)
+    }
     const pixels=Math.min(window.devicePixelRatio||1,2)
     if(gl.getPixelRatio()!==pixels)gl.setPixelRatio(pixels)
     if(canvas.width!==Math.floor(w*pixels)||canvas.height!==Math.floor(h*pixels))gl.setSize(w,h,false)
@@ -373,13 +382,15 @@ export function landscape(host,series,all=false,solo=false) {
   function camera(a,b,animate=false){
     cancelAnimationFrame(frame)
     const x=Math.max(-35,Math.min(35,a)),y=Math.max(10,Math.min(65,b))
-    if(!animate||matchMedia('(prefers-reduced-motion: reduce)').matches){
-      yaw=x;pitch=y;draw()
+    if(!animate||motion.matches){
+      yaw=x;pitch=y;depth=1;draw()
       return
     }
-    const start=performance.now(),fromX=yaw,fromY=pitch
+    const start=performance.now(),fromX=yaw,fromY=pitch,fromDepth=depth
+    const duration=fromDepth<1 ? 420 : 390
     function step(now){
-      const t=Math.max(0,Math.min(1,(now-start)/390))
+      const t=motion.matches?1:Math.max(0,Math.min(1,(now-start)/duration))
+      depth=1-(1-fromDepth)*(1-t)**3
       const ease=t*t*(3-2*t)
       yaw=fromX+(x-fromX)*ease
       pitch=fromY+(y-fromY)*ease
@@ -413,6 +424,7 @@ export function landscape(host,series,all=false,solo=false) {
   const resize=new ResizeObserver(draw)
   resize.observe(host)
   draw()
+  if(depth<1)camera(yaw,pitch,true)
   return {point,camera,inspect,highlight,coordinate:index=>screen[index*divisions],destroy(){
     cancelAnimationFrame(frame)
     host.classList.remove('fx-tracing')

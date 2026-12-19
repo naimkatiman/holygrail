@@ -104,7 +104,6 @@ export function angleNavigator(host,onChange) {
     set,
     get yaw(){return yaw},
     get pitch(){return pitch},
-    applyTo(model){if(!home())model.camera(yaw,pitch)},
     // Optional, bind once. Keep host.hidden in sync with flat mode.
     bindPlot(node){
       bind(node,true)
