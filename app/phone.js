@@ -49,9 +49,10 @@ export function phoneControls(panel,theatre,pause,choose) {
   portrait.addEventListener('change',sync)
   return {
     sync,
-    state(flat,disabled,aligned,solo,all){
-      buttons[0].querySelector('span').textContent=solo?'Solo':all?'All 20':'Depth'
-      buttons[0].setAttribute('aria-label',solo||all?'Restore four layers':'Depth')
+    state(flat,disabled,aligned,solo,all,home){
+      const reset=!flat&&!aligned&&!home
+      buttons[0].querySelector('span').textContent=reset?'Reset':solo?'Solo':all?'All 20':'Depth'
+      buttons[0].setAttribute('aria-label',solo||all?'Restore four layers':reset?'Reset camera':'Depth')
       const view=flat?'bars':aligned?'align':'depth'
       for(const button of buttons){
         button.hidden=disabled&&button.dataset.phoneView!=='bars'

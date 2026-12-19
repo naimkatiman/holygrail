@@ -137,3 +137,11 @@
  #fx-theatre .fx-handheld .fx-pinned { padding-block:3px }
 }
 .fx-board { overflow-anchor:none }
+.fx-directions .turn-guide { display:none }
+#fx-theatre .fx-interact:has(.fx-orbiting) .fx-directions span { display:none }
+#fx-theatre .fx-interact:has(.fx-orbiting) .fx-directions .turn-guide:not(:empty) {
+ display:block; color:#a7f7ee; white-space:pre; font-weight:620; font-variant-numeric:tabular-nums
+}
+@media(max-width:530px) and (min-height:550px) {
+ #fx-theatre .fx-handheld:has(.fx-terrain) .fx-directions { display:flex; margin:0; justify-content:center; gap:20px; font-size:12px; color:#d5d2ea }
+}

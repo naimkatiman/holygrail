@@ -55,3 +55,25 @@ test('vertical tilt and horizontal date drags lock independently until release',
     stop()
   }
 })
+
+test('the first vertical movement locks the date while a turn tolerates 12px of drift',()=>{
+  const host=new EventTarget()
+  host.setPointerCapture=()=>{}
+  const state=new Set(),camera=[],dates=[]
+  host.classList={add:c=>state.add(c),remove:c=>state.delete(c)}
+  const stop=scrub(host,()=>({index:8}),i=>dates.push(i),()=> (rise,turn)=>camera.push([rise,turn]))
+  const emit=(type,x,y)=>host.dispatchEvent(Object.assign(new Event('pointer'+type),{
+    button:0,pointerType:'touch',pointerId:2,isPrimary:true,clientX:x,clientY:y
+  }))
+  emit('down',50,80)
+  emit('move',55,54)
+  assert.ok(state.has('fx-orbiting'))
+  emit('move',95,46)
+  emit('move',24,50)
+  emit('cancel',24,50)
+  emit('up',20,40)
+  assert.deepEqual(camera,[[26,0],[34,33],[30,-14]])
+  assert.deepEqual(dates,[])
+  assert.equal(state.size,0)
+  stop()
+})

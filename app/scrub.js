@@ -30,15 +30,25 @@ export function scrub(host,inspect,onSelect,beginTilt) {
         // explicitly captured the full viewport for camera movement.
         gesture.tilt=beginTilt?.()
         if(!gesture.tilt){gesture=null;return}
+        host.classList?.add('fx-orbiting')
       }
     }
-    if(gesture.tilt)gesture.tilt(gesture.y-event.clientY)
+    if(gesture.tilt){
+      // Allow normal finger drift. After a vertical lead-in, the user
+      // can turn the camera freely without changing the inspected date.
+      const turn=Math.sign(event.clientX-gesture.x)*Math.max(0,dx-12)
+      gesture.tilt(gesture.y-event.clientY,turn)
+    }
     else sample(event)
-    if(up)gesture=null
+    if(up)reset(event)
   }
   host.addEventListener('pointermove',e=>track(e),options)
   host.addEventListener('pointerup',e=>track(e,true),options)
-  const reset=e=>{if(e.pointerId===gesture?.id)gesture=null}
+  function reset(e){
+    if(e.pointerId!==gesture?.id)return
+    gesture=null
+    host.classList?.remove('fx-orbiting')
+  }
   host.addEventListener('pointercancel',reset,options)
   host.addEventListener('lostpointercapture',reset,options)
   return ()=>controller.abort()
