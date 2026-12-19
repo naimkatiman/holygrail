@@ -7,10 +7,11 @@ import { restSample, reveal, pace, spread, footprint, keepInFrame, bearing, worl
 // While anything moves the stage draws the real-time picture. Once everything
 // rests it converges: jittered samples of the camera, the sun and the
 // occlusion pattern accumulate into a float target until the picture is
-// clean, then it stops drawing.
+// clean, then it stops drawing. Occlusion and focus belong to the picture at
+// rest: in the live picture they cost 8 to 12 ms of GPU time a frame on an
+// integrated GPU, which would break the frame budget of a drag.
 let gpu=null
 let owner=null
-const POST_AT_REST=1,POST_ALWAYS=2
 
 // Objects of a lost context must never be deleted against its replacement.
 // Every object made in the current context is remembered; deleting anything
@@ -43,7 +44,7 @@ function device(){
   // A software rasteriser gets the lean path from the first frame.
   const info=context.getExtension('WEBGL_debug_renderer_info')
   const soft=/swiftshader|llvmpipe|software|basic render/i.test(info?String(context.getParameter(info.UNMASKED_RENDERER_WEBGL)):'')
-  gpu={canvas,renderer,soft,lost:false,rooms:new Map(),studios:new Map(),composer:null,passes:null,finish:null,rest:null,tier:POST_AT_REST,proven:false,capped:false,revive:null}
+  gpu={canvas,renderer,soft,lost:false,rooms:new Map(),studios:new Map(),composer:null,passes:null,finish:null,rest:null,revive:null}
   canvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault()
     gpu.lost=true
@@ -193,7 +194,7 @@ function tune(g,scene,camera,look){
   shade.blendIntensity=look.occlusion
   shade.updateGtaoMaterial({radius:look.occlusionRadius,distanceExponent:1.4,thickness:.7,scale:1,samples:16,distanceFallOff:1,screenSpaceRadius:false})
   shade.updatePdMaterial({lumaPhi:10,depthPhi:2,normalPhi:3,radius:8,radiusExponent:2,rings:4,samples:24})
-  lens.enabled=look.aperture>0
+  lens.enabled=false
   lens.uniforms.aperture.value=look.aperture
   lens.uniforms.maxblur.value=look.blur
   lens.uniforms.nearClip.value=camera.near
@@ -285,7 +286,10 @@ const defaults={
   environment:.5,sun:'#fff7ec',sunPower:2.3,sunFrom:[-.55,.62,.56],softness:5,shadowSize:2048,shadowSamples:14,shadowBias:-.0002,shadowLift:.02,
   fill:'#dbe6ff',bounce:'#f1efea',fillPower:.9,
   occlusion:.85,occlusionRadius:.45,aperture:0,blur:0,haze:null,studio:null,studioPower:1,studioTurn:null,shadowDepth:1,
-  // At rest: samples to converge, the sun's angular radius in radians (the
+  // At rest: samples to converge, at most restBatch of them per frame (one
+  // sample costs about 6 to 8 ms of GPU time on an integrated GPU, so a
+  // press that lands mid-convergence waits at most one short frame), the
+  // sun's angular radius in radians (the
   // penumbra grows with distance from the caster, so contacts stay crisp) and
   // the shadow filter of one sample in texels, wide enough that neighbouring
   // sun positions merge. keepShadow lifts the sun by at most keyRise radians
@@ -296,7 +300,7 @@ const defaults={
   // as light. keySwing also lets it turn toward the camera azimuth (never
   // within about 34 degrees of it). settle is the quiet time in ms before
   // converging starts.
-  samples:32,sunSize:.045,restSoftness:3,keepShadow:true,shadowReach:.85,keyRise:.09,keyHighest:1.05,keySwing:false,settle:150,
+  samples:32,restBatch:2,sunSize:.045,restSoftness:3,keepShadow:true,shadowReach:.85,keyRise:.09,keyHighest:1.05,keySwing:false,settle:150,
   // The picture loses this much light toward the side away from the key.
   falloff:.09,
   orbit:{azimuth:.5,elevation:.22,rest:.9},drift:0
@@ -526,17 +530,17 @@ export function createStage(host,options={}){
     shade.updateGtaoMaterial({samples:on?4:16})
     shade.updatePdMaterial(on?{rings:2,samples:4,radius:3}:{rings:4,samples:24,radius:8})
     spin(shade,0)
-    // At rest depth of field comes from moving the eye over the lens, which
-    // converges to a true blur; the bokeh filter serves the live picture.
-    g.passes.lens.enabled=!on&&look.aperture>0
+    // Depth of field comes only from moving the eye over the lens at rest,
+    // which converges to a true blur; the bokeh pass only holds the focus.
+    g.passes.lens.enabled=false
   }
-  function draw(fine){
+  function draw(){
     steady()
     if(shadowsDue){renderer.shadowMap.needsUpdate=true;shadowsDue=false}
     // Live frames go through the same linear target as the samples at rest,
     // so every material compiles once and transparent sheets blend alike.
     if(lean)renderer.render(scene,camera)
-    else quad(g,null,2,{source:chain(g,fine).texture,falloff:keySide()})
+    else quad(g,null,2,{source:chain(g,false).texture,falloff:keySide()})
     polished=lean
     placed()
   }
@@ -568,9 +572,9 @@ export function createStage(host,options={}){
       renderer.shadowMap.needsUpdate=true
       shadowsDue=false
       // No sampler may read the target being written, even one this mode ignores.
-      quad(g,base,0,{source:chain(g,g.tier===POST_ALWAYS).texture,previous:first.texture,base:first.texture,weight:1})
+      quad(g,base,0,{source:chain(g,false).texture,previous:first.texture,base:first.texture,weight:1})
       batch=1
-    }else batch=pace(batch,gap,look.samples-samples)
+    }else batch=pace(batch,gap,look.samples-samples,look.restBatch)
     if(!jittered){polish(true);jittered=true}
     const r=renderer.getPixelRatio()
     // A thin lens matched to the bokeh filter: the same blur at the focus.
@@ -653,14 +657,13 @@ export function createStage(host,options={}){
     // A driver that never reports completion must not hold the stage.
     setTimeout(ready,2000)
   }
-  // Occlusion, focus and the finishing pass in both their live and their
-  // at-rest settings, so neither the first live frame with occlusion nor the
-  // first converging sample stops the page to compile.
+  // Occlusion in both its live and its at-rest settings and the finishing
+  // pass, so the first converging sample does not stop the page to compile.
   function prewarm(){
-    const {shade,lens}=g.passes,quad=g.finish.scene.children[0].geometry,jobs=[]
+    const {shade}=g.passes,quad=g.finish.scene.children[0].geometry,jobs=[]
     const pick=()=>{
       const set=new Scene()
-      for(const material of [shade.gtaoMaterial,shade.pdMaterial,shade.blendMaterial,shade.normalMaterial,lens.materialBokeh,g.finish.material]){
+      for(const material of [shade.gtaoMaterial,shade.pdMaterial,shade.blendMaterial,shade.normalMaterial,g.finish.material]){
         if(!material)continue
         const mesh=new Mesh(quad,material)
         mesh.frustumCulled=false
@@ -694,7 +697,7 @@ export function createStage(host,options={}){
       quiet=now
       stage.stale=false
       rested('live')
-      draw(!lean&&g.tier===POST_ALWAYS)
+      draw()
       if(moving){
         // Judge speed only on consecutive moving frames.
         streak++
@@ -706,11 +709,6 @@ export function createStage(host,options={}){
           if(compiled!==programs){programs=compiled;heavy=0}
           else heavy=now-began>900&&now-born>3000&&gap>60?heavy+1:0
           if(!lean&&heavy>5)degrade()
-          if(g.tier===POST_AT_REST&&!g.capped&&!lean&&streak>24&&speed<19){g.tier=POST_ALWAYS;streak=3}
-          else if(g.tier===POST_ALWAYS&&!g.proven&&streak>18){
-            if(speed>23){g.tier=POST_AT_REST;g.capped=true}
-            else g.proven=true
-          }
         }
       }else{streak=0;speed=0}
       if(lean&&!moving){polished=true;last=0;return}
@@ -720,7 +718,7 @@ export function createStage(host,options={}){
     streak=0
     speed=0
     if(lean){
-      if(!polished||shadowsDue){draw(false);polished=true}
+      if(!polished||shadowsDue){draw();polished=true}
       rested('lean')
       last=0
       return
