@@ -77,3 +77,30 @@ test('the first vertical movement locks the date while a turn tolerates 12px of 
   assert.equal(state.size,0)
   stop()
 })
+
+test('swipes render once per frame with immediate release and no work after cancellation',()=>{
+  const host=new EventTarget(),queue=new Map(),dates=[]
+  host.setPointerCapture=()=>{}
+  host.ownerDocument={defaultView:{
+    requestAnimationFrame(fn){queue.set(0,fn);return 0},
+    cancelAnimationFrame(id){queue.delete(id)}
+  }}
+  const stop=scrub(host,e=>({index:e.clientX}),i=>dates.push(i))
+  const emit=(type,x)=>host.dispatchEvent(Object.assign(new Event('pointer'+type),{
+    button:0,pointerType:'touch',pointerId:3,isPrimary:true,clientX:x,clientY:5
+  }))
+  emit('down',0);emit('move',20);emit('move',30)
+  assert.equal(queue.size,1)
+  assert.deepEqual(dates,[])
+  const paint=queue.get(0)
+  queue.clear()
+  paint()
+  emit('move',40);emit('up',45)
+  assert.deepEqual(dates,[30,45])
+  assert.equal(queue.size,0)
+  emit('down',0);emit('move',20);emit('cancel',20)
+  assert.equal(queue.size,0)
+  emit('down',0);emit('move',20)
+  stop()
+  assert.equal(queue.size,0)
+})

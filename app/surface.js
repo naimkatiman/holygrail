@@ -215,7 +215,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
     delta.style.height=Math.abs(p.y-baseline)+'px'
     delta.style.background=dot.style.background=loss?'#ff8d91':'#4ce5cf'
     dot.style.boxShadow=loss?'0 0 0 5px #ff8d9135,0 0 18px 5px #ff667688':'0 0 0 5px #84f9eb35,0 0 18px 5px #58f5ff88'
-    host.dispatchEvent(new CustomEvent('probe',{detail:{x:p.x,y:p.y}}))
+    host.dispatchEvent(new CustomEvent('probe',{detail:{x:p.x,y:p.y,width:w}}))
   }
   function project(node){
     const p=node.clone().applyMatrix4(scene.matrix).project(lens)

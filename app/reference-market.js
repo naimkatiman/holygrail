@@ -16,9 +16,10 @@ let preferredFlat
 const presets=[1000,10000,50000,100000]
 const pairs=['EUR/USD','USD/MYR','USD/JPY','GBP/USD','EUR/MYR']
 const options={pair:pairs[0],units:10000,side:1,steps:5,limit:1,end:''}
-const date=d=>new Date(d+'T00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})
+const calendar=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})
+const date=d=>calendar.format(new Date(d+'T00:00Z'))
 const day=d=>date(d)+' '+d.slice(0,4)
-const signed=(n,dp=2)=>n.toLocaleString('en-US',{signDisplay:'exceptZero',minimumFractionDigits:dp,maximumFractionDigits:dp})
+const signed=new Intl.NumberFormat('en-US',{signDisplay:'exceptZero',minimumFractionDigits:2,maximumFractionDigits:2}).format
 const source='https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html'
 const link=`<a href="${source}" target="_blank" rel="noopener noreferrer">European Central Bank ${icon('arrow',14)}</a>`
 const list=(items,name)=>items.map(([value,title])=>`<button data-fx="${name}" value="${value}">${name==='side'?icon(+value===1?'trend':'drop',17):''}${title}</button>`).join('')
@@ -306,7 +307,7 @@ export function mountMarket(el,lite,save){
       update()
     }else point(i)
   },()=>{
-    if(flat||!theatre.open)return
+    if(flat||!theatre.open||!angles.pitch)return
     const start=angles.pitch,yaw=angles.yaw
     const sensitivity=70/Math.max(180,plot.clientHeight)
     pause()
@@ -341,8 +342,8 @@ export function mountMarket(el,lite,save){
     update()
     if(!flat&&!theatre.open&&matchMedia('(max-width: 530px)').matches)expand.click()
   }
-  plot.addEventListener('probe',({detail:{x}})=>{
-    q('.fx-tag').style.left=Math.max(0,Math.min(plot.clientWidth-116,x-58))+'px'
+  plot.addEventListener('probe',({detail:{x,width}})=>{
+    q('.fx-tag').style.left=Math.max(0,Math.min(width-116,x-58))+'px'
   })
   plot.addEventListener('flat',()=>{flat=unavailable=true;update()})
   let entering=true
