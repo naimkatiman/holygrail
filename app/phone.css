@@ -48,7 +48,15 @@
 #fx-focus>span { display:none }
 @media(max-width:530px) {
  .fx-board>.fx-interact { display:flex; flex-direction:column; gap:6px }
- .fx-board>.fx-interact .loss-tour { order:2; margin-top:4px; border-top:1px solid #363646; padding-top:10px }
+ .fx-board>.fx-interact .loss-tour { margin:-5px 0; color:#cfccdf; font-size:12px }
+ .fx-board>.fx-interact .loss-tour label:before {
+  content:""; width:6px; height:6px; background:#ff8d91; border-radius:50%; margin-right:2px; box-shadow:0 0 0 3px #ff8d9118
+ }
+ .fx-board>.fx-interact .loss-tour label { padding-left:4px }
+ .fx-board>.fx-interact .loss-tour #tour-limit {
+  font-size:13px; font-weight:660; background:none; border:0; padding:0; color:#ffa3a9; min-width:49px; color-scheme:dark
+ }
+ .fx-board>.fx-interact .loss-tour button { color:#e8defe; font-weight:560 }
  .fx-board>.fx-interact .fx-subline { order:1 }
  .fx-board>.fx-interact:has(.fx-terrain) :is(.fx-depth,#fx-solo,.ridge-key) { display:none!important }
  .fx-board>.fx-interact:has(.fx-terrain) .fx-subline { gap:8px; margin-top:4px }
@@ -59,7 +67,6 @@
  .fx-board>.fx-interact:has(.fx-terrain) #fx-focus>span { display:inline }
  .fx-board>.fx-interact:has(.fx-terrain) .fx-subline :is(#fx-chart-mode,#fx-pin) { flex:.55; padding:0 4px; border:1px solid #ffffff24; border-radius:14px }
  .fx-board>.fx-interact:has(.fx-terrain) :is(#fx-chart-mode,#fx-pin) svg { display:block }
- .fx-board>.fx-interact .fx-scene.fx-terrain { height:clamp(228px,calc(100svh - 600px),365px) }
  .fx-board>.fx-interact .fx-head .fx-switch { width:100% }
  .fx-board>.fx-interact .fx-head .fx-switch button { min-height:44px }
  .fx-board>.fx-interact:not(:has(.fx-terrain)) #fx-sample { margin-right:auto }
@@ -75,10 +82,10 @@
  .fx-board .fx-config,.fx-board>.fx-interact,.fx-board>.fx-interact:has(.fx-terrain) {
   padding:0; background:none; border:0; border-radius:0
  }
- .fx-board .fx-config { grid-template-rows:auto auto auto auto; column-gap:4px; row-gap:2px; margin-bottom:14px }
- .fx-board .fx-market { margin-bottom:8px }
+ .fx-board .fx-config { grid-template-rows:auto auto auto auto; column-gap:4px; row-gap:2px; margin-bottom:10px }
+ .fx-board .fx-market { margin-bottom:6px }
  .fx-board .fx-market .fx-switch { max-width:176px; border-radius:16px; background:#1f1e30; padding:3px; gap:2px }
- .fx-board .fx-market .fx-switch button { min-height:40px; border-radius:13px; font-size:14px }
+ .fx-board .fx-market .fx-switch button { min-height:44px; border-radius:13px; font-size:14px }
  .fx-market .pair-picker select { padding-left:6px; min-height:44px; font-size:clamp(15px,4.7vw,21px) }
  .fx-market #fx-compare { min-width:44px; min-height:44px; margin:0 }
  .fx-board .fx-config #edit-size {
@@ -99,7 +106,6 @@
  .fx-board .fx-config.wide-amount .fx-result { grid-area:4/1/5/-1 }
  .fx-board .fx-config.wide-amount .fx-rates { grid-area:5/1/6/-1 }
  .fx-board .fx-config.wide-amount #edit-size { grid-area:3/1/4/-1 }
- .fx-board>.fx-interact .fx-scene.fx-terrain { height:clamp(235px,calc(100svh - 544px),385px) }
  .fx-board>.fx-interact:has(.fx-terrain) .fx-subline #fx-focus { display:flex; flex-direction:row; flex-wrap:nowrap; padding:0; gap:7px }
  .fx-board .fx-scrub { gap:1px }
  .fx-board .fx-scrub button:not(#fx-play),.fx-board .fx-scrub #fx-play,.fx-board .fx-pinned button { min-width:44px; min-height:44px }
@@ -121,7 +127,6 @@
  #fx-theatre #screen-compare { min-height:28px }
 }
 @media(max-width:530px) {
- .fx-board .fx-market .fx-switch button { min-height:44px }
  .fx-board .fx-config .fx-rates { justify-content:end }
  .fx-board>.fx-interact .fx-jump { margin-top:14px }
  .fx-board .fx-config #edit-size { align-self:center }
@@ -132,7 +137,7 @@
  .fx-board .fx-amount input { flex:1 }
  .fx-board .fx-amount .lot-picker select { min-height:44px }
  .fx-board .fx-subline button,.fx-board .fx-scrub button,.fx-board .fx-jump button { touch-action:manipulation }
- .fx-board>.fx-interact .fx-scene.fx-terrain { height:clamp(210px,calc(100svh - 554px - env(safe-area-inset-bottom)),385px) }
+ .fx-board>.fx-interact .fx-scene.fx-terrain { height:clamp(210px,calc(100svh - 588px - env(safe-area-inset-bottom)),385px) }
  #fx-theatre .fx-handheld { padding-top:max(10px,env(safe-area-inset-top)) }
  #phone-settings .fx-angles #orbit { padding-inline:1px }
  #fx-theatre .fx-handheld .fx-pinned { padding-block:3px }
@@ -175,7 +180,7 @@
  @keyframes scan-hint { 28% { transform:translateX(-8px) } 70% { transform:translateX(8px) } }
 }
 @media(max-width:355px) {
- .fx-board .fx-config .fx-result>span { font-size:11px }
+ .fx-board .fx-config .fx-result>span,.fx-board>.fx-interact .loss-tour { font-size:11px }
 }
 @media(max-height:650px) and (max-width:530px) {
  #fx-theatre .fx-handheld:has(.fx-pinned:not([hidden])) .fx-directions { display:none }
