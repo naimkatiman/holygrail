@@ -236,3 +236,47 @@
 @media(min-width:700px) and (max-width:960px) and (max-height:520px) and (orientation:landscape) {
  .fx-board .fx-angles button,.fx-board .fx-lots button,.fx-board>.fx-interact .fx-subline button,.fx-board>.fx-interact .fx-scrub button:not(#fx-play) { min-height:44px; min-width:44px }
 }
+
+/* A short, wide viewport needs the plot above its secondary controls. */
+@media(min-width:700px) and (max-width:960px) and (max-height:520px) and (orientation:landscape) {
+ body[data-view=market] #page { padding-inline:16px; padding-top:0 }
+ body[data-view=market] #heading { margin:2px 0; align-items:center; height:44px }
+ body[data-view=market] #heading h1 { font-size:18px }
+ body[data-view=market] #heading .connections { display:none }
+ body[data-view=market] #topbar { height:52px }
+ body[data-view=market] #fx-save { min-height:44px; background:none; border:0 }
+ .fx-board { grid-template-columns:clamp(218px,29vw,258px) minmax(0,1fr); gap:10px }
+ .fx-board .fx-config { display:flex; flex-direction:column; justify-content:start; padding:10px; gap:9px; min-width:0 }
+ .fx-board .fx-market { display:grid; grid-template-columns:minmax(0,1fr); gap:5px }
+ .fx-board .fx-market .fx-switch { max-width:none; width:100% }
+ .fx-board .fx-market .fx-switch button { min-height:44px; flex:1; padding-inline:0 }
+ .fx-board .fx-market .pair-picker select { min-height:44px; font-size:19px; padding-left:7px }
+ .fx-board #fx-compare { min-width:44px; min-height:44px; margin-left:auto; padding:0 }
+ .fx-board .fx-config #edit-size { display:flex; align-items:center; justify-content:space-between; min-height:44px; border-radius:12px; padding:0 10px; color:#dfd6ff; background:#262338; font-size:14px }
+ .fx-board:not(.fx-invalid) #edit-size[aria-expanded=false]+.fx-amount { display:none }
+ .fx-board .fx-amount { display:grid; gap:4px }
+ .fx-board .fx-amount>div { min-width:0; margin:0; padding:1px 2px }
+ .fx-board .fx-amount input { width:70px; flex:1; font-size:15px; min-height:44px }
+ .fx-board .fx-amount button,.fx-board .fx-lots button { min-width:44px; min-height:44px; padding-inline:1px }
+ .fx-board .fx-config .fx-result { align-self:stretch; padding:0; border:none; order:2 }
+ .fx-board .fx-result strong { font-size:28px; margin:0 }
+ .fx-board .fx-result div { font-size:12px }
+ .fx-board .fx-config .fx-rates { order:3 }
+ .fx-board .fx-config .fx-path { display:none }
+ .fx-board>.fx-interact { display:flex; flex-direction:column; padding:8px 10px; gap:4px }
+ .fx-board>.fx-interact .fx-head { margin:0 }
+ .fx-board>.fx-interact .fx-head .fx-switch { flex:1; padding:2px; width:100% }
+ .fx-board>.fx-interact .fx-head .fx-switch button { flex:1; min-height:44px }
+ .fx-board>.fx-interact .fx-head .fx-title { display:none }
+ .fx-board>.fx-interact .fx-scene.fx-terrain,.fx-board>.fx-interact .fx-scene:not(.fx-terrain) { height:clamp(151px,calc(100svh - 237px),260px) }
+ .fx-board>.fx-interact .fx-subline,.fx-board>.fx-interact .loss-tour { order:2; gap:7px }
+ .fx-board>.fx-interact .fx-jump { order:3 }
+ .fx-board>.fx-interact .fx-subline :is(.fx-depth,#fx-sample,#fx-solo,.ridge-key) { display:none!important }
+ .fx-board>.fx-interact .fx-subline :is(#fx-focus,#fx-chart-mode,#fx-pin) { display:flex; justify-content:center; align-items:center; flex:1; gap:8px; min-height:44px; border-radius:12px; border:1px solid #ffffff25; font-size:13px }
+ .fx-board>.fx-interact:has(.fx-terrain) .fx-subline #fx-focus { flex:1.5; background:linear-gradient(110deg,#a2f6e3,#bbabff); color:#16142b; font-weight:680 }
+ .fx-board>.fx-interact:has(.fx-terrain) #fx-focus>span { display:inline }
+ .fx-board .fx-scrub #fx-play,.fx-board .fx-pinned #fx-unpin { min-height:44px; min-width:44px }
+ .fx-board .fx-scrub .return-strip,.fx-board .fx-scrub .return-strip #fx-time { height:44px }
+ #fx-theatre .fx-handheld .fx-pinned button { min-width:44px; min-height:44px }
+ .fx-board .fx-pinned #fx-recall { min-height:44px }
+}
