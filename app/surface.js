@@ -1,4 +1,4 @@
-import { Scene, OrthographicCamera, WebGLRenderer, Mesh, BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, LineSegments, LineBasicMaterial, DoubleSide, Vector3 } from '../lib/three.js'
+import { Scene, OrthographicCamera, WebGLRenderer, Mesh, BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, LineSegments, LineBasicMaterial, Vector3 } from '../lib/three.js'
 
 // The renderer survives size, pair and horizon changes. Its geometry, pointer
 // handlers and screen-space annotations belong to just one mounted chart.
@@ -31,120 +31,83 @@ function relief(series) {
   const all=series.flat().filter(Number.isFinite)
   const min=Math.min(0,...all),span=(Math.max(0,...all)-min)||1
   const n=series[0].length-1,m=series.length-1
-  const x=t=>9.6*(t/n-.5), y=r=>2.25*((r-min)/span-.5), z=k=>3.0*(.5-k/m)
-  const divisions=6,rows=4,positions=[],coords=[],indices=[],active=[]
-  let prev=[]
-  for(let i=0;i<=n*divisions;i++){
-    const t=i/divisions, column=series.map(row=>along(row,t)), next=[]
-    for(let j=0;j<=m*rows;j++){
-      const k=j/rows, value=along(column,k)
-      if(value==null||(!Number.isInteger(k)&&column[Math.ceil(k)]==null))continue
-      const a=positions.length/3,b=prev[j],c=prev[j-1],d=next[j-1]
-      positions.push(x(t),y(value),z(k))
-      coords.push(t,k)
-      next[j]=a
-      if(k===series.active)active.push(new Vector3(x(t),y(value),z(k)))
-      if(c!=null&&d!=null)indices.push(c,d,a)
-      if(c!=null&&b!=null)indices.push(c,a,b)
+  const x=t=>9.6*(t/n-.5), y=r=>2.25*((r-min)/span-.5), z=k=>3.6*(.5-k/m)
+  const divisions=10,positions=[],coords=[],indices=[],active=[]
+  // One sheet per actual horizon. Emit the farthest one first, so that
+  // overlapping ridges retain depth as the camera turns.
+  for(let k=m;k>=0;k--){
+    let previous
+    for(let i=0;i<=n*divisions;i++){
+      const t=i/divisions, value=along(series[k],t)
+      if(value==null){previous=null;continue}
+      const a=positions.length/3, height=y(value)
+      positions.push(x(t),height,z(k),x(t),-1.17,z(k))
+      coords.push(k,height,k,height)
+      if(k===series.active)active.push(new Vector3(x(t),height,z(k)))
+      if(previous!=null)indices.push(previous,previous+1,a,a,previous+1,a+1)
+      previous=a
     }
-    prev=next
   }
   const geometry=new BufferGeometry()
   geometry.setAttribute('position',new Float32BufferAttribute(positions,3))
   geometry.setAttribute('uv',new Float32BufferAttribute(coords,2))
   geometry.setIndex(indices)
-  geometry.computeVertexNormals()
-  const material=new MeshBasicMaterial({side:DoubleSide})
-  // Derivative-based antialiasing keeps the wire lines hairline-thin across
-  // density, aspect ratio and viewing angle. Values stay on one linear scale.
+  const material=new MeshBasicMaterial({transparent:true,depthWrite:false})
   material.onBeforeCompile=shader=>{
     shader.vertexShader=`
-      varying vec2 grid;
-      varying vec3 slope;
-      varying float elevation;
+      varying vec4 sheet;
       void main() {
-        grid = uv;
-        slope = normal;
-        elevation = position.y / 2.25 + 0.5;
+        sheet = vec4(uv.x, uv.y, uv.y-position.y,position.x);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       }`
+    shader.uniforms.focus={value:series.active}
     shader.fragmentShader=`
-      varying vec2 grid;
-      varying vec3 slope;
-      varying float elevation;
-      float wire(float u, float width) {
-        float stepSize = max(fwidth(u), 0.0001);
-        float px = abs(fract(u + .5) - .5) / stepSize;
-        return (1.0 - smoothstep(.0, width, px)) * (1.0-smoothstep(.46,1.2,stepSize));
-      }
+      varying vec4 sheet;
+      uniform float focus;
       void main() {
-        vec3 N = normalize(slope);
-        float h = clamp(elevation, 0., 1.);
-        float light = max(0., dot(N, normalize(vec3(-.55,.72,.45))));
-        float edge = 1. - max(0., dot(N, normalize(vec3(-.12,.55,.82))));
-        vec3 base = mix(vec3(.055,.04,.20),vec3(.26,.15,.74),smoothstep(.02,.62,h));
-        base = mix(base,vec3(.62,.60,1.),smoothstep(.68,1.,h));
-        base *= .45 + .67 * light;
-        base += vec3(.18,.10,.30)*edge*edge;
-        float crest = wire(grid.y,1.2);
-        float cross = wire(grid.x,.95);
-        vec3 ink = mix(vec3(.42,.29,.99),vec3(.85,.87,1.), h);
-        base = mix(base,ink,crest*(.35+.45*h));
-        base = mix(base,ink,cross*.25);
-        gl_FragColor = vec4(base * .85, 1.);
+        float k = sheet.x;
+        float h = sheet.y / 2.25 + .5;
+        float drop = sheet.z;
+        float back = k / 19.;
+        float dx = dFdx(sheet.y) / max(.00001, dFdx(sheet.w));
+        float lit = .5 + .5 * dx * inversesqrt(1. + dx*dx);
+        float glass = pow(lit,3.);
+        float px = drop / max(.0001,length(vec2(dFdx(drop),dFdy(drop))));
+        float rim = 1.-smoothstep(.3,2.6,px);
+        float bright = 1.-step(.5,mod(19.-k+.1,3.));
+        float glow = exp(-drop*9.);
+        vec3 body = mix(vec3(.19,.12,.78),vec3(.47,.26,.96),smoothstep(.2,.85,h));
+        vec3 gleam = mix(vec3(.42,.4,1.),vec3(.49,.84,1.),smoothstep(.54,1.,h));
+        vec3 base = mix(vec3(.032,.026,.13), body * (.73+.6*lit), exp(-drop*3.2));
+        base += gleam*glass*.46*exp(-drop*3.);
+        base += vec3(.03,.075,.13)*lit;
+        vec3 line = mix(vec3(.51,.51,1.),vec3(.91,.95,1.),smoothstep(.42,1.,h)*.8+glass*.2);
+        base = mix(base,line,rim);
+        float alpha = (.48+.48*glow+.04*lit)*exp(-drop*1.9);
+        alpha = mix(alpha,1.,rim);
+        alpha *= (.26+.74*bright) * (1.-.08*back);
+        if (abs(k-focus)<.5) {
+          base = mix(vec3(.06,.08,.34),vec3(.09,.88,.83),exp(-drop*4.));
+          alpha = .68*exp(-drop*4.);
+        }
+        gl_FragColor = vec4(base, alpha);
       }`
   }
   const scene=new Scene()
-  scene.add(new Mesh(geometry,material))
-  const walls=[],windowUV=[]
-  function curtain(i,j) {
-    for(const [k,top] of [[i,1],[j,1],[j,0],[i,1],[j,0],[i,0]]) {
-      const height=positions[k*3+1]
-      walls.push(positions[k*3],top?height:-1.17,positions[k*3+2])
-      windowUV.push(coords[k*2]+coords[k*2+1],top)
-    }
-  }
-  for(let i=0,j=-1;i<coords.length/2;i++) {
-    if(coords[i*2+1]===0) {
-      if(j>=0)curtain(j,i)
-      j=i
-    }
-    if(coords[i*2]===n&&coords[i*2+1]>0)curtain(i-1,i)
-  }
-  const skirt=new BufferGeometry()
-  skirt.setAttribute('position',new Float32BufferAttribute(walls,3))
-  skirt.setAttribute('uv',new Float32BufferAttribute(windowUV,2))
-  const glass=new MeshBasicMaterial({side:DoubleSide,transparent:true,depthWrite:false})
-  glass.onBeforeCompile=shader=>{
-    shader.vertexShader=`
-      varying vec2 bands;
-      void main() {
-        bands=uv;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      }`
-    shader.fragmentShader=`
-      varying vec2 bands;
-      void main() {
-        float line=abs(fract(bands.x+.5)-.5);
-        float accent=1.-smoothstep(0.,fwidth(bands.x),line);
-        vec3 color=mix(vec3(.08,.045,.28),vec3(.32,.15,.93),pow(bands.y,2.));
-        gl_FragColor=vec4(color+vec3(.25)*accent,.64*bands.y);
-      }`
-  }
-  const face=new Mesh(skirt,glass)
-  face.renderOrder=1
-  scene.add(face)
+  const sheets=new Mesh(geometry,material)
+  sheets.renderOrder=1
+  scene.add(sheets)
   const floor=[]
   for(let i=0;i<=12;i++)floor.push(x(n*i/12),-1.17,z(0),x(n*i/12),-1.17,z(m))
   for(let i=0;i<=6;i++)floor.push(x(0),-1.17,z(m*i/6),x(n),-1.17,z(m*i/6))
   const plane=new BufferGeometry()
   plane.setAttribute('position',new Float32BufferAttribute(floor,3))
-  const ground=new LineBasicMaterial({color:0x898bda,transparent:true,opacity:.2})
+  const ground=new LineBasicMaterial({color:0x898bda,transparent:true,opacity:.115})
   scene.add(new LineSegments(plane,ground))
   const level=(r,t)=>new Vector3(x(t*n),y(r),z(series.active))
   const slice=index=>series.map((row,k)=>row[index]==null?null:new Vector3(x(index),y(row[index]),z(k)))
   return {scene,active,level,slice,min,divisions,release(){
-    geometry.dispose(); material.dispose(); plane.dispose(); ground.dispose(); skirt.dispose(); glass.dispose()
+    geometry.dispose(); material.dispose(); plane.dispose(); ground.dispose()
   }}
 }
 
