@@ -117,6 +117,32 @@ export function mountMarket(el,lite,save){
   lots.onchange=()=>{units.value=lots.value;update()}
   const marker=q('.return-strip>div')
   const plot=q('.fx-scene')
+  const preview=document.createElement('div')
+  preview.className='fx-preview'
+  preview.hidden=true
+  preview.innerHTML='<em></em><section><span></span><strong></strong><small></small></section>'
+  plot.append(preview)
+  const hint=preview.querySelector('section')
+  const clearPreview=()=>{preview.hidden=true}
+  for(const event of ['pointerdown','pointerleave','pointercancel','lostpointercapture']){
+    plot.addEventListener(event,clearPreview)
+  }
+  plot.addEventListener('pointermove',e=>{
+    if(e.pointerType!=='mouse'||rotating||e.buttons||timer||!periods)return
+    const hit=scene?.inspect?.(e)
+    if(!hit||hit.index===+time.value){clearPreview();return}
+    const p=periods[hit.index]
+    preview.hidden=false
+    preview.dataset.sign=p.change<0?'loss':'gain'
+    preview.style.left=hit.x+'px'
+    preview.style.setProperty('--dot',hit.y+'px')
+    hint.firstChild.textContent=date(p.start)+' – '+date(p.end)
+    hint.querySelector('strong').textContent=signed(p.pnl)+' '+fx.pair.slice(-3)
+    hint.lastChild.textContent=signed(100*p.change)+'% · Click to select'
+    const left=hit.x>plot.clientWidth/2?-hint.offsetWidth-15:15
+    hint.style.left=Math.max(3-hit.x,Math.min(plot.clientWidth-hint.offsetWidth-hit.x-3,left))+'px'
+    hint.style.top=Math.max(4,Math.min(plot.clientHeight-hint.offsetHeight-4,hit.y-hint.offsetHeight/2))+'px'
+  })
   const orbit=q('#orbit'), home=q('#home-view')
   let yaw=0,pitch=30,rotating=false,origin
   function orient(a,b){
@@ -126,6 +152,7 @@ export function mountMarket(el,lite,save){
     home.hidden=!yaw&&pitch===30
   }
   orbit.onclick=()=>{
+    clearPreview()
     rotating=!rotating
     orbit.setAttribute('aria-pressed',String(rotating))
     plot.classList.toggle('rotating',rotating)
@@ -243,6 +270,7 @@ export function mountMarket(el,lite,save){
     },480)
   }
   function point(i,playing=false){
+    clearPreview()
     if(!playing)pause()
     const p=periods[i]
     fx.end=p.end

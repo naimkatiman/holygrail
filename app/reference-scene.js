@@ -41,9 +41,17 @@ export function referenceScene(host,values,select,limit){
     svg.innerHTML=grid
     point(selected)
   }
-  const pick=e=>{
+  const inspect=e=>{
     const i=Math.floor((e.clientX-host.getBoundingClientRect().left-left)/step)
-    select(Math.min(values.length-1,Math.max(0,i)))
+    const index=Math.min(values.length-1,Math.max(0,i))
+    const bar=svg.querySelector('[data-index="'+index+'"]')
+    if(!bar)return
+    const bounds=bar.getBBox()
+    return {index,x:x(index),y:bounds.y+(values[index]<0?bounds.height:0)}
+  }
+  const pick=e=>{
+    const hit=inspect(e)
+    if(hit)select(hit.index)
   }
   host.onpointerdown=e=>{
     if(e.isPrimary&&e.button===0){host.setPointerCapture(e.pointerId);pick(e)}
@@ -52,7 +60,7 @@ export function referenceScene(host,values,select,limit){
   const resize=new ResizeObserver(layout)
   resize.observe(host)
   layout()
-  return {point,destroy(){
+  return {point,inspect,destroy(){
     resize.disconnect()
     host.onpointerdown=host.onpointermove=null
     svg.replaceChildren()

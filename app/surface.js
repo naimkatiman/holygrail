@@ -300,11 +300,16 @@ export function landscape(host,series,onSelect) {
     pitch=Math.max(10,Math.min(65,b))
     draw()
   }
-  function pick(e){
+  function inspect(e){
     if(!screen.length)return
     const x=e.clientX-host.getBoundingClientRect().left
     const t=(x-screen[0].x)/(screen.at(-1).x-screen[0].x)
-    onSelect(Math.round(Math.max(0,Math.min(1,t))*(series[0].length-1)))
+    const index=Math.round(Math.max(0,Math.min(1,t))*(series[0].length-1))
+    return {index,...screen[index*divisions]}
+  }
+  function pick(e){
+    const hit=inspect(e)
+    if(hit)onSelect(hit.index)
   }
   function start(e){
     if(!e.isPrimary||e.button!==0||e.target!==host)return
@@ -321,7 +326,7 @@ export function landscape(host,series,onSelect) {
   const resize=new ResizeObserver(draw)
   resize.observe(host)
   draw()
-  return {point,camera,destroy(){
+  return {point,camera,inspect,destroy(){
     resize.disconnect()
     host.style.touchAction=prevTouch
     host.removeEventListener('pointerdown',start)
