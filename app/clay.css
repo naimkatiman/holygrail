@@ -233,6 +233,7 @@ body>#rail .privacy small { display:block; font-size:var(--fs-secondary); color:
   #shell>#topbar .asset { min-height:48px; max-width:58vw; padding:0 12px 0 5px; gap:7px; border-radius:24px }
   #shell>#topbar .asset-name { flex-direction:column; align-items:flex-start; gap:1px }
   #shell>#topbar .asset .tag { font-size:var(--fs-min); line-height:1.2 }
+  #shell>#topbar .btn.primary { min-height:48px }
   #shell>#topbar .connections a[href="#journal"] { display:none }
   #shell>#topbar .connections :is(a,button) { min-height:var(--h-touch) }
 }
