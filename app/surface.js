@@ -118,7 +118,7 @@ export function landscape(host,series,all=false) {
   const lanes=[0,4,9,19]
   const tone=k=>k===series.active?'#a4ffef':['#8eacff','#978eff','#bc94ff','#f5a2ff'][lanes.indexOf(k)]
   const lens=new OrthographicCamera(-1,1,1,-1,.1,80)
-  let w,h,yaw=0,pitch=30,selected=series[0].length-1,screen=[]
+  let w,h,yaw=16,pitch=30,selected=series[0].length-1,screen=[]
   const layer=document.createElement('div')
   layer.setAttribute('aria-hidden','true')
   layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden'
@@ -176,7 +176,7 @@ export function landscape(host,series,all=false) {
     host.dispatchEvent(new CustomEvent('probe',{detail:{x:p.x,y:p.y}}))
   }
   function project(node){
-    const p=node.clone().project(lens)
+    const p=node.clone().applyMatrix4(scene.matrix).project(lens)
     return {x:(p.x+1)*w/2,y:(1-p.y)*h/2}
   }
   function scale(){
@@ -291,7 +291,12 @@ export function landscape(host,series,all=false) {
     w=host.clientWidth;h=host.clientHeight
     if(!w||!h)return
     const a=yaw*Math.PI/180,b=pitch*Math.PI/180
-    lens.position.set(16*Math.sin(a)*Math.cos(b),16*Math.sin(b),16*Math.cos(a)*Math.cos(b))
+    // Oblique orthographic projection keeps time horizontal and equal
+    // distances within every holding period, even during a camera turn.
+    scene.matrixAutoUpdate=false
+    scene.matrix.makeShear(0,0,0,0,-Math.tan(a),0)
+    scene.matrixWorldNeedsUpdate=true
+    lens.position.set(0,16*Math.sin(b),16*Math.cos(b))
     lens.lookAt(0,0,0)
     lens.updateMatrixWorld()
     let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity
@@ -299,13 +304,13 @@ export function landscape(host,series,all=false) {
     for(const child of scene.children) {
       const pos=child.geometry.attributes.position
       for(let i=0;i<pos.count;i++){
-        v.fromBufferAttribute(pos,i).applyMatrix4(lens.matrixWorldInverse)
+        v.fromBufferAttribute(pos,i).applyMatrix4(scene.matrix).applyMatrix4(lens.matrixWorldInverse)
         left=Math.min(left,v.x); right=Math.max(right,v.x)
         bottom=Math.min(bottom,v.y); top=Math.max(top,v.y)
       }
     }
     for(const t of [0,1]){
-      const p=level(0,t).applyMatrix4(lens.matrixWorldInverse)
+      const p=level(0,t).applyMatrix4(scene.matrix).applyMatrix4(lens.matrixWorldInverse)
       top=Math.max(top,p.y);bottom=Math.min(bottom,p.y)
     }
     const margin=w<440?50:54
@@ -316,7 +321,7 @@ export function landscape(host,series,all=false) {
     lens.top=top+slope*38;lens.bottom=bottom-slope*12
     // Preserve room for the two adjacent labels when the axis starts
     // near a corner of the plot at a steep viewing angle.
-    const origin=level(0,0).applyMatrix4(lens.matrixWorldInverse)
+    const origin=level(0,0).applyMatrix4(scene.matrix).applyMatrix4(lens.matrixWorldInverse)
     lens.top=Math.max(lens.top,origin.y+(origin.y-lens.bottom)*54/(h-54))
     lens.bottom=Math.min(lens.bottom,origin.y-(lens.top-origin.y)*26/(h-26))
     lens.updateProjectionMatrix()
@@ -325,6 +330,9 @@ export function landscape(host,series,all=false) {
     if(canvas.width!==Math.floor(w*pixels)||canvas.height!==Math.floor(h*pixels))gl.setSize(w,h,false)
     gl.render(scene,lens)
     screen=active.map(project)
+    const axisRow=host.parentElement.querySelector('.fx-axis')
+    axisRow.style.setProperty('--first',screen[0].x+'px')
+    axisRow.style.setProperty('--last',screen.at(-1).x+'px')
     projectRibbons()
     endsAt=[]
     scale()

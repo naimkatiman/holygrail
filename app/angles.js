@@ -18,14 +18,14 @@ export function angleNavigator(host,onChange) {
   const status=control.querySelector('output')
   const controller=new AbortController()
   const {signal}=controller
-  let yaw=0,pitch=30,gesture,skipClick=false
-  const home=()=>yaw===0&&pitch===30
+  let yaw=16,pitch=30,gesture,skipClick=false
+  const home=()=>yaw===16&&pitch===30
   function render(){
     // Same orthographic projection as surface.js, with the near edge in mint.
     const a=yaw*Math.PI/180,b=pitch*Math.PI/180
     const project=(x,y,z)=>[
-      x*Math.cos(a)-z*Math.sin(a),
-      (x*Math.sin(a)+z*Math.cos(a))*Math.sin(b)-y*Math.cos(b)
+      x-z*Math.tan(a),
+      z*Math.sin(b)-y*Math.cos(b)
     ].map(n=>n.toFixed(2)).join(' ')
     for(const [i,y] of [-5,0,5].entries()){
       const front='M'+project(-9,y,6)+'L'+project(9,y,6)
@@ -52,14 +52,14 @@ export function angleNavigator(host,onChange) {
   left.onclick=()=>set(-30,35)
   right.onclick=()=>set(30,35)
   handle.onclick=e=>{
-    if(!skipClick||!e.detail)set(0,home()?65:30)
+    if(!skipClick||!e.detail)set(home()?0:16,home()?60:30)
     skipClick=false
   }
   control.onkeydown=e=>{
     if(e.altKey||e.ctrlKey||e.metaKey)return
     const step=e.shiftKey?1:5
     const next={ArrowLeft:[yaw-step,pitch],ArrowRight:[yaw+step,pitch],
-      ArrowDown:[yaw,pitch-step],ArrowUp:[yaw,pitch+step],Home:[0,30]}[e.key]
+      ArrowDown:[yaw,pitch-step],ArrowUp:[yaw,pitch+step],Home:[16,30]}[e.key]
     if(next){
       e.preventDefault()
       set(...next)
