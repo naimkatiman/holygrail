@@ -91,9 +91,15 @@ export function drawCard(canvas,info) {
     text(k,x,699,40,muted,550,384)
     text(v,x,769,58,pale,660,382)
   })
-  text(info.foot,68,893,37,muted,500,1006)
-  text('Research only',1370,893,37,gold,640,270,'right')
+  text(info.foot,68,893,37,muted,500,860)
+  text('tradingrail.com · Research only',1370,893,36,gold,640,450,'right')
   canvas.setAttribute('aria-label',cardLabel(info))
+}
+
+export function shareSummary(info) {
+  const details=info.details.map(([label,v])=>label+': '+v).join(' · ')
+  const origin=info.broker?'StocksTrader demo':info.sample?'Synthetic data':'Local data'
+  return `TradingRail · ${info.tool} (${origin})\n${info.title}: ${info.value} (${details})\nResearch only · Verify locally at https://tradingrail.com/`
 }
 
 export function connectCard(panel,ctx,result) {
