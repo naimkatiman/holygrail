@@ -120,13 +120,13 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
   const lens=new OrthographicCamera(-1,1,1,-1,.1,80)
   const motion=matchMedia('(prefers-reduced-motion: reduce)')
   const pivot=level(0,0).z
-  let depth=enter&&!solo&&!motion.matches ? .52 : 1
+  let depth=enter&&!solo&&pitch!==0&&!motion.matches ? .52 : 1
   let w,h,selected=series[0].length-1,screen=[]
   const layer=document.createElement('div')
   layer.setAttribute('aria-hidden','true')
   layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden'
   layer.innerHTML=`<svg width="100%" height="100%" fill="none" stroke-linejoin="round" stroke-linecap="round">
-    <g class="fx-levels"></g><g class="fx-ends"></g>
+    <g class="fx-levels"></g><g class="fx-overlays"></g><g class="fx-ends"></g>
     <path stroke="#1c2144" opacity=".57" stroke-width="5"/>
     <path stroke="#a4ffef" stroke-width="2.5" style="filter:drop-shadow(0 0 4px #5fdfe3)"/>
     <g class="fx-crossings"></g>
@@ -175,7 +175,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
       if(!node)continue
       if(marks&&step!==series.active)targets.push({...node,step:step+1})
       const sign=series[step][index]<0?'#ff929c':series[step][index]>0?'#7ff8d7':'#ebeaf6'
-      if(lanesVisible){
+      if(lanesVisible&&pitch>4){
         const origin=project(level(0,index/(series[0].length-1),step))
         const d='M'+node.x+' '+node.y+'V'+origin.y
         stems.push(`<path d="${d}" stroke="#141427" stroke-width="5" opacity=".8"/>
@@ -237,7 +237,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
         <text x="${a.x-10}" y="${y+size*.35}" text-anchor="end" stroke="#10111c" stroke-width="4"
           style="paint-order:stroke;fill:${fg};font:${heavy?700:560} ${size}px system-ui">${label}</text>`)
     }
-    if(!all&&!solo){
+    if(!all&&!solo&&pitch>4){
       // Break-even belongs to the same depth plane as its ribbon.
       for(const k of lanes){
         if(k===series.active)continue
@@ -321,6 +321,12 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
       }
       traces.set(k,{path,vertices})
     }
+    const overlays=layer.querySelector('.fx-overlays')
+    // At eye level the glass faces overlap. Trace every edge with its
+    // own pigment so the shared scale stays legible through the depth.
+    overlays.innerHTML=pitch>=10?'':lanes.filter(k=>k!==series.active).map(k=>
+      `<path d="${traces.get(k).path}" stroke="${tone(k)}" opacity="${.9*(1-pitch/10)}" stroke-width="1.65"/>`
+    ).join('')
     const current=highlighted
     highlighted=null
     highlight(current)
@@ -417,7 +423,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
   let frame=0
   function camera(a,b,animate=false){
     cancelAnimationFrame(frame)
-    const x=Math.max(-35,Math.min(35,a)),y=Math.max(10,Math.min(65,b))
+    const x=Math.max(-35,Math.min(35,a)),y=!all&&!solo&&x===0&&b===0?0:Math.max(10,Math.min(65,b))
     if(!animate||motion.matches){
       yaw=x;pitch=y;depth=1;draw()
       return

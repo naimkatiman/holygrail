@@ -91,7 +91,7 @@ export function mountMarket(el,lite,save){
   </div>
   </div><div class="fx-attribution"><span>Free daily rates from the ${link} · ${day(rows[0][0])} – ${day(last)}</span>
     <details><summary>How this works</summary>
-      <p>Time runs left to right. An interval runs between consecutive ECB publications. The buttons compare returns ending on the selected date. A dash means there is no earlier fixing for that period. Select a camera arrow or drag the Tilt control to turn the view. Shift-drag on the chart also rotates it. In the expanded view, drag up or down to tilt and left or right to change dates. Reset brings you back to level. At an angle, select a dot on the cross section to inspect the same date at a different interval. The ribbons show 1, 5, 10 and 20 ECB intervals, shortest at the front. Tap a ribbon to select its date and interval. Each has its own dashed zero line. The short bars start at zero on the selected date. Mint rises for a gain and coral drops for a loss. The labelled percentage scale and dashed zero line apply to the mint selection. Pin keeps the end date fixed. Both amounts use the current pair, size, direction and interval. Choose Show all 20 to reveal the intermediate periods. Solo shows only the selected interval, with gains above zero in mint and losses below in coral. Select Solo again to restore four ribbons. Height is the percentage change and curves connect observations. The timeline below the chart shows gains above zero and losses below. Bright coral bars reached the selected loss threshold. The coral dashed line marks the loss limit when in range. Compare the highlighted line with the dashed zero line to distinguish gains from losses. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
+      <p>Time runs left to right. An interval runs between consecutive ECB publications. The buttons compare returns ending on the selected date. A dash means there is no earlier fixing for that period. Choose Align to see all returns on a single zero line and date axis. Reset restores depth. Select a camera arrow or drag the camera control to turn the view. Shift-drag on the chart also rotates it. In the expanded view, drag up or down to tilt and left or right to change dates. Reset brings you back to level. At an angle, select a dot on the cross section to inspect the same date at a different interval. The ribbons show 1, 5, 10 and 20 ECB intervals, shortest at the front. Tap a ribbon to select its date and interval. Each has its own dashed zero line. The short bars start at zero on the selected date. Mint rises for a gain and coral drops for a loss. The labelled percentage scale and dashed zero line apply to the mint selection. Pin keeps the end date fixed. Both amounts use the current pair, size, direction and interval. Choose Show all 20 to reveal the intermediate periods. Solo shows only the selected interval, with gains above zero in mint and losses below in coral. Select Solo again to restore four ribbons. Height is the percentage change and curves connect observations. The timeline below the chart shows gains above zero and losses below. Bright coral bars reached the selected loss threshold. The coral dashed line marks the loss limit when in range. Compare the highlighted line with the dashed zero line to distinguish gains from losses. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
       <p>These are historical reference values. Actual trading costs, execution prices and leverage are excluded. “Worst” selects the lowest observed change in this sample. Losses can exceed it.</p>
     </details>
   </div>`
@@ -217,6 +217,7 @@ export function mountMarket(el,lite,save){
   const angles=angleNavigator(q('.fx-depth'),(a,b,drag)=>{
     clearPreview()
     scene?.camera?.(a,b,!drag)
+    plot.classList.toggle('fx-aligned',b===0)
   })
   angles.bindPlot(plot)
   const detachScrub=scrub(plot,(e,markers)=>scene?.inspect(e,markers),(i,step)=>{
@@ -507,6 +508,7 @@ export function mountMarket(el,lite,save){
     if(drawn!==sceneKey()){
       scene?.destroy()
       scene=null
+      angles.allowAlignment(!flat&&!all&&!solo)
       terrain=horizons(rows,fx)
       scene=makeScene()
       drawn=sceneKey()

@@ -18,7 +18,7 @@ export function angleNavigator(host,onChange) {
   const status=control.querySelector('output')
   const controller=new AbortController()
   const {signal}=controller
-  let yaw=16,pitch=30,gesture,skipClick=false
+  let yaw=16,pitch=30,gesture,skipClick=false,canAlign=true
   const home=()=>yaw===16&&pitch===30
   function render(){
     // Same orthographic projection as surface.js, with the near edge in mint.
@@ -34,15 +34,15 @@ export function angleNavigator(host,onChange) {
     }
     left.setAttribute('aria-pressed',String(yaw===-30&&pitch===35))
     right.setAttribute('aria-pressed',String(yaw===30&&pitch===35))
-    caption.textContent=home()?'Tilt':'Reset'
-    const action=home()?'Tilt to a high view':'Reset view'
+    caption.textContent=!home()?'Reset':canAlign?'Align':'Tilt'
+    const action=!home()?'Reset view':canAlign?'Align all four returns at zero':'Tilt to a high view'
     handle.setAttribute('aria-label',action)
     handle.title=action+' · Drag to rotate or use arrow keys'
     if(!gesture) status.value=(yaw?Math.abs(yaw)+'° '+(yaw<0?'left':'right'):'Centered')+', '+pitch+'° elevation'
   }
   function set(a,b,immediate=false){
     const x=Math.max(-35,Math.min(35,Math.round(a)))
-    const y=Math.max(10,Math.min(65,Math.round(b)))
+    const y=canAlign&&x===0&&b===0?0:Math.max(10,Math.min(65,Math.round(b)))
     if(x===yaw&&y===pitch)return
     yaw=x
     pitch=y
@@ -52,7 +52,7 @@ export function angleNavigator(host,onChange) {
   left.onclick=()=>set(-30,35)
   right.onclick=()=>set(30,35)
   handle.onclick=e=>{
-    if(!skipClick||!e.detail)set(home()?0:16,home()?60:30)
+    if(!skipClick||!e.detail)set(home()?0:16,home()?(canAlign?0:60):30)
     skipClick=false
   }
   control.onkeydown=e=>{
@@ -102,6 +102,11 @@ export function angleNavigator(host,onChange) {
   render()
   return {
     set,
+    allowAlignment(available){
+      canAlign=available
+      if(!available&&!pitch)set(16,30,true)
+      render()
+    },
     get yaw(){return yaw},
     get pitch(){return pitch},
     // Optional, bind once. Keep host.hidden in sync with flat mode.

@@ -730,6 +730,11 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
 }
 @media(max-width:530px) and (max-height:600px){
  #fx-theatre .fx-interact { gap:6px }
- .fx-compare .cp-pair { min-height:56px; padding-block:4px }
- .fx-compare #cp-period { margin-bottom:10px }
+}
+.fx-board .fx-scene.fx-aligned canvas { opacity:.42 }
+.fx-board .fx-scene.fx-aligned .fx-crossings { opacity:.55 }
+.fx-board .fx-keyed ~ .fx-subline #orbit { color:#e8e2ff; background:#342e50 }
+.fx-board .fx-keyed ~ .fx-subline #orbit:hover { background:#4a406f }
+@media(prefers-reduced-motion:no-preference){
+ .fx-scene.fx-terrain canvas { transition:opacity .34s ease }
 }
