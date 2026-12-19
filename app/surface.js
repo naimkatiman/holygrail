@@ -126,7 +126,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
   layer.setAttribute('aria-hidden','true')
   layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden'
   layer.innerHTML=`<svg width="100%" height="100%" fill="none" stroke-linejoin="round" stroke-linecap="round">
-    <g class="fx-levels"></g><g class="fx-overlays"></g><g class="fx-ends"></g>
+    <g class="fx-section"></g><g class="fx-levels"></g><g class="fx-overlays"></g><g class="fx-ends"></g>
     <path stroke="#1c2144" opacity=".57" stroke-width="5"/>
     <path stroke="#a4ffef" stroke-width="2.5" style="filter:drop-shadow(0 0 4px #5fdfe3)"/>
     <g class="fx-crossings"></g>
@@ -150,6 +150,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
   const profile=layer.querySelector('.fx-slice polyline')
   const stops=layer.querySelectorAll('.fx-slice circle')
   const changes=layer.querySelector('.fx-changes')
+  const section=layer.querySelector('.fx-section')
   const delta=document.createElement('div')
   delta.style.cssText='position:absolute;transform:translateX(-50%);width:2px;border-radius:2px'
   let zero,targets=[]
@@ -190,7 +191,19 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
       stop.setAttribute('r',lanesVisible?4:3.25)
     }
     // The sloped section joins the same end date on the four planes.
-    if(origins.length>1)stems.unshift(`<polyline points="${origins.join(' ')}" stroke="#d7e6ff" stroke-width="1.3" stroke-dasharray="2 3" opacity=".75"/>`)
+    const cut=lanesVisible&&pitch>=15
+    probe.hidden=cut
+    if(cut){
+      const baseline=k=>project(level(0,index/(series[0].length-1),k))
+      const a=baseline(19),b=baseline(0)
+      const front=project(level(min,index/(series[0].length-1),0))
+      const back=project(level(min,index/(series[0].length-1),19))
+      const trace='M'+a.x+' 30V'+a.y+'L'+b.x+' '+b.y+'V'+front.y
+      section.innerHTML=`<path d="M${a.x} ${a.y}L${b.x} ${b.y}V${front.y}L${back.x} ${back.y}Z" fill="#b5caff" opacity=".105"/>
+        <path d="${trace}" stroke="#e2e9ff" opacity=".35" stroke-width="4"/>
+        <path d="${trace}" stroke="#f7ffff" opacity=".82" stroke-width="1"/>`
+    }else section.replaceChildren()
+    if(!cut&&origins.length>1)stems.unshift(`<polyline points="${origins.join(' ')}" stroke="#d7e6ff" stroke-width="1.3" stroke-dasharray="2 3" opacity=".75"/>`)
     changes.innerHTML=stems.join('')
     labelReturns(nodes,index)
     dot.style.left=probe.style.left=p.x+'px'
@@ -230,7 +243,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
         guides.push(`<path d="${path}" stroke-dasharray="${dashes}" stroke="#0d1024" stroke-opacity=".7" stroke-width="3"/>
           <path d="${path}" stroke-dasharray="${dashes}" stroke="${fg}" stroke-opacity="${heavy ? .9 : .78}" stroke-width="${heavy?1.4:1}"/>`)
       }
-      if(a.y<30||a.y>h)return
+      if((railLabels&&heavy)||a.y<30||a.y>h)return
       if(shared&&type==='scale'){
         if(a.y<38||a.y>h-11)return
         guides.push(`<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="#ccc7ff" opacity=".15" stroke-width="1" stroke-dasharray="2 5"/>`)
@@ -245,15 +258,24 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
         <text x="${a.x-10}" y="${y+size*.35}" text-anchor="end" stroke="#10111c" stroke-width="4"
           style="paint-order:stroke;fill:${fg};font:${heavy?700:560} ${size}px system-ui">${label}</text>`)
     }
+    // A lane's height only has meaning relative to its own origin.
+    const railLabels=w<=510&&!all&&!solo&&pitch>=32&&h>=205
     if(!all&&!solo&&pitch>4){
       // Break-even belongs to the same depth plane as its ribbon.
       for(const k of lanes){
-        if(k===series.active)continue
+        if(k===series.active&&!railLabels)continue
         const start=series[k].findIndex(Number.isFinite)
         if(start<0)continue
         const a=project(level(0,start/(series[k].length-1),k))
         const b=project(level(0,1,k))
-        guides.push(`<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="${tone(k)}" opacity=".74" stroke-width="1.15" stroke-dasharray="3 5"/>`)
+        if(railLabels){
+          const y=a.y+3.5
+          labels.push(`<path d="M47 ${a.y}H${a.x}" stroke="${tone(k)}" opacity=".55" stroke-dasharray="1 3"/>
+            <text x="20" y="${y}" text-anchor="end" style="fill:${tone(k)};font:700 11px system-ui">${k+1}×</text>
+            <text x="43" y="${y}" text-anchor="end" style="fill:#cfcedf;font:500 10px system-ui">0%</text>`)
+          if(k===series.active)continue
+        }
+        guides.push(`<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="${tone(k)}" opacity=".74"  stroke-width="1.15" stroke-dasharray="3 5"/>`)
       }
     }
     tick(0,'zero')
@@ -264,9 +286,9 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
       }
       if(risk)tick(-risk,'risk')
     }else{
-      tick(step)
-      if(risk)tick(-risk,'risk')
-      else tick(-step)
+      if(!railLabels)tick(step)
+      if(risk&&(!railLabels||risk*gap>=15))tick(-risk,'risk')
+      else if(!railLabels)tick(-step)
     }
     axis.innerHTML=guides.join('')+labels.join('')
   }
@@ -284,7 +306,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
     if(!badge)return
     const marks=lanes.filter(k=>nodes[k]).map(k=>({k,...nodes[k]})).sort((a,b)=>a.y-b.y)
     const narrow=w<500
-    const gap=Math.min(narrow?23:26,(h-36)/4)
+    const gap=Math.min(narrow&&h>=350?35:narrow?23:26,(h-36)/4)
     let edge=35-gap/2
     for(const mark of marks)edge=mark.s=Math.max(edge+gap,mark.y)
     edge=h+gap/2-2
@@ -298,7 +320,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
       const {k,y,s}=mark
       const v=series[k][index],value=format.format(v)
       const fg=tone(k),color=v<0?'#ffa3a9':v>0?'#75efd3':'#efeff6'
-      const fs=narrow||h<150?10:12
+      const fs=narrow&&h>=350?11:narrow||h<150?10:12
       const line=gap-4
       const elbow=Math.max(mark.x+5,x-(narrow?9:16))
       const start=mark.x+4
@@ -353,7 +375,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
   }
   function nearRibbon(x,y,touch){
     if(all||solo)return
-    const label=endsAt.find(mark=>Math.abs(mark.s-y)<11&&x>=mark.left&&x<=mark.left+badge)
+    const label=endsAt.find(mark=>Math.abs(mark.s-y)<(touch?21:11)&&x>=mark.left&&x<=mark.left+badge)
     if(label){
       const at=traces.get(label.k).vertices[selected*divisions]
       if(at)return {...at,index:selected,step:label.k+1}
@@ -400,7 +422,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
       top=Math.max(top,p.y);bottom=Math.min(bottom,p.y)
     }
     const margin=w<440?50:54
-    badge=!all&&!solo&&(w>=500||host.closest('#fx-theatre'))?(w<500?66:83):0
+    badge=!all&&!solo&&(w>=500||host.closest('#fx-theatre'))?(w<500?(h>=350?73:66):83):0
     const gutter=badge?badge+(w<500?11:17):12
     const pad=(right-left)/Math.max(1,w-margin-gutter)
     const slope=(top-bottom)/Math.max(1,h-50)

@@ -75,7 +75,7 @@ export function ribbons(series,along,solo=false) {
           col=mix(col,sky,.3*scatter+.52*rim);
           alpha=.59*lip*lip+(.19+.095*rib)*v*v+.22*rim;
         }
-        if(!solo&&tone.g<.75)alpha*=.86;
+        if(!solo&&tone.g<.75)alpha*=.79;
         gl_FragColor=vec4(col,min(alpha,1.));
       }`
   }
@@ -118,7 +118,7 @@ export function ribbons(series,along,solo=false) {
   if(!solo)for(const k of lanes)floor.push(x(0),-1.36,z(k),x(n),-1.36,z(k))
   const plane=new BufferGeometry()
   plane.setAttribute('position',new Float32BufferAttribute(floor,3))
-  const ground=new LineBasicMaterial({color:0x898bda,transparent:true,opacity:.126,depthWrite:false})
+  const ground=new LineBasicMaterial({color:0x898bda,transparent:true,opacity:.21,depthWrite:false})
   scene.add(new LineSegments(plane,ground))
   const level=(r,t,k=series.active)=>new Vector3(x(t*n),y(r),z(k))
   const slice=index=>series.map((row,k)=>!lanes.includes(k)||row[index]==null?null:new Vector3(x(index),y(row[index]),z(k)))

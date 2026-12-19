@@ -20,7 +20,7 @@ export function angleNavigator(host,onChange) {
   const {signal}=controller
   // A small portrait turn reveals the front edge without merging the lanes.
   const portrait=matchMedia('(max-width: 530px) and (orientation:portrait)')
-  let initial=portrait.matches?[6,48]:[16,30]
+  let initial=portrait.matches?[15,49]:[16,30]
   let [yaw,pitch]=initial,gesture,skipClick=false,canAlign=true
   const home=()=>yaw===initial[0]&&pitch===initial[1]
   const restore=(immediate=false)=>set(...initial,immediate)
@@ -107,7 +107,7 @@ export function angleNavigator(host,onChange) {
   }
   portrait.addEventListener('change',()=>{
     const wasHome=home()
-    initial=portrait.matches?[6,48]:[16,30]
+    initial=portrait.matches?[15,49]:[16,30]
     if(wasHome)restore(true)
     else render()
   },{signal})

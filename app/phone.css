@@ -99,7 +99,7 @@
  .fx-board .fx-config.wide-amount .fx-result { grid-area:4/1/5/-1 }
  .fx-board .fx-config.wide-amount .fx-rates { grid-area:5/1/6/-1 }
  .fx-board .fx-config.wide-amount #edit-size { grid-area:3/1/4/-1 }
- .fx-board>.fx-interact .fx-scene.fx-terrain { height:clamp(235px,calc(100svh - 560px),385px) }
+ .fx-board>.fx-interact .fx-scene.fx-terrain { height:clamp(235px,calc(100svh - 544px),385px) }
  .fx-board>.fx-interact:has(.fx-terrain) .fx-subline #fx-focus { display:flex; flex-direction:row; flex-wrap:nowrap; padding:0; gap:7px }
  .fx-board .fx-scrub { gap:1px }
  .fx-board .fx-scrub button:not(#fx-play),.fx-board .fx-scrub #fx-play,.fx-board .fx-pinned button { min-width:44px; min-height:44px }
@@ -118,4 +118,10 @@
 }
 @media(max-height:520px) and (min-width:531px) {
  #fx-theatre #screen-compare { min-height:28px }
+}
+@media(max-width:530px) {
+ .fx-board .fx-market .fx-switch button { min-height:44px }
+ .fx-board .fx-config .fx-rates { justify-content:end }
+ .fx-board>.fx-interact .fx-jump { margin-top:14px }
+ .fx-board .fx-config #edit-size { align-self:center }
 }
