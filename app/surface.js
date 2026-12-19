@@ -189,6 +189,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
       stop.setAttribute('r',lanesVisible?4:3.25)
     }
     changes.innerHTML=stems.join('')
+    labelReturns(nodes,index)
     dot.style.left=probe.style.left=p.x+'px'
     dot.style.top=p.y+'px'
     const loss=series[series.active][index]<0
@@ -257,7 +258,36 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
   // interpolates the crest, then snaps back to an actual observation.
   const traces=new Map()
   const glow=layer.querySelector('.fx-highlight')
-  let highlighted,endsAt=[]
+  const ends=layer.querySelector('.fx-ends')
+  const format=new Intl.NumberFormat('en-US',{style:'percent',signDisplay:'exceptZero',minimumFractionDigits:2,maximumFractionDigits:2})
+  let highlighted,endsAt=[],badge=0
+
+  // Keep the readings attached to a single date as the camera or
+  // selection moves. A rising or falling stem starts at its own zero.
+  function labelReturns(nodes,index){
+    if(!badge)return
+    const marks=lanes.filter(k=>nodes[k]).map(k=>({k,...nodes[k]})).sort((a,b)=>a.y-b.y)
+    const narrow=w<500
+    const gap=Math.min(narrow?23:26,(h-36)/4)
+    let edge=35-gap/2
+    for(const mark of marks)edge=mark.s=Math.max(edge+gap,mark.y)
+    edge=h+gap/2-2
+    for(const mark of marks.reverse())edge=mark.s=Math.min(edge-gap,mark.s)
+    endsAt=marks
+    const x=Math.min(w-badge-1,Math.max(...marks.map(m=>m.x))+(narrow?10:16))
+    ends.innerHTML=marks.map(mark=>{
+      mark.left=x
+      const {k,y,s}=mark
+      const v=series[k][index],value=format.format(v)
+      const fg=tone(k),color=v<0?'#ffa3a9':v>0?'#75efd3':'#efeff6'
+      const fs=narrow?10:12
+      const line=gap-4
+      return `<path d="M${mark.x+4} ${y}L${x} ${s}" stroke="${fg}" opacity=".65"/>
+        <rect x="${x}" y="${s-line/2}" width="${badge}" height="${line}" rx="6" fill="#151522" fill-opacity=".94" stroke="${fg}" stroke-opacity="${k===series.active?.92:.36}"/>
+        <text x="${x+(narrow?4:6)}" y="${s+fs*.34}" style="fill:${fg};font:700 ${fs}px system-ui">${k+1}</text>
+        <text x="${x+badge-(narrow?4:6)}" y="${s+fs*.34}" text-anchor="end" style="fill:${color};font:600 ${fs}px system-ui">${value}</text>`
+    }).join('')
+  }
   function highlight(step){
     if(step===highlighted)return
     highlighted=step
@@ -292,7 +322,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
   }
   function nearRibbon(x,y,touch){
     if(all||solo)return
-    const label=endsAt.find(mark=>Math.abs(mark.s-y)<11&&x>=w-35)
+    const label=endsAt.find(mark=>Math.abs(mark.s-y)<11&&x>=mark.left&&x<=mark.left+badge)
     if(label){
       const at=traces.get(label.k).vertices[selected*divisions]
       if(at)return {...at,index:selected,step:label.k+1}
@@ -339,7 +369,8 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
       top=Math.max(top,p.y);bottom=Math.min(bottom,p.y)
     }
     const margin=w<440?50:54
-    const gutter=!all&&!solo&&(w>=500||host.closest("#fx-theatre"))?(w<500?36:48):12
+    badge=!all&&!solo&&(w>=500||host.closest('#fx-theatre'))?(w<500?66:83):0
+    const gutter=badge?badge+(w<500?11:17):12
     const pad=(right-left)/Math.max(1,w-margin-gutter)
     const slope=(top-bottom)/Math.max(1,h-50)
     lens.left=left-pad*margin;lens.right=right+pad*gutter
@@ -367,22 +398,6 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
     projectRibbons()
     endsAt=[]
     scale()
-    const ends=layer.querySelector('.fx-ends')
-    ends.replaceChildren()
-    if(gutter>12){
-      const last=slice(series[0].length-1)
-      const markers=lanes.map(k=>({k,...project(last[k])})).sort((a,b)=>a.y-b.y)
-      let edge=21
-      for(const p of markers)edge=p.s=Math.max(edge+22,p.y)
-      edge=h+10
-      for(const p of markers.reverse())edge=p.s=Math.min(edge-22,p.s)
-      endsAt=markers
-      ends.innerHTML=markers.map(({k,x,y,s})=>{
-        const fg=tone(k),anchor=w-(w<500?26:34)
-        return `<path d="M${x+4} ${y}L${anchor} ${s}" stroke="${fg}" opacity=".62"/>
-          <text x="${anchor+6}" y="${s+4}" style="fill:${fg};font:650 12px system-ui">${k+1}</text>`
-      }).join('')
-    }
     const path=screen.map((p,i)=>(i?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2)).join('')
     for(const trace of layer.querySelectorAll('svg > path')) trace.setAttribute('d',path)
     // Mark only observed breaches. Interpolated samples are for the curve.
