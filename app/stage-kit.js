@@ -1,4 +1,4 @@
-import { WebGLRenderer, PerspectiveCamera, OrthographicCamera, Scene, Color, Vector2, Vector3, Raycaster, DirectionalLight, HemisphereLight, PMREMGenerator, Mesh, SphereGeometry, PlaneGeometry, MeshBasicMaterial, ShaderMaterial, BackSide, DoubleSide, VSMShadowMap, NeutralToneMapping, WebGLRenderTarget, HalfFloatType, EffectComposer, RenderPass, GTAOPass, BokehPass, BufferGeometry, Float32BufferAttribute, Fog } from '../lib/three.js'
+import { WebGLRenderer, PerspectiveCamera, OrthographicCamera, Scene, Color, Vector2, Vector3, Vector4, Raycaster, DirectionalLight, HemisphereLight, PMREMGenerator, Mesh, SphereGeometry, PlaneGeometry, MeshBasicMaterial, ShaderMaterial, BackSide, DoubleSide, VSMShadowMap, NeutralToneMapping, WebGLRenderTarget, HalfFloatType, EffectComposer, RenderPass, GTAOPass, BokehPass, BufferGeometry, Float32BufferAttribute, Fog } from '../lib/three.js'
 import { studioLight, studioKey } from './studio-light.js'
 import { restSample, reveal, pace, spread, footprint, keepInFrame, bearing, worldPerPixel, minHalf, tapped } from '../lib/stage-math.js'
 
@@ -118,6 +118,10 @@ const quadFragment=`
 varying vec2 vUv;
 uniform sampler2D source;uniform sampler2D previous;uniform sampler2D base;
 uniform float weight;uniform float fade;uniform float exposure;uniform int mode;
+// Light falls off away from the side the key comes from: xy the key in uv,
+// z the loss at the far side, w the aspect.
+uniform vec4 falloff;
+vec3 lit(vec3 c){vec2 d=(vUv-falloff.xy)*vec2(falloff.w,1.);return c*(1.-falloff.z*smoothstep(.3,1.6,length(d)));}
 vec3 neutral(vec3 color){
   float x=min(color.r,min(color.g,color.b));
   float offset=x<.08?x-6.25*x*x:.04;
@@ -142,9 +146,9 @@ void main(){
     vec3 c=neutral(max(texture2D(source,vUv).rgb,0.)*exposure);
     gl_FragColor=vec4(mix(texture2D(previous,vUv).rgb,c,weight),1.);
   }else if(mode==1){
-    gl_FragColor=vec4(encode(mix(texture2D(base,vUv).rgb,texture2D(previous,vUv).rgb,fade)),1.);
+    gl_FragColor=vec4(encode(lit(mix(texture2D(base,vUv).rgb,texture2D(previous,vUv).rgb,fade))),1.);
   }else{
-    gl_FragColor=vec4(encode(neutral(max(texture2D(source,vUv).rgb,0.)*exposure)),1.);
+    gl_FragColor=vec4(encode(lit(neutral(max(texture2D(source,vUv).rgb,0.)*exposure))),1.);
   }
 }`
 
@@ -163,7 +167,7 @@ function post(g){
     const geometry=new BufferGeometry()
     geometry.setAttribute('position',new Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
     const material=new ShaderMaterial({vertexShader:quadVertex,fragmentShader:quadFragment,depthTest:false,depthWrite:false,
-      uniforms:{source:{value:null},previous:{value:null},base:{value:null},weight:{value:1},fade:{value:1},exposure:{value:1},mode:{value:2}}})
+      uniforms:{source:{value:null},previous:{value:null},base:{value:null},weight:{value:1},fade:{value:1},exposure:{value:1},mode:{value:2},falloff:{value:new Vector4(.5,.5,0,1)}}})
     const quad=new Mesh(geometry,material)
     quad.frustumCulled=false
     const scene=new Scene()
@@ -282,6 +286,8 @@ const defaults={
   // box's shadow lands inside the frame. settle is the quiet time in ms
   // before converging starts.
   samples:32,sunSize:.06,restSoftness:4,keepShadow:true,settle:150,
+  // The picture loses this much light toward the side away from the key.
+  falloff:.09,
   orbit:{azimuth:.5,elevation:.22,rest:.9},drift:0
 }
 
@@ -511,9 +517,22 @@ export function createStage(host,options={}){
     // Live frames go through the same linear target as the samples at rest,
     // so every material compiles once and transparent sheets blend alike.
     if(lean)renderer.render(scene,camera)
-    else{const tq=timeStart();quad(g,null,2,{source:chain(g,fine).texture});timeEnd(tq,fine?'fine':'live')}
+    else{const tq=timeStart();quad(g,null,2,{source:chain(g,fine).texture,falloff:keySide()});timeEnd(tq,fine?'fine':'live')}
     polished=lean
     placed()
+  }
+  // Where the key comes from on screen: the subject centre and a point toward
+  // the light, projected. The falloff centre sits beyond the frame centre on
+  // that side.
+  const keyed=new Vector4(.5,.5,0,1)
+  function keySide(){
+    spot.set(coverage.x,coverage.y,coverage.z).project(camera)
+    const x0=spot.x,y0=spot.y,aspect=width/Math.max(1,height)
+    spot.set(coverage.x+light[0]*coverage.radius,coverage.y+light[1]*coverage.radius,coverage.z+light[2]*coverage.radius).project(camera)
+    let dx=(spot.x-x0)*aspect,dy=spot.y-y0
+    const l=Math.hypot(dx,dy)
+    if(l<1e-4){dx=0;dy=1}else{dx/=l;dy/=l}
+    return keyed.set(.5+.6*dx/aspect,.5+.6*dy,look.falloff,aspect)
   }
   function rested(state){
     const next=lean?'lean':state
@@ -559,7 +578,7 @@ export function createStage(host,options={}){
     if(aperture){camera.position.copy(eye);camera.updateMatrixWorld()}
     timeEnd(tq,'rest'+batch);globalThis.__why?.push('b'+batch+':'+Math.round(performance.now()))
     camera.setViewOffset(width,height,-pose.shiftX,-pose.shiftY,width,height)
-    quad(g,null,1,{base:base.texture,previous:store.latest.texture,fade:reveal(samples)})
+    quad(g,null,1,{base:base.texture,previous:store.latest.texture,fade:reveal(samples),falloff:keySide()})
     placed()
     rested(samples>=look.samples?'still':'converging')
   }

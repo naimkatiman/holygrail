@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {deflateSync} from 'node:zlib'
 import {dataBytes,pngParts,unfilter,readPng,decodeLight,plausibleLight} from '../lib/studio-decode.js'
 import {studioSize,studioFacts,inkStudio,dayStudio} from '../lib/studio-env.js'
+import {bearing} from '../lib/stage-math.js'
 
 // A PNG data URI from raw rows that already carry their filter bytes.
 function png(width,height,kind,rows){
@@ -62,3 +63,31 @@ for(const [name,studio] of [['ink',inkStudio],['day',dayStudio]]){
     assert.equal(plausibleLight(colour.pixels,exponent.pixels,count,null),false)
   })
 }
+
+// The same rule scripts/studio-env.py uses: luminance-weighted mean direction
+// of the pixels at half the peak luminance or more.
+function key(light,width,height){
+  const lum=new Float64Array(width*height)
+  let top=0
+  for(let i=0;i<lum.length;i++){lum[i]=.2126*light[i*3]+.7152*light[i*3+1]+.0722*light[i*3+2];top=Math.max(top,lum[i])}
+  let x=0,y=0,z=0
+  for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+    const l=lum[j*width+i]
+    if(l<top*.5)continue
+    const phi=((i+.5)/width-.5)*2*Math.PI,th=(1-(j+.5)/height-.5)*Math.PI,w=l*Math.cos(th)
+    x+=w*Math.cos(th)*Math.cos(phi);y+=w*Math.sin(th);z+=w*Math.cos(th)*Math.sin(phi)
+  }
+  const n=Math.hypot(x,y,z)
+  return [x/n,y/n,z/n]
+}
+test('recorded studio keys follow the generator rule and agree with the tuned market turn',async()=>{
+  const [width,height]=studioSize
+  for(const [name,studio] of [['ink',inkStudio],['day',dayStudio]]){
+    const [colour,exponent]=await Promise.all(studio.map(readPng))
+    const found=key(decodeLight(colour.pixels,exponent.pixels,width*height,colour.channels,exponent.channels),width,height)
+    found.forEach((v,i)=>assert.ok(Math.abs(v-studioFacts[name].key[i])<.002,name+' key'))
+  }
+  // The market view turned the day studio by hand to 3.04 for its sun; the automatic turn lands there.
+  const turn=((bearing([-.4,.78,.48])[0]-bearing(studioFacts.day.key)[0])%(2*Math.PI)+2*Math.PI)%(2*Math.PI)
+  assert.ok(Math.abs(turn-3.04)<.02)
+})
