@@ -38,10 +38,14 @@ Every 3D view goes through app/stage-kit.js. A view calls createStage(host, {loo
 The look is a plain object. Views start from daylight in app/clay-world.js:
 
 - a warm key from the front left;
-- a cool sky fill and warm floor bounce;
+- a softly cool sky fill and a warm floor bounce;
 - the Blender day studio for reflections, swung automatically so its brightest window agrees with the key.
 
-With keepShadow on, the kit checks where the dense part of the home box's shadow lands, and raises the key until it falls inside the frame. Only then does it swing the key part way toward the camera, never to within about 34 degrees of it. stage.light reports the direction in use.
+The finishing pass lets the picture lose a little light away from the key side (look.falloff, default .13) and toward the top of the frame (look.skyFall, default .07), so the set sits in a pool of light rather than in an even wash. Set either to 0 to turn it off.
+
+With keepShadow on, the kit checks where the dense part of the home box's shadow lands and raises the key in one 5 degree step (look.keyRise) if that brings it inside the frame. The authored key wins over a perfect fit: a key lifted to the cap or swung toward the camera models nothing, and a soft shadow tail that leaves the frame still reads as light. look.keySwing lets it also turn toward the camera azimuth, never to within about 34 degrees of it. stage.light reports the direction in use, and stage.relit(listener) calls back when a resize moves it.
+
+New objects (stage.add) and a newly arrived studio mean new shader programs. The kit compiles them with compileAsync before it draws the next frame, so on Direct3D a view's first frame no longer blocks the page for up to a second; the occlusion and finishing passes, in their live and their at-rest settings, are compiled the same way once per page. The shared canvas is cleared when a stage is created, so a new view never shows the previous one while it prepares.
 
 app/clay-world.js holds the shared world:
 
@@ -49,17 +53,19 @@ app/clay-world.js holds the shared world:
 - clay with a fine procedural micro-surface, band-limited so it never shimmers;
 - porcelain with sheen and a satin coat;
 - the cobalt glaze;
-- a translucent sheet with a lit rim for thresholds, and collars() for the lit edge where a block pierces it;
+- a translucent sheet with a lit rim for thresholds (rimColor and rimStrength are options and live uniforms, carried by clone()), and collars() for the lit edge where a block pierces it;
 - a studio floor, bed(), with a pool of light that follows the subject;
 - ground().
 
-ground(stage, {boxes}) is the one grounding call for a static set. It builds the cove backdrop with its pool of light and bakes the soft shadow and sky occlusion of the boxes on the CPU, tracing only the boxes that can reach each texel. Measured in Node, it takes 5 to 19 ms. It also sizes the shadow map to the set.
+ground(stage, {boxes}) is the one grounding call for a static set. It builds the cove backdrop, whose pool of light is computed in its shader (no texture), and bakes the soft shadow and sky occlusion of the boxes on the CPU, tracing only the boxes that can reach each texel. Measured in Chrome on the development machine, best of 15: about 3 ms for a plinth, of which the backdrop is under 1 ms; more for tall frames and many boxes. It also sizes the shadow map to the set, and with a stage and no explicit sunFrom it rebakes the shadow by itself when a resize moves the key.
 
-Two GPU tiers keep the page fast:
+Keeping the page fast:
 
 - A software rasteriser (SwiftShader, llvmpipe) gets the lean path from the first frame: no post-processing and a cheap shadow filter.
-- Post-processing runs only at rest at first. It stays on during motion when measured frames are fast enough.
+- The live picture never runs ambient occlusion or depth of field: on an integrated GPU they cost 8 to 12 ms a frame and broke the frame budget of a drag. They belong to the converged picture at rest.
 - A run of very slow frames switches a live stage to the lean path for good.
+
+Measured on the development machine (Intel Arc 140T, Direct3D 11, 1440x960, cook/r3/engine/orbit3.cjs): during a sustained orbit the frame interval p90 is 17.0 to 17.2 ms on all six views; during a keyboard scrub it is 17.1 to 17.2 ms except CopyRisk, whose own per-step rebuild is CPU-bound.
 
 The rest-quality path
 ---------------------
@@ -69,9 +75,9 @@ When nothing has changed for look.settle (150 ms), the kit converges the picture
 - the camera jittered by a sub-pixel tent-filtered Halton offset, which anti-aliases edges and 2 to 3 px bars;
 - the sun moved over a disc of look.sunSize radians, so shadows are crisp at contact and soften with distance;
 - the ambient occlusion kernel turned;
-- the lens point moved when look.aperture is above 0, for depth of field.
+- the lens point moved when look.aperture is above 0, for depth of field (the only depth of field the kit draws).
 
-A few samples are drawn per frame, paced so the page stays responsive. The display fades from the live frame to the running average so nothing pops. After look.samples (32) the canvas holds the converged image and the stage stops drawing.
+At most look.restBatch (2) samples are drawn per frame, so a press that lands mid-convergence waits at most one short frame. The display fades from the live frame to the running average so nothing pops. After look.samples (32), about a quarter of a second, the canvas holds the converged image and the stage stops drawing.
 
 Any pointer movement, animation, resize, ratio change or invalidate() goes straight back to the live path. The canvas data-rest attribute reads live, converging, still or lean. The lean path never converges. The pure parts (sampling, weights, pacing, key placement, minimum bar width, the tap decision) are in lib/stage-math.js and are tested in test/stage-math.test.js.
 

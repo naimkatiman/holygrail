@@ -123,7 +123,9 @@ uniform float weight;uniform float fade;uniform float exposure;uniform int mode;
 // Light falls off away from the side the key comes from: xy the key in uv,
 // z the loss at the far side, w the aspect.
 uniform vec4 falloff;
-vec3 lit(vec3 c){vec2 d=(vUv-falloff.xy)*vec2(falloff.w,1.);return c*(1.-falloff.z*smoothstep(.3,1.6,length(d)));}
+// The top of the sweep falls into shade, as in a studio photograph.
+uniform float rise;
+vec3 lit(vec3 c){vec2 d=(vUv-falloff.xy)*vec2(falloff.w,1.);return c*(1.-falloff.z*smoothstep(.3,1.6,length(d)))*(1.-rise*smoothstep(.45,1.,vUv.y));}
 vec3 neutral(vec3 color){
   float x=min(color.r,min(color.g,color.b));
   float offset=x<.08?x-6.25*x*x:.04;
@@ -176,7 +178,7 @@ function post(g){
     const geometry=new BufferGeometry()
     geometry.setAttribute('position',new Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
     const material=new ShaderMaterial({vertexShader:quadVertex,fragmentShader:quadFragment,depthTest:false,depthWrite:false,
-      uniforms:{source:{value:null},previous:{value:null},base:{value:null},weight:{value:1},fade:{value:1},exposure:{value:1},mode:{value:2},falloff:{value:new Vector4(.5,.5,0,1)}}})
+      uniforms:{source:{value:null},previous:{value:null},base:{value:null},weight:{value:1},fade:{value:1},exposure:{value:1},mode:{value:2},falloff:{value:new Vector4(.5,.5,0,1)},rise:{value:0}}})
     const quad=new Mesh(geometry,material)
     quad.frustumCulled=false
     const scene=new Scene()
@@ -301,8 +303,9 @@ const defaults={
   // within about 34 degrees of it). settle is the quiet time in ms before
   // converging starts.
   samples:32,restBatch:2,sunSize:.045,restSoftness:3,keepShadow:true,shadowReach:.85,keyRise:.09,keyHighest:1.05,keySwing:false,settle:150,
-  // The picture loses this much light toward the side away from the key.
-  falloff:.13,
+  // The picture loses falloff of its light toward the side away from the
+  // key, and skyFall toward the top of the frame.
+  falloff:.13,skyFall:.07,
   orbit:{azimuth:.5,elevation:.22,rest:.9},drift:0
 }
 
@@ -540,7 +543,7 @@ export function createStage(host,options={}){
     // Live frames go through the same linear target as the samples at rest,
     // so every material compiles once and transparent sheets blend alike.
     if(lean)renderer.render(scene,camera)
-    else quad(g,null,2,{source:chain(g,false).texture,falloff:keySide()})
+    else quad(g,null,2,{source:chain(g,false).texture,falloff:keySide(),rise:look.skyFall})
     polished=lean
     placed()
   }
@@ -600,7 +603,7 @@ export function createStage(host,options={}){
     }
     if(aperture){camera.position.copy(eye);camera.updateMatrixWorld()}
     camera.setViewOffset(width,height,-pose.shiftX,-pose.shiftY,width,height)
-    quad(g,null,1,{base:base.texture,previous:store.latest.texture,fade:reveal(samples),falloff:keySide()})
+    quad(g,null,1,{base:base.texture,previous:store.latest.texture,fade:reveal(samples),falloff:keySide(),rise:look.skyFall})
     placed()
     rested(samples>=look.samples?'still':'converging')
   }
