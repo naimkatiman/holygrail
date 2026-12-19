@@ -1,3 +1,4 @@
+import { phoneControls } from './phone.js'
 import { angleNavigator } from './angles.js'
 import { scrub } from './scrub.js'
 import { holdingPath } from './pathlet.js'
@@ -277,6 +278,7 @@ export function mountMarket(el,lite,save){
     clearPreview()
     scene?.camera?.(a,b,!drag)
     plot.classList.toggle('fx-aligned',b===0)
+    syncView()
     if(!flat&&!all&&!solo)q('.fx-gesture span').textContent=b===0?'Hold an interval to trace it':'Drag to scan dates · Align to compare'
   })
   angles.bindPlot(plot)
@@ -402,17 +404,34 @@ export function mountMarket(el,lite,save){
   }
   q('#fx-unpin').onclick=()=>{pin.click();pin.focus()}
   const theatre=q('#fx-theatre'),panel=q('.fx-interact'),expand=q('#fx-focus')
+  const phone=phoneControls(panel,theatre,pause,choice=>{
+    pause()
+    clearPreview()
+    const bars=choice==='bars'
+    if(bars!==flat){
+      preferredFlat=flat=bars
+      mode(false,false)
+    }else if(!bars&&(solo||all))mode(false,false)
+    if(flat)return
+    if(choice==='align')angles.set(0,0)
+    else angles.restore()
+  })
+  function syncView(){
+    phone.state(flat,lite||unavailable,angles.pitch===0,solo,all)
+  }
   const expandIcon=expand.innerHTML
   expand.onclick=()=>{
     if(theatre.open){theatre.close();return}
     theatre.append(panel)
     theatre.showModal()
+    phone.sync()
     expand.innerHTML=icon('close')
     expand.setAttribute('aria-label',expand.title='Close expanded chart')
     expand.focus({preventScroll:true})
   }
   theatre.onclose=()=>{
     pause()
+    phone.sync()
     theatre.after(panel)
     expand.innerHTML=expandIcon
     expand.setAttribute('aria-label',expand.title='Expand chart')
@@ -574,6 +593,7 @@ export function mountMarket(el,lite,save){
       drawn=sceneKey()
     }
     q('.fx-gesture span').textContent=angles.pitch===0?'Hold an interval to trace it':flat?'Drag across bars to inspect a date':solo?'Drag through dates · Color shows gain or loss':all?'Drag through dates · Tilt to see depth':'Drag to scan dates · Align to compare'
+    syncView()
     isolate.hidden=layers.hidden=flat
     plot.classList.toggle('fx-single',solo&&!flat)
     q('.fx-head').classList.toggle('fx-keyed',!flat&&!all&&!solo)
@@ -595,5 +615,5 @@ export function mountMarket(el,lite,save){
     save('tradingrail-'+fx.pair.replace('/','')+'-'+last+'.csv',csv.join('\r\n'),'text/csv')
   }
   update()
-  return ()=>{angles.destroy();detachScrub();pause();theatre.onclose=null;theatre.close();scene?.destroy()}
+  return ()=>{phone.destroy();angles.destroy();detachScrub();pause();theatre.onclose=null;theatre.close();scene?.destroy()}
 }

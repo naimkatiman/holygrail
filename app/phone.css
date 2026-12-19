@@ -1,0 +1,46 @@
+/* The immersive view keeps the timeline, date controls and camera within reach. */
+#fx-theatre .fx-handheld { gap:8px; padding:12px 14px max(12px,env(safe-area-inset-bottom)) }
+#fx-theatre .fx-handheld .fx-head .fx-switch small { display:none }
+#fx-theatre .fx-handheld .fx-head .fx-switch button { min-height:52px }
+#fx-theatre .fx-handheld .screen-readout { gap:8px; display:flex }
+#fx-theatre .fx-handheld #fx-focus,#fx-theatre .fx-handheld #screen-compare {
+ display:grid; place-items:center; flex:none; width:44px; height:44px; font-size:0; gap:0; padding:0;
+ background:#ffffff08; border:1px solid #ffffff18; border-radius:14px; color:#ded7ff
+}
+#fx-theatre .fx-handheld #screen-compare svg { display:block; width:20px; height:20px }
+#fx-theatre .fx-handheld .wide-amount { flex-wrap:wrap }
+#fx-theatre .fx-handheld .wide-amount .screen-price { order:4; width:100%; display:flex; justify-content:space-between; align-items:center }
+#fx-theatre .fx-handheld .wide-amount #fx-focus { margin-left:auto }
+.phone-dock,.phone-dock>div { display:flex; align-items:center; gap:6px }
+.phone-dock>div { flex:1; padding:3px; gap:2px; background:#0b0c16; border-radius:18px; border:1px solid #373749 }
+#fx-theatre .phone-dock button {
+ display:flex; flex:1; align-items:center; justify-content:center; flex-direction:column; gap:3px;
+ height:50px; padding:0 3px; border:0; background:none; color:#bfbdd4; font-weight:560; font-size:12px; border-radius:14px
+}
+#fx-theatre .phone-dock>button { flex:0 0 15%; background:#ffffff08; border:1px solid #ffffff13; height:56px }
+#fx-theatre .phone-dock button[aria-pressed=true] { background:#d1c1ff; color:#231d3a; box-shadow:inset 0 1px 0 #ffffff61 }
+#fx-theatre .phone-dock button svg { width:20px; height:20px; display:block }
+#fx-theatre .phone-dock button:active { background:#483c70; color:white }
+#phone-settings {
+ position:fixed; inset:auto 0 0; margin:0 auto; width:100%; max-width:530px; max-height:90dvh;
+ padding:14px 18px max(20px,env(safe-area-inset-bottom)); border:1px solid #4b4763;
+ border-radius:26px 26px 0 0; color:white; background:linear-gradient(130deg,#29273e,#161722)
+}
+#phone-settings::backdrop { background:#0305119c }
+#phone-settings header { display:flex; align-items:center; justify-content:space-between; font-size:19px }
+#phone-done { padding:0 15px; min-height:44px; border-radius:14px; background:#c9baff; color:#211937; font-weight:650; font-size:14px }
+#fx-theatre #phone-settings .fx-subline { display:flex; flex-wrap:wrap; gap:10px; padding:18px 0; height:auto }
+#phone-settings #fx-chart-mode,#phone-settings #fx-sample,#phone-settings .fx-subline:not(:has(.fx-depth:not([hidden]))) { display:none!important }
+#phone-settings .fx-subline button:not([hidden]) { flex:1; min-height:46px; font-size:14px; justify-content:center }
+#phone-settings .fx-depth { flex-basis:100% }
+#phone-settings .fx-angles { display:flex; width:100% }
+#phone-settings .fx-angles #orbit { min-width:110px }
+#phone-settings .fx-angles #orbit svg { display:block!important }
+#phone-settings #orbit span { font-size:13px }
+#phone-settings .loss-tour { padding-top:14px; border-top:1px solid #ffffff18; margin-top:8px }
+#phone-settings .loss-tour :is(select,button) { min-height:44px }
+@media(max-width:359px) {
+ #fx-theatre .fx-handheld { padding-inline:9px; gap:5px }
+ #fx-theatre .fx-handheld .screen-readout { gap:4px }
+ #fx-theatre .fx-handheld .screen-readout small { font-size:10px }
+}
