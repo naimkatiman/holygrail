@@ -3,7 +3,8 @@ import { connectReview } from './trade-review.js'
 import { mountMarket } from './reference-market.js'
 import { openSpread } from './spread-review.js'
 import { toggleExperiment,restoreExperiment,editExperiment,arrangeFiles } from './experiment.js'
-import { navigation,updateTools,toolKeys } from './navigation.js'
+import { navigation,updateTools,toolKeys,railMore,connectMore } from './navigation.js'
+import { describe, keep, settle, guardDialog } from './focus.js'
 import { mountDesk } from './replay-desk.js'
 import { connectVault, clearVault } from './vault.js'
 import { connectPattern } from './position-review.js'
@@ -46,11 +47,23 @@ const ctx = {
 }
 let closeMarket, closeReview, desk, current, timer, notice, generation=0
 
+// A toast sits under the top bar; it moves above the dock (data-place=bottom) when it would cover the control that caused it.
 function toast(message) {
+  const box=el('toast')
   clearTimeout(notice)
-  el('toast').textContent=message
-  el('toast').hidden=false
-  notice=setTimeout(()=>{el('toast').hidden=true},4500)
+  box.textContent=message
+  box.hidden=false
+  box.removeAttribute('data-place')
+  const cause=document.activeElement
+  if(cause instanceof HTMLElement&&cause!==document.body&&cause.id!=='page'){
+    const covers=r=>{const t=box.getBoundingClientRect();return r.width>0&&t.left<r.right&&r.left<t.right&&t.top<r.bottom+12&&r.top-12<t.bottom}
+    // The floating bar that holds the control counts too, unless it is a whole stage.
+    let bar=cause
+    while(bar&&!['fixed','absolute','sticky'].includes(getComputedStyle(bar).position))bar=bar.parentElement
+    const strip=bar&&bar.getBoundingClientRect().height<innerHeight/3?bar.getBoundingClientRect():null
+    if(covers(cause.getBoundingClientRect())||(strip&&covers(strip)))box.dataset.place='bottom'
+  }
+  notice=setTimeout(()=>{box.hidden=true},4500)
 }
 function problem(err) {
   if (dialog.open && el('problem')) {
@@ -63,50 +76,50 @@ function intervalText(market) {
   if (!market.step) return 'Bid/ask ticks'
   return (market.step%60000?market.step/1000+'s':market.step/60000+'m')+' candles'
 }
+// The shell owns the top bar: menu (below 960px), view title, dataset chip, Lite, Export and one primary action.
+// Views receive #heading for their caption line and place nothing inside the top bar.
 function header() {
   const { data:d, view }=ctx
   const m=d.market
   const source=d.broker?d.broker.currency:view==='risk'||view==='journal'?'Account':m?.symbol??'Account'
   if(!el('rail').querySelector('nav')) {
     el('rail').querySelector('.brand').insertAdjacentHTML('beforeend',small('menu','Close menu','close'))
-    const tool=(action,label,ico)=>`<button type="button" class="rail-link" data-action="${action}" aria-label="${label}">${icon(ico,20)}<span class="tool-title">${label}</span></button>`
     el('rail').insertAdjacentHTML('beforeend',`<nav aria-label="Tools">${navigation()}</nav>
-    <div class="rail-bottom">
-      ${tool('records','Public records','file')}
-      ${tool('guide','Guide & methods','book')}
-      <a class="rail-link source-link" href="https://github.com/naimkatiman/holygrail/tree/feat/tradingrail" target="_blank" rel="noopener noreferrer" aria-label="Source on GitHub">${icon('code',20)}<span class="tool-title">Source on GitHub</span></a>
-      ${tool('clear','Clear workspace','trash')}
-      <div class="privacy" title="Local only. Files stay on this device.">${icon('lock',18)}<div><b>Local only</b><small>Files stay on this device</small></div></div>
-    </div>`)
+    <div class="rail-view" role="group" aria-label="This view"></div>
+    ${railMore()}`)
+    connectMore(el('rail'))
   }
   updateTools(ctx)
   el('rail').querySelector('button[data-action="clear"]').toggleAttribute('hidden',d.demo)
   document.body.dataset.view=view
-  document.body.classList.toggle("lite",ctx.lite)
-  const lite=`<button type="button" id="lite" data-action="lite" aria-pressed="${ctx.lite}"
-    title="Use flat charts across the workspace without WebGL" aria-label="Lite view, use flat charts">
-    <i></i>Lite${ctx.lite?' on':''}</button>`
+  document.body.classList.toggle('lite',ctx.lite)
+  const lite=`<button type="button" id="lite" class="lite-switch" data-action="lite" aria-pressed="${ctx.lite}"
+    title="Flat charts without WebGL" aria-label="Lite view, flat charts"><i aria-hidden="true"></i><span>Lite</span></button>`
+  const menuButton=`<button type="button" class="small menu-button" data-action="menu" aria-label="Open navigation" title="Open navigation" aria-controls="rail" aria-expanded="${!el('backdrop').hidden}">${icon('menu')}</button>`
+  const exporting=view!=='market'
+  const invite=view==='market'?'Use my data':view==='signals'?'Test my signals':view==='journal'?'Import trades':view==='risk'?'Import equity':'Import'
+  // Below 960px the button shows only "Import", so its accessible name starts with that word at every width.
+  const named=invite.startsWith('Import')?invite:'Import: '+invite
+  el('rail').querySelector('.rail-view').innerHTML=`<h2>This view</h2>
+    <button type="button" id="menu-lite" class="rail-link lite-switch" data-action="lite" aria-pressed="${ctx.lite}" aria-label="Lite view, flat charts">${icon('chart',20)}<span class="tool-title">Lite view</span><i aria-hidden="true"></i></button>
+    ${exporting?`<button type="button" class="rail-link" data-action="export" ${current?'':'disabled'}>${icon('export',20)}<span class="tool-title">Export report</span></button>`:''}`
+  const key=JSON.stringify([view,source,Boolean(d.broker),d.demo,Boolean(current),ctx.lite])
+  if (key!==el('topbar').dataset.key) {
+    const kind=d.broker?'StocksTrader demo':d.demo?'Synthetic':'Local files'
+    const chip=view==='market'?connections():`<button class="asset" data-action="source" aria-label="Select dataset. Current ${escape(source)}, ${kind}" title="Choose a dataset">
+      <span class="asset-symbol">${icon(source.startsWith('BTC')?'btc':source.includes('XAU')?'gold':'stack',18)}</span>
+      <span class="asset-name"><b>${escape(source)}</b>${badge(kind,d.demo||d.broker?'sample':'positive')}</span>${icon('down',15)}
+    </button>`
+    const tools=`<div class="bar-tools">${lite}${exporting?`<button type="button" class="btn quiet" data-action="export" aria-label="Export report" title="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export</span></button>`:''}</div>`
+    el('topbar').innerHTML=`${menuButton}<h1 class="view-title">${titles[view]??names[view]}</h1>${chip}<span class="spacer"></span>${tools}
+      <button type="button" class="btn primary" data-action="import" aria-label="${named}" title="${invite}">${icon('import')}<span>${invite}</span><b class="bar-short" aria-hidden="true">Import</b></button>`
+    el('topbar').dataset.key=key
+  }
+  document.title=names[view]+' · TradingRail'
   if(view==='market'){
-    el('topbar').dataset.key='market'
-    el('topbar').innerHTML=small('menu','Open navigation','menu')+'<span class="spacer"></span>'+lite+
-      '<button class="btn primary" data-action="import" aria-label="Use my data">'+icon('import')+'<span>Use my data</span></button>'
-    el('heading').innerHTML='<h1>FX exposure</h1>'+connections()
-    document.title='FX exposure · TradingRail'
+    el('heading').innerHTML=''
     return
   }
-  const invite=view==='signals'?'Test my signals':view==='journal'?'Import trades':view==='risk'?'Import equity':'Import data'
-  const key=JSON.stringify([source,Boolean(d.broker),d.demo,Boolean(current),invite])
-  if (key!==el('topbar').dataset.key) el('topbar').innerHTML=`${small('menu','Open navigation','menu')}
-    <button class="asset" data-action="source" aria-label="Select dataset. Current ${escape(source)}">
-      <span class="asset-symbol">${icon(source.startsWith('BTC')?'btc':source.includes('XAU')?'gold':'stack',20)}</span>
-      <b>${escape(source)}</b> ${icon('down',15)}
-      ${badge(d.broker?'StocksTrader demo':d.demo?'Synthetic data':'Local files',d.demo||d.broker?'sample':'positive')}
-    </button>
-    <span class="spacer"></span>
-    <button class="btn" data-action="export" aria-label="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export</span></button>
-    <button class="btn primary" data-action="import">${icon('import')}<span>${invite}</span></button>`
-  el('topbar').dataset.key=key
-  document.title=names[view]+' · TradingRail'
   const rows=view==='journal'?d.trades:view==='risk'?d.equity:m?.bars
   const count={ journal:d.trades.length+(d.broker?' settled deals':' positions'),risk:d.equity.length+' snapshots',replay:'Practice session',
     signals:d.signals.length+' signals', lab:(current?.rows?.length??0)+' candidates' }[view]
@@ -115,7 +128,7 @@ function header() {
   const start=rows?.length?date(rows[0].t):'',end=rows?.length?date(rows[last].t):''
   const period=start?`<span class="period">${icon('calendar',16)} ${start}${end===start?'':' – '+end}</span>`:''
   const privacy=view==='signals'?'<span class="on-device">'+icon('lock',13)+'Local only</span>':''
-  el('heading').innerHTML=`<div><h1><span class="phone-brand">TradingRail</span>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}${privacy}</div></div><div class="view-tools">${period}${lite}</div>`
+  el('heading').innerHTML=`<div><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}${privacy}</div></div><div class="view-tools">${period}</div>`
 }
 
 const exitSelection={id:null}
@@ -141,6 +154,7 @@ function labPanel(r) {
 }
 
 function render(focus='') {
+  const memo=describe(document.activeElement)
   let html
   current=null
   closeReview?.()
@@ -154,7 +168,8 @@ function render(focus='') {
     clearVault()
     header()
     closeMarket=mountMarket(el('content'),ctx.lite,download)
-    if(focus)el(focus)?.focus({preventScroll:true})
+    markStage()
+    keep(focus,memo)
     return
   }
   if (!available(ctx.data)[ctx.view]) {
@@ -193,18 +208,27 @@ function render(focus='') {
     if(!ctx.comparison) ctx.comparison={costs:{...ctx.controls.costs},n:current.summary.n,net:current.summary.net}
     ctx.controls.costs=costs
     ctx.page=0
-    render(from)
+    // Applying a scenario disables its own button, so focus moves on to the scenario probe.
+    render(from==='lab-apply'?['lab-apply','lab-probe']:from)
     toast('Scenario in use. Results below now use it.')
   })
-  if (focus) el(focus)?.focus({preventScroll:true})
+  markStage()
+  keep(focus,memo)
+}
+// A view whose first block is a full-height stage starts under the floating top bar (body.staged).
+function markStage() {
+  const first=el('content').firstElementChild
+  const stage=first&&(first.matches('[class*="-stage"]')||first.firstElementChild?.matches('[class*="-stage"]'))
+  document.body.classList.toggle('staged',Boolean(stage))
 }
 // The practice desk updates in place, so its stage and focus survive a step.
 function redraw(focus='') {
   if(ctx.view!=='replay'||!desk||!current)return render(focus)
+  const memo=describe(document.activeElement)
   current=analyze('replay',ctx.data,ctx.controls,ctx.practice)
   desk.update(current)
   updateTools(ctx)
-  if(focus)el(focus)?.focus({preventScroll:true})
+  keep(focus,memo)
 }
 function stop() {
   clearInterval(timer)
@@ -250,20 +274,25 @@ function replace(data) {
   render()
   window.scrollTo(0,0)
 }
+// A rebuilt list keeps focus on the same pager button, or its neighbour when that button is now disabled.
 function drawLedger() {
   if(ctx.view==='replay')return redraw()
   const box=document.querySelector('.ledger')
   if(!box) return render()
+  const memo=describe(document.activeElement)
   box.outerHTML=ledger(ctx,current)
   bindSignalMap()
+  keep('',memo)
 }
 function menu(show) {
   if(show)pausePractice()
   el('backdrop').hidden=!show
   el('rail').classList.toggle('open',show)
   el('shell').inert=show
+  for(const b of document.querySelectorAll('.menu-button'))b.setAttribute('aria-expanded',String(show))
   if(show) el('rail').querySelector('button').focus()
-  else el('topbar').querySelector('button')?.focus({preventScroll:true})
+  // From 960px the menu button is gone and the drawer is the rail again: focus its current view instead.
+  else settle([el('topbar').querySelector('.menu-button'),el('rail').querySelector('nav a[aria-current]')],describe(document.activeElement))
 }
 async function textFile(file) {
   if (file.size>FILE_LIMIT) throw Error('Limit each file to 24 MiB.')
@@ -538,6 +567,7 @@ async function action(btn) {
   if(a==='unscored') {
     ctx.filter='unscored';ctx.query='';ctx.page=0;drawLedger()
     document.querySelector('.ledger').scrollIntoView({block:'start'})
+    settle(['filter',document.querySelector('.ledger [data-row],.ledger button')],null)
     return
   }
   if(a==='prev'||a==='next') {
@@ -574,6 +604,7 @@ document.addEventListener('click',event=>{
   }
 })
 document.addEventListener('keydown',toolKeys)
+guardDialog(dialog)
 dialog.addEventListener('submit',event=>load(event).catch(problem))
 dialog.addEventListener('close',()=>{
   if(dialog.open) return
