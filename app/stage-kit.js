@@ -287,10 +287,12 @@ const defaults={
   // At rest: samples to converge, the sun's angular radius in radians (the
   // penumbra grows with distance from the caster, so contacts stay crisp) and
   // the shadow filter of one sample in texels, wide enough that neighbouring
-  // sun positions merge. keepShadow swings, then lifts the sun until the home
-  // box's shadow lands inside the frame. settle is the quiet time in ms
-  // before converging starts.
-  samples:32,sunSize:.06,restSoftness:4,keepShadow:true,settle:150,
+  // sun positions merge. keepShadow lifts the sun, then swings it part way
+  // toward the camera, until the dense part of the home box's shadow
+  // (shadowReach of its full run) lands inside the frame; the key never comes
+  // from within about 34 degrees of the camera, so it keeps a side. settle is
+  // the quiet time in ms before converging starts.
+  samples:32,sunSize:.06,restSoftness:4,keepShadow:true,shadowReach:.6,settle:150,
   // The picture loses this much light toward the side away from the key.
   falloff:.09,
   orbit:{azimuth:.5,elevation:.22,rest:.9},drift:0
@@ -431,7 +433,7 @@ export function createStage(host,options={}){
         spot.set(i&1?b[0]:a[0],i&2?b[1]:a[1],i&4?b[2]:a[2]).project(camera)
         x0=Math.min(x0,spot.x);x1=Math.max(x1,spot.x);y0=Math.min(y0,spot.y);y1=Math.max(y1,spot.y)
       }
-      const fits=direction=>footprint(home.box,direction,a[1]).every(p=>{
+      const fits=direction=>footprint(home.box,direction,a[1],look.shadowReach).every(p=>{
         spot.set(p[0],p[1],p[2]).project(camera)
         return spot.x>=x0&&spot.x<=x1&&spot.y>=y0&&spot.y<=y1
       })

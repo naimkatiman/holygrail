@@ -56,7 +56,7 @@ function grain(shader,size,depth,drift){
 }
 // Matte clay for data. A subclass, so clone() keeps the micro-surface.
 export class ClayMaterial extends MeshStandardMaterial{
-  onBeforeCompile(shader){grain(shader,.07,.05,.32)}
+  onBeforeCompile(shader){grain(shader,.07,.03,.32)}
   customProgramCacheKey(){return 'clay-grain'}
 }
 // Translucent sheet for thresholds: a tinted film that thickens and glows
@@ -71,6 +71,9 @@ export class SheetMaterial extends MeshPhysicalMaterial{
   customProgramCacheKey(){return 'sheet-rim'}
 }
 
+// The studio sweep: a light, faintly cool grey, so a lit floor reads as a
+// white room and only its falloff and the shadows carry tone.
+const STUDIO='#e4e7ee'
 let kit=null
 // Shared materials. They live for the page, so a view never disposes them.
 export function materials(){
@@ -85,7 +88,7 @@ export function materials(){
     // sheen that lifts at grazing angles and a thin satin coat, so the set and
     // the data never read as one material.
     porcelain:new MeshPhysicalMaterial({color:paint.clay,roughness:.56,metalness:0,sheen:.7,sheenRoughness:.42,sheenColor:new Color('#ffffff'),clearcoat:.22,clearcoatRoughness:.4}),
-    ground:new MeshStandardMaterial({color:paint.ground,roughness:.92,metalness:0,envMapIntensity:.55}),
+    ground:new MeshStandardMaterial({color:STUDIO,roughness:.92,metalness:0,envMapIntensity:.55}),
     line:new MeshStandardMaterial({color:paint.cord,roughness:.6,metalness:0}),
     sheet,
     rim:new MeshStandardMaterial({color:'#fff2e8',emissive:'#ffb08a',emissiveIntensity:.9,roughness:.3,metalness:0})
@@ -93,13 +96,13 @@ export function materials(){
   // The studio floor shared by every bed(): a pool of light under the
   // subject that falls away, a little cooler, toward the edges and up the
   // wall; the haze then lifts the far floor into a light horizon.
-  kit.bed=new FloorMaterial({color:paint.ground,roughness:.92,metalness:0,envMapIntensity:.55})
+  kit.bed=new FloorMaterial({color:STUDIO,roughness:.92,metalness:0,envMapIntensity:.55})
   return kit
 }
 
 // The pool follows the sphere the view gave stage.cover(), so every subject
 // gets light sized to it. Shared values: one stage draws at a time.
-const POOL={poolCentre:{value:new Vector3()},poolRadius:{value:12},poolDepth:{value:.38},poolLevel:{value:0}}
+const POOL={poolCentre:{value:new Vector3()},poolRadius:{value:12},poolDepth:{value:.5},poolLevel:{value:0}}
 export class FloorMaterial extends MeshStandardMaterial{
   onBeforeCompile(shader){
     Object.assign(shader.uniforms,POOL)
@@ -121,7 +124,7 @@ export function bed(level){
     const cover=scene.userData.cover
     if(!cover)return
     POOL.poolCentre.value.set(cover.x,cover.y,cover.z)
-    POOL.poolRadius.value=cover.radius
+    POOL.poolRadius.value=cover.radius*.8
     POOL.poolLevel.value=level+mesh.position.y
   }
   return mesh

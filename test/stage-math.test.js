@@ -97,19 +97,32 @@ test('footprint drops the corners along the light onto the floor',()=>{
 function normal(v){const l=length(v);return v.map(x=>x/l)}
 function close2(a,b){return Math.abs(a-b)<1e-9}
 
-test('keepInFrame keeps a fitting light, swings toward the camera, then rises',()=>{
+test('footprint reach shortens the run toward the caster',()=>{
+  const box=[[-1,0,-1],[1,2,1]],light=normal([1,1,0])
+  const half=footprint(box,light,0,.5)
+  // The top corner at height 2 now lands one unit away instead of two.
+  assert.ok(half.some(p=>close2(p[0],-2)))
+  assert.ok(!half.some(p=>p[0]<-2-1e-9))
+})
+
+test('keepInFrame rises first, keeps its side, and never turns to face the camera',()=>{
   const light=toward(-1.2,.5)
   assert.equal(keepInFrame(light,()=>true,0),light)
-  // Accept only lights within 0.5 rad of the camera azimuth 0.
-  const swung=keepInFrame(light,v=>Math.abs(bearing(v)[0])<.5,0)
-  close(bearing(swung)[1],.5,1e-9)
-  assert.ok(Math.abs(bearing(swung)[0])<.5)
-  // Accept only high lights: the azimuth swings three quarters, then rises.
-  const high=keepInFrame(light,v=>bearing(v)[1]>.9,0)
-  assert.ok(bearing(high)[1]>.9)
-  close(bearing(high)[0],-1.2*.25,1e-9)
-  // Nothing fits: the highest allowed light.
-  close(bearing(keepInFrame(light,()=>false,0,1.2))[1],1.2,1e-9)
+  // Accept only high lights: the light rises at its own azimuth.
+  const high=keepInFrame(light,v=>bearing(v)[1]>.8,0)
+  assert.ok(bearing(high)[1]>.8&&bearing(high)[1]<.9)
+  close(bearing(high)[0],-1.2,1e-9)
+  // Accept only lights within 0.8 rad of the camera: it rises to the limit,
+  // then swings only as far as needed.
+  const swung=keepInFrame(light,v=>Math.abs(bearing(v)[0])<.8,0)
+  close(bearing(swung)[1],1.05,1e-9)
+  assert.ok(Math.abs(bearing(swung)[0])<.8)
+  // Nothing fits: the highest light, still side radians off the camera axis.
+  const last=keepInFrame(light,()=>false,0,1.2,.6)
+  close(bearing(last)[1],1.2,1e-9)
+  close(bearing(last)[0],-.6,1e-9)
+  // A light already closer to the camera than side does not swing at all.
+  close(bearing(keepInFrame(toward(-.3,.5),()=>false,0))[0],-.3,1e-9)
 })
 
 test('thin bars keep a minimum width on screen',()=>{
