@@ -60,6 +60,7 @@ function device(){
     gpu.studios.clear()
     if(gpu.rest){for(const target of gpu.rest.targets)target.dispose();gpu.rest=null}
     gpu.lost=false
+    gpu.warmed=false
     const back=gpu.revive
     gpu.revive=null
     back?.()
@@ -287,12 +288,15 @@ const defaults={
   // At rest: samples to converge, the sun's angular radius in radians (the
   // penumbra grows with distance from the caster, so contacts stay crisp) and
   // the shadow filter of one sample in texels, wide enough that neighbouring
-  // sun positions merge. keepShadow lifts the sun, then swings it part way
-  // toward the camera, until the dense part of the home box's shadow
-  // (shadowReach of its full run) lands inside the frame; the key never comes
-  // from within about 34 degrees of the camera, so it keeps a side. settle is
-  // the quiet time in ms before converging starts.
-  samples:32,sunSize:.06,restSoftness:4,keepShadow:true,shadowReach:.85,settle:150,
+  // sun positions merge. keepShadow lifts the sun by at most keyRise radians
+  // (and never above keyHighest) until the dense part of the home box's
+  // shadow (shadowReach of its full run) lands inside the frame. The authored
+  // key wins over a perfect fit: a key lifted to the cap or swung toward the
+  // camera models nothing, and a soft shadow tail that leaves the frame reads
+  // as light. keySwing also lets it turn toward the camera azimuth (never
+  // within about 34 degrees of it). settle is the quiet time in ms before
+  // converging starts.
+  samples:32,sunSize:.045,restSoftness:3,keepShadow:true,shadowReach:.85,keyRise:.09,keyHighest:1.05,keySwing:false,settle:150,
   // The picture loses this much light toward the side away from the key.
   falloff:.09,
   orbit:{azimuth:.5,elevation:.22,rest:.9},drift:0
@@ -321,7 +325,7 @@ export function createStage(host,options={}){
   const home0=normal(look.sunFrom)
   let light=home0.slice()
   let want=null,width=0,height=0,ratio=1,frame=0,dead=false,gone=false,shadowsDue=true,owed=false,lean=false,polished=false,last=0,streak=0,speed=0,heavy=0,began=0,hasFocus=false
-  let samples=0,batch=0,jittered=false,programs=-1,born=performance.now(),quiet=0,nudged=false
+  let samples=0,batch=0,jittered=false,programs=-1,born=performance.now(),quiet=0,nudged=false,fresh=true,warming=false
   scene.background=new Color(look.background)
   scene.userData.cover=coverage
   if(look.haze)scene.fog=new Fog(look.background,1,1000)
@@ -341,6 +345,10 @@ export function createStage(host,options={}){
   post(g)
   tune(g,scene,camera,look)
   host.prepend(canvas)
+  // The shared canvas may still hold the last view's picture: never show it
+  // under this view while the first frame is prepared.
+  renderer.setRenderTarget(null)
+  renderer.clear()
   canvas.dataset.rest='live'
   const unring=ring(host)
   if(look.studio)studio(g,look.studio).then(target=>{
@@ -351,6 +359,7 @@ export function createStage(host,options={}){
     const key=studioKey(look.studio)
     scene.environmentRotation.y=look.studioTurn??(key?bearing(home0)[0]-bearing(key)[0]:0)
     scene.environmentIntensity=look.studioPower
+    fresh=true
     invalidate(false)
   },()=>{})
 
@@ -437,7 +446,7 @@ export function createStage(host,options={}){
         spot.set(p[0],p[1],p[2]).project(camera)
         return spot.x>=x0&&spot.x<=x1&&spot.y>=y0&&spot.y<=y1
       })
-      const next=keepInFrame(home0,fits,home.azimuth)
+      const next=keepInFrame(home0,fits,look.keySwing?home.azimuth:null,Math.min(look.keyHighest,bearing(home0)[1]+look.keyRise))
       if(next.some((v,i)=>Math.abs(v-light[i])>1e-6)){
         light=next;shine(light);shadowsDue=true
         for(const listener of relights)listener(light.slice())
@@ -616,9 +625,58 @@ export function createStage(host,options={}){
     }
     return true
   }
+  // New objects or a new environment mean new shader programs. Compiling them
+  // in the middle of a frame blocks the page for up to a second on Direct3D,
+  // so they are compiled first, in parallel where the browser can, while the
+  // page stays responsive; the frame is drawn once they are ready.
+  function warm(){
+    fresh=false
+    warming=true
+    aim()
+    placed()
+    const target=renderer.getRenderTarget()
+    let done
+    try{
+      renderer.setRenderTarget(g.composer.readBuffer)
+      done=renderer.compileAsync(scene,camera)
+      // The post passes, live and at rest, compile once per page.
+      if(!g.warmed){g.warmed=true;done=Promise.all([done,...prewarm()])}
+    }catch{done=Promise.resolve()}
+    finally{renderer.setRenderTarget(target)}
+    const ready=()=>{
+      if(!warming)return
+      warming=false
+      last=0
+      if(!dead&&!frame)frame=requestAnimationFrame(tick)
+    }
+    done.then(ready,ready)
+    // A driver that never reports completion must not hold the stage.
+    setTimeout(ready,2000)
+  }
+  // Occlusion, focus and the finishing pass in both their live and their
+  // at-rest settings, so neither the first live frame with occlusion nor the
+  // first converging sample stops the page to compile.
+  function prewarm(){
+    const {shade,lens}=g.passes,quad=g.finish.scene.children[0].geometry,jobs=[]
+    const pick=()=>{
+      const set=new Scene()
+      for(const material of [shade.gtaoMaterial,shade.pdMaterial,shade.blendMaterial,shade.normalMaterial,lens.materialBokeh,g.finish.material]){
+        if(!material)continue
+        const mesh=new Mesh(quad,material)
+        mesh.frustumCulled=false
+        set.add(mesh)
+      }
+      return set
+    }
+    for(const on of [true,false]){polish(on);jobs.push(renderer.compileAsync(pick(),g.finish.camera))}
+    renderer.setRenderTarget(null)
+    jobs.push(renderer.compileAsync(pick(),g.finish.camera))
+    return jobs.map(job=>job.catch(()=>{}))
+  }
   function tick(now){
     frame=0
-    if(dead||gpu.lost)return
+    if(dead||gpu.lost||warming)return
+    if(fresh&&!lean){warm();return}
     const gap=last?now-last:16.7
     const dt=Math.min(.25,gap/1000)
     last=now
@@ -799,7 +857,7 @@ export function createStage(host,options={}){
     // example phone to desktop). Returns the unsubscribe. ground() uses it to
     // rebake, so a view does not have to.
     relit(listener){relights.add(listener);return ()=>relights.delete(listener)},
-    add(...items){scene.add(...items);invalidate();return items[0]},
+    add(...items){scene.add(...items);fresh=true;invalidate();return items[0]},
     own(...items){for(const item of items)owned.add(item);return items[0]},
     cover,invalidate,
     animate(update){updaters.add(update);invalidate();return ()=>updaters.delete(update)},
