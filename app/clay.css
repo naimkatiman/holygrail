@@ -4,9 +4,11 @@
    override is scoped to #shell or body>#rail, which no single-ID view selector can beat.
 
    Layout contract, read by view sheets:
-     --rail-w   width of the desktop rail on the left (0 below 960px). --nav is the same value.
+     --rail-w   width of the left rail: 84px desktop, 0 on portrait phones, 76px + inset on landscape phones (the dock
+                stands there). --nav is the same value.
      --top-h    height of the top bar. It floats over the stage; keep interactive view content below it.
-     --dock-h   height of the phone dock including the safe-area inset (0 from 960px). --dock is the same value.
+     --dock-h   height of the bottom phone dock including the safe-area inset (0 from 960px and on landscape phones).
+                --dock is the same value.
      --gutter   left and right inset of the top bar; align view edges to it.
      --stage-top / --stage-bottom   the first and last y a view control may use on a full-height stage. */
 :root {
