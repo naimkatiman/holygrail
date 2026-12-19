@@ -72,6 +72,8 @@ body.staged #shell>#page { max-width:none; padding:0; position:relative }
 /* hosted FX view: the public links take the dataset chip's place */
 #shell>#topbar .connections { display:flex; align-items:center; gap:8px; min-width:0 }
 #shell>#topbar .connections :is(a,button) { display:inline-flex; align-items:center; gap:7px; min-height:var(--h-control); white-space:nowrap }
+/* the Checkup link repeats the rail's Trades item, so the bar keeps only Live quotes */
+#shell>#topbar .connections a[href="#journal"] { display:none }
 /* Bar controls never shrink or wrap; the dataset chip is the one part that gives way (its name ellipsizes). */
 #shell>#topbar .asset { flex:0 1 auto; min-width:0 }
 #shell>#topbar .asset .tag { display:inline-flex }
@@ -234,7 +236,6 @@ body>#rail .privacy small { display:block; font-size:var(--fs-secondary); color:
   #shell>#topbar .asset-name { flex-direction:column; align-items:flex-start; gap:1px }
   #shell>#topbar .asset .tag { font-size:var(--fs-min); line-height:1.2 }
   #shell>#topbar .btn.primary { min-height:48px }
-  #shell>#topbar .connections a[href="#journal"] { display:none }
   #shell>#topbar .connections :is(a,button) { min-height:var(--h-touch) }
 }
 @media screen and (max-width:360px) {
