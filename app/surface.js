@@ -137,7 +137,7 @@ export function landscape(host,series) {
   const stops=layer.querySelectorAll('.fx-slice circle')
   const delta=document.createElement('div')
   delta.style.cssText='position:absolute;transform:translateX(-50%);width:2px;border-radius:2px'
-  let zero
+  let zero,targets=[]
   layer.append(probe,delta,dot)
   host.prepend(canvas,layer)
   function point(index) {
@@ -149,11 +149,13 @@ export function landscape(host,series) {
     profile.parentElement.style.display=Math.abs(yaw)<3?'none':''
     const nodes=slice(index).map(node=>node&&project(node))
     profile.setAttribute('points',nodes.filter(Boolean).map(node=>node.x+','+node.y).join(' '))
+    targets=[]
     for(const stop of stops){
       const step=Number(stop.dataset.step)-1
       const node=nodes[step]
       stop.style.display=node&&step!==series.active?'':'none'
       if(!node)continue
+      if(Math.abs(yaw)>=3&&step!==series.active)targets.push({...node,step:step+1})
       stop.setAttribute('cx',node.x)
       stop.setAttribute('cy',node.y)
       stop.setAttribute('fill',series[step][index]<0?'#ff9399':'#89efcd')
@@ -263,9 +265,18 @@ export function landscape(host,series) {
     pitch=Math.max(10,Math.min(65,b))
     draw()
   }
-  function inspect(e){
+  function inspect(e,markers=true){
     if(!screen.length)return
-    const x=e.clientX-host.getBoundingClientRect().left
+    const bounds=host.getBoundingClientRect()
+    const x=e.clientX-bounds.left,y=e.clientY-bounds.top
+    if(markers&&targets.length){
+      let radius=e.pointerType==='touch'?18:11,nearest
+      for(const target of targets){
+        const distance=Math.hypot(target.x-x,target.y-y)
+        if(distance<radius){nearest=target;radius=distance}
+      }
+      if(nearest)return {...nearest,index:selected}
+    }
     const t=(x-screen[0].x)/(screen.at(-1).x-screen[0].x)
     const index=Math.round(Math.max(0,Math.min(1,t))*(series[0].length-1))
     return {index,...screen[index*divisions]}

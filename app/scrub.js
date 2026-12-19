@@ -5,10 +5,11 @@ export function scrub(host,inspect,onSelect) {
   const options={signal:controller.signal}
   let gesture
   function sample(event) {
-    const hit=inspect(event)
+    const hit=inspect(event,gesture.last==null&&!gesture.moved)
     if(!hit||hit.index===gesture.last)return
     gesture.last=hit.index
-    onSelect(hit.index)
+    if(hit.step)gesture=null
+    onSelect(hit.index,hit.step)
   }
   host.addEventListener('pointerdown',event=>{
     if(!event.isPrimary||event.button!==0||event.target!==host)return
@@ -19,6 +20,7 @@ export function scrub(host,inspect,onSelect) {
   function track(event,up=false){
     if(!gesture||gesture.id!==event.pointerId)return
     const dx=Math.abs(event.clientX-gesture.x),dy=Math.abs(event.clientY-gesture.y)
+    if(dx>=7)gesture.moved=true
     if(!gesture.drag){
       if(dy>=7&&dy>=dx){gesture=null;return}
       if(dx<7&&!up)return

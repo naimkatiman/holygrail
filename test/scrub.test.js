@@ -22,3 +22,15 @@ test('a vertical scroll and a canceled touch preserve the inspected date',()=>{
   send('down');send('up')
   assert.deepEqual(hits,[6,9,18])
 })
+
+test('choosing a projected dot consumes the gesture before switching the series',()=>{
+  const host=new EventTarget()
+  host.setPointerCapture=()=>{}
+  const hits=[]
+  const stop=scrub(host,()=>({index:4,step:20}),(...hit)=>hits.push(hit))
+  for(const type of ['down','move','up'])host.dispatchEvent(Object.assign(new Event('pointer'+type),{
+    button:0,pointerType:'mouse',pointerId:1,isPrimary:true,clientX:8,clientY:20
+  }))
+  assert.deepEqual(hits,[[4,20]])
+  stop()
+})

@@ -84,7 +84,7 @@ export function mountMarket(el,lite,save){
   </div>
   </div><div class="fx-attribution"><span>Free daily rates from the ${link} · ${day(rows[0][0])} – ${day(last)}</span>
     <details><summary>How this works</summary>
-      <p>Time runs left to right. An interval runs between consecutive ECB publications. The buttons compare returns ending on the selected date. A dash means there is no earlier fixing for that period. Each ridge shows a holding period between 1 and 20 ECB intervals, shortest at the front. The mint line follows your selection. Height is the percentage change and curves connect observations. The timeline below the chart shows gains above zero and losses below. Bright coral bars reached the selected loss threshold. The coral dashed line marks the loss limit when in range. Compare the highlighted line with the dashed zero line to distinguish gains from losses. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
+      <p>Time runs left to right. An interval runs between consecutive ECB publications. The buttons compare returns ending on the selected date. A dash means there is no earlier fixing for that period. At an angle, select a dot on the cross section to inspect the same date at a different interval. Each ridge shows a holding period between 1 and 20 ECB intervals, shortest at the front. The mint line follows your selection. Height is the percentage change and curves connect observations. The timeline below the chart shows gains above zero and losses below. Bright coral bars reached the selected loss threshold. The coral dashed line marks the loss limit when in range. Compare the highlighted line with the dashed zero line to distinguish gains from losses. Counts describe this sample only. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
       <p>These are historical reference values. Actual trading costs, execution prices and leverage are excluded. “Worst” selects the lowest observed change in this sample. Losses can exceed it.</p>
     </details>
   </div>`
@@ -131,13 +131,14 @@ export function mountMarket(el,lite,save){
   plot.addEventListener('pointermove',e=>{
     if(e.pointerType!=='mouse'||rotating||e.buttons||timer||!periods)return
     const hit=scene?.inspect?.(e)
-    if(!hit||hit.index===+time.value){clearPreview();return}
-    const p=periods[hit.index]
+    if(!hit||(!hit.step&&hit.index===+time.value)){clearPreview();return}
+    const p=hit.step?exposures(rows,fx.pair,fx.units,hit.step,fx.side).find(p=>p.end===fx.end):periods[hit.index]
+    if(!p){clearPreview();return}
     preview.hidden=false
     preview.dataset.sign=p.change<0?'loss':'gain'
     preview.style.left=hit.x+'px'
     preview.style.setProperty('--dot',hit.y+'px')
-    hint.firstChild.textContent=date(p.start)+' – '+date(p.end)
+    hint.firstChild.textContent=(hit.step?hit.step+' × ECB · ':'')+date(p.start)+' – '+date(p.end)
     hint.querySelector('strong').textContent=signed(p.pnl)+' '+fx.pair.slice(-3)
     hint.lastChild.textContent=signed(100*p.change)+'% · Click to select'
     const left=hit.x>plot.clientWidth/2?-hint.offsetWidth-15:15
@@ -179,7 +180,12 @@ export function mountMarket(el,lite,save){
     e.stopImmediatePropagation()
     orient(origin[2]+(e.clientX-origin[0])*.19,origin[3]+(e.clientY-origin[1])*.23)
   },true)
-  const detachScrub=scrub(plot,e=>scene?.inspect(e),point)
+  const detachScrub=scrub(plot,(e,markers)=>scene?.inspect(e,markers),(i,step)=>{
+    if(step){
+      fx.steps=step
+      update()
+    }else point(i)
+  })
   const view=q('#fx-chart-mode')
   // Narrow screens start with the loss bars. Keep an explicit view
   // choice when the user rotates the device or returns from a tool.
@@ -299,7 +305,8 @@ export function mountMarket(el,lite,save){
       result.textContent=amount
       result.dataset.move=value==null||value===0?'flat':value<0?'loss':'gain'
       const span=n+' ECB interval'+(n===1?'':'s')
-      button.title=span+(value==null?' · Unavailable on this date. Open latest.':' ending '+day(p.end)+' · '+amount)
+      button.disabled=value==null
+      button.title=span+(value==null?' · Insufficient history for '+day(p.end):' ending '+day(p.end)+' · '+amount)
       button.setAttribute('aria-label',button.title)
     }
     time.value=String(i)
