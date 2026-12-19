@@ -1,6 +1,7 @@
-// Reuse the actual controls and their state in portrait, including on rotation.
+// Reuse the actual controls and their state in both phone orientations.
 export function phoneControls(panel,theatre,pause,choose) {
   const portrait=matchMedia('(max-width: 530px) and (orientation: portrait)')
+  const wide=matchMedia('(max-width: 960px) and (max-height: 520px) and (orientation: landscape)')
   const q=selector=>panel.querySelector(selector)
   const dock=document.createElement('div')
   dock.className='phone-dock'
@@ -37,8 +38,11 @@ export function phoneControls(panel,theatre,pause,choose) {
     sheet.remove()
   }
   function sync(){
-    if(!portrait.matches||!theatre.open)return restore()
-    if(moved.length)return
+    if(!(portrait.matches||wide.matches)||!theatre.open)return restore()
+    if(moved.length){
+      sheet.close()
+      return
+    }
     panel.classList.add('fx-handheld')
     panel.append(dock,sheet)
     move(q('#fx-focus'),q('.screen-readout'))
@@ -47,6 +51,7 @@ export function phoneControls(panel,theatre,pause,choose) {
     move(q('.loss-tour'),sheet)
   }
   portrait.addEventListener('change',sync)
+  wide.addEventListener('change',sync)
   return {
     sync,
     state(flat,disabled,aligned,solo,all,home){
@@ -61,6 +66,7 @@ export function phoneControls(panel,theatre,pause,choose) {
     },
     destroy(){
       portrait.removeEventListener('change',sync)
+      wide.removeEventListener('change',sync)
       restore()
     }
   }

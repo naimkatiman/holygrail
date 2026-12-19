@@ -111,6 +111,9 @@ export function angleNavigator(host,onChange) {
     if(wasHome)restore(true)
     else render()
   },{signal})
+  handle.addEventListener('touchmove',e=>{
+    if(e.touches.length===1&&e.cancelable)e.preventDefault()
+  },{passive:false,signal})
   bind(handle)
   render()
   return {

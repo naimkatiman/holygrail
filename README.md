@@ -76,7 +76,9 @@ Choose a currency pair, direction and size in base units. The four ribbons compa
 
 Choose Align at the starting camera angle to see all four returns on one shared scale. Hold an interval button or focus it with the keyboard to trace one line without changing the selected date. The temporary label reports that interval’s percentage and cash change. Release to restore all four lines. Depth brings back the spatial view. Solo shows one interval in mint and coral. Show All 20 reveals every holding period from 1 to 20.
 
-On a phone, tap Explore 3D for the expanded chart. Drag vertically to tilt and horizontally to change dates. The view arrows, camera control and Shift-drag can also rotate the scene. Reset returns to the initial viewing angle. Bars switches to the gain and loss chart. Lite mode and devices without WebGL use bars.
+On a phone, tap the amount beside the cash result to edit the position size. Swipe across the chart to scan dates. In Explore 3D, drag vertically to tilt, then steer sideways with the same finger to turn the camera while keeping the date fixed. Reset restores the original angle. Align locks the shared scale until you choose Depth. View opens the camera controls, Solo, All 20 and the loss threshold. Bars shows gains and losses for one interval. Lite mode and devices without WebGL use bars.
+
+The FX screen opens at the root. [SignalProof](https://tradingrail.com/#signals) remains available under Signals. The phone chart uses WebGL 2 and limits glass resolution during motion. Text, reference lines and the selected curve stay sharp. Reduced motion skips camera transitions.
 
 Pin an end date to compare two windows. Changing the pair, size, direction or interval recalculates both results. Change the loss threshold to inspect how often the historical change reached that level. Overlapping windows are related observations. Counts do not predict future losses.
 
