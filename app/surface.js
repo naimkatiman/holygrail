@@ -274,16 +274,21 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
     edge=h+gap/2-2
     for(const mark of marks.reverse())edge=mark.s=Math.min(edge-gap,mark.s)
     endsAt=marks
-    const x=Math.min(w-badge-1,Math.max(...marks.map(m=>m.x))+(narrow?10:16))
+    // Reserve a column beyond the last vertex. The plot stays available
+    // to hit-test even when inspecting dates in the middle of the sample.
+    const x=w-badge-1
     ends.innerHTML=marks.map(mark=>{
       mark.left=x
       const {k,y,s}=mark
       const v=series[k][index],value=format.format(v)
       const fg=tone(k),color=v<0?'#ffa3a9':v>0?'#75efd3':'#efeff6'
-      const fs=narrow?10:12
+      const fs=narrow||h<150?10:12
       const line=gap-4
-      return `<path d="M${mark.x+4} ${y}L${x} ${s}" stroke="${fg}" opacity=".65"/>
-        <rect x="${x}" y="${s-line/2}" width="${badge}" height="${line}" rx="6" fill="#151522" fill-opacity=".94" stroke="${fg}" stroke-opacity="${k===series.active?.92:.36}"/>
+      const elbow=Math.max(mark.x+5,x-(narrow?9:16))
+      const start=mark.x+4
+      const lead=x-start>105?'.30':'.64'
+      return `<path d="M${start} ${y}H${elbow}L${x} ${s}" stroke="${fg}" opacity="${lead}"/>
+        <rect x="${x}" y="${s-line/2}" width="${badge}" height="${line}" rx="6" fill="#151522" fill-opacity=".94" stroke="${fg}" stroke-opacity="${k===series.active ? .92 : .36}"/>
         <text x="${x+(narrow?4:6)}" y="${s+fs*.34}" style="fill:${fg};font:700 ${fs}px system-ui">${k+1}</text>
         <text x="${x+badge-(narrow?4:6)}" y="${s+fs*.34}" text-anchor="end" style="fill:${color};font:600 ${fs}px system-ui">${value}</text>`
     }).join('')

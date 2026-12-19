@@ -728,3 +728,8 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
  #screen-compare { padding:0 5px; min-height:17px; font-size:11px }
  #screen-compare svg { display:none }
 }
+@media(max-width:530px) and (max-height:600px){
+ #fx-theatre .fx-interact { gap:6px }
+ .fx-compare .cp-pair { min-height:56px; padding-block:4px }
+ .fx-compare #cp-period { margin-bottom:10px }
+}
