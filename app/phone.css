@@ -136,3 +136,4 @@
  #phone-settings .fx-angles #orbit { padding-inline:1px }
  #fx-theatre .fx-handheld .fx-pinned { padding-block:3px }
 }
+.fx-board { overflow-anchor:none }

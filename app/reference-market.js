@@ -436,8 +436,10 @@ export function mountMarket(el,lite,save){
   }
   expand.insertAdjacentHTML('afterbegin','<span>Explore 3D</span>')
   const expandIcon=expand.innerHTML
+  let pagePosition
   expand.onclick=()=>{
     if(theatre.open){theatre.close();return}
+    pagePosition={top:window.scrollY,width:window.innerWidth}
     theatre.append(panel)
     theatre.showModal()
     phone.sync()
@@ -452,6 +454,13 @@ export function mountMarket(el,lite,save){
     expand.innerHTML=expandIcon
     expand.setAttribute('aria-label',expand.title='Expand chart')
     expand.focus({preventScroll:true})
+    // Reparenting a chart hundreds of pixels high can move the document's
+    // scroll anchor. Keep the previous place, or reframe after rotation.
+    if(pagePosition.width===window.innerWidth){
+      window.scrollTo({top:pagePosition.top,behavior:'instant'})
+    }else{
+      plot.scrollIntoView({block:'center',behavior:'instant'})
+    }
   }
   const play=q('#fx-play')
   let timer
