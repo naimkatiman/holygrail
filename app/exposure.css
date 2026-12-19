@@ -475,10 +475,10 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
 }
 .fx-tracing { cursor:pointer }
 .fx-scene .fx-highlight { filter:drop-shadow(0 0 6px #d9cdff) }
-.fx-keyed button[data-fx=steps] { --color:#8eacff }
-.fx-keyed button[data-fx=steps][value="5"] { --color:#978eff }
-.fx-keyed button[data-fx=steps][value="10"] { --color:#bc94ff }
-.fx-keyed button[data-fx=steps][value="20"] { --color:#f5a2ff }
+.fx-keyed button[data-fx=steps] { --color:#87caff }
+.fx-keyed button[data-fx=steps][value="5"] { --color:#9e9bff }
+.fx-keyed button[data-fx=steps][value="10"] { --color:#cba4ff }
+.fx-keyed button[data-fx=steps][value="20"] { --color:#ff9ace }
 .fx-keyed button[data-fx=steps][aria-pressed=true] { --color:#a4ffef }
 .fx-board .fx-keyed .fx-switch button[aria-pressed=true] { color:#112827; background:#a4f3e4 }
 .fx-board .fx-keyed button.fx-lit { box-shadow:inset 0 0 0 1px var(--color); color:white; background:#38344a }
@@ -737,4 +737,10 @@ body[data-view=market] #dialog:has(#import-form) .btn.primary { color:#161524; b
 .fx-board .fx-keyed ~ .fx-subline #orbit:hover { background:#4a406f }
 @media(prefers-reduced-motion:no-preference){
  .fx-scene.fx-terrain canvas { transition:opacity .34s ease }
+}
+.fx-board .fx-interact:has(.fx-aligned) .fx-keyed [value="5"]:before { background:repeating-linear-gradient(90deg,var(--color) 0 3px,transparent 3px 6px) }
+.fx-board .fx-interact:has(.fx-aligned) .fx-keyed [value="10"]:before { background:repeating-linear-gradient(90deg,var(--color) 0 8px,transparent 8px 12px) }
+@media(max-width:420px) {
+ .fx-board .fx-interact:has(.fx-terrain) #fx-chart-mode svg { display:none }
+ .fx-board .fx-interact:has(.fx-terrain) #fx-chart-mode { padding-inline:3px }
 }

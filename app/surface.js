@@ -116,7 +116,7 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
   const gl=device(),canvas=gl.domElement
   const {scene,active,level,slice,min,divisions,release}=all?relief(series):ribbons(series,along,solo)
   const lanes=[0,4,9,19]
-  const tone=k=>k===series.active?'#a4ffef':['#8eacff','#978eff','#bc94ff','#f5a2ff'][lanes.indexOf(k)]
+  const tone=k=>k===series.active?'#a4ffef':['#87caff','#9e9bff','#cba4ff','#ff9ace'][lanes.indexOf(k)]
   const lens=new OrthographicCamera(-1,1,1,-1,.1,80)
   const motion=matchMedia('(prefers-reduced-motion: reduce)')
   const pivot=level(0,0).z
@@ -340,8 +340,12 @@ export function landscape(host,series,all=false,solo=false,{yaw=16,pitch=30,ente
     const overlays=layer.querySelector('.fx-overlays')
     // At eye level the glass faces overlap. Trace every edge with its
     // own pigment so the shared scale stays legible through the depth.
+    const patterns={0:'none',4:'3 3',9:'8 4',19:'none'}
     overlays.innerHTML=pitch>=10?'':lanes.filter(k=>k!==series.active).map(k=>
-      `<path d="${traces.get(k).path}" stroke="${tone(k)}" opacity="${.9*(1-pitch/10)}" stroke-width="1.65"/>`
+      `<g opacity="${.92*(1-pitch/10)}">
+        <path d="${traces.get(k).path}" stroke="#111324" stroke-width="3.5" opacity=".85"/>
+        <path d="${traces.get(k).path}" stroke="${tone(k)}" stroke-dasharray="${patterns[k]}" stroke-width="1.65"/>
+      </g>`
     ).join('')
     const current=highlighted
     highlighted=null

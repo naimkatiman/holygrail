@@ -34,8 +34,8 @@ export function angleNavigator(host,onChange) {
     }
     left.setAttribute('aria-pressed',String(yaw===-30&&pitch===35))
     right.setAttribute('aria-pressed',String(yaw===30&&pitch===35))
-    caption.textContent=!home()?'Reset':canAlign?'Align':'Tilt'
-    const action=!home()?'Reset view':canAlign?'Align all four returns at zero':'Tilt to a high view'
+    caption.textContent=!pitch?'Depth':!home()?'Reset':canAlign?'Align':'Tilt'
+    const action=!pitch?'Restore 3D depth':!home()?'Reset view':canAlign?'Align all four returns at zero':'Tilt to a high view'
     handle.setAttribute('aria-label',action)
     handle.title=action+' · Drag to rotate or use arrow keys'
     if(!gesture) status.value=(yaw?Math.abs(yaw)+'° '+(yaw<0?'left':'right'):'Centered')+', '+pitch+'° elevation'
