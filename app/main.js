@@ -47,7 +47,7 @@ const ctx = {
 }
 let closeMarket, closeReview, desk, current, timer, notice, generation=0
 
-// A toast sits above the dock; it moves under the top bar when it would cover the control that caused it.
+// A toast sits under the top bar; it moves above the dock (data-place=bottom) when it would cover the control that caused it.
 function toast(message) {
   const box=el('toast')
   clearTimeout(notice)
@@ -98,6 +98,8 @@ function header() {
   const menuButton=`<button type="button" class="small menu-button" data-action="menu" aria-label="Open navigation" title="Open navigation" aria-controls="rail" aria-expanded="${!el('backdrop').hidden}">${icon('menu')}</button>`
   const exporting=view!=='market'
   const invite=view==='market'?'Use my data':view==='signals'?'Test my signals':view==='journal'?'Import trades':view==='risk'?'Import equity':'Import'
+  // Below 960px the button shows only "Import", so its accessible name starts with that word at every width.
+  const named=invite.startsWith('Import')?invite:'Import: '+invite
   el('rail').querySelector('.rail-view').innerHTML=`<h2>This view</h2>
     <button type="button" id="menu-lite" class="rail-link lite-switch" data-action="lite" aria-pressed="${ctx.lite}" aria-label="Lite view, flat charts">${icon('chart',20)}<span class="tool-title">Lite view</span><i aria-hidden="true"></i></button>
     ${exporting?`<button type="button" class="rail-link" data-action="export" ${current?'':'disabled'}>${icon('export',20)}<span class="tool-title">Export report</span></button>`:''}`
@@ -110,7 +112,7 @@ function header() {
     </button>`
     const tools=`<div class="bar-tools">${lite}${exporting?`<button type="button" class="btn quiet" data-action="export" aria-label="Export report" title="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export</span></button>`:''}</div>`
     el('topbar').innerHTML=`${menuButton}<h1 class="view-title">${titles[view]??names[view]}</h1>${chip}<span class="spacer"></span>${tools}
-      <button type="button" class="btn primary" data-action="import" aria-label="${invite}" title="${invite}">${icon('import')}<span>${invite}</span><b class="bar-short" aria-hidden="true">Import</b></button>`
+      <button type="button" class="btn primary" data-action="import" aria-label="${named}" title="${invite}">${icon('import')}<span>${invite}</span><b class="bar-short" aria-hidden="true">Import</b></button>`
     el('topbar').dataset.key=key
   }
   document.title=names[view]+' · TradingRail'
@@ -289,7 +291,8 @@ function menu(show) {
   el('shell').inert=show
   for(const b of document.querySelectorAll('.menu-button'))b.setAttribute('aria-expanded',String(show))
   if(show) el('rail').querySelector('button').focus()
-  else el('topbar').querySelector('.menu-button')?.focus({preventScroll:true})
+  // From 960px the menu button is gone and the drawer is the rail again: focus its current view instead.
+  else settle([el('topbar').querySelector('.menu-button'),el('rail').querySelector('nav a[aria-current]')],describe(document.activeElement))
 }
 async function textFile(file) {
   if (file.size>FILE_LIMIT) throw Error('Limit each file to 24 MiB.')

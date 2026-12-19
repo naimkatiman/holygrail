@@ -27,8 +27,10 @@
 @media screen and (max-width:360px) {
   :root { --gutter:10px }
 }
+/* Landscape phones: height is the scarce axis, so the dock stands on the left edge as a labelled rail and
+   publishes its width as --rail-w; nothing is fixed to the bottom edge. */
 @media screen and (max-height:610px) and (max-width:959px) and (orientation:landscape) {
-  :root { --dock-h:calc(52px + env(safe-area-inset-bottom)) }
+  :root { --dock-h:0px; --rail-w:calc(76px + env(safe-area-inset-left)) }
 }
 
 html { scroll-padding-top:var(--top-h); scroll-padding-bottom:var(--dock-h) }
@@ -66,11 +68,18 @@ body.staged #shell>#page { max-width:none; padding:0; position:relative }
 /* hosted FX view: the public links take the dataset chip's place */
 #shell>#topbar .connections { display:flex; align-items:center; gap:8px; min-width:0 }
 #shell>#topbar .connections :is(a,button) { display:inline-flex; align-items:center; gap:7px; min-height:var(--h-control); white-space:nowrap }
-#shell>#topbar .btn { min-height:var(--h-control); padding:0 18px; border:0; border-radius:999px; font-size:var(--fs-control); font-weight:620; line-height:1.2; gap:8px }
+/* Bar controls never shrink or wrap; the dataset chip is the one part that gives way (its name ellipsizes). */
+#shell>#topbar .asset { flex:0 1 auto; min-width:0 }
+#shell>#topbar .asset .tag { display:inline-flex }
+#shell>#topbar .btn { flex:none; white-space:nowrap; min-height:var(--h-control); padding:0 18px; border:0; border-radius:999px; font-size:var(--fs-control); font-weight:620; line-height:1.2; gap:8px }
 #shell>#topbar .btn.quiet { width:var(--h-control); min-width:var(--h-control); padding:0; background:none; color:var(--text-2); box-shadow:none }
 #shell>#topbar .btn.quiet:enabled:hover { background:#ffffffc7; color:var(--text); box-shadow:0 0 0 1px #131f3814 }
 #shell>#topbar .btn.quiet span,#shell>#topbar .view-title.hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-#shell>#topbar .btn.primary { background:var(--jade); color:#fff; box-shadow:0 6px 18px #1a45cc33 }
+/* The primary action states every property a view sheet used to override, so its label is the shell's call:
+   the full invitation from 960px, the word Import below that. */
+#shell>#topbar .btn.primary { width:auto; min-width:0; padding:0 18px 0 15px; background:var(--jade); color:#fff; box-shadow:0 6px 18px #1a45cc33 }
+#shell>#topbar .btn.primary svg { display:block; flex:none }
+#shell>#topbar .btn.primary span { display:inline; position:static; width:auto; height:auto; overflow:visible; clip-path:none }
 #shell>#topbar .btn.primary:enabled:hover { background:#1638a8 }
 #shell>#topbar .btn.primary small { display:none }
 #shell>#topbar :focus-visible { outline:3px solid var(--jade); outline-offset:2px }
@@ -194,11 +203,22 @@ body>#rail .privacy small { display:block; font-size:var(--fs-secondary); color:
   #shell[inert]>#tools { visibility:hidden }
 }
 @media screen and (max-height:610px) and (max-width:959px) and (orientation:landscape) {
-  #shell>#tools a { flex-direction:row; gap:6px }
-  #shell>#tools .tool-glyph { width:34px; height:28px }
+  #shell>#tools {
+    inset:0 auto 0 0; width:var(--rail-w); height:auto; flex-direction:column; justify-content:center; gap:2px;
+    padding:max(6px,env(safe-area-inset-top)) 4px max(6px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));
+    border-top:0; border-right:1px solid #dfe4ee; box-shadow:8px 0 24px #1b2a4a12
+  }
+  #shell>#tools a { flex:0 1 60px; max-width:none; min-height:44px; gap:2px }
+  #shell>#tools .tool-glyph { width:48px; height:26px }
 }
 
 #shell>#topbar .btn.primary .bar-short { display:none }
+/* Below 960px the primary action reads Import at every width (its accessible name starts with that word too) */
+@media screen and (max-width:959px) {
+  #shell>#topbar .btn.primary { min-height:var(--h-touch); padding:0 16px 0 13px; gap:7px }
+  #shell>#topbar .btn.primary span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+  #shell>#topbar .btn.primary .bar-short { display:inline; font-size:var(--fs-control); font-weight:640 }
+}
 /* Phone: menu, dataset and one primary action stay in the bar; Lite and Export move into the menu drawer */
 @media screen and (max-width:660px) {
   #shell>#topbar { padding:0 12px 0 6px }
@@ -207,21 +227,13 @@ body>#rail .privacy small { display:block; font-size:var(--fs-secondary); color:
   #shell>#topbar .asset { min-height:48px; max-width:58vw; padding:0 12px 0 5px; gap:7px; border-radius:24px }
   #shell>#topbar .asset-name { flex-direction:column; align-items:flex-start; gap:1px }
   #shell>#topbar .asset .tag { font-size:var(--fs-min); line-height:1.2 }
-  #shell>#topbar .btn.primary { width:var(--h-touch); min-width:var(--h-touch); min-height:var(--h-touch); padding:0 }
-  #shell>#topbar .btn.primary span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-  #shell>#topbar .btn.primary svg { display:block }
-  #shell>#topbar .btn.primary .bar-short { display:none }
   #shell>#topbar .connections a[href="#journal"] { display:none }
   #shell>#topbar .connections :is(a,button) { min-height:var(--h-touch) }
-}
-/* from 375px the phone action keeps a one-word label so it reads as Import, not as a bare glyph */
-@media screen and (min-width:375px) and (max-width:660px) {
-  #shell>#topbar .btn.primary { width:auto; padding:0 16px 0 13px; gap:7px }
-  #shell>#topbar .btn.primary .bar-short { display:inline; font-size:var(--fs-control); font-weight:640 }
 }
 @media screen and (max-width:360px) {
   #shell>#topbar .asset-symbol { display:none }
   #shell>#topbar .asset { padding-left:14px }
+  #shell>#topbar .btn.primary { padding:0 13px 0 11px; gap:5px }
 }
 
 /* Toast: under the top bar, or above the dock when that would cover the control that raised it */
