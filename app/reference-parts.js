@@ -10,8 +10,8 @@ import { BoxGeometry, ExtrudeGeometry, Shape } from '../lib/three.js'
 export function sizes(mode,aspect=0){
   const compact=mode==='compact'
   const s=compact
-    ?{mode,compact,L:16,S:4.6,gap:.8,H:12,mx:.24,mt:.16,mb:.16,bw:.34,lip:.6,zb:-.5,zf:.3,bevel:.12,deck:.14,depth:.4,rod:.07,line:.06,sheet:.14,grid:.035,lift:.24,caret:.3}
-    :{mode,compact,L:16,S:3.8,gap:.6,H:6,mx:.22,mt:.1,mb:.1,bw:.24,lip:.32,zb:-.42,zf:.26,bevel:.08,deck:.065,depth:.28,rod:.028,line:.026,sheet:.07,grid:.016,lift:.14,caret:.14}
+    ?{mode,compact,L:16,S:4.6,gap:.8,H:12,mx:.24,mt:.16,mb:.16,bw:.34,lip:.6,zb:-5,zf:.3,bevel:.12,deck:.14,depth:1.3,rod:.07,line:.06,sheet:.14,grid:.035,lift:.5,caret:.3}
+    :{mode,compact,L:16,S:3.8,gap:.6,H:6,mx:.22,mt:.1,mb:.1,bw:.24,lip:.32,zb:-1.7,zf:.26,bevel:.08,deck:.065,depth:.56,rod:.028,line:.026,sheet:.07,grid:.016,lift:.3,caret:.14}
   if(mode==='short'){s.lip=.44;s.S=4.2}
   // A portrait phone's frame is drawn at half scale, so the long lens can
   // frame its tall field from a camera distance the stage can reach.
@@ -30,9 +30,15 @@ export function sizes(mode,aspect=0){
   s.top=s.H+s.mt
   s.yb=-s.mb-s.lip;s.yt=s.top+s.bw
   // Bars stand a little behind the face of the frame; the cursor and the
-  // gridlines lie in front of the back panel, behind the bars.
+  // gridlines are wires just behind the bars, so a level reads at a bar's
+  // tip from the camera's slight height (a groove on the back panel would
+  // sit visibly lower than the tip it names).
   s.barZ=s.zf-.08-s.depth/2
-  s.rodZ=s.zb+.08
+  s.rodZ=s.barZ-s.depth/2-s.rod*2
+  s.wireZ=s.barZ-s.depth/2-s.grid*1.5
+  // The camera looks down a little, so the deck, the limit glass and the
+  // bar tops show as surfaces; equal values stay equal through a long lens.
+  s.tilt=compact?.34:mode==='short'?.26:.3
   return s
 }
 
