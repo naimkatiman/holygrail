@@ -87,9 +87,10 @@ export function tagLayer(targets){
   // covers a candle, the price tag or a level. The kit's chip stays inside
   // the page's safe box, so the desk narrows that box to the strip.
   const KEYS=['--rp-safe-bottom','--rp-safe-right']
-  // Layout is read only when the board or the window changed.
+  // Layout is read only when the board or the window changed, in steps of
+  // four pixels so the sub-pixel jitter of the converging still never reads it.
   function dock(g){
-    const root=document.documentElement,key=Math.round(g.board[1])+'/'+Math.round(g.now)+'/'+innerWidth+'/'+innerHeight
+    const root=document.documentElement,key=Math.round(g.board[1]/4)+'/'+Math.round(g.now/4)+'/'+innerWidth+'/'+innerHeight
     if(key===band)return
     band=key
     const box=targets.host.getBoundingClientRect(),head=targets.result.getBoundingClientRect().top

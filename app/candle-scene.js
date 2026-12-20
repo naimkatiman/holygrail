@@ -175,8 +175,8 @@ function model(host,targets,handlers){
     // A plan not yet traded is a draft: faint zones and thin rods. A position
     // makes them solid.
     const plan=data.plan,since=now[data.since],from=since?since.x-pitch/2:n,base=Number.isFinite(lv.entry)?lv.entry:lv.last
-    const draft=Boolean(plan)&&!plan.locked,thick=draft?.014:.026
-    zone.reward.opacity=zone.risk.opacity=draft?.13:.28
+    const draft=Boolean(plan)&&!plan.locked,thick=draft?.018:.026
+    zone.reward.opacity=zone.risk.opacity=draft?.2:.3
     slab(zones.reward,n,right,base,plan?lv.target:NaN,SHELF)
     slab(zones.risk,n,right,base,plan?lv.stop:NaN,SHELF)
     slab(zones.rewardPast,from,n,base,plan?lv.target:NaN,TRAY)
