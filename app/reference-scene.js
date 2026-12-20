@@ -4,7 +4,7 @@ import { labelLayer } from './reference-labels.js'
 import { flatChart, frameOf, scrubbing, pct, AIR } from './reference-flat.js'
 import { sizes, field, modeOf, frame, calendar, clay, ranked } from './reference-parts.js'
 import { levels } from '../lib/levels.js'
-import { BoxGeometry, Mesh, MeshStandardMaterial, SpotLight, Color } from '../lib/three.js'
+import { BoxGeometry, Mesh, MeshStandardMaterial, SpotLight, Color, FrontSide } from '../lib/three.js'
 
 // The exposure history in a shallow porcelain slab, seen straight on through
 // a very long lens, so the face is flat and equal values look equal. On the
@@ -27,7 +27,9 @@ function model(host,targets,handlers){
   const body=clay(new MeshStandardMaterial({vertexColors:true,metalness:0,envMapIntensity:1.1}),dip,wet,edge,band,[.48,.84])
   const chosen=clay(new MeshStandardMaterial({vertexColors:true,metalness:0,envMapIntensity:1}),dip,wet,edge,band,[.3,.46])
   const glass=materials().sheet.clone()
-  glass.color.set('#ee9a7c');glass.opacity=.26
+  // One-sided and only as deep as the bars: seen from a little above, a glass
+  // the full depth of the case shows its top as a band that reads as a range.
+  glass.color.set('#ee9a7c');glass.opacity=.2;glass.rimStrength=.5;glass.side=FrontSide
   const lit=new MeshStandardMaterial({color:'#e7805c',emissive:'#ff7a4d',emissiveIntensity:.55,roughness:.35})
   const back=new MeshStandardMaterial({color:'#eef0f5',roughness:.92,metalness:0})
   const groove=new MeshStandardMaterial({color:'#d3d9e4',roughness:.9,metalness:0})
@@ -158,7 +160,8 @@ function model(host,targets,handlers){
     for(const g of [row,hero,rank,inked]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
     marks.getAttribute('position').needsUpdate=true
     // The zero deck and its inked front edge across both fields, the limit sheet below it.
-    const span=d.in1-d.in0-.02,mid=(d.zb+d.zf-.04)/2,thick=d.zf-.04-d.zb
+    // Deck and glass are only as deep as the bars, so their tops stay thin ledges.
+    const span=d.in1-d.in0-.02,back=d.barZ-d.depth/2-d.rod*3,mid=(back+d.zf-.04)/2,thick=d.zf-.04-back
     deck.position.set(0,y0,mid)
     deck.scale.set(span,d.deck,thick)
     deckEdge.position.set(0,y0,d.zf-.035)
@@ -272,7 +275,8 @@ function model(host,targets,handlers){
     axes=stage.axes()
     build()
     for(const mesh of [rowMesh,heroMesh,rankMesh])mesh.castShadow=mesh.receiveShadow=true
-    for(const mesh of [deck,sheet,sheetEdge])mesh.receiveShadow=true
+    // The deck and the limit glass take no shadows: a bar's shadow on a flat
+    // shelf reads as a second, shorter bar.
     deck.castShadow=true
     const parts=[rowMesh,heroMesh,inkMesh,rankMesh,bitMesh,markMesh,deck,deckEdge,rod,sheet,sheetEdge,column,rankColumn]
     for(const mesh of parts)mesh.frustumCulled=false

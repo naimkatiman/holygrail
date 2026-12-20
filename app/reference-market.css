@@ -47,8 +47,9 @@ body:not([data-view]) #content:empty { min-height:100svh }
 .fx-figure b { font-size:18px; font-weight:620; color:#56637c }
 .fx-line { display:flex; align-items:baseline; flex-wrap:wrap; margin-top:8px; font-size:16px; color:#3a4763; white-space:pre }
 .fx-line>b { font-weight:680; font-variant-numeric:tabular-nums }
-.fx-dot { margin:0 8px; color:#56637c }
-.fx-dot::before { content:"·" }
+/* The key to the shown bar: the cobalt rod with its rim tab, as it stands in the frame. */
+.fx-dot { position:relative; align-self:center; width:3px; height:13px; margin:0 9px 0 10px; border-radius:1px; background:#2348d0 }
+.fx-dot::before { content:""; position:absolute; left:-2.5px; top:-1px; width:8px; height:3px; border-radius:1px; background:#2348d0 }
 #fx-when { font-weight:650; color:var(--text,#131f38); font-variant-numeric:tabular-nums }
 #fx-rates { font-variant-numeric:tabular-nums; margin-left:14px; color:#56637c }
 .fx-row { display:flex; align-items:center; gap:8px; min-width:0; margin-top:14px }
@@ -183,7 +184,7 @@ body:not([data-view]) #content:empty { min-height:100svh }
   .fx-figure strong { font-size:clamp(44px,14.6vw,60px) }
   .fx-figure b { font-size:15px }
   .fx-line { margin-top:3px; font-size:15px }
-  .fx-dot { margin:0 6px 0 0 }
+  .fx-dot { margin:0 8px 0 7px }
   /* The shown period's percentage sits in its chip just below the frame. */
   #fx-pct { display:none }
   #fx-rates { display:none }
@@ -233,7 +234,7 @@ body:not([data-view]) #content:empty { min-height:100svh }
   .fx-figure strong { font-size:clamp(36px,5.6vw,48px) }
   .fx-figure b { font-size:14px }
   .fx-line { margin-top:2px; font-size:14px }
-  .fx-dot { margin:0 5px }
+  .fx-dot { margin:0 7px 0 6px }
   #fx-rates { display:none }
   .fx-row { margin-top:8px }
   .fx-position { flex:1 1 auto; font-size:13px; padding:0 10px 0 12px; gap:7px }
