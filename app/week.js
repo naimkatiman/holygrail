@@ -1,6 +1,7 @@
 import { amount,escape,icon,option,percent,tone } from './ui.js'
 import { segment,tileTint,ringPosition } from './week-face.js'
 import { tradingWeek } from '../lib/portfolio.js'
+import { unnamed } from './trade-review.js'
 
 const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
 const windowName=slot=>String(slot*4).padStart(2,'0')+':00 – '+String(slot*4+4).padStart(2,'0')+':00'
@@ -71,7 +72,7 @@ export function weekPanel(ctx,rows){
      <select id="weekday" aria-label="Entry day">${days.map((d,i)=>option(i,d,cell.day)).join('')}</select>
      <select id="daytime" aria-label="Entry time">${Array.from({length:6},(_,i)=>option(i,windowName(i),cell.slot)).join('')}</select></div>
     <div class="week-numbers" aria-live="polite">
-      <div><small>${broker?'Settled P&L':'Net P&L'}<span class="currency"> · account currency</span></small><b class="${n?tone(cell.net):''}">${n?amount(cell.net):'–'}</b></div>
+      <div><small>${broker?'Settled P&L':'Net P&L'}<span class="currency"> · ${broker?'account currency':unnamed.toLowerCase()}</span></small><b class="${n?tone(cell.net):''}">${n?amount(cell.net):'–'}</b></div>
       <div><small>${broker?'Deals':'Positions'}</small><b>${n}</b></div>
       <div><small>Positive</small><b>${n?percent(cell.wins/n):'–'}</b></div>
       <div><small>Flags</small><b>${n?cell.flags:'–'}</b></div>

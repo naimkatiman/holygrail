@@ -10,6 +10,9 @@ const lenses=[['timing','Time','clock'],['size','Oversize','stack'],['costs','Ch
 // headline, the reading under the finger and the table below.
 export const money=n=>n==null?'–':(n>=.005?'+':'')+amount(Math.abs(n)<.005?0:n)
 export const shade=n=>n==null?'':n<=-.005?'negative':n>=.005?'positive':''
+// One wording wherever an imported file's amounts would name a currency.
+export const unnamed='No currency in the file'
+export const inCurrency=broker=>broker?'All amounts in '+broker.currency+'.':unnamed+'.'
 const tone=n=>({negative:'loss',positive:'gain'})[shade(n)]||'flat'
 const count=(n,one='trade',many='trades')=>n.toLocaleString('en-US')+' '+(n===1?one:many)
 const cut=6,most=6,SMALL=30
@@ -319,7 +322,7 @@ export function connectReview(ctx,r,save){
     const total=lens==='size'&&value!==null?['Modeled '+(broker?'P&L':'net'),money(r.net+value)]:[broker?'Settled P&L':'Account net',money(r.net)]
     get('.dna-facts').innerHTML=[...(value===null?[]:[[upper,money(group.positive)],[lower,money(group.negative)]]),total,
       ['Coverage',lens==='size'?count(n)+' capped of '+data.eligible+' eligible':count(n)+' of '+r.rows.length]].map(([a,b])=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>').join('')
-    get('.dna-note').textContent=explanation(lens,group,data,ctx.data.demo,broker)+(n&&n<SMALL&&lens!=='costs'?' Fewer than '+SMALL+' trades: a small sample can mislead.':'')+(broker?' All amounts in '+broker.currency+'.':' The file names no currency, so amounts carry none.')
+    get('.dna-note').textContent=explanation(lens,group,data,ctx.data.demo,broker)+(n&&n<SMALL&&lens!=='costs'?' Fewer than '+SMALL+' trades: a small sample can mislead.':'')+' '+inCurrency(broker)
     const table=document.querySelector('.dna-table')
     if(table)table.querySelectorAll('tbody tr').forEach((row,k)=>row.classList.toggle('now',k===i))
     scene.point(i)

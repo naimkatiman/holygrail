@@ -6,7 +6,7 @@ import { analyze } from '../lib/workspace.js'
 import { tradeReview } from '../lib/trade-review.js'
 import { wide, slim, slots, measure, level, tray, tileAt, rows, pockets, tall, SEAT } from '../app/journal-layout.js'
 import { labelLayer } from '../app/journal-labels.js'
-import { money, shade, bucketTable, reviewPanel, finding, leak, chipFor } from '../app/trade-review.js'
+import { money, shade, bucketTable, reviewPanel, finding, leak, chipFor, unnamed, inCurrency } from '../app/trade-review.js'
 import { trader } from '../app/portfolio-view.js'
 import { defaults } from '../lib/proof.js'
 
@@ -144,6 +144,25 @@ test('the journal page signs every amount the same way as the Checkup',()=>{
   assert.doesNotMatch(html,/\b1 positions\b|How to read|dna-down/)
   assert.equal((html.match(/class="dna-stage"/g)||[]).length,1)
   assert.match(reviewPanel(''),/aria-controls="dna-drawer"/)
+})
+
+test('a file without a currency is never captioned with one, and each place says so the same way',()=>{
+  const data=exampleWithCharges(),r=analyze('journal',data)
+  const page=(d,journalMode)=>trader({data:d,view:'journal',journalMode,controls:{costs:defaults},page:0,review:null},r)
+  assert.equal(inCurrency(null),unnamed+'.')
+  for(const mode of ['review','week']){
+    const html=page(data,mode)
+    assert.doesNotMatch(html,/account currency/i,mode)
+    assert.ok(html.includes('<small>'+unnamed+'</small>'),mode+': the net metric')
+  }
+  assert.ok(page(data,'week').includes(' · '+unnamed.toLowerCase()+'</span>'),'the week pane')
+  // Settled deals always name their currency: that path is unchanged.
+  const broker={currency:'USD',system:'hedging',from:0,to:7*86400000,pending:0}
+  assert.equal(inCurrency(broker),'All amounts in USD.')
+  const deals=page({...data,broker},'week')
+  assert.ok(deals.includes('<small>USD</small>'))
+  assert.ok(deals.includes(' · account currency</span>'))
+  assert.ok(!deals.includes(unnamed))
 })
 
 test('labels never overlap: a clash takes the second place or hides',()=>{
