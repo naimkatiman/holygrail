@@ -14,16 +14,16 @@ export function signalPanel(ctx,r,parts) {
   const delayMax=ticks?120:Math.max(1800,Math.min(86400,Math.floor(ctx.data.market.step*6/1000)))
   const show=n=>s.n?multiple(n):'–'
   const value=draw?-s.drawdown:s.net
-  const share=!draw&&s.n&&s.gross>0&&s.cost>=0?' <small>'+percent(s.cost/s.gross)+' of gross</small>':''
+  const share=s.n&&s.gross>0&&s.cost>=0?' Costs took '+percent(s.cost/s.gross)+' of the result before costs.':''
   const tone=!s.n?'':value<0?' loss':value>0?' gain':''
   const terms=draw?`<span>Worst losing streak <b>${s.n?s.longest:'–'}</b></span>`:
-    `<span class="sp-gross">Before costs <b>${show(s.gross)}</b></span><span class="sp-cost">Costs <b>${show(-s.cost||0)}</b>${share}</span>`
+    `<span class="sp-gross">Before costs <b>${show(s.gross)}</b></span><span class="sp-cost">Costs <b>${show(-s.cost||0)}</b></span>`
   // The sentence names the scope (after costs); the line beside the number says how many trades and which test.
-  const scope=s.n?(ctx.experiment?(ticks?'With 2× slippage, ':'With 2× spread & slippage, '):'')+s.n+' scored trades':''
+  const scope=s.n?(ctx.experiment?(ticks?'With 2× slippage, ':'With 2× spread & slippage, '):'')+s.n+' trades':''
   const result=`<div class="sp-result${tone}">
       <p class="sp-figure"><strong>${show(value)}</strong><span class="sp-scope">${scope}</span></p>
       <p class="sp-verdict">${verdict(s,draw)}</p>
-      <p class="sp-line">${terms}<button type="button" class="sp-unit" data-action="units">1R = risk planned per trade</button></p>
+      <p class="sp-line">${terms}<button type="button" class="sp-unit" data-action="units">1R = risk per trade</button></p>
     </div>`
   // Spread on candles, slippage where the quotes carry the spread: the cost the stand's handle moves.
   const handle=`<div class="sp-handle"><span class="sp-grip" aria-hidden="true"><i></i></span>${ticks?parts.slider('slip','Slippage',0,10,0.1,slip,' bps'):parts.slider('spread','Spread',0,20,0.1,spread,' bps')}</div>`
@@ -48,7 +48,7 @@ export function signalPanel(ctx,r,parts) {
       <details class="model-more sp-setup" ${ctx.advanced?'open':''}>
         <summary class="sp-summary" aria-controls="sp-costs-sheet">${icon('settings',17)}<b>Costs</b></summary>
         <div class="sp-sheet" id="sp-costs-sheet" role="group" aria-label="Cost assumptions">
-          <p class="sp-sheet-title">Trading costs used for every exit</p>
+          <p class="sp-sheet-title">Trading costs used for every exit</p>${share?`<p class="sp-share">${share.trim()}</p>`:""}
           ${rest}${trial}
           <p class="helper">1 bp = 0.01%. Prices use the first observation at or after the delay. An explicit signal expiry overrides the holding limit.</p>
           <button type="button" class="sp-reset" data-action="reset-costs">${icon('reset',16)}Reset assumptions</button>
@@ -58,7 +58,7 @@ export function signalPanel(ctx,r,parts) {
       <div class="sp-switch" role="group" aria-label="Chart">${modes}</div>
     </div>
     <p class="sp-honest"><span>Research only. Modeled fills.</span>
-      <button type="button" data-action="unscored">${unscored} not scored</button>${s.n&&s.n<30?'<b>Small sample</b>':''}</p>
+      <button type="button" data-action="unscored">${unscored} unscored</button>${s.n&&s.n<30?'<b>Small sample</b>':''}</p>
   </section>
   <div class="sp-more">${parts.metrics}${s.n<30?note('Fewer than 30 scored signals. Treat these results as a small sample.'):''}</div>`
 }

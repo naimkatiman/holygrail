@@ -9,13 +9,13 @@ export function scrubbing(handlers,count,hover,anchor){
   const pick=p=>{const i=exitAt(p,count());if(i&&i!==handlers.current())handlers.select(i)}
   return {
     label:'Scored exits, oldest to latest',steps:count,position:()=>placeOf(handlers.current(),count()),
-    start(p){handlers.quiet(true);pick(p)},move:pick,end(p){pick(p);handlers.quiet(false)},tap:pick,
+    start(p){handlers.quiet(true);pick(p)},move:pick,end(p){pick(p);handlers.quiet(false)},tap(p){handlers.quiet(true);pick(p);handlers.quiet(false)},
     hover:(p,event)=>hover(p,event),read:handlers.read,anchor
   }
 }
 
 // Same proportions as the porcelain stand, so Lite reads like the model.
-const SHARE={rise:6.4,gap:.5,lane:2.1,below:.36},TALL={rise:8.6,gap:.62,lane:3.2,below:.42}
+const SHARE={rise:6.4,gap:.5,lane:2.1,below:.36},TALL={rise:9.6,gap:.62,lane:3.6,below:.42}
 const f=v=>v.toFixed(1)
 const signed=v=>(v>0?'+':v<0?'−':'')+Math.abs(+v.toPrecision(6))+'R'
 const plain=v=>(v<0?'−':'')+Math.abs(+v.toPrecision(6))+'R'

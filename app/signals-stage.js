@@ -37,15 +37,15 @@ function words(i){
   const p=exit(i),{model}=live.now
   if(!p)return null
   const o=p.order,v=o?.net??0,state=states[o?.state]||''
-  const run=model.draw?(p.drawdown?multiple(p.drawdown)+' below the high':'At a new high'):multiple(p.net)+' after costs'
-  return {what:'Exit '+i+' of '+model.n+' · closed '+stamp(p.t),value:multiple(v)+' this trade'+(state?' · '+state.toLowerCase():''),
-    money:i<model.n||model.draw?'Running '+run:'',sign:v,state,v}
+  const run=model.draw?(p.drawdown?multiple(p.drawdown)+' below the high':'At a new high'):'Running '+multiple(p.net)
+  return {what:stamp(p.t)+' · exit '+i+' of '+model.n,value:multiple(v)+(state?' · '+state.toLowerCase():''),
+    money:i<model.n||model.draw?run:'',sign:v,state,v}
 }
 
 function write(i){
   const {tag}=live.targets,w=words(i)
   if(!w){tag.innerHTML='';return}
-  tag.innerHTML='<span class="sp-when">'+day(exit(i).t)+' '+time(exit(i).t)+'</span><span class="sp-what">'+signed(w.v)+(w.state?'<small>'+w.state+'</small>':'')+'</span>'+
+  tag.innerHTML='<span class="sp-when">'+day(exit(i).t)+'<span class="sp-time"> '+time(exit(i).t)+'</span></span><span class="sp-what">'+signed(w.v)+(w.state?'<small>'+w.state+'</small>':'')+'</span>'+
     (w.money?'<span class="sp-run">'+w.money+'</span>':'')
   tag.setAttribute('aria-label','Open exit '+i+': '+[w.what,w.value,w.money].filter(Boolean).join(', '))
   // The selected tag already names its trade, so a best or worst pin on the same exit steps aside.
@@ -76,7 +76,14 @@ const handlers={
     live.scene.point(at)
   },
   read(){const w=words(live?.now.selected);return w&&{what:w.what,value:w.value,money:w.money,sign:w.sign}},
-  quiet(){},
+  // While a finger reads the run the kit's chip states the exit, so the tag
+  // steps aside until the chip has gone (it lingers 1.6 s after release).
+  quiet(on){
+    if(!live)return
+    clearTimeout(live.reading)
+    if(on)live.world.classList.add('sp-reading')
+    else live.reading=setTimeout(()=>live?.world.classList.remove('sp-reading'),1700)
+  },
   // A mouse over the run selects what it points at, as a finger does when it slides.
   hover(p,event){
     if(p===null||!live?.now.model.n)return
@@ -106,7 +113,7 @@ const handlers={
     const top=Math.max(90,head.bottom-base.top+(compact?40:34))
     const above=compact?board.querySelector('.sp-honest').getBoundingClientRect().top:bar.top
     const bottom=Math.max(60,base.top+size.height-above+(compact?36:40))
-    const inset=compact?{top,bottom,left:42,right:18}:{top,bottom,left:Math.max(96,size.width*.07),right:Math.max(220,size.width*.17)}
+    const inset=compact?{top,bottom,left:42,right:72}:{top,bottom,left:Math.max(96,size.width*.07),right:Math.max(220,size.width*.17)}
     live.now.band=[top-40,size.height-bottom+40]
     return inset
   },

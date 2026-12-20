@@ -61,8 +61,10 @@ test('the ridge splits where it crosses zero, so a gain and a loss never share a
 
 test('the plain sentence follows the signs of the totals',()=>{
   assert.equal(verdict({n:0}),'No scored exits yet.')
-  assert.equal(verdict({n:3,net:1,gross:2}),'Still makes money after costs.')
-  assert.equal(verdict({n:3,net:-1,gross:2}),'Costs turn a gross profit into a loss.')
-  assert.equal(verdict({n:3,net:-2,gross:-1}),'Loses money before and after costs.')
-  assert.equal(verdict({n:3,drawdown:0},true),'Never fell below a high after costs.')
+  assert.equal(verdict({n:3,net:1,gross:2}),'Profitable after costs.')
+  assert.equal(verdict({n:3,net:-1,gross:2}),'Costs turn the profit into a loss.')
+  assert.equal(verdict({n:3,net:-2,gross:-1}),'Loses money, even before costs.')
+  assert.equal(verdict({n:3,net:0,gross:0}),'Breaks even after costs.')
+  assert.equal(verdict({n:3,drawdown:0},true),'Never fell after costs.')
+  assert.equal(verdict({n:3,drawdown:2},true),'Deepest fall after costs.')
 })

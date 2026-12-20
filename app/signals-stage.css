@@ -5,6 +5,8 @@ body[data-view=signals] #heading .sub,body[data-view=signals] #heading .period {
 body[data-view=signals] #content { gap:0 }
 body[data-view=signals] #content>:not(.sp-stage) { margin:var(--gap) var(--edge) 0 }
 body[data-view=signals] footer { padding-inline:var(--edge) }
+/* Before the first render the footer would paint at the top and then jump below the stage (a layout shift). */
+body:not([data-view]) #content:empty~footer { visibility:hidden }
 
 .sp-stage { --rest:clamp(18px,2.8svh,28px); --head-top:calc(var(--top-h) + clamp(6px,2.4svh,22px));
   position:relative; height:100svh; min-height:600px; overflow:hidden; isolation:isolate; color:var(--text); background:radial-gradient(120% 90% at 30% 18%,#fbfcfe,#e6eaf1) }
@@ -69,7 +71,8 @@ body[data-view=signals] footer { padding-inline:var(--edge) }
 .sp-what b { font-size:17px; font-weight:700; font-variant-numeric:tabular-nums }
 .sp-what small { font-size:13px; font-weight:600; color:var(--text-2) }
 .sp-run { font-size:13px; line-height:17px; color:var(--text-3); font-variant-numeric:tabular-nums }
-.plot[data-gesture=scrub]~.sp-tag { visibility:hidden }
+/* While the kit's chip states the reading, the tag steps aside: one label per idea. */
+.plot[data-gesture=scrub]~.sp-tag,.sp-reading .sp-tag { visibility:hidden }
 .sp-mark-tag { display:flex; align-items:center; gap:6px; height:30px; padding:0 11px 1px; border-radius:999px; font-size:13px; font-weight:560; white-space:nowrap; cursor:pointer }
 .sp-mark-tag b { font-size:14px; font-weight:700; font-variant-numeric:tabular-nums }
 .sp-mark-tag.best { translate:-50% calc(-100% - 8px) }
@@ -140,6 +143,8 @@ body[data-view=signals] footer { padding-inline:var(--edge) }
 .sp-sheet { position:absolute; z-index:7; left:0; bottom:calc(100% + 14px); width:min(380px,calc(100vw - 24px)); max-height:calc(100svh - var(--top-h) - var(--dock-h) - 110px); overflow:auto; padding:18px; border-radius:22px;
   background:#fff; box-shadow:0 28px 80px #1b2a4a38,0 2px 6px #1b2a4a1a; white-space:normal; color:var(--text) }
 .sp-sheet-title { margin:0 0 14px; font-size:15px; font-weight:650 }
+.sp-sheet-title:has(+.sp-share) { margin-bottom:3px }
+.sp-share { margin:0 0 14px; font-size:13px; color:var(--text-3) }
 .sp-sheet .slider { display:grid; grid-template-columns:1fr auto; align-items:center; gap:2px 10px; margin:0 0 14px }
 .sp-sheet .slider label { font-size:13px; color:var(--text-3) }
 .sp-sheet .slider output { padding:0; border:0; background:none; font-size:14px; font-weight:650; color:var(--text) }
@@ -227,15 +232,18 @@ body[data-view=signals] footer { padding-inline:var(--edge) }
   .sp-world { --stage-explore-bottom:calc(var(--rest) + 66px) }
   .sp-docked .sp-world { --stage-explore-bottom:calc(var(--rest) + 118px) }
   .sp-tag { padding:6px 11px 7px; translate:-50% calc(-100% - 10px) }
+  .sp-time { display:none }
   .sp-what b { font-size:16px }
   .sp-mark-tag { height:28px; padding:0 9px 1px; gap:5px }
-  .sp-handle { translate:calc(-100% - 22px) -50%; padding:3px }
-  .sp-handle:after { right:auto; left:100% }
+  /* The grip is the knob: centred on the amber layer, its value beside it. */
+  .sp-knob:before { display:none }
+  .sp-knob .sp-handle { translate:-22px -50%; gap:2px; padding:0; background:none; border:0; box-shadow:none }
+  .sp-knob .sp-handle:after { display:none }
   .sp-handle .fine { display:none }
-  .sp-handle .slider { display:grid; grid-template-columns:auto; gap:0; padding:0 10px 0 2px; line-height:1.15 }
+  .sp-handle .slider { display:grid; grid-template-columns:auto; gap:0; padding:0 0 0 2px; line-height:1.15 }
   .sp-handle label { font-size:12px }
   .sp-handle output { font-size:14px }
-  .sp-grip { width:42px; height:42px }
+  .sp-knob .sp-grip { width:44px; height:44px; background:#fffffff0; border:3px solid #c4680a; box-shadow:0 4px 12px #1b2a4a38 }
 }
 @media screen and (max-width:360px) {
   .sp-switch button { padding:0 8px }

@@ -19,7 +19,7 @@ const lift=1.14
 
 function sizes(compact){
   // World units. A phone gets a taller stand, so the whole run fills half the screen.
-  const L=compact?12:16,rise=compact?8.6:6.4,lane=compact?3.2:2.1
+  const L=compact?12:16,rise=compact?11.6:6.4,lane=compact?4.2:2.1
   return {compact,L,rise,lane,gap:compact?.62:.5,below:compact?.42:.36,side:L/2+.45,
     zb:-.62,zf:.32,back:-1.1,front:.78,wall:.13,out:.13}
 }
@@ -71,13 +71,13 @@ function model(host,targets,handlers){
   const cursor=glass.clone()
   cursor.color.set('#b9c9f5');cursor.rimColor='#e3ebff';cursor.rimStrength=.7;cursor.opacity=.3
   const body=sheet(8000),cost=sheet(8000),edges=sheet(4000)
-  const set=blocks(fine,10),marks=blocks(rough,MOST),hero=blocks(fine,8),pieces=blocks(rough,8),slice=blocks(fine,1)
+  const set=blocks(fine,10),marks=blocks(rough,MOST),hero=blocks(fine,8),pieces=blocks(rough,8),slice=blocks(fine,2)
   const bodyMesh=new Mesh(body.geometry,matte),costMesh=new Mesh(cost.geometry,resin),edgeMesh=new Mesh(edges.geometry,new MeshStandardMaterial({vertexColors:true,roughness:.45,metalness:0}))
   const setMesh=new Mesh(set,porcelain),markMesh=new Mesh(marks,matte),heroMesh=new Mesh(hero,matte),pieceMesh=new Mesh(pieces,line),sliceMesh=new Mesh(slice,cursor)
   const panelGeo=blocks(rough,2),panelMesh=new Mesh(panelGeo,inlay),capGeo=blocks(fine,1),capMesh=new Mesh(capGeo,resin),grid=blocks(rough,12),gridMesh=new Mesh(grid,inlay)
   const meshes=[bodyMesh,costMesh,edgeMesh,setMesh,markMesh,heroMesh,pieceMesh,sliceMesh,panelMesh,capMesh,gridMesh]
   for(const mesh of meshes){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}  // Nothing translucent or on the back wall writes a shadow that could be read as another series.
-  for(const mesh of [costMesh,sliceMesh,capMesh,gridMesh,edgeMesh])mesh.castShadow=false
+  for(const mesh of [costMesh,sliceMesh,capMesh,gridMesh,edgeMesh,heroMesh,pieceMesh,markMesh,panelMesh])mesh.castShadow=false
   costMesh.renderOrder=2;capMesh.renderOrder=2;sliceMesh.renderOrder=3
   let stage=null,d=sizes(false),data=null,flat=false,chart=null,born=0,grown=1,selected=0,push=0,floor=null,slots=[]
   let show={net:null,gross:null,trade:null},goal=null,scale={s:1,plate:0,sl:1,zero:0}
@@ -174,7 +174,8 @@ function model(host,targets,handlers){
     part(set,fine,4,L/2+.12,0,d.zb-.12,L/2+.3,open?scale.plate:0,d.zf+.12,.02)
     // Lane: a recessed panel across the front with its zero line.
     part(panelGeo,rough,0,-L/2-.2,scale.low-.14,d.front,L/2+.2,-d.gap+.14,d.front+.012,.05)
-    part(pieces,rough,0,-L/2-.2,scale.zero-.011,d.front+.012,L/2+.2,scale.zero+.011,d.front+.024,.006)
+    const zt=Math.max(.011,stage.pixels(0,scale.zero,d.front)*.7)
+    part(pieces,rough,0,-L/2-.2,scale.zero-zt,d.front+.012,L/2+.2,scale.zero+zt,d.front+.024,.006)
     // Level lines on the back wall, one per numbered level.
     let k=0
     for(let v=data.bottom;v<=data.top+1e-9&&k<12;v+=data.step){
@@ -188,50 +189,59 @@ function model(host,targets,handlers){
     let k=0
     for(const i of slots){
       if(k>=MOST)break
-      if(i+1>grown*n+1e-9||i===selected-1){block(marks,rough,k++,none,0);continue}
+      if(i+1>grown*n+1e-9){block(marks,rough,k++,none,0);continue}
       const v=trade[i],xc=x(i+1),hx=Math.max(pitch*.3,stage.atLeast(.001,xc,scale.zero,front,2.2)),y0=scale.zero,y1=laneY(v)
       const lo=Math.min(y0,y1),hi=Math.max(y0,y1,lo+.01)
       part(marks,rough,k++,xc-hx,lo,front,xc+hx,hi,front+d.out,Math.min(hx*.6,.02),v>=0?gain:loss)
     }
-    while(k<MOST)block(marks,rough,k++,none,0)
+    // Draw and upload only the slots in use.
+    marks.setDrawRange(0,k*rough.index.length)
+    for(const name of ['position','color']){const a=marks.getAttribute(name);a.clearUpdateRanges();a.addUpdateRange(0,Math.max(1,k)*rough.count*3);a.needsUpdate=true}
   }
   // The selected exit: a glass slice through the ridge, its mark forward and
   // lit, and its own path: stop, entry, target, gross and net ends.
   function drawPick(){
     const i=selected,n=data.n
-    for(let k=0;k<8;k++){block(hero,fine,k,none,0);block(pieces,rough,k+1>7?7:k+1,none,0)}
-    block(slice,fine,0,none,0);block(capGeo,fine,0,none,0)
+    for(let k=0;k<8;k++)block(hero,fine,k,none,0)
+    block(slice,fine,0,none,0);block(slice,fine,1,none,0);block(capGeo,fine,0,none,0)
     if(!i||!n||i>grown*n+1e-9)return
     const xc=x(i),top=yOf(Math.max(0,show.gross[i],show.net[i])),floorY=Math.min(scale.plate,yOf(show.net[i]))
     const px=stage.pixels(xc,top,d.zf)
-    const half=Math.max(d.L/n*.5,px*3)
+    // A glass slice through the ridge at the selected exit, at least ten pixels wide.
+    const half=Math.max(d.L/n*.5,px*5)
     part(slice,fine,0,xc-half,Math.max(0,floorY-.05),d.zb-.09,xc+half,top+.32,d.zf+.09,.02)
-    const v=data.trade[i-1],g=data.tradeGross[i-1],front=d.front+.012+push*.22
-    const col=v>=0?gain:loss,lit=tint(col,lift),hx=Math.max(d.L/n*.42,px*3.2)
+    const v=data.trade[i-1],g=data.tradeGross[i-1],front=d.front+.012+push*.2,deep=front+d.out*1.3
+    const col=v>=0?gain:loss,lit=tint(col,lift),hx=Math.max(d.L/n*.42,px*3.5)
     const y0=scale.zero,y1=laneY(v)
-    part(hero,fine,0,xc-hx,Math.min(y0,y1),front,xc+hx,Math.max(y0,y1,Math.min(y0,y1)+.012),front+d.out*1.25,.025,lit)
-    // Its cost: from the result after costs to the result before costs.
-    if(Math.abs(g-v)>1e-4)part(capGeo,fine,0,xc-hx,Math.min(laneY(g),y1),front,xc+hx,Math.max(laneY(g),y1),front+d.out*1.25+.004,.012)
-    // The path rod from stop to target, with entry at zero.
-    const stop=data.stop[i-1],target=data.target[i-1],z=front+d.out*1.25+.05,rod=Math.max(.01,px*.9)
-    if(Number.isFinite(stop)&&Number.isFinite(target)){
-      const a=laneY(Math.max(data.laneLo,Math.min(stop,target))),b=laneY(Math.min(data.laneHi,Math.max(stop,target)))
-      part(pieces,rough,1,xc+hx+rod*2.5,a,z-.02,xc+hx+rod*4.5,b,z,.004)
-      const notch=(slot,y,c)=>part(hero,fine,slot,xc+hx+rod,y-rod*1.6,z-.03,xc+hx+rod*7,y+rod*1.6,z+.012,.004,c)
-      notch(1,laneY(Math.max(data.laneLo,stop)),paint.deep)
-      notch(2,laneY(Math.min(data.laneHi,target)),tint(gain,.8))
-      notch(3,y0,paint.glaze)
+    // The trade itself: a glass sleeve from its stop to its target, the result
+    // standing inside it, the cost an amber cap from after to before costs.
+    const stop=data.stop[i-1],target=data.target[i-1],clip=y=>Math.max(scale.low+.02,Math.min(-d.gap-.02,y))
+    const known=Number.isFinite(stop)&&Number.isFinite(target)
+    const lo=clip(known?laneY(Math.min(stop,target,v,g)):Math.min(y0,y1)),hi=clip(known?laneY(Math.max(stop,target,v,g)):Math.max(y0,y1))
+    const sleeve=hx*2.3
+    part(slice,fine,1,xc-sleeve,lo,front-.04,xc+sleeve,Math.max(hi,lo+.02),deep+.06,.02)
+    part(hero,fine,0,xc-hx,Math.min(y0,y1),front,xc+hx,Math.max(y0,y1,Math.min(y0,y1)+.012),deep,.025,lit)
+    if(Math.abs(g-v)>1e-4)part(capGeo,fine,0,xc-hx,Math.min(laneY(g),y1),front,xc+hx,Math.max(laneY(g),y1),deep+.004,.012)
+    if(known){
+      const t=Math.max(.008,px*.75)
+      const notch=(slot,y,c)=>part(hero,fine,slot,xc-sleeve,clip(y)-t,deep+.02,xc+sleeve,clip(y)+t,deep+.05,.004,c)
+      notch(1,laneY(stop),paint.deep)
+      notch(2,laneY(target),tint(gain,.78))
     }
+    part(hero,fine,3,xc-sleeve,y0-Math.max(.008,px*.75),deep+.02,xc+sleeve,y0+Math.max(.008,px*.75),deep+.05,.004,paint.glaze)
     // A glazed tab on the deck edge ties the slice to the lane below.
     part(hero,fine,4,xc-half,-.05,d.front-.06,xc+half,.012,d.front+.03,.01,paint.glaze)
   }
+  const dirty={ridge:true,set:true,lane:true,pick:true}
+  const touch=(...list)=>{for(const g of list){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}}
   function draw(){
-    drawRidge()
-    drawSet()
-    drawLane()
-    drawPick()
-    for(const g of [set,marks,hero,pieces,slice,panelGeo,capGeo,grid]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
+    if(dirty.ridge)drawRidge()
+    if(dirty.set){drawSet();touch(set,panelGeo,pieces,grid)}
+    if(dirty.lane)drawLane()
+    if(dirty.pick){drawPick();touch(hero,slice,capGeo)}
+    dirty.ridge=dirty.set=dirty.lane=dirty.pick=false
   }
+  const redraw=()=>{dirty.ridge=dirty.set=dirty.lane=dirty.pick=true}
   function step(dt,time){
     if(!data)return false
     let moving=false
@@ -242,16 +252,24 @@ function model(host,targets,handlers){
       return next
     }
     // Arrival: the run draws itself left to right, done by 0.9 s.
-    if(grown<1){grown=snap?1:Math.min(1,(time-born)/900);moving=true}
+    if(grown<1){grown=snap?1:Math.min(1,(time-born)/900);moving=true;dirty.ridge=dirty.lane=dirty.pick=true}
     const n=data.n
+    // Only what moved is rebuilt: a selection touches the pick, a cost step the ridge and the lane.
+    let was=moving
+    moving=false
     for(let i=0;i<=n;i++){
       show.net[i]=reach(show.net[i],goal.net[i],10,.002)
       show.gross[i]=reach(show.gross[i],goal.gross[i],10,.002)
     }
+    if(moving)dirty.ridge=dirty.pick=true
+    was=was||moving;moving=false
     for(let i=0;i<n;i++)show.trade[i]=reach(show.trade[i],goal.trade[i],12,.001)
+    if(moving)dirty.lane=dirty.pick=true
+    was=was||moving;moving=false
     push=reach(push,1,14)
+    if(moving)dirty.pick=true
     draw()
-    return moving
+    return was||moving
   }
   // The resting camera frames the whole run between the headline and the bar
   // and never moves while a selection changes.
@@ -259,6 +277,8 @@ function model(host,targets,handlers){
     const compact=phone(size)
     if(compact!==d.compact){d=sizes(compact);if(stage&&data){scale=measure(data);build()}}
     const inset=handlers.inset(size,compact,stage?.exploring)
+    // A new resting camera changes how many pixels a world unit covers.
+    redraw()
     const base=-(d.gap+d.lane+d.below)
     return {azimuth:compact?.06:.1,elevation:compact?.12:.14,box:[[-d.side,base,d.back],[d.side,d.rise+.3,d.front+.2]],inset}
   }
@@ -361,6 +381,7 @@ function model(host,targets,handlers){
       label()
       // A cost change keeps the frame: only a new run or a new chart reframes.
       if(fresh)stage.refit(!first)
+      redraw()
       stage.invalidate()
     },
     point(i){
@@ -368,6 +389,7 @@ function model(host,targets,handlers){
       if(i===selected)return
       selected=i
       push=stage.still?1:0
+      dirty.pick=true
       stage.invalidate(false)
       stage.synced()
     },

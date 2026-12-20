@@ -25,8 +25,11 @@ export function signalModel(points,draw=false){
     laneLo=Math.min(laneLo,v,Math.min(tradeGross[k],0));laneHi=Math.max(laneHi,v,tradeGross[k])
     if(v>0)wins++
     else if(v<0)losses++
-    if(best<0||v>trade[best])best=k
-    if(worst<0||v<trade[worst])worst=k
+    // Ties (many exits hit the same target) go to the one nearest the middle
+    // of the run, clear of the value levels on the left and the handle on the right.
+    const nearer=j=>Math.abs(k-(n-1)/2)<Math.abs(j-(n-1)/2)
+    if(best<0||v>trade[best]||(v===trade[best]&&nearer(best)))best=k
+    if(worst<0||v<trade[worst]||(v===trade[worst]&&nearer(worst)))worst=k
   }
   const marks=n?levels(lo,hi,5):[0]
   const step=marks.length>1?marks[1]-marks[0]:1
@@ -87,8 +90,9 @@ export function crossings(ys,x){
 // Plain words for the answer, from the signs of the totals.
 export function verdict(s,draw){
   if(!s.n)return 'No scored exits yet.'
-  if(draw)return s.drawdown>0?'The deepest fall from a high, after costs.':'Never fell below a high after costs.'
-  if(s.net>0)return 'Still makes money after costs.'
-  if(s.gross>0)return 'Costs turn a gross profit into a loss.'
-  return 'Loses money before and after costs.'
+  if(draw)return s.drawdown>0?'Deepest fall after costs.':'Never fell after costs.'
+  if(s.net>0)return 'Profitable after costs.'
+  if(s.gross>0)return 'Costs turn the profit into a loss.'
+  if(s.net===0)return 'Breaks even after costs.'
+  return 'Loses money, even before costs.'
 }
