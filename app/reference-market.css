@@ -201,7 +201,7 @@ body:not([data-view]) #content:empty { min-height:100svh }
   .fx-stage .stage-explore span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
   .fx-when,.fx-marks [data-fx=jump] { height:28px; padding:0 10px 1px; gap:5px }
   .fx-marks [data-fx=jump] b { font-size:13px }
-  .fx-knob { flex-direction:column; justify-content:center; gap:0; height:48px; padding:0 8px; border-radius:16px; font-size:12px; line-height:1.1 }
+  .fx-knob { flex-direction:column; justify-content:center; gap:0; height:48px; min-width:48px; padding:0 8px; border-radius:16px; font-size:12px; line-height:1.1 }
   .fx-knob i { display:none }
   .fx-knob b { font-size:14px }
   /* Sheets rise above the dock; the headline stays in view. */
@@ -242,7 +242,7 @@ body:not([data-view]) #content:empty { min-height:100svh }
   .fx-periods i { display:none }
   .fx-periods b { font-size:13px }
   .fx-when,.fx-marks [data-fx=jump] { height:28px; padding:0 10px 1px; gap:5px }
-  .fx-knob { flex-direction:column; justify-content:center; gap:0; height:44px; padding:0 8px; border-radius:15px; font-size:12px; line-height:1.1 }
+  .fx-knob { flex-direction:column; justify-content:center; gap:0; height:46px; min-width:46px; padding:0 8px; border-radius:15px; font-size:12px; line-height:1.1 }
   .fx-knob i { display:none }
   .fx-sheet,#fx-more { left:var(--gut); top:12px; bottom:12px; max-height:none; width:min(360px,60vw) }
   /* Explore waits in the column, above the periods, clear of the frame's lanes. */
