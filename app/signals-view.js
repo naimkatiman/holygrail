@@ -21,9 +21,9 @@ export function signalPanel(ctx,r,parts) {
   // The sentence names the scope (after costs); the line beside the number says how many trades and which test.
   const scope=s.n?(ctx.experiment?(ticks?'With 2× slippage, ':'With 2× spread & slippage, '):'')+s.n+' trades':''
   const result=`<div class="sp-result${tone}">
-      <p class="sp-figure"><strong>${show(value)}</strong><span class="sp-scope">${scope}</span></p>
+      <div class="sp-figure"><strong>${show(value)}</strong><p class="sp-side"><span class="sp-scope">${scope}</span><button type="button" class="sp-unit" data-action="units">1R = risk per trade</button></p></div>
       <p class="sp-verdict">${verdict(s,draw)}</p>
-      <p class="sp-line">${terms}<button type="button" class="sp-unit" data-action="units">1R = risk per trade</button></p>
+      <p class="sp-line">${terms}</p>
     </div>`
   // Spread on candles, slippage where the quotes carry the spread: the cost the stand's handle moves.
   const handle=`<div class="sp-handle"><span class="sp-grip" aria-hidden="true"><i></i></span>${ticks?parts.slider('slip','Slippage',0,10,0.1,slip,' bps'):parts.slider('spread','Spread',0,20,0.1,spread,' bps')}</div>`

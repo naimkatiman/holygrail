@@ -1,6 +1,6 @@
 import { scrubber } from './scrub.js'
 import { levels } from '../lib/levels.js'
-import { crossings, exitAt, placeOf } from './signals-shape.js'
+import { crossings, exitAt, placeOf, leanFor } from './signals-shape.js'
 
 // What both the model and the flat chart hand to the kit's scrubber: p runs
 // from the first scored exit (0) to the last (1), one stop per exit. A press
@@ -25,7 +25,7 @@ const plain=v=>(v<0?'−':'')+Math.abs(+v.toPrecision(6))+'R'
 // lane with its own zero, the selected exit and its path, numbered levels.
 export function signalChart(host,targets,handlers){
   const svg=host.querySelector('svg')
-  let data=null,selected=0,area=null,room=null
+  let data=null,selected=0,area=null,room=null,lit=null
   const put=(node,x,y,show=true)=>{
     if(!node)return
     node.style.visibility=show?'':'hidden'
@@ -39,7 +39,9 @@ export function signalChart(host,targets,handlers){
     if(measure||!room){
       const w=host.clientWidth,h=host.clientHeight
       if(w<2||h<2){room=null;return}
-      room={w,h,inset:handlers.inset({width:w,height:h},w<700,false)}
+      // No handle rides the flat drawing, so its right side only needs the lane's levels.
+      const inset=handlers.inset({width:w,height:h},w<700,false)
+      room={w,h,inset:{...inset,right:Math.min(inset.right,w<700?20:64)}}
     }
     const {w,h,inset}=room,compact=w<700,k=compact?TALL:SHARE
     const left=inset.left+(compact?34:48),right=w-inset.right,top=inset.top,bottom=h-inset.bottom-22
@@ -71,16 +73,16 @@ export function signalChart(host,targets,handlers){
     // Lane: one mark per exit on its own zero, losses hanging under it.
     body+=rect('sp-lane',left-6,laneTop-6,right-left+12,laneLow-laneTop+12,8)
     if(!compact)for(const v of levels(data.laneLo,data.laneHi,3))body+=text('sp-axis',right+12,ly(v)+4,signed(v),'start')
-    const pitch=n?(right-left)/n:0,half=Math.max(.8,Math.min(pitch*.32,4))
+    const pitch=n?(right-left)/n:0,full=Math.max(.8,Math.min(pitch*.32,4))
     for(let i=0;i<n;i++){
       if(i===selected-1)continue
-      const v=data.trade[i],a=ly(v)
-      body+=rect('sp-mark '+(v>=0?'gain':'loss'),x(i+1)-half,Math.min(a,laneZero),half*2,Math.max(1,Math.abs(a-laneZero)),Math.min(half,1.5))
+      const v=data.trade[i],a=ly(v),half=data.kind[i]==='time'?Math.max(.6,full*.5):full
+      body+=rect('sp-mark '+(v>=0?'gain':'loss')+(lit&&data.kind[i]!==lit?' dim':''),x(i+1)-half,Math.min(a,laneZero),half*2,Math.max(1,Math.abs(a-laneZero)),Math.min(half,1.5))
     }
     body+='<path class="sp-zero" d="M'+f(left-6)+' '+f(laneZero)+'H'+f(right+6)+'"/>'
     // The selected exit: a cursor band, its mark, its cost and its path.
     if(selected&&n){
-      const cx=x(selected),wide=Math.max(pitch,6),v=data.trade[selected-1],g=data.tradeGross[selected-1],hx=Math.max(pitch*.42,3.5)
+      const cx=x(selected),wide=Math.max(pitch,6),v=data.trade[selected-1],g=data.tradeGross[selected-1],hx=Math.max(pitch*.42,3.5)*(data.kind[selected-1]==='time'?.6:1)
       body+=rect('sp-cursor',cx-wide/2,y(Math.max(0,data.gross[selected],data.net[selected]))-10,wide,Math.max(0,ridgeLow-y(Math.max(0,data.gross[selected],data.net[selected]))+10),3)
       const stop=data.stop[selected-1],target=data.target[selected-1]
       if(Number.isFinite(stop)&&Number.isFinite(target)){
@@ -94,15 +96,19 @@ export function signalChart(host,targets,handlers){
       body+=rect('sp-tab',cx-hx,ridgeLow+2,hx*2,4,2)
     }
     svg.innerHTML=body
-    // Readouts: the selected tag over the ridge, best and worst at their marks.
+    // Readouts: the selected tag over the ridge, the exit groups under the lane.
     const at=i=>Math.max(left,Math.min(right,x(i)))
-    put(targets.tag,at(selected),selected?y(Math.max(0,data.gross[selected],data.net[selected]))-8:0,Boolean(selected&&n))
-    put(targets.best,data.best>=0?at(data.best+1):0,data.best>=0?ly(data.trade[data.best]):0,data.best>=0)
-    put(targets.worst,data.worst>=0?at(data.worst+1):0,data.worst>=0?ly(data.trade[data.worst]):0,data.worst>=0)
-    put(targets.laneName,left-12,laneZero,n>0&&!compact)
-    if(!compact)for(const [k,tick] of handlers.dates().slice(0,2).entries()){
-      svg.insertAdjacentHTML('beforeend',text('sp-date',x(tick.i),laneLow+22,tick.text,k===0?'start':'end'))
+    // The tag's foot stays below the headline, and it leans away from the ends and the cost handle.
+    const foot=[at(selected),selected?y(Math.max(0,data.gross[selected],data.net[selected]))-8:0]
+    if(selected&&n){
+      const small=handlers.small(compact),place=leanFor(n>1?(selected-1)/(n-1):.5,foot,null,small,w,(a,b)=>handlers.roof(small,a,b),left-4)
+      handlers.lean(place)
+      foot[1]=Math.max(place.top,foot[1])
     }
+    put(targets.tag,foot[0],foot[1],Boolean(selected&&n))
+    const half=handlers.half()+8
+    put(targets.kinds,Math.max(half,Math.min(w-half,(left+right)/2)),laneLow+6,n>0)
+    put(targets.laneName,left-12,laneZero,n>0&&!compact)
   }
   const scrub=scrubber(host,{...scrubbing(handlers,()=>data?.n||0,(p,event)=>handlers.hover(p,event),()=>area&&selected?[area.x(selected),area.y(Math.max(0,data.gross[selected],data.net[selected]))-8]:null),
     relay:targets.relay,span:()=>area&&area.n?[area.x(1),area.laneZero,area.x(area.n),area.laneZero]:[0,0,host.clientWidth,0]})
@@ -113,6 +119,7 @@ export function signalChart(host,targets,handlers){
     set(next){const fresh=!data||next.n!==data.n||next.draw!==data.draw;data=next;if(selected>next.n)selected=next.n;layout(fresh)},
     point(i){if(i!==selected){selected=i;layout(false)}scrub.sync()},
     synced(){scrub.sync()},
+    focus(key){if(key!==lit){lit=key;layout(false)}},
     relabel(){layout()},
     destroy(){
       watch.disconnect()

@@ -64,7 +64,7 @@ test('Lite renders the same stage, with the cost handle docked in the bar, and s
 test('the signals headline states one scope and never claims every exit cleared break-even',()=>{
   const r=analyze('signals',data)
   const html=resultPanel(ctx,r)
-  assert.match(html,/<strong>\+44\.75R<\/strong><span class="sp-scope">126 trades<\/span>/)
+  assert.match(html,/<strong>\+44\.75R<\/strong><p class="sp-side"><span class="sp-scope">126 trades<\/span>/)
   assert.match(html,/Profitable after costs\./)
   assert.match(html,/1R = risk per trade/)
   assert.match(html,/2 unscored/)

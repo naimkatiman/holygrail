@@ -1,7 +1,7 @@
 import { createStage, ease } from './stage-kit.js'
 import { paint, phone, daylight, materials, corners, blocks, block, ground } from './clay-world.js'
 import { signalChart, scrubbing } from './signals-flat.js'
-import { crossings, laneSlots } from './signals-shape.js'
+import { crossings, laneSlots, leanFor } from './signals-shape.js'
 import { Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BufferGeometry, BufferAttribute, DynamicDrawUsage, Color } from '../lib/three.js'
 
 // SignalProof as one porcelain stand. On its deck the running result after
@@ -85,6 +85,8 @@ function model(host,targets,handlers){
   const x=i=>-d.L/2+(data&&data.n?i/data.n:0)*d.L
   const gain=paint.gain,loss=paint.loss
   const tint=(c,k)=>({r:c.r*k,g:c.g*k,b:c.b*k})
+  const mix=(c,to,k)=>{const o=new Color(to);return {r:c.r+(o.r-c.r)*k,g:c.g+(o.g-c.g)*k,b:c.b+(o.b-c.b)*k}}
+  let lit=null
 
   // The scale: the ridge always fills the stand's height from its lowest
   // round level to its highest, and zero is the plate.
@@ -184,15 +186,20 @@ function model(host,targets,handlers){
     }
     while(k<12)block(grid,rough,k++,none,0)
   }
+  // Lane marks: a gain rises, a loss hangs; a trade closed by its time limit
+  // is half as wide as one closed by its stop or target, so how it closed
+  // reads from the shape. A lit group keeps its colour, the rest fade.
+  const faded={gain:mix(gain,'#e3e7ee',.7),loss:mix(loss,'#e3e7ee',.7)}
   function drawLane(){
     const n=data.n,trade=show.trade,front=d.front+.012,pitch=d.L/Math.max(1,n)
     let k=0
     for(const i of slots){
       if(k>=MOST)break
       if(i+1>grown*n+1e-9){block(marks,rough,k++,none,0);continue}
-      const v=trade[i],xc=x(i+1),hx=Math.max(pitch*.3,stage.atLeast(.001,xc,scale.zero,front,2.2)),y0=scale.zero,y1=laneY(v)
+      const v=trade[i],xc=x(i+1),full=Math.max(pitch*.3,stage.atLeast(.001,xc,scale.zero,front,2.2)),y0=scale.zero,y1=laneY(v)
+      const hx=data.kind[i]==='time'?full*.5:full,dim=lit&&data.kind[i]!==lit
       const lo=Math.min(y0,y1),hi=Math.max(y0,y1,lo+.01)
-      part(marks,rough,k++,xc-hx,lo,front,xc+hx,hi,front+d.out,Math.min(hx*.6,.02),v>=0?gain:loss)
+      part(marks,rough,k++,xc-hx,lo,front,xc+hx,hi,front+d.out,Math.min(hx*.6,.02),v>=0?(dim?faded.gain:gain):(dim?faded.loss:loss))
     }
     // Draw and upload only the slots in use.
     marks.setDrawRange(0,k*rough.index.length)
@@ -211,7 +218,7 @@ function model(host,targets,handlers){
     const half=Math.max(d.L/n*.5,px*5)
     part(slice,fine,0,xc-half,Math.max(0,floorY-.05),d.zb-.09,xc+half,top+.32,d.zf+.09,.02)
     const v=data.trade[i-1],g=data.tradeGross[i-1],front=d.front+.012+push*.2,deep=front+d.out*1.3
-    const col=v>=0?gain:loss,lit=tint(col,lift),hx=Math.max(d.L/n*.42,px*3.5)
+    const col=v>=0?gain:loss,bright=tint(col,lift),hx=Math.max(d.L/n*.42,px*3.5)*(data.kind[i-1]==='time'?.6:1)
     const y0=scale.zero,y1=laneY(v)
     // The trade itself: a glass sleeve from its stop to its target, the result
     // standing inside it, the cost an amber cap from after to before costs.
@@ -220,7 +227,7 @@ function model(host,targets,handlers){
     const lo=clip(known?laneY(Math.min(stop,target,v,g)):Math.min(y0,y1)),hi=clip(known?laneY(Math.max(stop,target,v,g)):Math.max(y0,y1))
     const sleeve=hx*2.3
     part(slice,fine,1,xc-sleeve,lo,front-.04,xc+sleeve,Math.max(hi,lo+.02),deep+.06,.02)
-    part(hero,fine,0,xc-hx,Math.min(y0,y1),front,xc+hx,Math.max(y0,y1,Math.min(y0,y1)+.012),deep,.025,lit)
+    part(hero,fine,0,xc-hx,Math.min(y0,y1),front,xc+hx,Math.max(y0,y1,Math.min(y0,y1)+.012),deep,.025,bright)
     if(Math.abs(g-v)>1e-4)part(capGeo,fine,0,xc-hx,Math.min(laneY(g),y1),front,xc+hx,Math.max(laneY(g),y1),deep+.004,.012)
     if(known){
       const t=Math.max(.008,px*.75)
@@ -269,6 +276,7 @@ function model(host,targets,handlers){
     push=reach(push,1,14)
     if(moving)dirty.pick=true
     draw()
+    leanTag()
     return was||moving
   }
   // The resting camera frames the whole run between the headline and the bar
@@ -310,14 +318,19 @@ function model(host,targets,handlers){
   }
   let axes=null,lanes=null
   function anchors(){
-    const {tag,best,worst,knob,laneName}=targets
-    const wide=()=>phone(stage)?[70,104,24,104]:[90,130,24,130]
+    const {tag,kinds,knob,laneName}=targets
+    // The tag's foot stays below the headline (its card is about 60 px tall on
+    // a phone, 80 px on a desktop) and the card inside the screen on the side it leans to.
+    const wide=()=>{
+      const small=handlers.small(phone(stage)),narrow=small&&stage.width<360,top=tagTop||handlers.roof(small)
+      const side=narrow?60:small?104:130,far=narrow?96:small?160:200
+      return tag.classList.contains('sp-left')?[top,30,24,far]:tag.classList.contains('sp-right')?[top,far,24,30]:[top,side,24,side]
+    }
     stage.anchor(tag,out=>{
       if(!data?.n||!selected)return false
       out.set(x(selected),yOf(Math.max(0,show.gross[selected],show.net[selected]))+.18,d.zf);return true
     },wide)
-    stage.anchor(best,out=>{if(!data||data.best<0)return false;out.set(x(data.best+1),laneY(show.trade[data.best]),d.front+d.out);return true})
-    stage.anchor(worst,out=>{if(!data||data.worst<0)return false;out.set(x(data.worst+1),laneY(show.trade[data.worst]),d.front+d.out);return true})
+    stage.anchor(kinds,out=>{if(!data?.n)return false;out.set(0,scale.low-.14,d.front+.012);return true},()=>{const h=handlers.half()+8;return [0,h,0,h]})
     knobAnchor=stage.anchor(knob,out=>{
       if(!data?.n||data.draw)return false
       const n=data.n;out.set(x(n),yOf((show.net[n]+show.gross[n])/2),d.zf);return true
@@ -326,6 +339,21 @@ function model(host,targets,handlers){
     axes=stage.axes();lanes=stage.axes()
   }
   let knobAnchor=null,labelled=''
+  // Which way the tag leans, worked out when the selection or the frame
+  // changes, never per drawn frame.
+  const foot=[0,0],spot=[0,0],edge=[0,0]
+  function leanTag(){
+    if(flat||!stage||!data?.n||!selected)return
+    const n=data.n,at=stage.project(x(selected),yOf(Math.max(0,show.gross[selected],show.net[selected]))+.18,d.zf,foot)
+    if(!at)return
+    const knob=!data.draw&&stage.project(x(n),yOf((show.net[n]+show.gross[n])/2),d.zf,spot),small=handlers.small(phone(stage))
+    // The value levels stand just left of the stand: the card starts right of them.
+    const levels=stage.project(-d.L/2-.36,yOf(data.top),d.zf,edge)
+    const place=leanFor(n>1?(selected-1)/(n-1):.5,at,knob||null,small,stage.width,(a,b)=>handlers.roof(small,a,b),levels?levels[0]:4)
+    tagTop=place.top
+    handlers.lean(place)
+  }
+  let tagTop=0
   function label(force){
     if(!data||!axes)return
     // The levels move only when the round scale or the dates do, not on every cost step.
@@ -334,9 +362,8 @@ function model(host,targets,handlers){
     labelled=key
     const R=v=>(v<0?'−':v>0&&data.draw?'':'')+Math.abs(+v.toPrecision(6))+'R'
     const signed=v=>(v>0?'+':v<0?'−':'')+Math.abs(+v.toPrecision(6))+'R'
-    // A phone keeps the value levels only: the tag and the chip carry each exit's date and size.
-    const along=d.compact?null:{side:'below',ticks:handlers.dates().slice(0,2).map(t=>({at:[x(t.i),scale.low-.16,d.front],text:t.text}))}
-    axes.set({value:{min:data.bottom,max:data.top,most:d.compact?4:5,side:'left',format:R,at:v=>[-d.L/2-.36,yOf(v),d.zf],stop:v=>[-d.L/2,yOf(v),d.zf]},along})
+    // Value levels only: the tag and the chip carry each exit's date and size.
+    axes.set({value:{min:data.bottom,max:data.top,most:d.compact?4:5,side:'left',format:R,at:v=>[-d.L/2-.36,yOf(v),d.zf],stop:v=>[-d.L/2,yOf(v),d.zf]}})
     lanes.set(d.compact?{}:{value:{min:data.laneLo,max:data.laneHi,most:3,side:'right',format:signed,at:v=>[d.L/2+.36,laneY(v),d.front],stop:v=>[d.L/2+.2,laneY(v),d.front]}})
   }
   function fallback(){
@@ -344,6 +371,7 @@ function model(host,targets,handlers){
     host.classList.remove('sp-live')
     axes=lanes=knobAnchor=null
     chart=signalChart(host,targets,handlers)
+    chart.focus(lit)
     if(data){chart.set(data);chart.point(selected)}
   }
   let closing=false
@@ -383,6 +411,7 @@ function model(host,targets,handlers){
       if(fresh)stage.refit(!first)
       redraw()
       stage.invalidate()
+      leanTag()
     },
     point(i){
       if(flat){selected=i;chart.point(i);return}
@@ -390,10 +419,19 @@ function model(host,targets,handlers){
       selected=i
       push=stage.still?1:0
       dirty.pick=true
+      leanTag()
       stage.invalidate(false)
       stage.synced()
     },
     synced(){if(flat)chart.synced();else stage?.synced()},
+    focus(key){
+      if(flat){lit=key;chart.focus(key);return}
+      if(key===lit)return
+      lit=key
+      if(!data)return
+      dirty.lane=true
+      stage.invalidate(false)
+    },
     relabel(){if(flat)chart.relabel?.();else label(true)},
     destroy(){
       chart?.destroy()

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { example } from '../lib/examples.js'
 import { analyze } from '../lib/workspace.js'
 import { chartData } from '../app/charts.js'
-import { signalModel, reach, exitAt, placeOf, laneSlots, crossings, verdict } from '../app/signals-shape.js'
+import { signalModel, exitKinds, leanFor, reach, exitAt, placeOf, laneSlots, crossings, verdict } from '../app/signals-shape.js'
 
 const data=example()
 const r=analyze('signals',data)
@@ -15,15 +15,54 @@ test('the SignalProof model reads the same totals the headline shows',()=>{
   assert.equal(m.n,r.summary.n)
   assert.ok(Math.abs(m.net[m.n]-r.summary.net)<1e-9)
   assert.ok(Math.abs(m.gross[m.n]-r.summary.gross)<1e-9)
-  // Every exit carries its own result, and the lane names the best and the worst.
+  // Every exit carries its own result, and the exit groups add up to the total.
   assert.equal(m.trade.length,m.n)
   assert.ok(m.wins>0&&m.losses>0)
-  assert.equal(m.trade[m.best],Math.max(...m.trade))
-  assert.equal(m.trade[m.worst],Math.min(...m.trade))
+  assert.equal(m.kinds.reduce((sum,g)=>sum+g.n,0),m.n)
+  assert.ok(Math.abs(m.kinds.reduce((sum,g)=>sum+g.net,0)-r.summary.net)<1e-9)
+  assert.deepEqual(m.kinds.map(g=>g.key).slice(0,2),['target','stop'])
+  for(const g of m.kinds)assert.equal(r.summary.reasons[g.key]>=g.n,true)
   // Numbered levels: zero and at least two more, the scale ending on a round level past the data.
   assert.ok(m.bottom<=m.lo&&m.top>=m.hi)
   assert.ok((m.top-m.bottom)/m.step>=2)
   assert.ok(m.laneLo<=-1&&m.laneHi>=1)
+})
+
+test('exits group by how they closed, each pointing at its most telling exit',()=>{
+  const trade=[2,-1,.5,2,-1.2,-.3,.4],kind=['target','stop','time','target','stop','time','time']
+  const groups=exitKinds(trade,kind)
+  assert.deepEqual(groups.map(g=>g.key),['target','stop','time'])
+  assert.deepEqual(groups.map(g=>g.n),[2,2,3])
+  // A group that made money points at its largest gain (ties to the middle), one that lost at its deepest loss.
+  assert.equal(groups[0].pick,3)
+  assert.equal(groups[1].pick,4)
+  assert.equal(groups[2].pick,2)
+  assert.ok(Math.abs(groups[1].net+2.2)<1e-12)
+  assert.deepEqual(exitKinds([],[]),[])
+  assert.deepEqual(exitKinds([1,1],['edited','target']).map(g=>g.key),['target','edited'])
+})
+
+test('the selected tag leans inward near the ends and never covers the cost handle',()=>{
+  const side=(...args)=>leanFor(...args).side
+  // Middle of the run, nothing near: centred.
+  assert.deepEqual(leanFor(.5,[200,300],[360,200],true,390),{side:'',lift:0,top:0})
+  // Last exit: leans left, away from the handle on the right.
+  assert.equal(side(1,[360,200],[360,230],true,390),'sp-left')
+  // First exits lean right, away from the value levels.
+  assert.equal(side(0,[50,400],null,true,390),'sp-right')
+  // A centred card that would cover the handle (found on the phone at exit 77) leans left instead.
+  assert.equal(side(.61,[230,260],[300,240],true,390),'sp-left')
+  // Desktop: the long handle pill to the right of the knob is avoided too.
+  assert.equal(side(.5,[900,380],[1000,370],false,1440),'sp-left')
+  // Last exit at 1024 wide: no side clears the handle, so the card rises over it, never past the headline.
+  assert.deepEqual(leanFor(1,[726,296],[730,302],false,1024,120),{side:'sp-left',lift:24,top:120})
+  assert.deepEqual(leanFor(1,[726,296],[730,302],false,1024,286),{side:'sp-left',lift:10,top:286})
+  // No side fits and there is no handle (the flat chart): the inward side, no lift, no error.
+  assert.deepEqual(leanFor(.1,[60,300],null,true,320,0,80),{side:'sp-right',lift:0,top:0})
+  // The headline only holds the card down where the card would meet it.
+  const head=(a,b)=>a<500&&b>110?308:156
+  assert.deepEqual(leanFor(1,[726,296],[730,302],false,1024,head),{side:'sp-left',lift:24,top:156})
+  assert.equal(leanFor(.3,[400,250],null,false,1024,head).top,308)
 })
 
 test('a trade path is measured in R from its entry, and a missing price draws nothing',()=>{
