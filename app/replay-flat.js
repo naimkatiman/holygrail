@@ -66,7 +66,8 @@ export function flatDesk(host,targets,handlers,live=true){
       body+=band('rp-zone was gain',a,b,base,t.target)+band('rp-zone was loss',a,b,base,t.stop)+(t.target>=min&&t.target<=max?line('rp-rail target thin',a,b,shelf(t.target)):'')+(t.stop>=min&&t.stop<=max?line('rp-rail stop thin',a,b,shelf(t.stop)):'')
     }else if(closed?.fresh){
       const a=X(closed.from)-pitch/2,b=X(closed.to)+pitch/2
-      body+=band('rp-zone was gain',a,b,closed.entry,closed.target)+band('rp-zone was loss',a,b,closed.entry,closed.stop)
+      body+=band('rp-zone gain',a,b,closed.entry,closed.target)+band('rp-zone loss',a,b,closed.entry,closed.stop)
+      for(const [kind,v] of [['target',closed.target],['stop',closed.stop]])if(v>=min&&v<=max)body+=line('rp-rail thin '+kind,a,b,shelf(v))
     }
     points.forEach((p,i)=>{
       const up=p.c>=p.o,kind=(up?'up':'down')+(i===c?' on':''),high=Y(Math.max(p.o,p.c)),tall=Math.max(2.5,Math.abs(Y(p.o)-Y(p.c)))
@@ -85,6 +86,7 @@ export function flatDesk(host,targets,handlers,live=true){
     }
     if(since>=0)body+=line('rp-cord',fill>=0?X(fill):from,right,shelf(model.entry))
     if(fill>=0)body+='<circle class="rp-stud" cx="'+X(fill).toFixed(1)+'" cy="'+shelf(model.entry).toFixed(1)+'" r="5"/>'
+    if(closed&&!t&&!closed.cut)body+='<circle class="rp-stud" cx="'+X(closed.from).toFixed(1)+'" cy="'+shelf(closed.entry).toFixed(1)+'" r="5"/>'
     if(closed&&!t)body+='<circle class="rp-stud '+(closed.net<0?'loss':'gain')+'" cx="'+X(closed.to).toFixed(1)+'" cy="'+shelf(closed.exit).toFixed(1)+'" r="5"/>'
     if(t&&t.entry!=null&&points[t.fill])body+='<circle class="rp-stud" cx="'+X(t.fill).toFixed(1)+'" cy="'+shelf(t.entry).toFixed(1)+'" r="4.5"/>'
     if(t&&t.entry!=null&&!t.open)body+='<circle class="rp-stud '+(t.net<0?'loss':'gain')+'" cx="'+X(t.to).toFixed(1)+'" cy="'+shelf(t.exit).toFixed(1)+'" r="5"/>'

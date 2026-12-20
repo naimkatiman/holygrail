@@ -32,7 +32,7 @@ export function replay(ctx,r,narrow=false) {
   const figure=open?`<p class="rp-figure"><strong class="tone" data-tone="${shape(open.net)}">${multiple(open.net)}</strong><span class="rp-side-tag">${side}</span></p>
       <p class="rp-line">From <b>${show(model.entry)}</b>, now <b>${show(last.c)}</b> <span class="tone" data-tone="${shape(signal.dir*(last.c-model.entry))}">${signed(signal.dir*(last.c-model.entry))}</span></p>`:
     closed?`<p class="rp-figure"><strong class="tone" data-tone="${shape(closed.net)}">${multiple(closed.net)}</strong><span class="rp-side-tag">${escape(ending(closed))}</span></p>
-      <p class="rp-line">${closed.dir===1?'Long':'Short'} from <b>${show(closed.entry)}</b> to <b>${show(closed.exit)}</b>. Trade again.</p>`:
+      <p class="rp-line">${closed.sample?'<b>Sample '+(closed.dir===1?'buy':'sell')+'.</b> Your turn.':(closed.dir===1?'Long ':'Short ')+'<b>'+show(closed.entry)+'</b> to <b>'+show(closed.exit)+'</b>. Trade again.'}</p>`:
     `<p class="rp-figure"><strong class="rp-price">${show(last.c)}</strong><span class="tone" data-tone="${shape(model.change)}">${signed(model.change)}</span></p>
       <p class="rp-line">${done?'Session complete. Every candle is revealed.':'<b>No position.</b> Buy or Sell, then Step.'}</p>`
   const orders=done?`<button type="button" class="rp-go" data-action="restart" id="desk-restart">${icon('reset')}Start again</button>`:
@@ -42,7 +42,7 @@ export function replay(ctx,r,narrow=false) {
   const {shown,counts,chosen}=windows(r.cursor,ctx.candles,narrow)
   const review=i=>`<button type="button" class="review-link" data-action="review-attempt" data-index="${i}">Review ${icon('right',14)}</button>`
   const rows=[...r.history].reverse().slice(10*ctx.page,10*ctx.page+10).map((x,i)=>tr([
-    stamp(x.t),direction(x.dir),show(x.entry),show(x.exit),resultBadge(x),multiple(x.net),review(r.history.length-1-10*ctx.page-i)
+    stamp(x.t)+(x.sample?' · sample':''),direction(x.dir),show(x.entry),show(x.exit),resultBadge(x),multiple(x.net),review(r.history.length-1-10*ctx.page-i)
   ])).join('')
   const net=r.summary.n?multiple(r.summary.net):'Unscored'
   const pin=(name,inner='')=>`<span class="rp-pin ${name}">${inner}</span>`
@@ -68,8 +68,8 @@ export function replay(ctx,r,narrow=false) {
       </div>
     </div>
     <div class="rp-corner">
-    <button type="button" class="rp-history" id="desk-history" data-rpa="history" aria-expanded="false" aria-controls="rp-log" aria-label="Practice history" ${r.history.length?'':'hidden'}>
-      ${icon('history',17)}<span data-rp="net">${r.history.length} <b class="${tone(r.summary.net)}">${net}</b></span></button>
+    <button type="button" class="rp-history" id="desk-history" data-rpa="history" aria-expanded="false" aria-controls="rp-log" aria-label="Practice history" ${r.history.length&&!(closed&&r.history.length===1)?'':'hidden'}>
+      ${icon('history',17)}<span data-rp="net">${r.history.length===1?'1 trade':r.history.length+' trades'}${closed&&r.history.length===1?'':` <b class="${tone(r.summary.net)}">${net}</b>`}</span></button>
     </div>
     <div class="rp-sheet" id="rp-ticket" role="group" aria-label="Order settings" tabindex="-1" hidden>
       <div class="rp-head" data-rp="head"><h2>${done?'Session complete':signal?'Practice position':'Practice order'}</h2>

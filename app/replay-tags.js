@@ -78,9 +78,28 @@ export function clear(g,x,w,h,side='above',gap=8){
 export function tagLayer(targets){
   const size=new Map(),seen=new Map()
   const all=()=>[...targets.ticks,...targets.times,targets.tag,targets.now,targets.entry,targets.exit,targets.reward,targets.risk,targets.hidden,targets.stop,targets.target]
+  let band=''
   function measure(){
     for(const node of all())if(!node.hidden)size.set(node,[node.offsetWidth,node.offsetHeight])
   }
+  // The finger reading docks in the strip between the headline and the
+  // board, left of the hidden part: it follows the finger sideways and never
+  // covers a candle, the price tag or a level. The kit's chip stays inside
+  // the page's safe box, so the desk narrows that box to the strip.
+  const KEYS=['--rp-safe-bottom','--rp-safe-right']
+  // Layout is read only when the board or the window changed.
+  function dock(g){
+    const root=document.documentElement,key=Math.round(g.board[1])+'/'+Math.round(g.now)+'/'+innerWidth+'/'+innerHeight
+    if(key===band)return
+    band=key
+    const box=targets.host.getBoundingClientRect(),head=targets.result.getBoundingClientRect().top
+    const bottom=Math.round(box.top+g.board[1]-2),right=Math.round(box.left+g.now-4)
+    // Too short a strip (a landscape phone) keeps the kit's own box.
+    if(bottom-head<54){for(const name of KEYS)root.style.removeProperty(name);return}
+    root.style.setProperty(KEYS[0],Math.round(innerHeight-bottom)+'px')
+    root.style.setProperty(KEYS[1],Math.round(innerWidth-right)+'px')
+  }
+  function release(){band='';for(const key of KEYS)document.documentElement.style.removeProperty(key)}
   function put(node,x,y,show=true){
     const text=show?'translate('+Math.round(x)+'px,'+Math.round(y)+'px)':'hidden'
     if(seen.get(node)===text)return
@@ -104,6 +123,7 @@ export function tagLayer(targets){
         targets.ring.style.height=(y1-y0)+'px'
       }
     }
+    if(targets.host&&g.board)dock(g)
     const inside=y=>y>=g.top-1&&y<=g.bottom+1
     // A phone names every other groove once there are more than four.
     const every=g.small&&m.ticks.length>4?2:1
@@ -148,7 +168,8 @@ export function tagLayer(targets){
     keyed.forEach(([node,,,side],k)=>{
       const [w]=dims(node),t=tops[k]
       if(t==null){put(node,0,0,false);return}
-      const x=side==='left'?g.now+6:side==='right'?g.right-6-w:(g.now+g.right)/2-w/2
+      // A handle ends where its rod ends, so no rod sticks out past it.
+      const x=side==='left'?g.now+6:side==='right'?g.right+3-w:(g.now+g.right)/2-w/2
       put(node,Math.max(g.now+4,x),t)
       // A leader from the tag back to its level when stacking moved it.
       // A leader shorter than the tag's own rounding would read as a stray dot.
@@ -175,5 +196,5 @@ export function tagLayer(targets){
       put(node,(g.now+g.right)/2-w/2,above>=below?g.top+8:g.bottom-8-h,room)
     }
   }
-  return {measure,place,forget(){seen.clear()}}
+  return {measure,place,release,forget(){seen.clear()}}
 }

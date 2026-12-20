@@ -164,9 +164,9 @@ function model(host,targets,handlers){
     // of the position's zones so their tint never splits it.
     block(marks,rough,TICKS+1,fill&&Number.isFinite(lv.entry)?{x:fill.x,y:shelf(lv.entry),z:SHELF+.07,hx:.085,hy:.085,hz:.06,r:paint.glaze.r,g:paint.glaze.g,b:paint.glaze.b}:none,.06)
     // A closed trade: a stud where it left, in the colour of its result.
-    const out=closed?now[closed.to]:null,tone=closed?.net<0?paint.loss:paint.gain
+    const out=closed&&!tried?now[closed.to]:null,tone=closed?.net<0?paint.loss:paint.gain
     block(marks,rough,TICKS+2,out?{x:out.x,y:shelf(lv.exit),z:BODY+.16,hx:.085,hy:.085,hz:.06,r:tone.r*.85,g:tone.g*.85,b:tone.b*.85}:none,.06)
-    block(marks,rough,TICKS+3,closed&&!closed.cut?{x:now[closed.from].x,y:shelf(lv.was),z:BODY+.16,hx:.07,hy:.07,hz:.05,r:.45,g:.5,b:.62}:none,.05)
+    block(marks,rough,TICKS+3,closed&&!closed.cut&&!tried?{x:now[closed.from].x,y:shelf(lv.was),z:BODY+.16,hx:.08,hy:.08,hz:.06,r:paint.glaze.r,g:paint.glaze.g,b:paint.glaze.b}:none,.05)
     // Plan or position: risk and reward as tinted volumes. The plan lives over
     // the hidden part; a position runs from its fill candle to the edge.
     // A plan not yet traded is a draft: faint zones and thin rods. A position
@@ -188,7 +188,7 @@ function model(host,targets,handlers){
     const a=t?(filled?filled.x-pitch/2:now[t.from].x+pitch/2):was?now[was.from].x-pitch/2:0
     const b=t?Math.max(a+pitch*.5,now[t.to].x+pitch/2):was?now[was.to].x+pitch/2:0
     const level=key=>t?lv['try'+key]:was?lv[key==='Entry'?'was':'was'+key]:NaN
-    zone.wasReward.opacity=zone.wasRisk.opacity=t?.2:.13
+    zone.wasReward.opacity=zone.wasRisk.opacity=t?.2:.26
     slab(zones.wasReward,a,b,level('Entry'),level('Target'),BODY+.06)
     slab(zones.wasRisk,a,b,level('Entry'),level('Stop'),BODY+.06)
     // A level past the scale has no rod: its zone runs off the edge instead of

@@ -143,6 +143,10 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 /* While a finger holds a reading, the chip carries it: the candle tag and
    the corner step aside so no number shows twice or under the chip. */
 /* One reading at a time: while the kit chip shows a reading (scrub, tap, handle) the selection tag steps back. */
+/* The finger reading docks in the strip above the board, left of the hidden
+   part (app/replay-tags.js sets the strip); explore keeps the kit's box. */
+html:not(.stage-locked) body[data-view=replay] .stage-safe { bottom:var(--rp-safe-bottom,max(var(--dock-h,0px),env(safe-area-inset-bottom,0px))); right:var(--rp-safe-right,env(safe-area-inset-right,0px)) }
+.rp-stage[data-scrub] .rp-result,.rp-stage[data-drag] .rp-result { opacity:.18 }
 .rp-stage[data-scrub] .rp-tag,.rp-stage[data-drag] .rp-tag,body:has(.stage-chip[data-state]) .rp-stage .rp-tag,.rp-stage[data-drag] .rp-corner { opacity:0 }
 
 .rp-sheet { position:absolute; z-index:7; left:50%; translate:-50% 0; bottom:96px; width:min(400px,calc(100vw - 24px)); max-height:calc(100svh - var(--top-h) - 130px); overflow:auto; padding:18px; border-radius:22px; background:#fffffff5; box-shadow:0 28px 80px #1b2a4a38,0 2px 6px #1b2a4a1a; outline:0 }

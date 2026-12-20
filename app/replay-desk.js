@@ -37,7 +37,7 @@ export function mountDesk(el,ctx,first){
   const targets={
     ticks:Array.from(board.querySelectorAll('.rp-tick')),times:Array.from(board.querySelectorAll('.rp-time')),
     tag:q('.rp-tag'),now:q('.rp-now'),entry:q('.rp-entry'),exit:q('.rp-exit'),reward:q('.rp-reward'),risk:q('.rp-risk'),hidden:q('.rp-hidden'),
-    stop:q('.rp-stop'),target:q('.rp-target'),result:q('.rp-result'),bar:q('.rp-bar'),corner:q('.rp-corner'),ring:q('.rp-ring')
+    stop:q('.rp-stop'),target:q('.rp-target'),result:q('.rp-result'),bar:q('.rp-bar'),corner:q('.rp-corner'),ring:q('.rp-ring'),host
   }
   // A phone, upright or on its side, draws fewer and wider candles.
   const narrow=matchMedia('(max-width:699px), (max-height:610px) and (orientation:landscape)')
@@ -64,7 +64,7 @@ export function mountDesk(el,ctx,first){
       const move=p.c-p.o,t=trial(ctx,r,model,current())
       // An earlier candle reads as the plan tried from its close; the newest
       // as the candle itself.
-      if(t)return {what:(t.dir===1?'Buy':'Sell')+' at '+clock(p.t)+' · '+model.show(p.c),value:outcome(t),sign:t.net??0}
+      if(t)return {what:(t.dir===1?'If bought at ':'If sold at ')+clock(p.t)+' · '+model.show(p.c),value:outcome(t),sign:t.net??0}
       return {what:clock(p.t)+' · now',value:'Close '+model.show(p.c),money:'O '+model.show(p.o)+' · H '+model.show(p.h)+' · L '+model.show(p.l),sign:move}
     }
   }
@@ -78,7 +78,7 @@ export function mountDesk(el,ctx,first){
     const t=p?trial(ctx,r,model,i):null
     if(t!==tried&&JSON.stringify(t)!==JSON.stringify(tried)){tried=t;scene.trial(t)}
     if(!p){if(node.dataset.on){delete node.dataset.on;node.textContent=''}return}
-    const text=t?'<span>'+(t.dir===1?'Buy':'Sell')+' at '+clock(p.t)+'</span><b class="tone" data-tone="'+polar(t.net??0)+'">'+escape(outcome(t))+'</b>':
+    const text=t?'<span>'+(t.dir===1?'If bought at ':'If sold at ')+clock(p.t)+'</span><b class="tone" data-tone="'+polar(t.net??0)+'">'+escape(outcome(t))+'</b>':
       '<span>'+clock(p.t)+' · now</span><b class="tone" data-tone="'+polar(p.c-p.o)+'">'+model.show(p.c)+'</b>'
     if(node.innerHTML!==text){node.innerHTML=text;node.dataset.on='1';scene.measure()}
   }
@@ -108,7 +108,8 @@ export function mountDesk(el,ctx,first){
     targets.reward.hidden=targets.risk.hidden=!plan
     targets.reward.querySelector('b').textContent=plan?'+'+(reward/(risk||1)).toFixed(1).replace(/\.0$/,'')+'R':''
     targets.exit.hidden=!closed
-    targets.exit.innerHTML=closed?ending(closed)+' <b class="tone" data-tone="'+polar(closed.net)+'">'+(closed.net==null?'unscored':multiple(closed.net))+'</b>':''
+    // The headline carries the number; the board names the event where it happened.
+    targets.exit.innerHTML=closed?'<b class="tone" data-tone="'+polar(closed.net??0)+'">'+ending(closed)+'</b>':''
     targets.ticks.forEach((node,k)=>{node.textContent=model.ticks[k]?.label??''})
     targets.times.forEach((node,k)=>{node.textContent=model.times[k]?.label??''})
   }
@@ -288,6 +289,7 @@ export function mountDesk(el,ctx,first){
       window.removeEventListener('afterprint',paper)
       chip.hide()
       scene.destroy()
+      for(const key of ['--rp-safe-bottom','--rp-safe-right'])document.documentElement.style.removeProperty(key)
     }
   }
 }

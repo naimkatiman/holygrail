@@ -28,6 +28,7 @@ import { chartData, plot } from './charts.js'
 import { ledger, research, resultPanel, strategyControls } from './proof-view.js'
 import { risk, trader } from './portfolio-view.js'
 import { replay } from './desk.js'
+import { opening } from './replay-model.js'
 import { openDialog, fields, requirements, syncImport } from './dialogs.js'
 import { checkFiles, verificationResult } from './record-view.js'
 import { cardInfo } from './card-data.js'
@@ -262,7 +263,7 @@ function replace(data) {
   ctx.rank=499
   ctx.limit=15
   ctx.controls={costs:{...defaults},rule:data.signals.length?'import':'breakout',length:12,reward:1.5,stopBps:30,riskPct:1,fraction:0.3}
-  ctx.practice=data.market?begin(data.market):null
+  ctx.practice=data.market?(data.demo?opening(data.market,ctx.controls.costs):begin(data.market)):null
   ctx.advanced=false
   ctx.practiceStop=30
   ctx.practiceReward=1.5

@@ -1,5 +1,6 @@
 import { chartData } from './charts.js'
 import { halfSpread, result, settings, verifySignals } from '../lib/proof.js'
+import { begin, advance } from '../lib/practice.js'
 import { time, day } from './ui.js'
 
 export const STOP={min:5,max:150,step:1},REWARD={min:.5,max:5,step:.1}
@@ -7,6 +8,22 @@ export const STOP={min:5,max:150,step:1},REWARD={min:.5,max:5,step:.1}
 // fewer, wider candles across its width.
 export const SHOWN={wide:40,narrow:14}
 export const WINDOWS=[12,14,18,24,40,55]
+
+// The bundled synthetic example opens on a finished sample trade, so the
+// first screen shows the whole loop: a Buy on a revealed close, its stop and
+// target, and how it ended. The practice engine plays it with the desk's
+// default plan from SAMPLE candles before the usual start, whatever the
+// result, and the row is marked so every place that shows it says sample.
+export const SAMPLE=8
+export function opening(market,costs={}) {
+  const start=begin(market),from=start.cursor-SAMPLE
+  if(from<2)return start
+  const control={...costs,stopBps:30,reward:1.5}
+  let state=advance(begin(market,from),market,'buy',control)
+  for(let k=0;state.position&&k<200;k++)state=advance(state,market,'next',control)
+  if(state.position||state.cursor>=market.bars.length)return start
+  return {...state,history:state.history.map(row=>({...row,sample:true}))}
+}
 
 // Planned levels use the engine's own rule: distances are measured from the
 // last revealed close, the fill happens at the next open.

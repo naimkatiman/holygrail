@@ -4,7 +4,7 @@ import { example } from '../lib/examples.js'
 import { begin,advance } from '../lib/practice.js'
 import { analyze } from '../lib/workspace.js'
 import { defaults } from '../lib/proof.js'
-import { deskModel,windows,precision,formatter,levelLines,trial } from '../app/replay-model.js'
+import { deskModel,windows,precision,formatter,levelLines,trial,opening,SAMPLE } from '../app/replay-model.js'
 import { stack, clear } from '../app/replay-tags.js'
 import { replay } from '../app/desk.js'
 import { attemptReview } from '../app/attempt.js'
@@ -211,4 +211,33 @@ test('a candle or exit tag never covers a candle and stays left of now',()=>{
   assert.ok(spot[1]>=200)
   // No room either side: hidden, never laid over the candles.
   assert.equal(clear({...g,top:90,bottom:210},g.x(2),80,24,'above'),null)
+})
+
+test('the example opens on a finished sample trade the engine played, drawn from revealed candles only',()=>{
+  const state=opening(data.market,defaults)
+  const row=state.history.at(-1)
+  assert.equal(state.history.length,1)
+  assert.equal(state.position,null)
+  assert.equal(row.sample,true)
+  assert.equal(row.dir,1)
+  assert.ok(['target','stop','time'].includes(row.state),row.state)
+  // The session stands on the step that closed it, so its result leads.
+  assert.equal(row.observedCount,state.cursor)
+  // The same plan from the same candle, played by hand, gives the same row.
+  let hand=advance(begin(data.market,begin(data.market).cursor-SAMPLE),data.market,'buy',control)
+  while(hand.position)hand=advance(hand,data.market,'next',control)
+  assert.deepEqual({...row,sample:undefined},{...hand.history.at(-1),sample:undefined})
+  for(const narrow of [false,true]){
+    const ctx={...base,practice:state}
+    const r=analyze('replay',data,ctx.controls,state)
+    const html=replay(ctx,r,narrow)
+    assert.match(html,/Sample buy\./)
+    assert.match(html,/id="desk-history"[^>]*hidden>/,'one trade already in the headline is not repeated in the corner')
+    assert.ok(deskModel(ctx,r,narrow).closed?.fresh,'the closed sample is drawn')
+    const changed=later(r.cursor),ctx2={...ctx,data:changed}
+    const other=analyze('replay',changed,ctx.controls,state)
+    assert.equal(replay(ctx2,other,narrow),html,'nothing on the first screen comes from later candles')
+  }
+  // A market too short to play the sample starts plainly.
+  assert.equal(opening({...data.market,bars:data.market.bars.slice(0,9)},defaults).history.length,0)
 })
