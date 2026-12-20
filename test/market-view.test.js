@@ -175,6 +175,25 @@ test('the limit handle never leaves a narrow screen',()=>{
   assert.ok(at(knob)[0]+54<=320-8)
 })
 
+test('a frame that moves nothing writes nothing to the chips, the handle or the leaders',()=>{
+  const writes=[]
+  const watched=text=>{
+    const n=node(text),style={}
+    n.style=new Proxy(style,{set(o,k,v){writes.push(text+'.'+k);o[k]=v;return true}})
+    n.setAttribute=(k,v)=>writes.push(text+'@'+k)
+    return n
+  }
+  const marks=[watched('Worst'),watched('Best'),watched('Latest')],knob=watched('Limit'),ties=[watched('a'),watched('b')]
+  const layer=labelLayer({},{marks,knob,ties})
+  layer.place(geometry(20,false))
+  assert.ok(writes.length>0)
+  writes.length=0
+  layer.place(geometry(20,false))
+  assert.deepEqual(writes,[])
+  layer.place({...geometry(20,false),limit:340})
+  assert.deepEqual(writes,['Limit.transform'])
+})
+
 test('the frame keeps vertical panning for the page without a WebGL stage, so a sideways finger drag in Lite scrubs',()=>{
   // Lite, no WebGL and a lost context have no stage host; the frame itself must
   // tell the browser that only vertical pans are its own, or it cancels the scrub.

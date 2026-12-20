@@ -274,7 +274,10 @@ function model(host,targets,handlers){
     if(!stage)return false
     axes=stage.axes()
     build()
-    for(const mesh of [rowMesh,heroMesh,rankMesh])mesh.castShadow=mesh.receiveShadow=true
+    // Only the lifted bar casts: a row bar's shadow on its neighbour darkens a
+    // stripe of it, which reads as a second tone of value, and costs a pass.
+    for(const mesh of [rowMesh,heroMesh,rankMesh])mesh.receiveShadow=true
+    heroMesh.castShadow=true
     // The deck and the limit glass take no shadows: a bar's shadow on a flat
     // shelf reads as a second, shorter bar.
     deck.castShadow=true

@@ -10,7 +10,9 @@
 const EDGE=8,GAP=8,STEM=5
 
 export function labelLayer(host,targets){
-  const sizes=new Map(),shown=new Map(),placed=[],dots=[]
+  // Every write is skipped when its value is the one already there, so a
+  // frame that moves nothing touches no DOM.
+  const sizes=new Map(),shown=new Map(),moved=new Map(),placed=[],dots=[]
   // A chip is measured again only when its own text or the host size changed.
   function size(node,geo){
     const text=node.textContent,k=geo.width+'x'+geo.height+':'+node.className
@@ -24,8 +26,12 @@ export function labelLayer(host,targets){
     node.style.visibility=on?'':'hidden'
   }
   function put(node,x,y){
-    node.style.transform='translate('+Math.round(x*2)/2+'px,'+Math.round(y*2)/2+'px)'
+    const t='translate('+Math.round(x*2)/2+'px,'+Math.round(y*2)/2+'px)'
+    if(moved.get(node)===t)return
+    moved.set(node,t)
+    node.style.transform=t
   }
+  function draw(path,d){if(moved.get(path)!==d){moved.set(path,d);path.setAttribute('d',d)}}
   const clash=(a,x,w)=>x<a.x+a.w+GAP&&x+w+GAP>a.x
   // The free x in one lane nearest to want, or null when the lane is full.
   function slot(want,w,low,high,lane){
@@ -94,8 +100,8 @@ export function labelLayer(host,targets){
       put(knob,x,y)
       show(knob,true)
     }else show(knob,false)
-    targets.ties[0].setAttribute('d',lines.join(''))
-    targets.ties[1].setAttribute('d',dots.join(''))
+    draw(targets.ties[0],lines.join(''))
+    draw(targets.ties[1],dots.join(''))
   }
   return {place}
 }
