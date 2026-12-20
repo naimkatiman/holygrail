@@ -1,6 +1,6 @@
 import { scrubber } from './scrub.js'
 import { levels } from '../lib/levels.js'
-import { crossings, exitAt, placeOf, leanFor, dateTicks } from './signals-shape.js'
+import { crossings, exitAt, placeOf, leanFor, dateTicks, rowButtons } from './signals-shape.js'
 
 // What both the model and the flat chart hand to the kit's scrubber: p runs
 // from the first scored exit (0) to the last (1), one stop per exit. A press
@@ -130,10 +130,12 @@ export function signalChart(host,targets,handlers){
     }
     put(targets.tag,foot[0],foot[1],flagged)
     const half=handlers.half()+8,mid=Math.max(half,Math.min(w-half,(left+right)/2))
+    // Rows shorter than a button fan the buttons apart, as on the model.
+    const stand=small?null:rowButtons(rows,46)
     targets.kinds.forEach((node,j)=>{
       const r=rows[j]
       if(small)put(node,w/2,laneLow+28,n>0&&!!r)
-      else put(node,right+12,r?(r.top+r.bottom)/2:0,n>0&&!!r)
+      else put(node,right+12,r?stand[j]:0,n>0&&!!r)
     })
     put(targets.laneName,left-12,rows[0]?.zero??laneTop,false)
     put(targets.costName,0,0,false)

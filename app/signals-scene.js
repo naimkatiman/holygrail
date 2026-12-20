@@ -319,8 +319,8 @@ function model(host,targets,handlers){
     let next=compact===d.compact?d:sizes(compact)
     if(compact&&!stage?.exploring){
       const w=size.width-inset.left-inset.right,h=size.height-inset.top-inset.bottom
-      const fit=w>40&&h>40?(next.L+.9)*h/w*.9-(next.gap+next.lane+next.below+.3):next.rise
-      const rise=Math.max(6.4,Math.min(15,fit))
+      const fit=w>40&&h>40?(next.L+.9)*h/w*.98-(next.gap+next.lane+next.below+.3):next.rise
+      const rise=Math.max(6.4,Math.min(18,fit))
       if(Math.abs(rise-next.rise)>.2)next={...next,rise}
     }
     if(next!==d){d=next;if(stage&&data){scale=measure(data);build();label(true)}}

@@ -276,8 +276,8 @@ body[data-view=signals] .stage-chip { position:fixed; top:calc(var(--top-h) + cl
   .sp-stage { --rest:calc(var(--dock-h) + 10px) }
   .sp-honest { max-width:calc(50% - 200px) }
 }
-/* A docked handle makes the bar wide: on a narrower desktop the honesty line steps above it. */
-@media screen and (min-width:700px) and (max-width:1279px) {
+/* A docked handle makes the bar wide (Lite adds the break-even to it): the honesty line steps above it. */
+@media screen and (min-width:700px) {
   .sp-docked .sp-honest { bottom:calc(var(--rest) + 66px); max-width:none; min-height:44px }
 }
 /* Phone: the answer on top, the whole run at half the screen, one bar above the dock. */
@@ -298,12 +298,12 @@ body[data-view=signals] .stage-chip { position:fixed; top:calc(var(--top-h) + cl
   .sp-compare .compare-net button,.sp-compare .net-note { background:#fff; box-shadow:var(--clay-shadow); padding:0 13px }
   .sp-compare .net-note { white-space:normal; max-width:132px; line-height:1.2 }
   .sp-bar { left:var(--gutter); translate:none; justify-content:space-between; gap:6px; padding:4px; border-radius:28px; flex-wrap:wrap }
-  .sp-setup { position:static; flex:1 1 auto }
+  .sp-setup { position:static; flex:0 1 auto }
   .sp-stage .sp-summary { justify-content:center; background:#eef1f6 }
   .sp-switch { flex:1 1 auto }
   .sp-switch button { flex:1; padding:0 10px }
-  .sp-docked .sp-dock-slot { order:-1; flex:1 1 100% }
-  .sp-dock-slot .sp-handle { flex:1; border-radius:22px }
+  .sp-docked .sp-dock-slot { order:-1; flex:1 1 100%; min-width:0; max-width:100% }
+  .sp-dock-slot .sp-handle { flex:1; min-width:0; border-radius:22px }
   .sp-dock-slot .sp-handle .slider { flex:1 }
   .sp-dock-slot .sp-handle input[type=range] { flex:1; width:auto; min-width:60px }
   .sp-dock-slot .sp-handle .fine button { width:44px; height:44px }

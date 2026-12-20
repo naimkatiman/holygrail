@@ -179,4 +179,8 @@ test('exit group buttons keep their rows when roomy and fan apart, never overlap
   for(let k=1;k<fanned.length;k++)assert.ok(fanned[k-1]-fanned[k]>=2-1e-9)
   assert.ok(fanned[0]>fanned[1]&&fanned[1]>fanned[2])
   assert.deepEqual(rowButtons([rows[0]],5),[-.5])
+  // Screen pixels run downward: the same fan, the lowest row still in place.
+  const down=rowButtons([{top:100,bottom:120},{top:124,bottom:144},{top:148,bottom:168}],46)
+  assert.equal(down[2],158)
+  assert.ok(down[1]-down[0]>=46-1e-9&&down[2]-down[1]>=46-1e-9)
 })
