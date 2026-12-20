@@ -124,6 +124,7 @@ export function flatDesk(host,targets,handlers,live=true){
     span:()=>area&&model?Math.max(0,area.bottom-area.top-20)/(model.max-model.min||1):1,
     destroy(){
       watch.disconnect()
+      labels.release()
       scrub?.destroy()
       host.style.cursor=''
       svg.innerHTML=''

@@ -89,18 +89,23 @@ export function tagLayer(targets){
   const KEYS=['--rp-safe-bottom','--rp-safe-right']
   // Layout is read only when the board or the window changed, in steps of
   // four pixels so the sub-pixel jitter of the converging still never reads it.
+  // The window size is kept from resize events: reading innerWidth in a frame
+  // forces a layout of its own.
+  let view=[innerWidth,innerHeight]
+  const resized=()=>{view=[innerWidth,innerHeight]}
+  addEventListener('resize',resized)
   function dock(g){
-    const root=document.documentElement,key=Math.round(g.board[1]/4)+'/'+Math.round(g.now/4)+'/'+innerWidth+'/'+innerHeight
+    const root=document.documentElement,key=Math.round(g.board[1]/4)+'/'+Math.round(g.now/4)+'/'+view
     if(key===band)return
     band=key
     const box=targets.host.getBoundingClientRect(),head=targets.result.getBoundingClientRect().top
     const bottom=Math.round(box.top+g.board[1]-2),right=Math.round(box.left+g.now-4)
     // Too short a strip (a landscape phone) keeps the kit's own box.
     if(bottom-head<54){for(const name of KEYS)root.style.removeProperty(name);return}
-    root.style.setProperty(KEYS[0],Math.round(innerHeight-bottom)+'px')
-    root.style.setProperty(KEYS[1],Math.round(innerWidth-right)+'px')
+    root.style.setProperty(KEYS[0],Math.round(view[1]-bottom)+'px')
+    root.style.setProperty(KEYS[1],Math.round(view[0]-right)+'px')
   }
-  function release(){band='';for(const key of KEYS)document.documentElement.style.removeProperty(key)}
+  function release(){band='';removeEventListener('resize',resized);for(const key of KEYS)document.documentElement.style.removeProperty(key)}
   function put(node,x,y,show=true){
     const text=show?'translate('+Math.round(x)+'px,'+Math.round(y)+'px)':'hidden'
     if(seen.get(node)===text)return
@@ -197,5 +202,5 @@ export function tagLayer(targets){
       put(node,(g.now+g.right)/2-w/2,above>=below?g.top+8:g.bottom-8-h,room)
     }
   }
-  return {measure,place,release,forget(){seen.clear()}}
+  return {measure,place,release,forget(){seen.clear();band=''}}
 }

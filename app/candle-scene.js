@@ -347,6 +347,7 @@ function model(host,targets,handlers){
     },
     destroy(){
       chart?.destroy()
+      labels.release()
       set?.release()
       stage?.dispose()
       stage=null
