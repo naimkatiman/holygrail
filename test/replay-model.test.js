@@ -8,6 +8,15 @@ import { deskModel,windows,precision,formatter } from '../app/replay-model.js'
 import { stack, clear } from '../app/replay-tags.js'
 import { replay } from '../app/desk.js'
 import { attemptReview } from '../app/attempt.js'
+import { readFileSync } from 'node:fs'
+
+test('the replay board leaves sideways touches to the scrubber, so a scrub is never a swipe back',()=>{
+  // Without pan-y the browser keeps sideways panning and reads a finished
+  // sideways scrub as history navigation: the page left #replay.
+  const css=readFileSync(new URL('../app/desk.css',import.meta.url),'utf8')
+  const rule=css.match(/^\.rp-scene \{[^}]*\}/m)?.[0]||''
+  assert.match(rule,/touch-action:pan-y pinch-zoom/)
+})
 
 const data=example()
 const control={...defaults,stopBps:30,reward:1.5}
