@@ -154,7 +154,7 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   if(d.ghost&&!compact)labels.push({key:'ghost',kind:'ghost',text:'in use',at:nudge(at(d.ghost.u,d.ghost.v,'top'),10,-6),align:'left',tries:[[-20,0],[0,20]]})
   // Axis names, then the numbered ticks: both ends first.
   const front=at((d.cols-1)/2,0,'front'),right=at(0,d.rows-1,'right')
-  labels.push({key:'name-cost',kind:'name',text:d.names[0],at:nudge(front,0,30),valign:'top',keep:true})
+  labels.push({key:'name-cost',kind:'name',text:d.names[0],at:nudge(front,0,30),valign:'top',keep:true,tries:[[0,22],[0,-50]]})
   if(!compact)labels.push({key:'name-delay',kind:'name',text:d.names[1],at:nudge(right,10,-26),align:'left',valign:'bottom',tries:[[0,-12]]})
   const tick=(key,text,p,align,valign)=>labels.push({key,kind:'tick',text,at:p,align,valign})
   const left=at(0,0,'front'),last=at(d.cols-1,0,'front')
