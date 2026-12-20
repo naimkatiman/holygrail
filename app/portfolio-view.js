@@ -1,4 +1,5 @@
-import { reviewPanel } from './trade-review.js'
+import { reviewPanel, bucketTable, money } from './trade-review.js'
+import { tradeReview } from '../lib/trade-review.js'
 import { vaultPanel } from './vault.js'
 import { patternPanel } from './position-review.js'
 import { weekPanel,filteredPositions } from './week.js'
@@ -16,29 +17,31 @@ export function trader(ctx,r) {
     <button data-action="clear">${icon('trash',16)} Clear data</button>
   </div>`:''
   const pane=ctx.journalMode||'week'
-  const options=[['review','Checkup','target'],['week','Trading week','clock'],['pattern','Sequence','bars']]
+  const options=[['review','Checkup','target'],['week','Week','clock'],['pattern','Sequence','bars']]
   const switches='<div class="lab-modes journal-modes">'+options.map(([key,name,ico])=>
     `<button type="button" data-journal-mode="${key}" data-action="journal-mode" id="journal-${key}"
       aria-pressed="${key===pane}">${icon(ico,16)}${name}</button>`).join('')+'</div>'
   // The Checkup is a full stage that carries the mode switch. The other panes sit under it.
-  const visual=pane==='review'?reviewPanel(switches,r.rows.length,broker):switches+(pane==='pattern'?patternPanel(ctx,r):weekPanel(ctx,r.rows))
-  const m = metric(broker?'Settled P&L':'Reported net',amount(r.net),broker?.currency??'Account currency',tone(r.net))+
+  const visual=pane==='review'?reviewPanel(switches):switches+(pane==='pattern'?patternPanel(ctx,r):weekPanel(ctx,r.rows))
+  // Signed like the Checkup above, so one amount never reads two ways.
+  const m = metric(broker?'Settled P&L':'Reported net',money(r.net),broker?.currency??'Account currency',tone(r.net))+
     metric('Win rate',percent(r.rate),r.wins+' of '+r.rows.length+(broker?' deals':' positions'))+
     metric(broker?'Flagged deals':'Flagged positions',r.flagged,'Each counted once')+
     metric('Max drawdown',amount(-r.drawdown),broker?'Settled deals only':'Closed positions only','down')
   const graph = card('Cumulative P&L',legend(chartData(ctx,r))+frame)
   const flags=card('Patterns to review',r.flags.map(x=>`<div class="flag">
     <strong>${flagLabels[x.key]}</strong> ${badge(x.coverage?x.n+' of '+x.coverage:'No evidence','neutral')}
-    <p>${x.coverage?'Combined P&L '+amount(x.sum):'No comparable records'}</p></div>`).join('')+
+    <p>${x.coverage?'Combined P&L '+money(x.sum):'No comparable records'}</p></div>`).join('')+
     '<p class="helper">Flags can overlap. A missing recorded stop does not establish intent.</p>',small('patterns','Explain patterns','info'))
-  const sessions=card('Entry time · UTC',statsTable(['Entry window',broker?'Deals':'Positions',broker?'Avg. P&L':'Avg. net',broker?'Total P&L':'Total net'],
-    r.sessions.map(x=>tr([String(x.hour).padStart(2,'0')+':00 – '+String(x.hour+8).padStart(2,'0')+':00',x.n,amount(x.avg),x.n?amount(x.net):'–'])).join('')))
+  // The Checkup's own buckets: the stage swaps this table to the lens it shows.
+  const review=ctx.review??null,lens=pane==='review'&&review?review.lens:'timing',groups=tradeReview(r.rows)[lens]
+  const sessions=bucketTable(lens,groups,pane==='review'?review?.group?.[lens]??-1:-1,broker)
   const {chosen:group,label}=filteredPositions(ctx,r)
   const chosen=ctx.flagged?group.filter(x=>x.flags.length):group
   const filter=label?`<div class="subset">${label}<button data-action="all-positions" type="button">All positions</button></div>`:''
   const rows=[...chosen].reverse().slice(ctx.page*10,ctx.page*10+10).map(x=>tr([
     stamp(x.open),stamp(x.t),escape(x.symbol),direction(x.dir),x.lots,
-    '<b class="'+tone(x.net)+'">'+amount(x.net)+'</b>',x.flags.map(key=>badge(flagLabels[key],'neutral')).join(' ')||'–',
+    '<b class="'+tone(x.net)+'">'+money(x.net)+'</b>',x.flags.map(key=>badge(flagLabels[key],'neutral')).join(' ')||'–',
     `<button class="review-position" type="button" data-action="inspect-position" data-index="${r.rows.indexOf(x)}" aria-label="Review position ${escape(x.id)}">Review</button>`
   ])).join('')
   const table=card(broker?'Settled deals':'Position journal',filter+(rows?statsTable(['Opened','Closed','Market','Side',broker?'Units':'Lots',broker?'P&L':'Net','Flags','Review'],rows):'<p class="empty">No matching positions.</p>')+pager(ctx,chosen.length),
