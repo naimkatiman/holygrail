@@ -17,9 +17,10 @@ export const reached=(p,limit)=>p.change*100<=-limit+1e-10
 export const percent=n=>Number(n.toFixed(1))+'%'
 // Every place that states the count words it the way reached counts it.
 export const lost=limit=>'lost '+percent(limit)+' or more'
-// The count as the chip under the headline, the sheet's note and the limit
-// handle's spoken value state it.
-export const countLine=(hits,size,limit)=>'<b id="fx-hit">'+hits+' of '+size+'</b> <span>lost</span> <b id="fx-level">'+percent(limit)+'</b> <span>or more</span>'
+// The chip under the headline is the short form, 1%+ for 1% or more: a phone's
+// first screen has room for few words. The sheet's note and the limit handle's
+// spoken value spell it out.
+export const countLine=(hits,size,limit)=>'<b id="fx-hit">'+hits+' of '+size+'</b> <span>lost</span> <b id="fx-level">'+percent(limit)+'+</b>'
 export const tally=(hits,size,limit)=>hits+' of '+size+' windows '+lost(limit)
 export const limitValue=(hits,size,limit)=>percent(limit)+', '+tally(hits,size,limit)
 

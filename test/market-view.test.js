@@ -89,8 +89,8 @@ test('a window that lost exactly the limit counts, and every place that states t
   assert.equal(reached(w(-.0099),1),false)
   const phrase='lost 1% or more',text=h=>h.replace(/<[^>]*>/g,'')
   assert.equal(lost(1),phrase)
-  // the chip under the headline, the sheet's note and the limit handle's spoken value
-  assert.equal(text(countLine(15,59,1)),'15 of 59 '+phrase)
+  // the chip under the headline is the short form (a phone has room for few words); the sheet's note and the limit handle's spoken value spell it out
+  assert.equal(text(countLine(15,59,1)),'15 of 59 lost 1%+')
   assert.equal(tally(15,59,1),'15 of 59 windows '+phrase)
   assert.equal(limitValue(15,59,1),'1%, 15 of 59 windows '+phrase)
   assert.equal(lost(.5),'lost 0.5% or more')
