@@ -101,11 +101,7 @@ export function tagItems(t,data,spot,cursor){
 
 const f=v=>Number.isFinite(v)?v.toFixed(1):'0'
 // The flat band's clay: pale lip, terracotta, then fired deep at the widest gap.
-const TONES=16,STOPS=[[226,190,172],[201,132,102],[156,63,48]]
-export function fired(t){
-  const k=Math.max(0,Math.min(1,t))*2,i=Math.min(1,Math.floor(k)),u=k-i,a=STOPS[i],b=STOPS[i+1]
-  return '#'+a.map((v,j)=>Math.round(v+(b[j]-v)*u).toString(16).padStart(2,'0')).join('')
-}
+const STOPS=[['0','#e2beac'],['.5','#c98466'],['1','#9c3f30']]
 const path=pts=>'M'+pts.map(p=>f(p[0])+' '+f(p[1])).join('L')
 // Flat drawing for Lite, for browsers without WebGL and after a lost
 // context: the same band, the same scale, the same chips, the same gestures.
@@ -140,22 +136,23 @@ export function flatVault(host,targets,handlers){
       if(y<top-5||y>bottom+5)continue
       body+='<path class="vault-grid" d="M'+f(left-4)+' '+f(y)+'H'+f(right+4)+'"/><path class="vault-notch" d="M'+f(left-12)+' '+f(y)+'h7"/>'
     }
-    // The band in sixteen tones by width, as on the model (fine enough that
-    // no step shows): a sliver is a pale wash, the widest gap is fired deep,
-    // and the equity edge is inked only where the gap is wide enough to read.
+    // The band is fired down its depth, from the pale lip at the upper edge of
+    // the widest gap to deep clay at its lower edge, so slivers stay a pale wash
+    // with no column steps. The equity edge is inked only where the gap reads.
     const runs=bandRuns(data.hi,data.lo,xAt,v=>yOf(v))
-    let widest=1e-9
-    for(const run of runs)for(const p of run)widest=Math.max(widest,Math.abs(p[2]-p[1]))
-    const tones=Array(TONES).fill(''),edges=['',''],gains=['','']
+    let widest=1e-9,lip=top,deep=bottom
+    for(const run of runs)for(const p of run)if(run.sign<0&&Math.abs(p[2]-p[1])>widest){widest=Math.abs(p[2]-p[1]);lip=Math.min(p[1],p[2]);deep=Math.max(p[1],p[2])}
+    let mass=''
+    const edges=['',''],gains=['','']
     for(const run of runs)for(let k=0;k+1<run.length;k++){
       const a=run[k],b=run[k+1],t=Math.max(Math.abs(a[2]-a[1]),Math.abs(b[2]-b[1]))/widest
       const quad='M'+f(a[0])+' '+f(a[1])+'L'+f(b[0])+' '+f(b[1])+'L'+f(b[0])+' '+f(b[2])+'L'+f(a[0])+' '+f(a[2])+'Z'
       const line='M'+f(a[0])+' '+f(a[2])+'L'+f(b[0])+' '+f(b[2])
       if(run.sign>0){gains[0]+=quad;if(t>.06)gains[1]+=line;continue}
-      tones[Math.min(TONES-1,Math.floor(Math.sqrt(t)*TONES))]+=quad
+      mass+=quad
       if(t>.06)edges[t>.25?1:0]+=line
     }
-    tones.forEach((d,k)=>{if(d){const c=fired(k/(TONES-1));body+='<path class="vault-mass" fill="'+c+'" stroke="'+c+'" d="'+d+'"/>'}})
+    if(mass)body+='<linearGradient id="vault-fired" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="'+f(lip)+'" y2="'+f(deep)+'">'+STOPS.map(s=>'<stop offset="'+s[0]+'" stop-color="'+s[1]+'"/>').join('')+'</linearGradient><path class="vault-mass" d="'+mass+'"/>'
     if(gains[0])body+='<path class="vault-mass gain" d="'+gains[0]+'"/>'
     edges.forEach((d,k)=>{if(d)body+='<path class="vault-edge'+(k?' deep':'')+'" d="'+d+'"/>'})
     if(gains[1])body+='<path class="vault-edge gain" d="'+gains[1]+'"/>'
