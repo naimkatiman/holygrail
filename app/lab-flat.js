@@ -104,7 +104,9 @@ export function flatBoard(host,targets,handlers){
     if(view.hover)out+='<circle class="lab-dot" cx="'+px(view.hover.u).toFixed(1)+'" cy="'+py(view.hover.v).toFixed(1)+'" r="5"/>'
     out+='<circle class="lab-pin'+(held?' held':'')+'" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+(held?11:9)+'"/>'
     g.innerHTML=out
-    if(view.text)labels.place(mapSpec({...view.text,mark:{...view.text.mark,u:mark.u,v:mark.v},hover:view.hover&&view.text.hover?{...view.text.hover,u:view.hover.u,v:view.hover.v}:null,ghost:view.ghost},spot,{width:area.width,height:area.height,avoid}))
+    // The pin is kept clear of every label, as on the model.
+    const keep=[...avoid,{x:x-14,y:y-14,w:28,h:28}]
+    if(view.text)labels.place(mapSpec({...view.text,mark:{...view.text.mark,u:mark.u,v:mark.v},hover:view.hover&&view.text.hover?{...view.text.hover,u:view.hover.u,v:view.hover.v}:null,ghost:view.ghost},spot,{width:area.width,height:area.height,avoid:keep}))
   }
   const later=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;moving()})}
   function spot(u,v,where){

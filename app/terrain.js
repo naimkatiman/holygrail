@@ -335,9 +335,14 @@ function model(host,targets,handlers){
     else if(where==='right')p=stage.project(f.W/2+f.rim,floor,z(v))
     return p?[p[0],p[1]]:null
   }
+  // The pin's head is kept clear too, so a tag never sits on the marker.
+  const headAt=[0,0],pinBox={x:0,y:0,w:0,h:0}
   function drawn(){
     if(!field||!view.text)return
-    labels.place(mapSpec({...view.text,mark:{...view.text.mark,u:mark.u,v:mark.v},hover:view.hover&&view.text.hover?{...view.text.hover,u:view.hover.u,v:view.hover.v}:null,ghost:view.ghost},spot,{width:stage.width,height:stage.height,avoid}))
+    const p=meshes.head.position,r=small?16:22
+    const near=stage.project(p.x,p.y,p.z,headAt)
+    const keep=near?[...avoid,Object.assign(pinBox,{x:near[0]-r,y:near[1]-r,w:r*2,h:r*2})]:avoid
+    labels.place(mapSpec({...view.text,mark:{...view.text.mark,u:mark.u,v:mark.v},hover:view.hover&&view.text.hover?{...view.text.hover,u:view.hover.u,v:view.hover.v}:null,ghost:view.ghost},spot,{width:stage.width,height:stage.height,avoid:keep}))
   }
   function start(){
     stage=createStage(host,{
