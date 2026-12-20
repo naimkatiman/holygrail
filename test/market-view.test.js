@@ -174,3 +174,11 @@ test('the limit handle never leaves a narrow screen',()=>{
   layer.place({...geometry(0,false),width:320,frame:{right:300}})
   assert.ok(at(knob)[0]+54<=320-8)
 })
+
+test('the frame keeps vertical panning for the page without a WebGL stage, so a sideways finger drag in Lite scrubs',()=>{
+  // Lite, no WebGL and a lost context have no stage host; the frame itself must
+  // tell the browser that only vertical pans are its own, or it cancels the scrub.
+  const css=readFileSync(new URL('../app/reference-market.css',import.meta.url),'utf8')
+  const rule=css.match(/^\.fx-scene \{[^}]*\}/m)[0]
+  assert.match(rule,/touch-action:pan-y/)
+})
