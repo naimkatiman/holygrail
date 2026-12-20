@@ -1,15 +1,6 @@
 import { recoveryEpisodes } from '../lib/recovery.js'
 import { day, percent, option } from './ui.js'
 
-export function elapsed(ms){
-  if(ms!=null&&ms<60000)return ms/1000+' sec'
-  if(ms==null)return 'Not observed'
-  const minutes=Math.floor(ms/60000),hours=Math.floor(minutes/60),days=Math.floor(hours/24)
-  if(days)return days+'d'+(hours%24?' '+hours%24+'h':'')+(minutes%60?' '+minutes%60+'m':'')
-  if(hours)return hours+'h '+minutes%60+'m'
-  return minutes+' min'
-}
-
 // A duration in plain words, at most two units: "2 days", "5 days 20 hours", "3 hours 10 minutes".
 export function spoken(ms){
   if(ms==null||!Number.isFinite(ms))return 'not observed'
@@ -35,6 +26,8 @@ export function recoveryWords(series,e){
   return e.recovered==null?'Not recovered after '+spoken(series[e.end].t-series[e.trough].t):'Recovered in '+spoken(e.recovery)
 }
 
+const said=ms=>{const words=spoken(ms);return words[0].toUpperCase()+words.slice(1)}
+
 // The decline chooser and its durations. The model shows the same decline as a bracket.
 export function episodeSheet(r,choice){
   const {ranked,slowest,idx,selected:e}=selectedEpisode(r,choice)
@@ -53,8 +46,8 @@ export function episodeSheet(r,choice){
     <div class="duration">
       <strong>${recoveryWords(r.series,e)}</strong>
       <div class="phase-bar ${e.recovered==null?'unresolved':''}" aria-hidden="true"><i style="width:${e.duration>0?100*fall/e.duration:0}%"></i></div>
-      <span>Peak to low<b>${elapsed(fall)}</b></span>
-      <span>Low to recovery<b>${elapsed(e.recovery)}</b></span>
+      <span>Peak to low<b>${said(fall)}</b></span>
+      <span>Low to recovery<b>${said(e.recovery)}</b></span>
     </div>
     <small>UTC · ${ranked.length} observed decline${ranked.length===1?'':'s'}${ranked.length>100?' · 100 deepest listed':''}. Cash flows excluded. Between snapshots the path is unknown.</small>`
 }
