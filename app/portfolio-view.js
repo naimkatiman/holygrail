@@ -48,16 +48,16 @@ export function trader(ctx,r) {
 
 // Signed at the precision shown: a figure that rounds to zero carries no sign, a gain carries a plus.
 const signedAt=show=>n=>{const s=show(Math.abs(n));return Number.isFinite(n)&&/[1-9]/.test(s)?(n<0?'-':'+')+s:s}
-const money=signedAt(amount),share=signedAt(percent)
+const signedAmount=signedAt(amount),signedShare=signedAt(percent)
 
 export function risk(ctx,r) {
   const m=metric('Equity change',percent(r.equityReturn),'Adjusted for cash flows',tone(r.equityReturn))+
     metric('Equity drawdown',percent(-r.maxDD),'Largest observed decline','down')+
     metric('Balance drawdown',percent(-r.balanceDD),'Closed balance only')+
-    metric('Largest open loss',money(-r.worstFloat),'Equity minus balance','down')
+    metric('Largest open loss',signedAmount(-r.worstFloat),'Equity minus balance','down')
   const graph=card('Equity versus balance',legend(chartData(ctx,r))+frame)
   const flags=card('Exposure review',`<dl>
-    <div><dt>Largest open loss, share of balance</dt><dd>${share(-r.floatRate)}</dd></div>
+    <div><dt>Largest open loss, share of balance</dt><dd>${signedShare(-r.floatRate)}</dd></div>
     <div><dt>Equity below balance</dt><dd>${r.under} / ${r.series.length}</dd></div>
     <div><dt>Net cash flow</dt><dd>${amount(r.flow)}</dd></div>
     <div><dt>Longest gap</dt><dd>${amount(r.interval)} hours</dd></div>
@@ -66,7 +66,7 @@ export function risk(ctx,r) {
   // Listed by the equity minus balance shown, deepest open loss first.
   const list=r.series.map((x,i)=>({...x,raw:data[i],index:i,gap:data[i].equity-data[i].balance})).sort((a,b)=>a.gap-b.gap)
   const table=card('Largest open losses',statsTable(['Time · UTC','Balance','Equity','Cash flow','Equity minus balance','Below peak'],
-    list.slice(10*ctx.page,10*ctx.page+10).map(x=>tr([`<button type="button" data-snapshot="${x.index}" aria-label="Show ${stamp(x.t)} on the model">${stamp(x.t)}</button>`,amount(x.raw.balance),amount(x.raw.equity),amount(x.raw.flow),money(x.gap),x.dd==null?'–':share(-settled(x.dd))])).join(''))+pager(ctx,list.length))
+    list.slice(10*ctx.page,10*ctx.page+10).map(x=>tr([`<button type="button" data-snapshot="${x.index}" aria-label="Show ${stamp(x.t)} on the model">${stamp(x.t)}</button>`,amount(x.raw.balance),amount(x.raw.equity),amount(x.raw.flow),signedAmount(x.gap),x.dd==null?'–':signedShare(-settled(x.dd))])).join(''))+pager(ctx,list.length))
   const warning=r.lossOfCapital||r.unknownBalance?note('Capital reached zero or less, or an external flow exhausted the observed balance. Returns stop at that point.'):''
   return vaultPanel(ctx,r)+`<div class="risk-below" id="measures"><div class="metrics">${m}</div>${warning}<div class="pair">${graph+flags}</div>${table}</div>`
 }
