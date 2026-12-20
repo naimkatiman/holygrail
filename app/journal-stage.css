@@ -94,7 +94,7 @@ body[data-view=journal]:has(.dna-stage) .dna-below { width:100%; max-width:1540p
 .dna-save:hover,.dna-pages button:enabled:hover { background:#e1e7f5 }
 .dna-close:hover { background:#eef1f6; color:var(--ink) }
 .dna-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 16px; margin:0; padding:4px 20px 14px }
-.dna-facts div { display:grid; gap:1px }
+.dna-facts div { display:grid; justify-content:stretch; align-content:start; gap:1px; padding:0; border:0 }
 .dna-facts dt { font-size:var(--fs-secondary,13px); color:var(--text-3) }
 .dna-facts dd { margin:0; font-size:15px; font-weight:650; color:var(--ink); font-variant-numeric:tabular-nums }
 .dna-pages { display:flex; align-items:center; justify-content:center; gap:14px; padding:8px 0 4px; font-size:13px; color:var(--text-3) }
@@ -112,11 +112,14 @@ body[data-view=journal]:has(.dna-stage) .dna-below { width:100%; max-width:1540p
   body[data-view=journal]:has(.dna-stage) #heading .period { display:none }
 }
 @media screen and (max-width:699px) {
-  .dna-stage { --bar-bottom:calc(var(--dock-h,0px) + 8px); --stage-explore-bottom:calc(var(--bar-bottom) + 66px); min-height:620px }
+  /* Explore waits as a round button at the end of the mode switch, out of the model's way. */
+  .dna-stage { --bar-bottom:calc(var(--dock-h,0px) + 8px); --stage-explore-bottom:calc(max(100svh,620px) - var(--top-h) - 47px - var(--lead)); min-height:620px }
+  .dna-stage .stage-explore { width:46px; height:46px; min-height:0; padding:0; justify-content:center; border-radius:50% }
+  .dna-stage .stage-explore span { display:none }
   body[data-view=journal]:has(.dna-stage) #heading { left:var(--gutter); top:calc(var(--top-h) + 2px) }
   body[data-view=journal]:has(.dna-stage) #heading .view-tools { display:none }
   body[data-view=journal]:has(.dna-stage #heading .connections),body:has(#heading .connections) .dna-stage { --lead:48px }
-  .dna-stage .journal-modes { top:calc(var(--top-h) + 2px + var(--lead)); right:var(--gutter); display:flex }
+  .dna-stage .journal-modes { top:calc(var(--top-h) + 2px + var(--lead)); right:calc(var(--gutter) + 54px); display:flex }
   .dna-stage .journal-modes button { flex:1; min-width:0; min-height:40px; padding:0 4px; justify-content:center }
   .dna-stage .journal-modes button svg { display:none }
   .dna-readout { top:calc(var(--top-h) + 56px + var(--lead)) }
@@ -135,14 +138,12 @@ body[data-view=journal]:has(.dna-stage) .dna-below { width:100%; max-width:1540p
   .dna-summary { padding:0 8px 0 12px; gap:4px }
   .dna-summary span:first-child { display:none }
   #dna-drawer { left:8px; right:8px; top:auto; width:auto; bottom:calc(var(--dock-h,0px) + 4px); max-height:min(62svh,calc(100% - var(--dock-h,0px) - 160px)); z-index:8 }
-  .stage-explore { padding:0 14px 0 10px }
 }
 @media screen and (max-width:360px) {
-  .dna-stage { --stage-explore-bottom:calc(var(--bar-bottom) + 116px) }
-  .dna-bar { flex-wrap:wrap; border-radius:24px }
-  .dna-switch { flex:1 1 100% }
-  .dna-summary { flex:1 1 100% }
-  .dna-summary span:first-child { display:inline }
+  /* One row still: the count alone names the trades; its label says the rest. */
+  .dna-summary span { display:none }
+  .dna-summary { padding:0 6px 0 12px }
+  .dna-switch button { padding:0 2px }
 }
 /* Landscape phones: the dock is a rail on the left, the stage fits the screen. */
 @media screen and (max-width:959px) and (max-height:610px) and (orientation:landscape) {
@@ -150,6 +151,7 @@ body[data-view=journal]:has(.dna-stage) .dna-below { width:100%; max-width:1540p
   .dna-stage .journal-modes { top:calc(var(--top-h) + 2px + var(--lead)) }
   .dna-readout { top:calc(var(--top-h) + 50px + var(--lead)); max-width:34% }
   .dna-figure strong { font-size:40px }
+  .dna-value .tone::before { display:none }
   .dna-line { font-size:14px }
   .dna-bar { padding:4px }
   .dna-switch button { min-height:40px; padding:0 12px }

@@ -3,20 +3,21 @@
 //
 // The plinth's top edge is break-even. Each bucket owns one equal slot along
 // it, so the axis stays even and linear: a gain stands on the plate, a loss
-// hangs from the plate's front edge down the face (HANG deep), both on one
+// hangs from the plate's front edge, set into the face and standing PROUD
+// of it (HANG deep in all), both on one
 // scale per lens. Under the deepest loss a lip
 // names the buckets. Under the lip a tray holds the trades of the selected
 // bucket in two rows, wins over losses, each trade a tile whose length is its
 // amount on one tray scale per lens. Both rows start at the same edge, so the
 // longer row is the side that won, by exactly the bucket's net.
-export const ROOF=.03,FRONT=.55,BACK=-2.3,WALL=-1.1,FACE=FRONT-.12,DEEP=.96,HANG=.4
+export const ROOF=.03,FRONT=.55,BACK=-2.3,WALL=-1.1,FACE=FRONT-.12,DEEP=.96,HANG=.3,PROUD=.08
 export const LIP=.7,ROW=.4,GAP=.1,BASE=.2,CUT=.22
 export const CHANNEL=ROW*2+GAP*3
 // A wide plinth for a desk, a short one in the hand. share: block width per
 // slot; most: the tallest the value scale may get, in model units; tray: the
 // share of a tray row the longest row of the lens may take, so its caption fits.
 export const wide={length:13,block:1.45,share:.56,most:6.4,margin:.34,cap:.36,tray:.6,narrow:false}
-export const slim={length:7.2,block:.9,share:.6,most:7.6,margin:.1,cap:.14,tray:.5,narrow:true}
+export const slim={length:7.2,block:.9,share:.6,most:7.6,margin:.1,cap:.14,tray:.42,narrow:true}
 export const side=form=>form.length/2+form.margin+form.cap
 
 // The levels of one lens: the highest gain and the deepest loss among bucket

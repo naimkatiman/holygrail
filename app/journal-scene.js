@@ -2,7 +2,7 @@ import { createStage, ease } from './stage-kit.js'
 import { paint, daylight, materials, corners, blocks, ground } from './clay-world.js'
 import { labelLayer } from './journal-labels.js'
 import { flatChart, phone, claims, clearance, scrubbing, wire, axisSpec } from './journal-flat.js'
-import { FRONT, BACK, WALL, FACE, DEEP, HANG, LIP, ROW, CHANNEL, BASE, CUT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt } from './journal-layout.js'
+import { FRONT, BACK, WALL, FACE, DEEP, HANG, PROUD, LIP, ROW, CHANNEL, BASE, CUT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt } from './journal-layout.js'
 import { BoxGeometry, Mesh, Group, ExtrudeGeometry, Shape, SpotLight, Color } from '../lib/three.js'
 
 // One Checkup lens as a clay model (see journal-layout.js for where things
@@ -10,7 +10,9 @@ import { BoxGeometry, Mesh, Group, ExtrudeGeometry, Shape, SpotLight, Color } fr
 // lie in the tray below. Text states, this places.
 const PIT=2.6
 const REST=-(PIT+LIP+CHANNEL+BASE)
-const look={...daylight,drift:0,orbit:{azimuth:.5,elevation:.16,rest:.8}}
+// A tight occlusion radius: a block close to the face darkens only its own
+// crease, never a halo that could be read as a second block.
+const look={...daylight,occlusionRadius:.2,drift:0,orbit:{azimuth:.5,elevation:.16,rest:.8}}
 
 // Writes one block: y runs from zero to the signed height, the front face sits
 // at z. A loss starts just under the plate, so its top never shows through.
@@ -71,15 +73,18 @@ function model(host,targets,handlers){
   // The scene as the labels see it: animated bars, the tray, the selection.
   const state={data:null,form:null,size:null,n:0,bars:[],tray:null,pit:PIT,selected:-1,hovered:null,pinned:-1,grow:1,known:i=>state.data?.values[i]!==null}
   let stage=null,goal=[],born=0,flat=false,chart=null,body=[],seen=NaN,set=null,setFloor=0,room=null,extra=0,light=0,axes=null,unit=40
-  const bars=blocks(fine,8),strip=blocks(tiny,180)
+  // Gains stand and cast; losses are set into the face and cast nothing, so
+  // no shadow on the face can be read as a second block.
+  const bars=blocks(fine,8),hangs=blocks(fine,8),strip=blocks(tiny,180)
   const root=new Group()
   // The back of the niche and the tray floor are their own porcelain, a shade
   // cooler, so a recess reads as a lit case rather than a hole.
   const recess=porcelain.clone()
   recess.color=new Color('#e6eaf1')
   recess.sheen=.3
-  const parts=[new Mesh(bars,matte),new Mesh(strip,matte)]
+  const parts=[new Mesh(bars,matte),new Mesh(hangs,matte),new Mesh(strip,matte)]
   for(const mesh of parts){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
+  parts[1].castShadow=false
   root.add(...parts)
   // The light on the selected bucket.
   const beam=new SpotLight('#fff4e6',0,0,.16,.85,0)
@@ -127,12 +132,12 @@ function model(host,targets,handlers){
       state.size=size
       plan()
       if(cut||!set)settle()
-      axes?.set(axisSpec(state.data,size,next,next.narrow))
+      axes?.set(axisSpec(state.data,size,next,next.narrow||room.aside))
     }
     layer.claim(room.keep)
     const s=side(next),floor=state.size?bottom(state.size):REST
-    const top=state.size?(next.narrow||stage?.exploring?state.size.peak:clearance(view,inset,room.readout,next,state.size,goal)):1.6
-    return {azimuth:next.narrow?.05:.07,elevation:next.narrow?.13:.15,box:[[-s,floor,WALL],[s,top,FRONT+HANG]],inset}
+    const top=state.size?(next.narrow||room.aside||stage?.exploring?state.size.peak:clearance(view,inset,room.readout,next,state.size,goal)):1.6
+    return {azimuth:next.narrow?.05:.07,elevation:next.narrow?.13:.15,box:[[-s,floor,WALL],[s,top,FRONT+PROUD+.16]],inset}
   }
   function plan(){
     const {data,form,size}=state
@@ -160,7 +165,9 @@ function model(host,targets,handlers){
     }
     for(let i=0;i<8;i++){
       const b=state.bars[i]
-      seat(bars,fine,i,b&&{x:b.x,w:b.w,h:b.h,d:b.h<0?HANG:DEEP,z:(b.h<0?FRONT+HANG:FACE)+b.lift,r:b.r,g:b.g,b:b.b},.06,true)
+      const up=b&&b.h>=0
+      seat(bars,fine,i,up&&{x:b.x,w:b.w,h:b.h,d:DEEP,z:FACE+b.lift,r:b.r,g:b.g,b:b.b},.06,true)
+      seat(hangs,fine,i,b&&!up&&{x:b.x,w:b.w,h:b.h,d:HANG,z:FRONT+PROUD+b.lift,r:b.r,g:b.g,b:b.b},.06,true)
     }
     // Tiles grow along their row from its start.
     const t=state.tray,reach=t?t.start+(Math.max(t.ends.win,t.ends.loss)-t.start)*state.grow:0
@@ -172,11 +179,11 @@ function model(host,targets,handlers){
       const vary=(.94+.12*(((Math.sin(k*12.9898+state.selected*3.1)*43758.5453)%1+1)%1))*(lit?1.16:1)
       seat(strip,tiny,k,{x:(tile.x0+Math.min(tile.x1,reach))/2,y:tile.y-ROW*.42,w:Math.max(.006,Math.min(tile.x1,reach)-tile.x0),h:ROW*.84,d:.13,z:FRONT-CUT+.14+(lit?.05:0),r:base.r*vary,g:base.g*vary,b:base.b*vary},.018,false)
     }
-    for(const g of [bars,strip]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
+    for(const g of [bars,hangs,strip]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
     const s=state.bars[state.selected]
     if(s&&s.w){
       beam.position.set(s.x-2.2,Math.max(0,s.h)+4.5,FRONT+7)
-      beam.target.position.set(s.x,s.h/2,s.h<0?FRONT+HANG/2:FACE)
+      beam.target.position.set(s.x,s.h/2,s.h<0?FRONT:FACE)
       beam.target.updateMatrixWorld()
     }
     beam.intensity=s&&s.w?light*2.4:0
@@ -297,7 +304,7 @@ function model(host,targets,handlers){
       if(first){born=performance.now();state.pit=state.size.pit}
       plan()
       settle()
-      axes?.set(axisSpec(next,state.size,state.form,state.form.narrow))
+      axes?.set(axisSpec(next,state.size,state.form,state.form.narrow||room?.aside))
       layer.measure()
       stage.refit(!first)
       stage.invalidate()
@@ -340,7 +347,7 @@ function model(host,targets,handlers){
       set?.release()
       stage?.dispose()
       stage=null
-      for(const item of [bars,strip,...body.map(mesh=>mesh.geometry)])item.dispose()
+      for(const item of [bars,hangs,strip,...body.map(mesh=>mesh.geometry)])item.dispose()
       beam.dispose()
       layer.clear()
       host.classList.remove('dna-live')

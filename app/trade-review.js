@@ -89,7 +89,7 @@ function phrase(lens,g,worst,demo){
   if(lens==='size'){
     const cap='<span>'+escape(g.short)+' your usual size</span>'
     if(!n)return '<i>Model</i> No trade went above '+cap
-    return '<i>Model</i> '+(v<0?'Your larger trades made money: capping ':v>0?'Your larger trades lost money: capping ':'Capping ')+'<b>'+count(n)+'</b> at '+cap+(v<0?' would cost this':v>0?' would save this':' changes nothing')+small
+    return '<i>Model</i> Capping <b>'+count(n)+'</b> at '+cap+(v<0?' would cost you this':v>0?' would save you this':' changes nothing')+small
   }
   return (demo?'<i>Simulated</i> ':'')+label+' on <b>'+count(n)+'</b> '+(v<0?'cost you this':v>0?'paid you this':'came to zero')
 }
@@ -273,7 +273,7 @@ export function connectReview(ctx,r,save){
     values.forEach((node,i)=>{
       const g=groups[i]
       node.hidden=!g
-      node.innerHTML=g&&g.value!==null?'<b class="tone" data-tone="'+tone(g.value)+'">'+money(g.value)+'</b>':''
+      node.innerHTML=g&&g.value!==null&&g.indices.length?'<b class="tone" data-tone="'+tone(g.value)+'">'+money(g.value)+'</b>':''
     })
     const known=groups.some(g=>g.value!==null)
     const empty=get('.dna-empty')

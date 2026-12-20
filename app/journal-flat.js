@@ -1,9 +1,11 @@
 import { scrubber } from './scrub.js'
 import { axisLayer } from './stage-axes.js'
 import { labelLayer } from './journal-labels.js'
-import { LIP, FRONT, FACE, DEEP, HANG, ROW, CHANNEL, BASE, CUT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt } from './journal-layout.js'
+import { LIP, FRONT, FACE, DEEP, PROUD, ROW, CHANNEL, BASE, CUT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt } from './journal-layout.js'
 
-export const phone=size=>size.width<700
+// The short plinth serves the hand, upright or on its side.
+export const sideways=size=>size.height<520&&size.width>size.height*1.4
+export const phone=size=>size.width<700||sideways(size)
 
 // The space the headline, the mode switch and the bar claim, measured from the
 // page (never inside a frame loop), and the room left for the model.
@@ -12,10 +14,19 @@ export function claims(host,targets,narrow,exploring=false){
   const readout=box(targets.readout),bar=box(targets.bar),head=box(targets.head),explore=box(targets.explore?.())
   const w=frame.width,h=frame.height
   if(exploring)return {readout:null,bar:null,head:null,explore:null,inset:{top:narrow?118:96,bottom:118,left:narrow?10:40,right:narrow?40:72},keep:[]}
+  // A landscape phone: the model stands beside the headline, above the bar.
+  const aside=sideways({width:w,height:h})
+  if(aside){
+    const left=readout?readout.x+readout.w+18:w*.4,top=head?head.y:64
+    return {readout,bar,head,explore,aside,inset:{top,bottom:h-(bar?bar.y:h)+10,left,right:16},keep:[readout,bar,head,explore,head&&head.y>8?{x:0,y:0,w,h:head.y-4}:null]}
+  }
   const top=narrow?(readout?readout.y+readout.h+14:h*.3):(head?head.y+head.h+34:96)
-  const low=Math.min(bar?bar.y:h,explore?explore.y:h)
+  // In the hand Explore waits beside the mode switch, so only the bar bounds the model.
+  const low=narrow?(bar?bar.y:h):Math.min(bar?bar.y:h,explore?explore.y:h)
   const inset=narrow?{top,bottom:h-low+12,left:12,right:12}:{top,bottom:h-low+24,left:Math.max(24,w*.03),right:Math.max(124,w*.08)}
-  return {readout,bar,head,explore,inset,keep:[readout,bar,head,explore]}
+  // The shell's top bar sits over the stage: no label goes under it.
+  const shell=head&&head.y>8?{x:0,y:0,w,h:head.y-4}:null
+  return {readout,bar,head,explore,aside,inset,keep:[readout,bar,head,explore,shell]}
 }
 
 // The model may rise beside the headline, never behind it. Returns the top of
@@ -83,7 +94,7 @@ export function wire(layer,targets,get){
     const s=get(),b=s.bars[i]
     if(i>=s.n||!b||i===s.selected||!s.known(i))return false
     out[0]=b.x
-    if(b.h>=0){out[1]=b.h;out[2]=FACE+b.lift-DEEP/2}else{out[1]=b.h;out[2]=FRONT+HANG+b.lift}
+    if(b.h>=0){out[1]=b.h;out[2]=FACE+b.lift-DEEP/2}else{out[1]=b.h;out[2]=FRONT+PROUD+b.lift}
     return true
   }
   const away=i=>()=>(get().bars[i]?.h??0)>=0?'above':'below'
@@ -121,7 +132,7 @@ export function flatChart(host,targets,handlers){
     const list=slots(state.n=data.values.length,form)
     state.bars=list.map((s,i)=>({x:s.x,w:s.w,h:tall(data.values[i],size),lift:i===state.selected?.1:0}))
     state.tray=state.selected>=0&&state.selected<list.length?tray(data.splits[state.selected],data.level,form,size,90,list[state.selected].x0+.04):null
-    const floor=bottom(size),peak=small?size.peak:clearance({width:w,height:h},inset,room.readout,form,size,state.bars)
+    const floor=bottom(size),peak=small||room.aside?size.peak:clearance({width:w,height:h},inset,room.readout,form,size,state.bars)
     const end=side(form)
     const unit=Math.max(4,Math.min((w-inset.left-inset.right)/(end*2),(h-inset.top-inset.bottom)/(peak-floor)))
     const mid=inset.left+(w-inset.left-inset.right)/2,zero=inset.top+(h-inset.top-inset.bottom)/2+(peak+floor)/2*unit
@@ -146,7 +157,7 @@ export function flatChart(host,targets,handlers){
       body+=rect('dna-col '+(t.v>0?'gain':t.v<0?'loss':'none')+(lit?' over':''),t.x0,t.y-ROW*.42,t.x1,t.y+ROW*.42,Math.min(3,(t.x1-t.x0)*unit/2))
     }
     svg.innerHTML=body
-    axes.set(axisSpec(data,size,form,small))
+    axes.set(axisSpec(data,size,form,small||room.aside))
     axes.place(project,w,h)
     layer.claim(room.keep)
     layer.place(project,w,h)
