@@ -68,7 +68,9 @@ export function flatDesk(host,targets,handlers,live=true){
       body+=rect('rp-wick '+kind,X(i)-wick,Y(p.h),wick*2,Math.max(2,Y(p.l)-Y(p.h)),wick)+rect('rp-body '+kind,X(i)-half,high-(tall>Math.abs(Y(p.o)-Y(p.c))?(tall-Math.abs(Y(p.o)-Y(p.c)))/2:0),half*2,tall,Math.min(3,half*.4))
     })
     // The hidden part and its hard edge at now.
-    body+=rect('rp-veil',now,top,right-now,bottom-top,0)
+    // Reeded glass, one flute per candle slot, as on the board.
+    body+='<defs><linearGradient id="rp-flute" x1="0" x2="1"><stop offset="0" stop-color="#c7cfdd"/><stop offset=".45" stop-color="#f4f6fa"/><stop offset="1" stop-color="#cfd6e3"/></linearGradient><pattern id="rp-flutes" patternUnits="userSpaceOnUse" x="'+now.toFixed(1)+'" y="0" width="'+Math.max(4,pitch).toFixed(2)+'" height="8"><rect width="'+Math.max(4,pitch).toFixed(2)+'" height="8" fill="url(#rp-flute)"/></pattern></defs>'
+    body+=rect('rp-veil',now,top,right-now,bottom-top,0)+rect('rp-reed',now,top,right-now,bottom-top,0)
     const fill=model.filled>=0&&points[model.filled]?model.filled:-1,base=model.entry??model.last.c,since=model.since>=0&&points[model.since]?model.since:-1,from=since>=0?X(since)-pitch/2:now
     if(plan){
       body+=band('rp-zone gain',from,right,base,plan.target)+band('rp-zone loss',from,right,base,plan.stop)

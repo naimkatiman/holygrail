@@ -1,6 +1,6 @@
 import { createStage, ease } from './stage-kit.js'
 import { paint, phone, daylight, materials, corners, blocks, block, ground, SheetMaterial } from './clay-world.js'
-import { Mesh, BoxGeometry, CylinderGeometry, MeshStandardMaterial } from '../lib/three.js'
+import { Mesh, BoxGeometry, CylinderGeometry, MeshStandardMaterial, DataTexture, RGBAFormat, RepeatWrapping, LinearFilter } from '../lib/three.js'
 import { flatDesk, scrubbing, frameOf } from './replay-flat.js'
 import { tagLayer } from './replay-tags.js'
 
@@ -13,6 +13,21 @@ import { tagLayer } from './replay-tags.js'
 const RISE=6,EDGE=.34,TOP=RISE+EDGE*2,BOARD=.22,LIP=.2,BODY=.2,THIN=.12,PANE=.62,SHELF=.7,SLOTS=56,TICKS=10
 const hash=t=>((Math.sin(t*.0001+12.9898)*43758.5453)%1+1)%1
 const none={r:0,g:0,b:0,x:0,y:0,z:0,hx:0,hy:0,hz:0}
+
+// A tangent-space normal map of one convex flute across u, generated here so
+// the page needs no image.
+function fluted(){
+  const W=64,H=2,bytes=new Uint8Array(W*H*4)
+  for(let i=0;i<W;i++){
+    const x=((i+.5)/W)*2-1,nx=Math.sign(x)*Math.pow(Math.abs(x),1.6)*.62,nz=Math.sqrt(1-nx*nx)
+    for(let j=0;j<H;j++)bytes.set([Math.round((nx+1)*127.5),128,Math.round((nz+1)*127.5),255],(j*W+i)*4)
+  }
+  const texture=new DataTexture(bytes,W,H,RGBAFormat)
+  texture.wrapS=texture.wrapT=RepeatWrapping
+  texture.magFilter=texture.minFilter=LinearFilter
+  texture.needsUpdate=true
+  return texture
+}
 
 let rough=null,fine=null
 function model(host,targets,handlers){
@@ -27,7 +42,10 @@ function model(host,targets,handlers){
   rod.rotateZ(Math.PI/2)
   const tint=(color,opacity)=>new SheetMaterial({color,roughness:.2,metalness:0,transparent:true,opacity,depthWrite:false,envMapIntensity:1.4,rimColor:'#ffffff',rimStrength:.35})
   const zone={reward:tint(paint.gain,.26),risk:tint(paint.loss,.26),wasReward:tint(paint.gain,.13),wasRisk:tint(paint.loss,.13)}
-  const veil=new SheetMaterial({color:'#dde3ee',roughness:.42,metalness:0,transparent:true,opacity:.86,depthWrite:false,envMapIntensity:1.2,rimColor:'#ffffff',rimStrength:.55})
+  // Fluted frosted glass, one flute per candle slot: the hidden part reads as
+  // covered slots, and nothing on it comes from the bars it hides.
+  const flutes=fluted()
+  const veil=new SheetMaterial({color:'#dde3ee',roughness:.42,metalness:0,transparent:true,opacity:.86,depthWrite:false,envMapIntensity:1.2,rimColor:'#ffffff',rimStrength:.55,normalMap:flutes})
   const solid=color=>new MeshStandardMaterial({color,roughness:.45,metalness:0})
   const made=[...Object.values(zone),veil]
   const zones={},rods={}
@@ -91,6 +109,7 @@ function model(host,targets,handlers){
   function aims(){
     const n=data.points.length,start=-lay.wide/2+.12,end=nowX()-.1
     pitch=(end-start)/Math.max(n,6)
+    flutes.repeat.x=Math.max(1,Math.round((lay.wide/2+LIP*.5-nowX())/pitch))
     goal=data.points.map((p,i)=>({t:p.t,x:end-(n-i-.5)*pitch,o:p.o,h:p.h,l:p.l,c:p.c,lift:i===chosen()?1:0}))
     aim.min=data.min
     aim.max=data.max
@@ -298,7 +317,7 @@ function model(host,targets,handlers){
       set?.release()
       stage?.dispose()
       stage=null
-      for(const item of [row,marks,board,pane,rod,post,...made])item.dispose()
+      for(const item of [row,marks,board,pane,rod,post,flutes,...made])item.dispose()
       host.classList.remove('rp-live')
       host.style.cursor=''
     }

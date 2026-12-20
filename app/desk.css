@@ -22,6 +22,7 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-body.down { fill-opacity:.88 }
 .rp-body.on { stroke:#131f38; stroke-width:1.5 }
 .rp-veil { fill:#e3e8f1; fill-opacity:.92 }
+.rp-reed { fill:url(#rp-flutes); fill-opacity:.55 }
 .rp-edge { stroke:#1a45cc; stroke-width:2.5; fill:none }
 .rp-zone.gain { fill:#3f8f74; fill-opacity:.2 }
 .rp-zone.loss { fill:#c47c5d; fill-opacity:.24 }
