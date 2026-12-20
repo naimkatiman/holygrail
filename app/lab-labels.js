@@ -139,13 +139,16 @@ export function mapLabels(host){
 export function mapSpec(d,at,{width,height,avoid=[]}){
   const labels=[],compact=width<700
   const nudge=(p,dx,dy)=>p?[p[0]+dx,p[1]+dy]:null
-  labels.push({key:'mark-cost',kind:'chip',text:d.mark.cost,at:nudge(at(d.mark.u,0,'front'),0,7),valign:'top',keep:true})
+  // A phone names each axis once, short, and its marker chip is the highlighted
+  // tick: the unit is in the axis name, as for every other tick on it.
+  const names=compact&&d.short?d.short:d.names
+  labels.push({key:'mark-cost',kind:'chip',text:compact&&d.mark.tick?d.mark.tick:d.mark.cost,at:nudge(at(d.mark.u,0,'front'),0,7),valign:'top',keep:true})
   // A phone states the delay in the bar's stepper beside the map, so its axis
   // carries no second copy of the same number.
   if(!compact)labels.push({key:'mark-delay',kind:'chip',text:d.mark.delay,at:nudge(at(0,d.mark.v,'right'),7,0),align:'left',keep:true})
   // On a phone the delay name sits over the right-hand ticks, pulled in from the
   // screen edge, and is placed before the side tags so they step aside for it.
-  if(compact)labels.push({key:'name-delay',kind:'name',text:d.names[1],at:nudge(at(0,d.rows-1,'right'),4,-12),align:'left',valign:'bottom',keep:true,tries:[[0,-10],[0,8]]})
+  if(compact)labels.push({key:'name-delay',kind:'name',text:names[1],at:nudge(at(0,d.rows-1,'right'),4,-12),align:'left',valign:'bottom',keep:true,tries:[[0,-10],[0,8]]})
   // The room left before break-even, on the line drawn from the marker to it.
   const spans=[]
   for(const [key,s] of [['span-cost',d.spans?.cost],['span-delay',d.spans?.delay]]){
@@ -189,7 +192,9 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   // Axis names, then the numbered ticks: both ends first. A tick with a
   // number gets a full mark, the steps between a short one.
   const front=at((d.cols-1)/2,0,'front'),right=at(0,d.rows-1,'right')
-  labels.push({key:'name-cost',kind:'name',text:d.names[0],at:nudge(front,0,compact?31:34),valign:'top',keep:true,tries:[[0,20],[0,-48]]})
+  // The cost name sits clear of the marker chip's full height, so the chip
+  // passing under it never pushes the name away from its ticks.
+  labels.push({key:'name-cost',kind:'name',text:names[0],at:nudge(front,0,compact?34:38),valign:'top',keep:true,tries:[[-70,0],[70,0],[0,20],[0,-48]]})
   if(!compact)labels.push({key:'name-delay',kind:'name',text:d.names[1],at:nudge(right,10,-26),align:'left',valign:'bottom',tries:[[0,-12]]})
   const tick=(key,text,p,align,valign)=>labels.push({key,kind:'tick',text,at:p,align,valign})
   const left=at(0,0,'front'),last=at(d.cols-1,0,'front')
@@ -202,11 +207,13 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   for(const i of order(d.cols,every))tick('c'+i,d.columns[i],nudge(at(i,0,'front'),0,9),'center','top')
   const low=at(0,0,'right'),high=at(0,d.rows-1,'right')
   const tall=low&&high?Math.abs(low[1]-high[1]):200
-  const step=tickEvery(d.rows,tall+20,compact?52:22)
+  const step=tickEvery(d.rows,tall+20,compact?Math.max(52,(tall+20)/3.5):22)
   for(let j=0;j<d.rows;j++)mark(at(0,j,'right'),j%step?3:6,0)
   for(const j of order(d.rows,step))tick('r'+j,d.delays[j],nudge(at(0,j,'right'),10,0),'left','middle')
   // Result levels in R up the front wall's left edge, where height is drawn.
-  for(const l of d.levels||[]){
+  // A phone keeps two: zero, which is the waterline, and the far end of the scale.
+  const lv=d.levels||[],ends=lv.length>2&&compact?lv.filter(l=>l.value===0||l===(lv.at(-1).value>0?lv.at(-1):lv[0])):lv
+  for(const l of ends){
     const p=at(l.value,0,'level')
     if(!p)continue
     labels.push({key:'level'+l.value,kind:'level',text:l.text,at:nudge(p,5,-1),align:'left',valign:'bottom'})

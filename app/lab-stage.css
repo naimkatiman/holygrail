@@ -148,8 +148,9 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
   .lab-say { margin-top:6px!important; font-size:15px; line-height:1.38 }
   .lab-apply { flex:1; min-width:0; padding:0 12px }
   .lab-wait { min-width:64px }
-  .lab-stage { --stage-explore-bottom:calc(100% - var(--top-h,64px) - 56px) }
-  .lab-stage .stage-explore { padding:0; justify-content:center }
+  /* The delay axis is named beside the map; the stepper's own caption stays for screen readers. */
+  .lab-wait span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .lab-stage { --stage-explore-bottom:calc(100% - var(--top-h,64px) - 56px) }  .lab-stage .stage-explore { padding:0; justify-content:center }
   .lab-stage .stage-explore span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
   .lab-result { right:calc(var(--gutter,16px) + 52px) }
 }

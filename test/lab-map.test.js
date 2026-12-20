@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { reader, costLimit, delayLimit, answer, quantize, verdict } from '../app/lab-reading.js'
 import { relief, shore, exitOf } from '../app/lab-relief.js'
-import { tickEvery } from '../app/lab-labels.js'
+import { tickEvery, mapSpec } from '../app/lab-labels.js'
 import { connectPaths } from '../app/paths.js'
 
 // A grid like lib/landscape.js returns, with a result that falls with cost
@@ -118,6 +118,36 @@ test('a phone keeps every other tick on a 0 to 12 bps axis, a wide map all of th
   assert.equal(tickEvery(7,280,56),2)
   assert.equal(tickEvery(7,900,34),1)
   assert.equal(tickEvery(7,60,56),6)
+})
+
+// A flat projection for mapSpec: u along x, v up the page, every edge a fixed offset.
+const flatAt=(u,v,where)=>where==='level'?[20,400-u*500]:[40+u*50,400-v*60]
+const specText={cols:7,rows:7,columns:[0,2,4,6,8,10,12],delays:[0,15,30,45,60,75,90],
+  names:['spread cost (bps)','entry delay (min)'],short:['spread (bps)','delay (min)'],
+  mark:{cost:'1.2 bps',tick:'1.2',delay:'0 min',u:.6,v:0},exit:null,everywhere:'gain',
+  levels:[{value:-.2,text:'-0.20R'},{value:0,text:'0.00R'},{value:.2,text:'+0.20R'}],hover:null,ghost:null}
+const textsOf=spec=>spec.labels.map(l=>String(l.text))
+
+test('a phone names each axis once, short, with the marker chip as a highlighted tick and two levels',()=>{
+  const phone=textsOf(mapSpec(specText,flatAt,{width:390,height:844}))
+  assert.ok(phone.includes('spread (bps)')&&phone.includes('delay (min)'))
+  assert.ok(!phone.includes('entry delay (min)')&&!phone.includes('0 min'))
+  assert.ok(phone.includes('1.2')&&!phone.includes('1.2 bps'))
+  assert.deepEqual(phone.filter(t=>t.endsWith('R')),['0.00R','+0.20R'])
+  assert.deepEqual(['0','45','90'].filter(t=>phone.includes(t)),['0','45','90'])
+  assert.ok(!phone.includes('30')&&!phone.includes('60'))
+  const wide=textsOf(mapSpec(specText,flatAt,{width:1440,height:960}))
+  assert.ok(wide.includes('spread cost (bps)')&&wide.includes('entry delay (min)')&&wide.includes('1.2 bps')&&wide.includes('0 min'))
+  assert.equal(wide.filter(t=>t.endsWith('R')).length,3)
+})
+
+test('the cost axis name sits below the marker chip at full height, wherever the marker is',()=>{
+  // Chip heights 22 (phone) and 26 (wide), a 4 px gap: the name never has to step away.
+  for(const [width,chip] of [[390,22],[1440,26]])for(const u of [0,3,6]){
+    const spec=mapSpec({...specText,mark:{...specText.mark,u}},flatAt,{width,height:900})
+    const name=spec.labels.find(l=>l.key==='name-cost'),mark=spec.labels.find(l=>l.key==='mark-cost')
+    assert.ok(name.at[1]-mark.at[1]>=chip+4,width+' '+u)
+  }
 })
 
 // Enough DOM for connectPaths: one flat with pointer handlers, its readouts and sliders.

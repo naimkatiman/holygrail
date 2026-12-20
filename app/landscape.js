@@ -87,7 +87,7 @@ export function mountLandscape(ctx,r,apply){
       </div>
       <p class="lab-facts">${r.inputs.length} signals, ${r.rows.length} candidates on ${feed}<span>${date(bars[0].t)} to ${date(bars.at(-1).t)} · UTC</span></p>
       <details><summary>How this map works</summary>
-        <p>Each point replays every signal at one ${noun} and one entry delay. Height and colour are the average result per signal in R, where 1R is the planned risk of one trade. Green ground made money, terracotta ground lost it, and the white line is break-even. The thin lines are steps of ${multiple(bandStep(Math.max(0,field.high)-Math.min(0,field.low)),false)}.</p>
+        <p>Each point replays every signal at one ${noun} and one entry delay. Height and colour are the average result per signal in R, where 1R is the planned risk of one trade. The map is filled with water up to break-even: dry green ground made money, terracotta ground under the water lost it, and the shoreline is break-even. The front wall is the cut at no delay, numbered in R. The thin lines are steps of ${multiple(bandStep(Math.max(0,field.high)-Math.min(0,field.low)),false)}.</p>
         <p>The marker is the costs being tested. Its result is an exact replay, not a blend of the points around it. Use copies its ${noun} and delay into the results below. Fills are modeled from quotes; broker fills are unverified. Tuning costs or rules after seeing a result makes it exploratory.</p>
       </details>
     </div>
@@ -100,8 +100,9 @@ export function mountLandscape(ctx,r,apply){
   const levels=levelsOf(field.low,field.high,multiple)
   let scrubbing=false,hover=null,scene=null,limit=null
   const names=[(axis==='spread'?'spread cost':'slippage')+' (bps)','entry delay ('+wait+')']
+  const short=[(axis==='spread'?'spread':'slippage')+' (bps)','delay ('+wait+')']
   const delays=grid.rows.map(n=>wait==='min'?n/60:n)
-  const markText=()=>({cost:costText(mark.cost)+(mark.cost>most?' (off map)':''),delay:delayText(mark.delay)+(mark.delay>grid.rows.at(-1)?' (off map)':'')})
+  const markText=()=>({cost:costText(mark.cost)+(mark.cost>most?' (off map)':''),tick:costText(mark.cost).slice(0,-4)+(mark.cost>most?' (off map)':''),delay:delayText(mark.delay)+(mark.delay>grid.rows.at(-1)?' (off map)':'')})
 
   // The headline is the exact result at the marker, the sentence the limits
   // through it: the cost at which its delay stops making money, and the
@@ -143,7 +144,7 @@ export function mountLandscape(ctx,r,apply){
     if(full&&!scrubbing)scene?.sync?.()
   }
   function words(){
-    return {cols,rows,columns:grid.columns,delays,names,mark:markText(),exit,everywhere,levels,
+    return {cols,rows,columns:grid.columns,delays,names,short,mark:markText(),exit,everywhere,levels,
       hover:hover?{text:hover.text,tone:hover.tone}:null}
   }
   function pick(cost,delay,full){

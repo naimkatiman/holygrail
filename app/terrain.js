@@ -1,6 +1,6 @@
 import { createStage, ease } from './stage-kit.js'
 import { phone, daylight, materials, ground, ClayMaterial } from './clay-world.js'
-import { BufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, MeshStandardMaterial, SphereGeometry, CylinderGeometry, PlaneGeometry, Color, Vector2, Raycaster } from '../lib/three.js'
+import { BufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, MeshStandardMaterial, SphereGeometry, CylinderGeometry, PlaneGeometry, Color, Vector2, Raycaster, DoubleSide } from '../lib/three.js'
 import { slab } from './lab-ticks.js'
 import { flatBoard } from './lab-flat.js'
 import { mapLabels, mapSpec } from './lab-labels.js'
@@ -17,7 +17,7 @@ import { markScrub } from './lab-gesture.js'
 // ticks. Text states every value; this places it.
 const S=10,SINK=.16,THICK=.3,PIN=.62
 // Footprint, height of the whole result span and camera tilt per screen.
-const frame=small=>small?{W:7.2,D:11,rim:.3,span:2.8,tilt:.8,turn:0,pin:1.3}:{W:13,D:8.2,rim:.36,span:3,tilt:.54,turn:0,pin:1.4}
+const frame=small=>small?{W:7.2,D:12,rim:.3,span:2.8,tilt:.8,turn:0,pin:1.3}:{W:13,D:8.2,rim:.36,span:3,tilt:.54,turn:0,pin:1.4}
 const hex=value=>new Color(value)
 
 // Matte clay whose colour is the result: pale near zero, deeper with size,
@@ -72,16 +72,18 @@ diffuseColor.rgb=rTone*mix(1.,vShade,reliefGrow);`).replace('#include <emissivem
 class WallMaterial extends MeshStandardMaterial{
   constructor(parameters){
     super(parameters)
-    this.wall={wallScale:{value:1},wallHigh:{value:1},wallLevel:{value:1},gainTint:{value:hex("#58a688")},markX:{value:-99},markZ:{value:-99},inkColor:{value:hex('#1b2947')},glazeColor:{value:hex('#1a45cc')}}
+    this.wall={wallScale:{value:1},wallHigh:{value:1},wallLevel:{value:1},gainTint:{value:hex("#58a688")},waterTone:{value:hex('#a9c9e2')},markX:{value:-99},markZ:{value:-99},inkColor:{value:hex('#1b2947')},glazeColor:{value:hex('#1a45cc')}}
   }
   onBeforeCompile(shader){
     Object.assign(shader.uniforms,this.wall)
     shader.vertexShader='attribute float side,top;\nvarying vec3 vWall;\nvarying float vSide,vTop;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvWall=(modelMatrix*vec4(transformed,1.)).xyz;vSide=side;vTop=top;')
-    shader.fragmentShader='varying vec3 vWall;\nvarying float vSide,vTop;\nuniform float markX,markZ,wallScale,wallHigh,wallLevel;\nuniform vec3 inkColor,glazeColor,gainTint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    shader.fragmentShader='varying vec3 vWall;\nvarying float vSide,vTop;\nuniform float markX,markZ,wallScale,wallHigh,wallLevel;\nuniform vec3 inkColor,glazeColor,gainTint,waterTone;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 float wy=vWall.y;
 float wr=wy/wallScale;
 // The cut through dry ground is tinted like the ground it belongs to, deeper with height.
 vec3 wTone=mix(diffuseColor.rgb,gainTint,step(0.,wy)*step(wy,vTop)*(.32+.42*clamp(wr/max(wallHigh,1e-4),0.,1.)));
+// Above losing ground the cut is water, up to break-even.
+wTone=mix(wTone,waterTone,step(vTop,wy)*step(wy,0.)*.85);
 // Engraved result levels, numbered beside the wall, and the waterline at zero.
 float wq=wy/wallLevel,ww=max(fwidth(wq),1e-4);
 wTone=mix(wTone,inkColor,.16*step(wy,vTop+.001)*(1.-smoothstep(.4,1.2,abs(fract(wq+.5)-.5)/ww)));
@@ -96,7 +98,7 @@ diffuseColor.rgb=wTone;`)
 function model(host,targets,handlers){
   const {glaze,porcelain,line,sheet}=materials()
   const surface=new ReliefMaterial({roughness:.48,metalness:0})
-  const walls=new WallMaterial({color:'#eceef3',roughness:.74,metalness:0})
+  const walls=new WallMaterial({color:'#eceef3',roughness:.74,metalness:0,side:DoubleSide})
   const veil=new MeshStandardMaterial({color:'#ffffff',roughness:.4,metalness:0,transparent:true,opacity:.86})
   // Still water up to break-even: a pale film that veils the ground losing
   // money, lit at its edge where it meets the tray and the shore.
@@ -104,14 +106,14 @@ function model(host,targets,handlers){
   water.color.set('#c6d9e7');water.opacity=.36;water.roughness=.1;water.envMapIntensity=.8
   water.rimColor='#f4f8fb';water.rimStrength=.5
   const labels=mapLabels(host)
-  const body=new BufferGeometry(),sides=new BufferGeometry(),banks=new BufferGeometry(),lake=new PlaneGeometry(1,1).rotateX(-Math.PI/2)
+  const body=new BufferGeometry(),sides=new BufferGeometry(),lake=new PlaneGeometry(1,1).rotateX(-Math.PI/2)
   const stem=new CylinderGeometry(.034,.034,1,12),head=new SphereGeometry(.16,32,20),bead=new SphereGeometry(.1,20,14),cap=new CylinderGeometry(.15,.15,.07,32),dot=new SphereGeometry(.06,16,12)
   stem.translate(0,.5,0)
   const meshes={
     body:new Mesh(body,surface),sides:new Mesh(sides,walls),
     stem:new Mesh(stem,glaze),head:new Mesh(head,glaze),bead:new Mesh(bead,line),
     ghostStem:new Mesh(stem,line),ghost:new Mesh(cap,porcelain),hover:new Mesh(dot,veil),
-    lake:new Mesh(lake,water),banks:new Mesh(banks,water)
+    lake:new Mesh(lake,water)
   }
   // No shadow falls on the relief or the pins: a cast shadow across the surface
   // would read as a region of the data, and the pin's lay beside it as a dark
@@ -119,7 +121,7 @@ function model(host,targets,handlers){
   // receiver into the map as a caster too, so nothing here receives either.
   for(const mesh of Object.values(meshes))mesh.frustumCulled=false
   meshes.sides.castShadow=true
-  meshes.lake.renderOrder=meshes.banks.renderOrder=2
+  meshes.lake.renderOrder=2
   let stage=null,data=null,dims=frame(false),small=false,flat=false,chart=null,set=null,plinth=null
   let field=null,scale=1,floor=-1,nu=0,nv=0
   let from=null,goal=null,now=null,grow=1,gripped=0,held=false,wall=null,finger=null
@@ -183,11 +185,6 @@ function model(host,targets,handlers){
     sides.setAttribute('normal',new BufferAttribute(n,3))
     sides.setAttribute('side',new BufferAttribute(s,1))
     sides.setAttribute('top',new BufferAttribute(new Float32Array(total),1).setUsage(DynamicDrawUsage))
-    // The water's own sides: from the ground up to zero wherever the ground is under it.
-    banks.dispose()
-    banks.setIndex(wi.slice())
-    banks.setAttribute('position',new BufferAttribute(new Float32Array(total*3),3).setUsage(DynamicDrawUsage))
-    banks.setAttribute('normal',new BufferAttribute(n.slice(),3))
   }
   // Fixed per data: the result each vertex shows, how trusted it is and how
   // much sky the fold around it sees.
@@ -238,22 +235,19 @@ function model(host,targets,handlers){
       const l=1/Math.hypot(sx,1,sz)
       nor[k*3]=-sx*l;nor[k*3+1]=l;nor[k*3+2]=-sz*l
     }
-    const wp=sides.getAttribute('position').array,wt=sides.getAttribute('top').array,bp=banks.getAttribute('position').array
+    const wp=sides.getAttribute('position').array,wt=sides.getAttribute('top').array
     for(const [a,b,o] of wall){
       const k=b*row+a,px=-f.W/2+a*dx,pz=f.D/2-b*dz
-      wp[o*3]=px;wp[o*3+1]=now[k];wp[o*3+2]=pz
+      // The tray's wall rises to the water wherever the ground is under it, so the
+      // cut shows the ground's profile with the water standing over it.
+      wp[o*3]=px;wp[o*3+1]=Math.max(now[k],0);wp[o*3+2]=pz
       wp[o*3+3]=px;wp[o*3+4]=floor;wp[o*3+5]=pz
       wt[o]=wt[o+1]=now[k]
-      // The bank's top vertex sits at zero, its bottom on the ground below it.
-      const wet=Math.min(0,now[k])
-      bp[o*3]=px;bp[o*3+1]=0;bp[o*3+2]=pz
-      bp[o*3+3]=px;bp[o*3+4]=wet;bp[o*3+5]=pz
     }
     body.getAttribute('position').needsUpdate=true
     body.getAttribute('normal').needsUpdate=true
     sides.getAttribute('position').needsUpdate=true
     sides.getAttribute('top').needsUpdate=true
-    banks.getAttribute('position').needsUpdate=true
     surface.relief.reliefGrow.value=grow
   }
   // Height on show at any grid point, bilinear between the sampled vertices.
@@ -292,7 +286,8 @@ function model(host,targets,handlers){
     if(view.bead!=null){meshes.bead.position.set(x(view.bead),at(view.bead,mark.v)+.02,pz);meshes.bead.scale.setScalar(k)}
     const h=view.hover
     meshes.hover.visible=Boolean(h)
-    if(h)meshes.hover.position.set(x(h.u),at(h.u,h.v)+.06,z(h.v))
+    // Over losing ground the hover dot floats on the water, never under it.
+    if(h)meshes.hover.position.set(x(h.u),(field&&field.low<0?Math.max(at(h.u,h.v),0):at(h.u,h.v))+.06,z(h.v))
     stage.focus([px,py,pz])
   }
   function step(dt){
@@ -494,7 +489,7 @@ function model(host,targets,handlers){
       chart?.destroy()
       labels.release()
       scrap()
-      for(const item of [body,sides,banks,lake,stem,head,bead,cap,dot,surface,walls,veil,water])item.dispose()
+      for(const item of [body,sides,lake,stem,head,bead,cap,dot,surface,walls,veil,water])item.dispose()
       host.classList.remove('lab-live')
 
     }
