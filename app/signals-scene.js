@@ -25,21 +25,31 @@ function sizes(compact){
     zb:-.62,zf:.32,back:-1.1,front:.78,wall:.13,out:.07}
 }
 
-// A growing list of lit triangles with their own normals and colours.
-function sheet(capacity){
+// A growing list of lit triangles with their own normals and colours. It
+// doubles when full, so a run of any length is drawn to its last exit.
+export function sheet(capacity){
   const geometry=new BufferGeometry()
-  for(const name of ['position','normal','color']){
-    const attribute=new BufferAttribute(new Float32Array(capacity*9),3)
-    attribute.setUsage(DynamicDrawUsage)
-    geometry.setAttribute(name,attribute)
+  let where,facing,tone
+  function room(size){
+    // Dropping the old buffers first frees their copies on the graphics card.
+    geometry.dispose()
+    const made=['position','normal','color'].map(name=>{
+      const old=geometry.getAttribute(name),values=new Float32Array(size*9)
+      if(old)values.set(old.array)
+      const attribute=new BufferAttribute(values,3)
+      attribute.setUsage(DynamicDrawUsage)
+      geometry.setAttribute(name,attribute)
+      return values
+    })
+    where=made[0];facing=made[1];tone=made[2]
+    w.capacity=size
   }
-  const where=geometry.getAttribute('position').array,facing=geometry.getAttribute('normal').array,tone=geometry.getAttribute('color').array
   const w={geometry,capacity,used:0,
     reset(){w.used=0},
     // a b c d counter-clockwise from the front, each [x,y,z,nx,ny,nz]; col is one colour or four.
     quad(a,b,c,d,col){w.tri(a,b,c,col,0,1,2);w.tri(a,c,d,col,0,2,3)},
     tri(a,b,c,col,i,j,k){
-      if(w.used>=w.capacity)return
+      if(w.used>=w.capacity)room(w.capacity*2)
       const o=w.used++*9,list=[a,b,c],cols=Array.isArray(col)?[col[i],col[j],col[k]]:[col,col,col]
       for(let v=0;v<3;v++){
         const q=list[v],e=o+v*3,hue=cols[v]
@@ -52,6 +62,7 @@ function sheet(capacity){
       for(const name of ['position','normal','color'])geometry.getAttribute(name).needsUpdate=true
     }
   }
+  room(capacity)
   return w
 }
 

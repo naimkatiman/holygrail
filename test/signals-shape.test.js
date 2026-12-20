@@ -184,3 +184,18 @@ test('exit group buttons keep their rows when roomy and fan apart, never overlap
   assert.equal(down[2],158)
   assert.ok(down[1]-down[0]>=46-1e-9&&down[2]-down[1]>=46-1e-9)
 })
+
+test('a long run is drawn whole: the triangle list grows instead of dropping the tail',async()=>{
+  const {sheet}=await import('../app/signals-scene.js')
+  const s=sheet(8),white={r:1,g:1,b:1}
+  // 5,000 scored exits need about 30,000 triangles for the ridge alone.
+  for(let i=0;i<30000;i++){const p=[i,0,0,0,0,1];s.tri(p,p,p,white,0,1,2)}
+  s.done()
+  assert.equal(s.used,30000)
+  assert.equal(s.geometry.drawRange.count,90000)
+  const where=s.geometry.getAttribute('position').array
+  assert.equal(where[0],0)
+  assert.equal(where[7*9],7)
+  assert.equal(where[29999*9],29999)
+  assert.equal(s.geometry.getAttribute('color').array[29999*9],1)
+})
