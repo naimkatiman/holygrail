@@ -32,12 +32,17 @@ export function frameOf(host,targets,size,mode,exploring=false){
 // What both the model and the flat chart hand to the kit's scrubber: p runs
 // from the first window (0) to the latest (1), one stop per window. A press
 // silences the headline's status so only the settled reading is spoken.
+// The kit's chip stays 1.6 s after a release or a tap and then fades, so the
+// Best, Worst and Latest marks wait until it has gone before they return.
+export const LINGER=1800
 export function scrubbing(handlers,count,hover,anchor){
   const last=()=>Math.max(1,count()-1)
   const pick=p=>{const i=Math.round(p*last());if(i!==handlers.current())handlers.select(i)}
+  let timer=0
+  const hold=on=>{clearTimeout(timer);if(on)handlers.hold(true);else timer=setTimeout(()=>handlers.hold(false),LINGER)}
   return {
     label:'Window ending',steps:count,position:()=>Math.max(0,handlers.current())/last(),
-    start(p){handlers.quiet(true);handlers.hold(true);pick(p)},move:pick,end(p){pick(p);handlers.hold(false);handlers.quiet(false)},tap:pick,
+    start(p){handlers.quiet(true);hold(true);pick(p)},move:pick,end(p){pick(p);hold(false);handlers.quiet(false)},tap(p){hold(true);pick(p);hold(false)},
     hover:(p,event)=>hover(p===null?null:Math.round(p*last()),event),
     read:handlers.read,anchor
   }

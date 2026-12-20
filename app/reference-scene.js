@@ -15,7 +15,7 @@ import { BoxGeometry, Mesh, MeshStandardMaterial, SpotLight, Color } from '../li
 // that count begin. The lip carries the reference rate, with a bracket from
 // the entry day to the exit day of the shown window. Text states every
 // value. This places it.
-const look={...daylight,fov:8,near:20,far:3000,sunFrom:[-.5,.72,.5],haze:[1.6,4],drift:0,orbit:{azimuth:.5,elevation:.16,rest:.8}}
+const look={...daylight,fov:8,shadowDepth:.6,near:20,far:3000,sunFrom:[-.5,.72,.5],haze:[1.6,4],drift:0,orbit:{azimuth:.5,elevation:.16,rest:.8}}
 const none={hx:0}
 let rough=null,fine=null
 function model(host,targets,handlers){

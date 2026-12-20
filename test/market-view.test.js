@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { span, reached, horizons, ceilingOf, keepEnd, periods } from '../app/reference-windows.js'
 import { sizes, field, modeOf, extent, ranked } from '../app/reference-parts.js'
 import { labelLayer } from '../app/reference-labels.js'
+import { scrubbing, LINGER } from '../app/reference-flat.js'
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 const rows=JSON.parse(html.match(/<template id="ecb-fixings"[^>]*>([\s\S]*?)<\/template>/)[1])
@@ -140,6 +141,31 @@ test('Latest takes the other lane when its own is full, so it never vanishes on 
   assert.equal(at(latest)[1],150-5-28)
   assert.ok(Math.abs(at(latest)[0]-at(marks[1])[0])>=80)
   assert.match(ties[0].attrs.d,/V248/)
+})
+
+test('Best, Worst and Latest stay aside until the finger chip has gone, after a scrub and after a tap',t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const seen=[]
+  let at=58
+  const s=scrubbing({quiet(){},hold:on=>seen.push(on),current:()=>at,select:i=>{at=i},read:()=>null},()=>59,()=>{},()=>null)
+  s.start(.5);s.move(.4);s.end(.4)
+  assert.deepEqual(seen,[true])
+  t.mock.timers.tick(LINGER-1)
+  assert.deepEqual(seen,[true])
+  t.mock.timers.tick(1)
+  assert.deepEqual(seen,[true,false])
+  // a tap shows the chip too
+  s.tap(.1)
+  assert.equal(seen.at(-1),true)
+  // a second press inside the linger keeps them aside without a flicker
+  t.mock.timers.tick(LINGER/2)
+  s.start(.2)
+  t.mock.timers.tick(LINGER)
+  assert.deepEqual(seen,[true,false,true,true])
+  s.end(.2)
+  t.mock.timers.tick(LINGER)
+  assert.equal(seen.at(-1),false)
+  assert.ok(LINGER>1600)
 })
 
 test('the limit handle never leaves a narrow screen',()=>{

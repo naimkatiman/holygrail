@@ -128,13 +128,13 @@ export function mountMarket(el,lite,save){
   // A preview never changes the selection. It shows the window under the
   // pointer the way a finger shows it, and the selection comes back after.
   function preview(i){show(i===null?current:i)}
-  // The reading the kit's chip shows under a finger: only the window's days,
-  // since the headline above already carries its money and percentage live.
-  // The headline's status is silenced while a finger moves so only the
-  // settled value is spoken.
+  // The reading the kit's chip shows by the finger: the window's days, its
+  // change and its cash, the same numbers the headline states, since on a
+  // phone the headline is a thumb's length away. The headline's status is
+  // silenced while a finger moves so only the settled value is spoken.
   function read(){
     const p=windows[current]
-    return p?{what:span(p.start,p.end)+' · '+days(fx.steps),sign:p.pnl}:null
+    return p?{what:span(p.start,p.end),value:signed(p.change*100)+'%',money:signed(p.pnl)+' '+fx.pair.slice(-3),sign:p.pnl}:null
   }
   const quiet=on=>result.setAttribute('aria-live',on?'off':'polite')
   const scene=referenceScene(q('.fx-scene'),lite,targets,{select:point,preview,read,quiet,hold(){},current:()=>current})
