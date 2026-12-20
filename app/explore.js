@@ -35,14 +35,20 @@ export function explorer({host,frame,before,camera,scrub,paused,label='Explore i
   const ui=doc.createElement('div')
   ui.className='stage-explore-ui'
   const legendId='stage-legend-'+Math.random().toString(36).slice(2,8)
-  ui.innerHTML=`<button type="button" class="stage-close" aria-label="Close explore">${icons.close}<span>Close</span></button>
-    <div class="stage-legend" id="${legendId}" role="note"><p><b>Drag</b> tilts, then turns</p><p><b>Pinch</b> or <b>wheel</b> zooms</p><p><b>Strip</b> below chooses</p></div>
+  ui.innerHTML=`<div class="stage-legend" id="${legendId}" role="note"><p><b>Drag</b> tilts, then turns</p><p><b>Pinch</b> or <b>wheel</b> zooms</p><p><b>Strip</b> below chooses</p></div>
     <div class="stage-explore-row">
       <button type="button" class="stage-reset" aria-label="Reset view">${icons.reset}<span>Reset</span></button>
       <div class="stage-strip"><i aria-hidden="true"></i></div>
       <button type="button" class="stage-help" aria-label="Gestures" aria-expanded="false" aria-controls="${legendId}">${icons.help}</button>
     </div>`
-  const [close,legend,row]=ui.children
+  // Close sits at the top edge, so it leads the frame and Tab meets it first;
+  // the row along the bottom comes after the frame's own controls.
+  const close=doc.createElement('button')
+  close.type='button'
+  close.className='stage-close'
+  close.setAttribute('aria-label','Close explore')
+  close.innerHTML=icons.close+'<span>Close</span>'
+  const [legend,row]=ui.children
   const [reset,strip,help]=row.children
   const thumb=strip.firstElementChild
   let open=false,strips=null,inerted=[],pointers=new Map(),gesture=null,legendTimer=0,wheelTimer=0,scrolled=0
@@ -86,8 +92,9 @@ export function explorer({host,frame,before,camera,scrub,paused,label='Explore i
     frame.setAttribute('role','dialog')
     frame.setAttribute('aria-modal','true')
     frame.setAttribute('aria-label',label)
+    frame.prepend(close)
     frame.append(ui)
-    strips=scrubber(strip,{...scrub,label:scrub.label||'Choose',
+    strips=scrubber(strip,{...scrub,label:scrub.label||'Choose',relay:null,
       start:(p,e)=>{put(p);scrub.start?.(p,e)},
       move:(p,e)=>{put(p);scrub.move?.(p,e)},
       tap:(p,e)=>{put(p);(scrub.tap||scrub.move)?.(p,e)},
@@ -109,6 +116,7 @@ export function explorer({host,frame,before,camera,scrub,paused,label='Explore i
     strips?.destroy()
     strips=null
     showLegend(false)
+    close.remove()
     ui.remove()
     frame.classList.remove('stage-exploring')
     for(const name of ['role','aria-modal','aria-label'])frame.removeAttribute(name)
@@ -178,8 +186,6 @@ export function explorer({host,frame,before,camera,scrub,paused,label='Explore i
   return {
     button,
     get open(){return open},
-    // No 3D (a lost context): the button goes until a stage returns.
-    hide(){shut(doc.activeElement&&frame.contains(doc.activeElement));button.hidden=true},
     sync(){if(open)put(scrub.position?.())},
     destroy(){
       shut(false)

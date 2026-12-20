@@ -5,6 +5,8 @@
 /* A scrubbed surface takes keyboard focus; the ring sits inside its edge. */
 .stage-scrub.stage-scrub:focus-visible { outline:3px solid #2348d0; outline-offset:-6px }
 .stage-host.stage-host:focus-visible { outline:0 }
+/* A chip over a scrubbed surface passes its sideways presses to the scrub. */
+.stage-relay.stage-relay { touch-action:pan-y pinch-zoom }
 
 /* Gain and loss never by colour alone: the signed text plus a shape that
    points away from zero. Use class="tone" data-tone="gain|loss|flat". */
@@ -42,9 +44,9 @@ html.stage-locked .stage-safe { top:env(safe-area-inset-top,0px); bottom:env(saf
 .stage-explore { position:absolute; z-index:4; right:var(--stage-explore-right,var(--gutter,16px)); bottom:var(--stage-explore-bottom,calc(var(--dock-h,0px) + 16px));
   display:flex; align-items:center; gap:8px; min-height:44px; min-width:44px; padding:0 16px 0 12px; border-radius:999px; font-size:14px; font-weight:620; color:var(--ink,#131f38);
   background:#ffffffde; border:1px solid #fff; -webkit-backdrop-filter:blur(16px) saturate(1.25); backdrop-filter:blur(16px) saturate(1.25); box-shadow:var(--clay-shadow,0 8px 24px #1b2a4a26) }
-.stage-explore svg,.stage-explore-ui svg { flex:none; color:#2348d0 }
+.stage-explore svg,.stage-explore-ui svg,.stage-close svg { flex:none; color:#2348d0 }
 .stage-explore:hover { background:#fff }
-.stage-explore:focus-visible,.stage-explore-ui button:focus-visible { outline:3px solid #2348d0; outline-offset:2px }
+.stage-explore:focus-visible,.stage-explore-ui button:focus-visible,.stage-close:focus-visible { outline:3px solid #2348d0; outline-offset:2px }
 .stage-explore[hidden] { display:none }
 
 html.stage-locked,html.stage-locked body { overflow:hidden }
@@ -53,8 +55,8 @@ html body .stage-exploring { position:fixed; inset:0; z-index:1000; width:auto; 
 html body .stage-exploring .stage-explore { display:none }
 html body .stage-exploring .stage-host { touch-action:none; cursor:grab }
 html body .stage-exploring .stage-host:active { cursor:grabbing }
-.stage-explore-ui button { display:flex; align-items:center; justify-content:center; gap:7px; min-width:44px; min-height:44px; padding:0 12px; border-radius:999px; font-size:14px; font-weight:620; color:var(--ink,#131f38) }
-.stage-explore-ui button:hover { background:#eef1f6 }
+.stage-explore-ui button,.stage-close { display:flex; align-items:center; justify-content:center; gap:7px; min-width:44px; min-height:44px; padding:0 12px; border-radius:999px; font-size:14px; font-weight:620; color:var(--ink,#131f38) }
+.stage-explore-ui button:hover,.stage-close:hover { background:#eef1f6 }
 .stage-close { position:absolute; z-index:10; top:max(12px,env(safe-area-inset-top,0px)); right:max(12px,env(safe-area-inset-right,0px));
   background:#ffffffde; border:1px solid #fff; box-shadow:var(--clay-shadow,0 8px 24px #1b2a4a26) }
 .stage-close.stage-close { padding:0 16px 0 12px }

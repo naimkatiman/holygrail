@@ -975,7 +975,18 @@ export function createStage(host,options={}){
     refit(glide=true){rest(glide);invalidate(false)},
     // Stops idle camera motion: an arrival in progress springs home at once.
     settle(){if(turn.drift){turn.drift=0;turn.rest=look.orbit.rest}},
-    fail(){dead=true;cancelAnimationFrame(frame);unscrub();options.lost?.()},
+    // A lost context. Focus on the slider, the Explore button or inside the
+    // open overlay goes back to the host once the view's fallback has taken it
+    // (a flat chart scrubs the same host), so the keys keep working.
+    fail(){
+      dead=true
+      cancelAnimationFrame(frame)
+      const doc=host.ownerDocument,held=doc.activeElement
+      const had=Boolean(scrubs)&&held!==doc.body&&(host.contains(held)||held===explore?.button||Boolean(explore?.open))
+      unscrub()
+      options.lost?.()
+      if(had&&host.isConnected&&host.hasAttribute('tabindex'))host.focus({preventScroll:true})
+    },
     dispose(){
       if(gone)return
       gone=dead=true

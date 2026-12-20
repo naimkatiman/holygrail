@@ -120,7 +120,7 @@ export function flatChart(host,targets,handlers){
   const scrub=scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:-1),()=>{
     const bar=selected>=0&&area?centre[selected+data.steps]:null
     return bar===null?null:[bar,area.zero-Math.max(0,data.values[selected])/data.level*area.rise]
-  }),span:()=>{
+  }),relay:targets.marks,span:()=>{
     if(!area)return [0,0,host.clientWidth,0]
     const u=(area.right-area.left)/area.slots
     return [area.left+(data.steps+.5)*u,area.zero,area.right-u/2,area.zero]

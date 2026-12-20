@@ -224,7 +224,7 @@ function model(host,targets,handlers){
       }),axis:()=>{
         const u=d.L/slots
         return [[-d.L/2+(data.steps+.5)*u,0,d.face],[d.L/2-u/2,0,d.face]]
-      }},
+      },relay:targets.marks},
       explore:{before:targets.bar},
       drawn(){if(data&&now.length)labels.place(where())},
       lost(){fallback()},
@@ -250,13 +250,16 @@ function model(host,targets,handlers){
     for(const item of built){item.geometry.dispose();item.release?.()}
     built=[]
   }
+  // The context came back. The slider stays focused across the swap.
   function revive(){
+    const had=host.ownerDocument.activeElement===host
     chart?.destroy()
     chart=null
     scrap()
     flat=false
-    if(!start()){fallback();return}
-    if(data){const keep=data,was=selected;data=null;now=[];selected=-1;api.set(keep);api.point(was)}
+    if(!start())fallback()
+    else if(data){const keep=data,was=selected;data=null;now=[];selected=-1;api.set(keep);api.point(was)}
+    if(had&&host.hasAttribute('tabindex'))host.focus({preventScroll:true})
   }
   const api={
     set(next){

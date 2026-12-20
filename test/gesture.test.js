@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {decide,along,keyStep,steer,clampView,pinch,chipAt} from '../lib/gesture.js'
+import {decide,along,keyStep,steer,clampView,pinch,chipAt,holds,frameGate} from '../lib/gesture.js'
 
 const close=(a,b,e=1e-9)=>assert.ok(Math.abs(a-b)<=e,`${a} != ${b}`)
 
@@ -98,4 +98,63 @@ test('the chip sits above the contact point, inside the safe box, never under th
   }
   // A chip wider than the box is pinned to its left edge.
   assert.equal(chipAt(100,500,500,60,box).x,8)
+})
+
+test('the scrub keeps a touch from the page only while one finger scrubs',()=>{
+  assert.equal(holds('scrub',1),true)
+  // A second finger is a pinch: the browser zooms the page, the view does nothing.
+  assert.equal(holds('scrub',2),false)
+  assert.equal(holds('scrub',3),false)
+  assert.equal(holds(null,1),false)
+  assert.equal(holds('page',1),false)
+  assert.equal(holds(undefined,1),false)
+})
+
+// A display frame: input first, then the frame's callbacks (as Chrome orders
+// rAF-aligned input), or input inside the first callback (a rAF-driven finger).
+function frames(){
+  let list=[]
+  const schedule=f=>list.push(f)
+  const run=()=>{const now=list;list=[];for(const f of now)f()}
+  return {schedule,run,get pending(){return list.length}}
+}
+
+test('the frame gate applies the newest move in every frame with input, never a frame late',()=>{
+  for(const perFrame of [1,2,3]){
+    for(const inside of [false,true]){
+      const f=frames(),applied=[]
+      let frame=0,x=0
+      const gate=frameGate(v=>applied.push([frame,v]),f.schedule)
+      const send=()=>{for(let k=0;k<perFrame;k++){x+=5;gate.feed(x)}}
+      // A rAF-driven finger books its next frame before it moves, so it runs
+      // ahead of whatever the gate books.
+      const drive=()=>{if(frame<30)f.schedule(drive);send()}
+      if(inside)f.schedule(drive)
+      for(frame=1;frame<=30;frame++){
+        if(!inside)send()
+        f.run()
+      }
+      const label=perFrame+' per frame, '+(inside?'inside':'before')+' callbacks'
+      for(let n=1;n<=30;n++){
+        const here=applied.filter(a=>a[0]===n)
+        assert.ok(here.length>=1,label+': nothing applied in frame '+n)
+        // The first frame of a burst shows its first move; from then on every
+        // frame shows the newest one.
+        if(n>1)assert.equal(here.at(-1)[1],n*perFrame*5,label+': frame '+n+' ended behind the finger')
+      }
+      // At rest the gate opens again: the next move goes at once.
+      f.run();f.run()
+      const before=applied.length
+      gate.feed(999,99)
+      assert.equal(applied.length,before+1,label)
+    }
+  }
+})
+
+test('a dropped gate forgets its queued move',()=>{
+  const f=frames(),applied=[]
+  const gate=frameGate(v=>applied.push(v),f.schedule)
+  gate.feed(1);gate.feed(2);gate.drop()
+  f.run();f.run()
+  assert.deepEqual(applied,[1])
 })
