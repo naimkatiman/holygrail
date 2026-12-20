@@ -1,144 +1,107 @@
-// Floating chips for the exposure model. Each chip names one thing in the
-// scene: it sits beside its target, stays clear of the other chips and of the
-// frame, and a leader joins the two. The model and the flat chart both call
-// place() with the same description of where things are, in host pixels.
-const GAP=14,EDGE=8
-
-// Measures a chip only when its text changed.
-function sizer(targets){
-  const seen=new Map()
-  return node=>{
-    const known=seen.get(node)
-    if(known&&known.stamp===targets.stamp)return known
-    const next={stamp:targets.stamp,w:node.offsetWidth,h:node.offsetHeight}
-    seen.set(node,next)
-    return next
-  }
-}
+// Chips on the exposure frame. Best sits just above its bar and Worst just
+// below its bar, in the air the scale keeps above the highest and below the
+// lowest change, so a chip never covers a bar and its leader is a short stem.
+// Latest takes the lane on its own side of zero. Lanes are fixed, so chips
+// never trade places during a scrub; they step aside while a finger is down
+// and when their window is the shown one (the headline names it then). The
+// limit handle rides the limit in the gutter right of the frame, clear of the
+// data and of the screen edge. The model and the flat chart both call place()
+// with the same description of where things are, in host pixels.
+const EDGE=8,GAP=8,STEM=5
 
 export function labelLayer(host,targets){
-  const size=sizer(targets),placed=[],dots=[],shown=new Map()
-  let frame=null,frameStamp=-1,button=null
+  // Every write is skipped when its value is the one already there, so a
+  // frame that moves nothing touches no DOM.
+  const sizes=new Map(),shown=new Map(),moved=new Map(),placed=[],dots=[]
+  // A chip is measured again only when its own text or the host size changed.
+  function size(node,geo){
+    const text=node.textContent,k=geo.width+'x'+geo.height+':'+node.className
+    let s=sizes.get(node)
+    if(!s||s.text!==text||s.k!==k){s={text,k,w:node.offsetWidth,h:node.offsetHeight};sizes.set(node,s)}
+    return s
+  }
   function show(node,on){
     if(shown.get(node)===on)return
     shown.set(node,on)
     node.style.visibility=on?'':'hidden'
   }
   function put(node,x,y){
-    node.style.transform='translate('+Math.round(x*2)/2+'px,'+Math.round(y*2)/2+'px)'
+    const t='translate('+Math.round(x*2)/2+'px,'+Math.round(y*2)/2+'px)'
+    if(moved.get(node)===t)return
+    moved.set(node,t)
+    node.style.transform=t
   }
-  const hits=(a,x,y,w,h)=>x<a.x+a.w+6&&x+w+6>a.x&&y<a.y+a.h+5&&y+h+5>a.y
-  // Slides a chip sideways to the nearest free place, then away from its
-  // target when the row is full.
-  function settle(x,y,w,h,geo){
-    const away=-1
-    const low=EDGE,high=geo.width-EDGE-w
+  function draw(path,d){if(moved.get(path)!==d){moved.set(path,d);path.setAttribute('d',d)}}
+  const clash=(a,x,w)=>x<a.x+a.w+GAP&&x+w+GAP>a.x
+  // The free x in one lane nearest to want, or null when the lane is full.
+  function slot(want,w,low,high,lane){
     const clamp=v=>Math.max(low,Math.min(high,v))
-    x=clamp(x)
-    for(let turn=0;turn<4;turn++){
-      const blockers=placed.filter(a=>hits(a,x,y,w,h))
-      if(!blockers.length)return [x,y]
-      let best=null
-      for(const a of placed){
-        if(y>=a.y+a.h+5||y+h+5<=a.y)continue
-        for(const candidate of [a.x-w-8,a.x+a.w+8]){
-          if(candidate<low||candidate>high||placed.some(b=>hits(b,candidate,y,w,h)))continue
-          if(best===null||Math.abs(candidate-x)<Math.abs(best-x))best=candidate
-        }
-      }
-      if(best!==null&&Math.abs(best-x)<w*1.2)return [best,y]
-      y+=away*(h+6)
+    let x=clamp(want)
+    const taken=placed.filter(a=>a.lane===lane)
+    if(!taken.some(a=>clash(a,x,w)))return x
+    let best=null
+    for(const a of taken)for(const c of [a.x-w-GAP,a.x+a.w+GAP]){
+      if(c<low||c>high||taken.some(b=>clash(b,c,w)))continue
+      if(best===null||Math.abs(c-want)<Math.abs(best-want))best=c
     }
-    return [x,y]
-  }
-  // A leader runs from the target straight toward the chip row, then leans
-  // over to the chip when the chip had to slide.
-  function leader(tx,ty,box,dot=true){
-    const {x,y,w,h}=box,r=Math.min(12,h/2)
-    if(dot)dots.push(mark(tx,ty))
-    if(tx<x-2&&ty>y&&ty<y+h)return 'M'+tx+' '+ty+'H'+x
-    if(tx>x+w+2&&ty>y&&ty<y+h)return 'M'+tx+' '+ty+'H'+(x+w)
-    const ax=Math.max(x+r,Math.min(x+w-r,tx)),below=ty>y+h/2,ay=below?y+h:y
-    if(Math.abs(ay-ty)<3)return ''
-    const bend=ax===tx?'':'V'+(ay+(below?1:-1)*Math.min(10,Math.abs(ty-ay)*.6))+'L'+ax+' '+ay
-    return 'M'+tx+' '+ty+(bend||'V'+ay)
+    return best
   }
   const mark=(x,y)=>'M'+(x-2.5)+' '+y+'a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0Z'
-  function chip(node,geo,i,lines){
-    const bar=geo.bar(i),{w,h}=size(node)
-    if(!bar||!w){show(node,false);return null}
-    const up=bar.gain,ty=bar.tip
-    let x=bar.x-w/2,y=up?ty-GAP-h:Math.max(ty+(geo.compact?9:GAP),geo.gutter)
-    if(up)y=Math.max(geo.top,y)
-    ;[x,y]=settle(x,y,w,h,geo)
-    const box={x,y,w,h}
-    placed.push(box)
-    put(node,x,y)
-    show(node,true)
-    lines.push(leader(bar.x,up?ty-3:ty+3,box))
-    return box
+  // A stem from the chip's near edge to the bar tip: straight when the chip
+  // sits over the bar, with one bend when it had to slide.
+  function leader(box,tx,ty,above){
+    const r=Math.min(10,box.h/2),ax=Math.max(box.x+r,Math.min(box.x+box.w-r,tx)),ay=above?box.y+box.h:box.y
+    dots.push(mark(tx,ty))
+    if(Math.abs(ax-tx)<.5)return 'M'+tx+' '+ay+'V'+ty
+    const bend=ay+(above?1:-1)*Math.min(10,Math.abs(ty-ay)*.5)
+    return 'M'+ax+' '+ay+'V'+bend+'L'+tx+' '+(bend+(above?1:-1)*Math.min(8,Math.abs(ty-bend)))+'V'+ty
+  }
+  // spare: when the chip's own lane is full it may take the other lane; its
+  // stem then meets the bar where it leaves the deck, through the empty
+  // side of its own slot.
+  function chip(node,geo,i,lane,lines,spare){
+    const bar=i>=0?geo.bar(i):null
+    if(!bar){show(node,false);return null}
+    const {w,h}=size(node,geo)
+    if(!w){show(node,false);return null}
+    // The lanes lie above the highest and below the lowest bar, so a chip may
+    // slide over the ranked field too without covering data.
+    const low=Math.max(EDGE,geo.field.left),high=Math.min(geo.width-EDGE,geo.field.right)-w
+    const own=lane==='top'?bar.gain:!bar.gain
+    for(const k of spare?[lane,lane==='top'?'bottom':'top']:[lane]){
+      const x=high<low?null:slot(bar.x-w/2,w,low,high,k)
+      if(x===null)continue
+      const y=k==='top'?geo.lanes.top-STEM-h:geo.lanes.bottom+STEM,box={x,y,w,h,lane:k}
+      placed.push(box)
+      put(node,x,y)
+      show(node,true)
+      const end=k===lane&&own?bar.tip:bar.root
+      lines.push(leader(box,bar.x,k==='top'?end-2:end+2,k==='top'))
+      return box
+    }
+    show(node,false)
+    return null
   }
   function place(geo){
-    if(frameStamp!==targets.stamp||!frame||frame.width!==geo.width||frame.height!==geo.height){
-      const base=host.getBoundingClientRect(),line=targets.line.getBoundingClientRect(),figure=targets.figure.getBoundingClientRect()
-      frame={width:geo.width,height:geo.height,x:line.right-base.left,y:(line.top+line.bottom)/2-base.top,left:figure.left-base.left,under:line.bottom-base.top}
-      frameStamp=targets.stamp
-      // The kit's explore button is furniture: chips keep clear of it.
-      const explore=host.parentElement.querySelector('.stage-explore:not([hidden])')?.getBoundingClientRect()
-      button=explore?.width?{x:explore.left-base.left,y:explore.top-base.top,w:explore.width,h:explore.height}:null
-    }
     placed.length=dots.length=0
-    if(button)placed.push(button)
-    const lines=[]
-    // The limit chip goes first: it is fixed to its handle.
-    const knob=geo.knob
-    if(knob){
-      const {w,h}=size(targets.risk)
-      let x,y
-      if(geo.compact){x=Math.max(EDGE,Math.min(geo.width-EDGE-w,knob[0]-22));y=Math.max(geo.top,geo.post-GAP-h-6)}
-      else{x=Math.max(EDGE,knob[0]-26-w);y=Math.max(geo.top,Math.min(geo.bottom-h,knob[1]-h/2))}
-      const box={x,y,w,h}
-      placed.push(box)
-      put(targets.risk,x,y)
-      show(targets.risk,true)
-      put(targets.knob,knob[0]-22,knob[1]-22)
-      show(targets.knob,true)
-      lines.push(geo.compact?leader(knob[0],knob[1]-13,box,false):'M'+(x+w)+' '+knob[1]+'H'+(knob[0]-13))
-    }else{show(targets.risk,false);show(targets.knob,false)}
-    // The selected window, then latest, worst and best.
-    const selected=geo.selected,marks=targets.marks.map((node,k)=>node.hidden?-1:geo.indices[k]),marked=marks.indexOf(selected)
-    let chosen=null
-    if(marked>=0)chosen=chip(targets.marks[marked],geo,selected,lines)
-    else if(selected>=0)chosen=chip(targets.now,geo,selected,lines)
-    if(marked>=0||selected<0)show(targets.now,false)
-    for(const k of [2,0,1])if(k!==marked&&marks[k]>=0)chip(targets.marks[k],geo,marks[k],lines)
-    if(geo.hovered>=0&&geo.hovered!==selected&&!marks.includes(geo.hovered))chip(targets.tag,geo,geo.hovered,lines)
-    else show(targets.tag,false)
-    // Entry and exit rates hang under the bracket on the lip, left of the
-    // explore button. Where the row is too narrow for both they yield: the
-    // headline's status line still speaks them.
-    const rates=geo.bracket&&size(targets.rates)
-    const ratesY=rates&&Math.min(geo.bottom-rates.h,geo.bracket[1]+GAP)
-    const clear=rates&&button&&ratesY<button.y+button.h+5&&ratesY+rates.h+5>button.y?button.x-8:geo.width-EDGE
-    if(rates&&clear-rates.w>=EDGE){
-      const {w,h}=rates,[bx,by]=geo.bracket,y=ratesY
-      const x=Math.max(EDGE,Math.min(clear-w,bx-w/2))
-      put(targets.rates,x,y)
-      show(targets.rates,true)
-      lines.push(leader(bx,by+2,{x,y,w,h},false))
-    }else show(targets.rates,false)
-    // The headline is tied to the window it states.
-    const bar=selected>=0?geo.bar(selected):null
-    let tie=''
-    if(bar&&chosen){
-      const tx=bar.x,end=bar.gain?chosen.y-3:bar.root-5
-      if(tx>frame.x+34)tie='M'+(frame.x+12)+' '+frame.y+'H'+(tx-10)+'q10 0 10 10V'+end
-      else if(tx>frame.left+6)tie='M'+tx+' '+(frame.under+8)+'V'+end
-      if(tie&&!bar.gain)dots.push(mark(tx,end))
+    const lines=[],[worst,best,latest]=geo.indices,at=geo.shown
+    // Fixed marks: hidden while a finger is down and when their window is shown.
+    const side=i=>{const bar=i>=0?geo.bar(i):null;return bar&&bar.gain?'top':'bottom'}
+    const want=[[0,worst,'bottom'],[1,best,'top'],[2,latest,side(latest)]]
+    for(const [k,i,lane] of want){
+      const node=targets.marks[k]
+      if(geo.held||i===at||node.hidden||i<0)show(node,false)
+      else chip(node,geo,i,lane,lines,k===2)
     }
-    targets.ties[0].setAttribute('d',lines.join(''))
-    targets.ties[1].setAttribute('d',dots.join(''))
-    targets.ties[2].setAttribute('d',tie)
+    // The limit handle sits in the gutter right of the frame, centred on the limit.
+    const knob=targets.knob
+    if(geo.limit!==null){
+      const {w,h}=size(knob,geo),x=Math.min(geo.width-EDGE-w,geo.frame.right+6),y=Math.max(geo.field.top-h/2,Math.min(geo.field.bottom-h/2,geo.limit-h/2))
+      put(knob,x,y)
+      show(knob,true)
+    }else show(knob,false)
+    draw(targets.ties[0],lines.join(''))
+    draw(targets.ties[1],dots.join(''))
   }
   return {place}
 }

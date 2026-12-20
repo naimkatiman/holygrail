@@ -1,138 +1,154 @@
 import { scrubber } from './scrub.js'
 import { labelLayer } from './reference-labels.js'
-import { calendar } from './reference-parts.js'
+import { sizes, field, modeOf, calendar, ranked } from './reference-parts.js'
+import { levels } from '../lib/levels.js'
 
-// Space the floating result and the control bar claim, measured from the page
-// so the model and the flat chart always clear them. In explore mode the
-// headline and the bar step aside: the model fills the screen between the
-// kit's Close button and its strip.
-export function frameOf(host,targets,size,compact,exploring=false){
-  const base=host.getBoundingClientRect(),result=targets.result.getBoundingClientRect(),bar=targets.bar.getBoundingClientRect()
-  if(exploring)return {top:compact?134:100,bottom:112,left:compact?8:Math.max(236,size.width*.172),right:compact?8:Math.max(40,size.width*.035)}
-  const top=Math.max(120,result.bottom-base.top)+(compact?64:44),bottom=Math.max(60,base.top+size.height-bar.top)+58
-  return compact?{top,bottom,left:8,right:8}:{top,bottom,left:Math.max(236,size.width*.172),right:Math.max(40,size.width*.035)}
-}
+// Air in px the scale keeps above the highest and below the lowest change,
+// so the Best and Worst chips sit next to their bars without covering any.
+export const AIR=40
 
-// Slot centres and widths along a length. Slots near the focus open up like a
-// lens, so the selected window is wide enough to see and to touch.
-export function lens(slots,focus,swell,reach,start,length,centre,pitch){
-  let sum=0
-  for(let t=0;t<slots;t++){const far=(t-focus)/reach;pitch[t]=1+(swell-1)*Math.exp(-far*far);sum+=pitch[t]}
-  let x=start
-  for(let t=0;t<slots;t++){const w=pitch[t]/sum*length;centre[t]=x+w/2;pitch[t]=w;x+=w}
-  return sum
+// Space the headline, the controls, the value labels, the month row and the
+// limit handle claim, measured from the page, so the frame always clears
+// them. A portrait phone stacks headline, frame and periods; a landscape
+// phone puts the headline and periods in a column left of the frame; wider
+// screens seat the frame under the headline. Value labels sit left of the
+// frame, the limit handle in the gutter on its right. In explore mode the
+// headline and the bar step aside: the frame fills the screen between Close
+// and the strip.
+const BELOW=30
+export function frameOf(host,targets,size,mode,exploring=false){
+  const base=host.getBoundingClientRect(),head=targets.head.getBoundingClientRect(),bar=targets.bar.getBoundingClientRect()
+  const wide=mode==='wide'
+  if(exploring)return {top:(mode==='compact'?134:100)+8,bottom:112+BELOW,left:wide?Math.max(90,size.width*.06):42,right:wide?Math.max(120,size.width*.08):70}
+  if(mode==='short')return {top:Math.max(64,head.top-base.top)+6,bottom:BELOW+2,left:Math.max(head.right,bar.right)-base.left+54,right:70}
+  if(mode==='compact')return {top:head.bottom-base.top+10,bottom:Math.max(0,base.top+size.height-bar.top)+BELOW+2,left:50,right:68}
+  // Desktop: the periods sit at the top right beside the headline when there
+  // is room, otherwise under the frame.
+  const low=bar.top>base.top+size.height/2
+  return {top:Math.max(head.bottom,low?0:bar.bottom)-base.top+22,bottom:low?Math.max(0,base.top+size.height-bar.top)+BELOW+10:96,
+    left:Math.max(84,size.width*.06),right:Math.max(124,size.width*.08)}
 }
 
 // What both the model and the flat chart hand to the kit's scrubber: p runs
 // from the first window (0) to the latest (1), one stop per window. A press
 // silences the headline's status so only the settled reading is spoken.
+// The kit's chip stays 1.6 s after a release or a tap and then fades, so the
+// Best, Worst and Latest marks wait until it has gone before they return.
+export const LINGER=1800
 export function scrubbing(handlers,count,hover,anchor){
   const last=()=>Math.max(1,count()-1)
   const pick=p=>{const i=Math.round(p*last());if(i!==handlers.current())handlers.select(i)}
+  let timer=0
+  const hold=on=>{clearTimeout(timer);if(on)handlers.hold(true);else timer=setTimeout(()=>handlers.hold(false),LINGER)}
   return {
     label:'Window ending',steps:count,position:()=>Math.max(0,handlers.current())/last(),
-    start(p){handlers.quiet(true);pick(p)},move:pick,end(p){pick(p);handlers.quiet(false)},tap:pick,
+    start(p){handlers.quiet(true);hold(true);pick(p)},move:pick,end(p){pick(p);hold(false);handlers.quiet(false)},tap(p){hold(true);pick(p);hold(false)},
     hover:(p,event)=>hover(p===null?null:Math.round(p*last()),event),
     read:handlers.read,anchor
   }
 }
 
-// Flat chart for Lite, for browsers without WebGL and after a lost context.
-// Same slots, same scale, same limit, same chips, same selection.
+export const pct=v=>{const n=Math.round(v*1e4)/100;return (n>0?'+':n<0?'−':'')+Math.abs(n)+'%'}
+
+// Flat chart for Lite, for browsers without WebGL and after a lost context:
+// the same frame seen straight on, with the same slots, ranked row, scale,
+// limit, chips, gestures and selection as the model.
 export function flatChart(host,targets,handlers){
   const svg=host.querySelector('svg'),labels=labelLayer(host,targets)
-  const centre=new Float32Array(120),pitch=new Float32Array(120)
-  let data=null,selected=-1,hovered=-1,area=null,held=false
+  let data=null,selected=-1,hovered=-1,held=false,area=null,order=[],rankOf=[]
+  const shown=()=>hovered>=0?hovered:selected
   function layout(){
     const w=host.clientWidth,h=host.clientHeight
-    if(!w||!h||!data)return
-    const compact=w<700,inset=frameOf(host,targets,{width:w,height:h},compact)
-    const post=compact?26:58,lip=compact?62:58,gutter=compact?42:44
-    const left=inset.left+post,right=w-inset.right-(compact?4:14),top=inset.top,bottom=h-inset.bottom
-    const crest=Math.max(.06,Math.max(...data.values)/data.level),steps=data.steps,slots=data.values.length+steps
-    const rise=(bottom-top-lip-gutter)/(1+crest),zero=top+crest*rise,floor=zero+rise+gutter
-    lens(slots,selected+steps,compact?4.2:1.9,compact?1.7:1.4,left,right-left,centre,pitch)
-    area={left,right,top,bottom,zero,rise,floor,slots,compact,sum:0}
-    area.sum=pitch.subarray(0,slots).reduce((a,b)=>a+b,0)
-    const on=data.limit<=data.level+1e-12,limitY=zero+Math.min(data.limit,data.level)/data.level*rise
-    let body='<rect class="fx-body" x="'+(inset.left)+'" y="'+zero+'" width="'+(right+12-inset.left)+'" height="'+(bottom-zero)+'" rx="10"/>'
-      +'<rect class="fx-niche" x="'+(left-4)+'" y="'+(zero+4)+'" width="'+(right-left+8)+'" height="'+(floor-zero-4)+'" rx="5"/>'
-    if(on)body+='<rect class="fx-under" x="'+(left-4)+'" y="'+limitY+'" width="'+(right-left+8)+'" height="'+(floor-limitY)+'"/>'
-    data.values.forEach((v,i)=>{
-      const t=i+steps,tall=Math.max(1.5,Math.abs(v)/data.level*rise),wide=pitch[t]*.78,x=centre[t]-wide/2
-      const kind=(v>=0?'gain':'loss')+(i===selected?' now':'')+(i===hovered?' over':'')
-      body+='<rect class="fx-col '+kind+'" x="'+x+'" width="'+wide+'" y="'+(v>=0?zero-tall:zero)+'" height="'+tall+'" rx="'+Math.min(3,wide*.2)+'"/>'
-      if(on&&v<0&&zero+tall>limitY)body+='<rect class="fx-col deep" x="'+x+'" width="'+wide+'" y="'+limitY+'" height="'+(zero+tall-limitY)+'" rx="'+Math.min(3,wide*.2)+'"/>'
-    })
-    const s=selected>=0?data.values[selected]:null
-    if(s!==null){
-      const t=selected+steps,tall=Math.max(1.5,Math.abs(s)/data.level*rise),wide=pitch[t]*.78
-      body+='<rect class="fx-ring" x="'+(centre[t]-wide/2-1.5)+'" width="'+(wide+3)+'" y="'+((s>=0?zero-tall:zero)-1.5)+'" height="'+(tall+3)+'" rx="'+Math.min(4,wide*.25)+'"/>'
+    if(w<2||h<2||!data)return
+    const mode=modeOf({width:w,height:h},{width:innerWidth,height:innerHeight}),inset=frameOf(host,targets,{width:w,height:h},mode)
+    const roomW=Math.max(40,w-inset.left-inset.right),roomH=Math.max(40,h-inset.top-inset.bottom)
+    const d=sizes(mode,roomW/roomH),slots=data.dates.length
+    const s=Math.min(roomW/(d.x1-d.x0),roomH/(d.yt-d.yb)),f=field(d,slots,data.lo,data.hi,AIR/s)
+    const cx=inset.left+roomW/2-(d.x0+d.x1)/2*s,cy=inset.top+roomH/2+(d.yb+d.yt)/2*s
+    const X=x=>cx+x*s,Y=y=>cy-y*s,n=v=>Math.max(0,v).toFixed(1)
+    const steps=data.steps,y0=Y(f.y0),pitch=f.u*s,wide=Math.max(2,pitch*(d.compact?.8:.7)),m=order.length,rp=f.pitch(m)*s
+    const limitY=Y(f.y(-data.limit)),most=mode==='wide'?6:5
+    let body='<rect class="fx-case" x="'+X(d.x0)+'" y="'+Y(d.yt)+'" width="'+n((d.x1-d.x0)*s)+'" height="'+n((d.yt-d.yb)*s)+'" rx="'+n(d.bevel*2.4*s)+'"/>'
+      +'<rect class="fx-field" x="'+X(d.in0)+'" y="'+Y(d.top)+'" width="'+n((d.in1-d.in0)*s)+'" height="'+n((d.top+d.mb)*s)+'" rx="'+n(d.bevel*.7*s)+'"/>'
+      +'<rect class="fx-case" x="'+X((d.t1+d.r0)/2-d.gap*.17)+'" y="'+Y(d.top)+'" width="'+n(d.gap*.34*s)+'" height="'+n((d.top+d.mb)*s)+'"/>'
+    for(const v of levels(data.lo,data.hi,most))if(v)body+='<path class="fx-grid" d="M'+X(d.in0)+' '+Y(f.y(v)).toFixed(1)+'H'+X(d.in1)+'"/>'
+    body+='<rect class="fx-under" x="'+X(d.in0)+'" y="'+limitY.toFixed(1)+'" width="'+n((d.in1-d.in0)*s)+'" height="'+n(Y(-d.mb)-limitY)+'"/>'
+    const at=shown(),slot=at>=0?at+steps:-1,picked=at>=0?rankOf[at]:-1
+    const column=(x,bw,v,now)=>{
+      const tall=Math.max(1.5,Math.abs(v)*f.K*s),gain=v>=0,kind=(gain?'gain':'loss')+(now?' now':'')
+      let out='<rect class="fx-col '+kind+'" x="'+(x-bw/2).toFixed(1)+'" width="'+n(bw)+'" y="'+(gain?y0-tall:y0).toFixed(1)+'" height="'+n(tall)+'" rx="'+Math.min(2,bw*.25).toFixed(1)+'"/>'
+      if(!gain&&y0+tall>limitY)out+='<rect class="fx-col deep'+(now?' now':'')+'" x="'+(x-bw/2).toFixed(1)+'" width="'+n(bw)+'" y="'+limitY.toFixed(1)+'" height="'+n(y0+tall-limitY)+'"/>'
+      return out
     }
-    body+='<rect class="fx-plate" x="'+inset.left+'" y="'+(zero-3)+'" width="'+(right+12-inset.left)+'" height="6" rx="3"/>'
-    // Limit: a sheet across the niche with its handle on a rail in the post.
-    const railX=inset.left+post/2
-    body+='<path class="fx-rail" d="M'+railX+' '+(zero+10)+'V'+(zero+rise+4)+'"/>'
-    for(let k=1;k*data.tick<=data.level+1e-9;k++)body+='<path class="fx-notch" d="M'+(railX+7)+' '+(zero+k*data.tick/data.level*rise)+'h7"/>'
-    if(on)body+='<path class="fx-cord" d="M'+(left-4)+' '+limitY+'H'+(right+4)+'"/>'
-    body+='<rect class="fx-grip'+(held?' held':'')+'" x="'+(railX-13)+'" y="'+((on?limitY:zero+rise)-7)+'" width="26" height="14" rx="7"/>'
-    // Lip: dates and the reference rate with the entry-to-exit bracket.
-    const dateY=floor+17,chanTop=floor+27,chanLow=bottom-9,span=data.high-data.low
-    const rateY=rate=>chanLow-(chanLow-chanTop)*(span>0?(rate-data.low)/span:.5)
-    for(const mark of calendar(data.dates,compact)){
-      const x=centre[mark.slot],end=mark.end
-      body+='<path class="fx-notch" d="M'+x+' '+(floor+1)+'v5"/><text class="fx-date'+(end?' end':'')+'" x="'+Math.min(right+2,Math.max(left,x))+'" y="'+dateY+'" text-anchor="'+(end?'end':'middle')+'">'+mark.text+'</text>'
+    if(at>=0){
+      // A lit column behind the shown window and behind its rank.
+      const fieldTop=Y(d.H).toFixed(1),fieldH=n(d.H*s),cw=Math.min(pitch,Math.max(pitch*.9,8)),rw=Math.max(rp,6)
+      body+='<rect class="fx-lane" x="'+(X(f.x(slot))-cw/2).toFixed(1)+'" y="'+fieldTop+'" width="'+n(cw)+'" height="'+fieldH+'"/>'
+      body+='<rect class="fx-lane" x="'+(X(f.rank(picked,m))-rw/2).toFixed(1)+'" y="'+fieldTop+'" width="'+n(rw)+'" height="'+fieldH+'"/>'
+      const v=data.values[at],top=v>=0?y0-Math.abs(v)*f.K*s:y0
+      if(top>Y(d.top)+1)body+='<path class="fx-rod" d="M'+X(f.x(slot))+' '+Y(d.top)+'V'+top.toFixed(1)+'"/>'
     }
-    let line=''
-    for(let t=0;t<slots;t++)line+=(t?'L':'M')+centre[t].toFixed(1)+' '+rateY(data.rates[t]).toFixed(1)
-    body+='<path class="fx-track" d="M'+left+' '+(chanTop-4)+'H'+right+'M'+left+' '+(chanLow+4)+'H'+right+'"/><path class="fx-rate" d="'+line+'"/>'
-    let bracket=null
-    if(s!==null){
-      let leg=''
-      for(let t=selected;t<=selected+steps;t++)leg+=(t>selected?'L':'M')+centre[t].toFixed(1)+' '+rateY(data.rates[t]).toFixed(1)
-      const a=centre[selected],b=centre[selected+steps]
-      body+='<path class="fx-leg '+(s>=0?'gain':'loss')+'" d="'+leg+'"/><path class="fx-clamp" d="M'+a+' '+(chanTop-5)+'V'+(chanLow+5)+'H'+b+'V'+(chanTop-5)+'"/>'
-      bracket=[(a+b)/2,chanLow+5]
+    data.values.forEach((v,i)=>{if(i!==at)body+=column(X(f.x(i+steps)),wide,v,false)})
+    order.forEach((i,k)=>{if(k!==picked)body+=column(X(f.rank(k,m)),Math.max(1,rp),data.values[i],false)})
+    if(at>=0){
+      body+=column(X(f.x(slot)),wide*(d.compact?1.2:1.3),data.values[at],true)
+      body+=column(X(f.rank(picked,m)),Math.max(2.4,rp),data.values[at],true)
+      for(const x of [X(f.x(slot)),X(f.rank(picked,m))])body+='<rect class="fx-mark" x="'+(x-d.caret*s).toFixed(1)+'" y="'+(Y(d.top+d.bw*.5)-2).toFixed(1)+'" width="'+n(d.caret*2*s)+'" height="4" rx="2"/>'
+    }
+    body+='<rect class="fx-deck" x="'+X(d.in0)+'" y="'+(y0-2)+'" width="'+n((d.in1-d.in0)*s)+'" height="4" rx="2"/>'
+    body+='<path class="fx-sheet-line" d="M'+X(d.in0)+' '+limitY.toFixed(1)+'H'+X(d.in1)+'"/>'
+    // Value levels left of the frame, months and the ranked field's name under it.
+    for(const v of levels(data.lo,data.hi,most))body+='<text class="fx-level'+(v?'':' zero')+'" x="'+(X(d.x0)-7)+'" y="'+(Y(f.y(v))+4.5).toFixed(1)+'" text-anchor="end">'+pct(v)+'</text>'
+    const under=(Y(d.yb)+18).toFixed(1)
+    body+='<text class="fx-date" x="'+X((d.r0+d.r1)/2)+'" y="'+under+'" text-anchor="middle">Ranked</text>'
+    for(const mark of calendar(data.dates,d.compact))body+='<text class="fx-date" x="'+X(f.x(mark.slot))+'" y="'+under+'" text-anchor="middle">'+mark.text+'</text>'
+    // The bracket in the lip spans the shown window's days.
+    if(at>=0){
+      const a=X(f.x(at)).toFixed(1),b=X(f.x(slot)).toFixed(1),mid=Y(-d.mb-d.lip*.5),reach=Math.max(3,d.lip*.26*s)
+      body+='<path class="fx-clamp" d="M'+a+' '+(mid-reach).toFixed(1)+'V'+(mid+reach).toFixed(1)+'H'+b+'V'+(mid-reach).toFixed(1)+'"/>'
     }
     svg.innerHTML=body
+    area={zero:y0,K:f.K*s,x:t=>X(f.x(t)),floor:f.y0/f.K*100}
     const bar=i=>{
       const v=data.values[i]
       if(v===undefined)return null
-      const tall=Math.abs(v)/data.level*rise
-      return {x:centre[i+steps],tip:v>=0?zero-tall:zero+tall,root:zero,gain:v>=0}
+      const tall=Math.abs(v)*f.K*s
+      return {x:X(f.x(i+steps)),tip:v>=0?y0-tall-2:y0+tall+2,root:y0,gain:v>=0}
     }
-    labels.place({width:w,height:h,compact,bar,knob:[railX,on?limitY:zero+rise],post:zero,gutter:zero+rise+7,bracket,selected,hovered,indices:data.indices,top:compact?inset.top-58:74,bottom:h-inset.bottom+52})
-  }
-  const inside=event=>{
-    const box=host.getBoundingClientRect(),x=event.clientX-box.left,y=event.clientY-box.top
-    return area&&x>=area.left-6&&x<=area.right+6&&y>=area.top-30&&y<=area.bottom+6
+    labels.place({width:w,height:h,compact:d.compact,bar,shown:at,held,indices:data.indices,limit:limitY,
+      field:{left:X(d.in0),right:X(d.in1),top:Y(d.top),bottom:Y(-d.mb)},plot:{left:X(d.t0),right:X(d.t1)},frame:{right:X(d.x1)},
+      lanes:{top:Y(f.y(data.top))-2,bottom:Y(f.y(data.bottom))+2}})
   }
   function hover(i){
     if(i===hovered)return
     hovered=i
     host.style.cursor=i<0?'':'pointer'
-    layout()
     handlers.preview(i<0?null:i)
+    layout()
   }
   // Sideways selects and vertical scrolls, as on the model: the same scrubber.
-  // The axis runs over the slots of the windows as they stand without the lens.
   const count=()=>data?data.values.length:1
-  const scrub=scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:-1),()=>{
-    const bar=selected>=0&&area?centre[selected+data.steps]:null
-    return bar===null?null:[bar,area.zero-Math.max(0,data.values[selected])/data.level*area.rise]
+  const own={...handlers,hold:on=>{held=on;layout()}}
+  const scrub=scrubber(host,{...scrubbing(own,count,(i,event)=>hover(i===null?-1:i),()=>{
+    const at=shown()
+    if(at<0||!area)return null
+    const v=data.values[at]
+    return [area.x(at+data.steps),area.zero-Math.max(0,v)*area.K]
   }),relay:targets.marks,span:()=>{
-    if(!area)return [0,0,host.clientWidth,0]
-    const u=(area.right-area.left)/area.slots
-    return [area.left+(data.steps+.5)*u,area.zero,area.right-u/2,area.zero]
+    if(!area||!data)return [0,0,host.clientWidth,0]
+    return [area.x(data.steps),area.zero,area.x(data.dates.length-1),area.zero]
   }})
   const watch=new ResizeObserver(layout)
   watch.observe(host)
   return {
-    set(next){data=next;layout()},
+    set(next){data=next;({order,rank:rankOf}=ranked(next.values));hovered=-1;layout()},
     point(i){if(i!==selected){selected=i;layout()}scrub.sync()},
     limit(value){data.limit=value;layout()},
-    grip(on){held=on;layout()},
-    reach(clientY){return area?(clientY-host.getBoundingClientRect().top-area.zero)/area.rise:0},
+    range(lo,hi){data.lo=lo;data.hi=hi;layout()},
+    grip(){layout()},
+    // The loss, in percent, at a pointer height on the limit; the deepest the field shows.
+    reach(clientY){return area?(clientY-host.getBoundingClientRect().top-area.zero)/area.K*100:0},
+    floor(){return area?area.floor:Infinity},
     clear(){hover(-1)},
     destroy(){
       watch.disconnect()
