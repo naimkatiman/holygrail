@@ -10,7 +10,7 @@ import { tagLayer } from './replay-tags.js'
 // data, and the scale and framing come from revealed candles only. The trade
 // is drawn where it lives: the plan over the hidden part, an open position
 // from its fill candle onward, a closed one between its fill and its exit.
-const RISE=6,EDGE=.34,TOP=RISE+EDGE*2,BOARD=.22,LIP=.2,BODY=.2,THIN=.12,PANE=.62,SHELF=.7,SLOTS=56,TICKS=10
+const RISE=6,EDGE=.34,TOP=RISE+EDGE*2,BOARD=.22,LIP=.2,BODY=.2,THIN=.12,PANE=.62,SHELF=.7,SLOTS=56,TICKS=10,TRAY=.08,STUD=BODY+.07
 const hash=t=>((Math.sin(t*.0001+12.9898)*43758.5453)%1+1)%1
 const none={r:0,g:0,b:0,x:0,y:0,z:0,hx:0,hy:0,hz:0}
 
@@ -40,7 +40,7 @@ function model(host,targets,handlers){
   const row=blocks(rough,SLOTS*2),marks=blocks(rough,TICKS+6),board=blocks(fine,3)
   const pane=new BoxGeometry(1,1,1),rod=new CylinderGeometry(1,1,1,14),post=new CylinderGeometry(1,1,1,14)
   rod.rotateZ(Math.PI/2)
-  const tint=(color,opacity)=>new SheetMaterial({color,roughness:.2,metalness:0,transparent:true,opacity,depthWrite:false,envMapIntensity:1.4,rimColor:'#ffffff',rimStrength:.35})
+  const tint=(color,opacity)=>new SheetMaterial({color,roughness:.75,metalness:0,transparent:true,opacity,depthWrite:false,envMapIntensity:.3,rimColor:'#ffffff',rimStrength:.35})
   const zone={reward:tint(paint.gain,.26),risk:tint(paint.loss,.26),wasReward:tint(paint.gain,.13),wasRisk:tint(paint.loss,.13)}
   // Fluted frosted glass, one flute per candle slot: the hidden part reads as
   // covered slots, and nothing on it comes from the bars it hides.
@@ -50,6 +50,9 @@ function model(host,targets,handlers){
   const made=[...Object.values(zone),veil]
   const zones={},rods={}
   for(const key of Object.keys(zone)){zones[key]=new Mesh(pane,zone[key]);zones[key].renderOrder=3}
+  // Over the candles a zone is a shallow tray behind them, so it never tints a
+  // candle or a stud; over the hidden part it stands in front of the glass.
+  for(const key of ['reward','risk']){zones[key+'Past']=new Mesh(pane,zone[key]);zones[key+'Past'].renderOrder=3}
   for(const [key,color] of [['target',paint.gain],['stop',paint.deep],['entry',paint.cord],['wasTarget',paint.gain],['wasStop',paint.deep]]){
     const material=key==='entry'?line:solid(color)
     if(material!==line)made.push(material)
@@ -74,7 +77,7 @@ function model(host,targets,handlers){
   // a taller board with fewer candles instead of a shrunken wide one.
   function fit(size){
     const narrow=phone(size),exploring=Boolean(stage?.exploring)
-    const inset=frameOf(host,targets,size,narrow,exploring)
+    const inset=frameOf(host,targets,size,narrow||size.height<=610&&size.width>size.height,exploring)
     const roomW=Math.max(40,size.width-inset.left-inset.right),roomH=Math.max(40,size.height-inset.top-inset.bottom)
     // The margins carry the labels: the left one the prices, the bottom one
     // the times. Both are sized in screen pixels, so no label leaves the board.
@@ -101,7 +104,7 @@ function model(host,targets,handlers){
     curtain.scale.set(right-n,TOP,PANE)
     curtain.position.set((n+right)/2,TOP/2,PANE/2+.002)
     edge.scale.set(.032,TOP+.04,.032)
-    edge.position.set(n,TOP/2,PANE+.02)
+    edge.position.set(n,TOP/2,SHELF+.05)
     set?.release()
     set=ground(stage,{boxes:[[x0,-lay.base,-BOARD,x1,TOP+LIP,0]],depth:.3})
     if(data)aims()
@@ -162,11 +165,11 @@ function model(host,targets,handlers){
     const fill=now[data.filled],closed=data.closed&&now[data.closed.from]&&now[data.closed.to]?data.closed:null
     // The fill: a cobalt stud on its candle at the entry price, at the front
     // of the position's zones so their tint never splits it.
-    block(marks,rough,TICKS+1,fill&&Number.isFinite(lv.entry)?{x:fill.x,y:shelf(lv.entry),z:SHELF+.07,hx:.085,hy:.085,hz:.06,r:paint.glaze.r,g:paint.glaze.g,b:paint.glaze.b}:none,.06)
+    block(marks,rough,TICKS+1,fill&&Number.isFinite(lv.entry)?{x:fill.x,y:shelf(lv.entry),z:STUD,hx:.085,hy:.085,hz:.06,r:paint.glaze.r,g:paint.glaze.g,b:paint.glaze.b}:none,.06)
     // A closed trade: a stud where it left, in the colour of its result.
     const out=closed&&!tried?now[closed.to]:null,tone=closed?.net<0?paint.loss:paint.gain
-    block(marks,rough,TICKS+2,out?{x:out.x,y:shelf(lv.exit),z:BODY+.16,hx:.085,hy:.085,hz:.06,r:tone.r*.85,g:tone.g*.85,b:tone.b*.85}:none,.06)
-    block(marks,rough,TICKS+3,closed&&!closed.cut&&!tried?{x:now[closed.from].x,y:shelf(lv.was),z:BODY+.16,hx:.08,hy:.08,hz:.06,r:paint.glaze.r,g:paint.glaze.g,b:paint.glaze.b}:none,.05)
+    block(marks,rough,TICKS+2,out?{x:out.x,y:shelf(lv.exit),z:STUD,hx:.085,hy:.085,hz:.06,r:tone.r*.85,g:tone.g*.85,b:tone.b*.85}:none,.06)
+    block(marks,rough,TICKS+3,closed&&!closed.cut&&!tried?{x:now[closed.from].x,y:shelf(lv.was),z:STUD,hx:.08,hy:.08,hz:.06,r:paint.glaze.r,g:paint.glaze.g,b:paint.glaze.b}:none,.05)
     // Plan or position: risk and reward as tinted volumes. The plan lives over
     // the hidden part; a position runs from its fill candle to the edge.
     // A plan not yet traded is a draft: faint zones and thin rods. A position
@@ -174,8 +177,10 @@ function model(host,targets,handlers){
     const plan=data.plan,since=now[data.since],from=since?since.x-pitch/2:n,base=Number.isFinite(lv.entry)?lv.entry:lv.last
     const draft=Boolean(plan)&&!plan.locked,thick=draft?.014:.026
     zone.reward.opacity=zone.risk.opacity=draft?.13:.28
-    slab(zones.reward,from,right,base,plan?lv.target:NaN,SHELF)
-    slab(zones.risk,from,right,base,plan?lv.stop:NaN,SHELF)
+    slab(zones.reward,n,right,base,plan?lv.target:NaN,SHELF)
+    slab(zones.risk,n,right,base,plan?lv.stop:NaN,SHELF)
+    slab(zones.rewardPast,from,n,base,plan?lv.target:NaN,TRAY)
+    slab(zones.riskPast,from,n,base,plan?lv.stop:NaN,TRAY)
     bar(rods.target,from,right,plan?lv.target:NaN,thick,SHELF+.01)
     bar(rods.stop,from,right,plan?lv.stop:NaN,thick,SHELF+.01)
     bar(rods.entry,fill?fill.x:since?since.x-pitch/2:n,right,since?lv.entry:NaN,.016,SHELF+.01)
@@ -188,17 +193,17 @@ function model(host,targets,handlers){
     const a=t?(filled?filled.x-pitch/2:now[t.from].x+pitch/2):was?now[was.from].x-pitch/2:0
     const b=t?Math.max(a+pitch*.5,now[t.to].x+pitch/2):was?now[was.to].x+pitch/2:0
     const level=key=>t?lv['try'+key]:was?lv[key==='Entry'?'was':'was'+key]:NaN
-    zone.wasReward.opacity=zone.wasRisk.opacity=t?.2:.26
-    slab(zones.wasReward,a,b,level('Entry'),level('Target'),BODY+.06)
-    slab(zones.wasRisk,a,b,level('Entry'),level('Stop'),BODY+.06)
+    zone.wasReward.opacity=t?.24:.34;zone.wasRisk.opacity=t?.2:.28
+    slab(zones.wasReward,a,b,level('Entry'),level('Target'),TRAY)
+    slab(zones.wasRisk,a,b,level('Entry'),level('Stop'),TRAY)
     // A level past the scale has no rod: its zone runs off the edge instead of
     // drawing a line at a price it is not at.
     const onScale=v=>v>=view.min&&v<=view.max?v:NaN
     bar(rods.wasTarget,a,b,onScale(level('Target')),.014,BODY+.07)
     bar(rods.wasStop,a,b,onScale(level('Stop')),.014,BODY+.07)
-    block(marks,rough,TICKS+4,filled&&t.entry!=null&&Number.isFinite(lv.tryEntry)?{x:filled.x,y:shelf(lv.tryEntry),z:BODY+.16,hx:.075,hy:.075,hz:.05,r:paint.glaze.r,g:paint.glaze.g,b:paint.glaze.b}:none,.05)
+    block(marks,rough,TICKS+4,filled&&t.entry!=null&&Number.isFinite(lv.tryEntry)?{x:filled.x,y:shelf(lv.tryEntry),z:STUD,hx:.075,hy:.075,hz:.05,r:paint.glaze.r,g:paint.glaze.g,b:paint.glaze.b}:none,.05)
     const toned=t?.net<0?paint.loss:paint.gain
-    block(marks,rough,TICKS+5,t&&!t.open&&t.entry!=null&&Number.isFinite(lv.tryExit)?{x:now[t.to].x,y:shelf(lv.tryExit),z:BODY+.16,hx:.085,hy:.085,hz:.06,r:toned.r*.85,g:toned.g*.85,b:toned.b*.85}:none,.06)
+    block(marks,rough,TICKS+5,t&&!t.open&&t.entry!=null&&Number.isFinite(lv.tryExit)?{x:now[t.to].x,y:shelf(lv.tryExit),z:STUD,hx:.085,hy:.085,hz:.06,r:toned.r*.85,g:toned.g*.85,b:toned.b*.85}:none,.06)
     // The latest close runs to the edge of the hidden part.
     bar(latest,last?last.x:n,n,last?lv.last:NaN,.02,BODY+.04)
     for(const g of [row,marks]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}

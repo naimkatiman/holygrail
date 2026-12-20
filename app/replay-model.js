@@ -6,7 +6,7 @@ import { time, day } from './ui.js'
 export const STOP={min:5,max:150,step:1},REWARD={min:.5,max:5,step:.1}
 // Candles on the desk unless the reader chooses a window. A phone shows
 // fewer, wider candles across its width.
-export const SHOWN={wide:40,narrow:14}
+export const SHOWN={wide:40,narrow:14,short:24}
 export const WINDOWS=[12,14,18,24,40,55]
 
 // The bundled synthetic example opens on a finished sample trade, so the
@@ -49,7 +49,7 @@ export function fromTarget(close,side,bps,level) {
 export function windows(cursor,candles,narrow=false) {
   const shown=Math.min(cursor,55)
   const counts=WINDOWS.filter(n=>n===55||n<shown)
-  const want=candles??(narrow?SHOWN.narrow:SHOWN.wide)
+  const want=candles??(narrow==='short'?SHOWN.short:narrow?SHOWN.narrow:SHOWN.wide)
   return {shown,counts,chosen:counts.find(n=>n>=want)??counts.at(-1),want}
 }
 
@@ -168,7 +168,7 @@ export function deskModel(ctx,r,narrow=false) {
   let low=Infinity,high=-Infinity
   for(const p of points){low=Math.min(low,p.l);high=Math.max(high,p.h)}
   const oneDay=last.t-points[0].t<86400000
-  const marks=Math.min(points.length,narrow?3:5)
+  const marks=Math.min(points.length,narrow===true?3:5)
   const times=Array.from({length:marks},(_,k)=>{
     const i=Math.round(k*(points.length-1)/(marks-1||1))
     return {i,label:oneDay?time(points[i].t):day(points[i].t)}

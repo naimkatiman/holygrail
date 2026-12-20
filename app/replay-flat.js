@@ -42,7 +42,7 @@ export function flatDesk(host,targets,handlers,live=true){
   function draw(){
     const w=host.clientWidth,h=host.clientHeight
     if(w<2||h<2||!model)return
-    const small=phone({width:w}),inset=frameOf(host,targets,{width:w,height:h},small)
+    const small=phone({width:w}),inset=frameOf(host,targets,{width:w,height:h},small||h<=610&&w>h)
     const {points,min,max,plan}=model,n=points.length
     const x0=inset.left,x1=w-inset.right,y0=inset.top,y1=h-inset.bottom
     const left=x0+(small?70:80),right=n0(x1-10),top=y0+10,bottom=Math.max(top+40,y1-34)

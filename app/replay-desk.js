@@ -39,8 +39,10 @@ export function mountDesk(el,ctx,first){
     tag:q('.rp-tag'),now:q('.rp-now'),entry:q('.rp-entry'),exit:q('.rp-exit'),reward:q('.rp-reward'),risk:q('.rp-risk'),hidden:q('.rp-hidden'),
     stop:q('.rp-stop'),target:q('.rp-target'),result:q('.rp-result'),bar:q('.rp-bar'),corner:q('.rp-corner'),ring:q('.rp-ring'),host
   }
-  // A phone, upright or on its side, draws fewer and wider candles.
-  const narrow=matchMedia('(max-width:699px), (max-height:610px) and (orientation:landscape)')
+  // An upright phone draws fewest and widest candles; a phone on its side,
+  // with a short wide board, a middle count so candles keep their shape.
+  const upright=matchMedia('(max-width:699px)'),side=matchMedia('(max-height:610px) and (orientation:landscape)')
+  const narrow={get matches(){return upright.matches?true:side.matches?'short':false}}
   const clock=t=>exact(t).replace('.000','').slice(11,-4).replace(/:00$/,'')
   const chip=readout()
   let r=first,model=null,hold=null,pinned=null,hovered=-1,quiet=false,tried=null,seen={count:first.history.length,open:Boolean(first.position)}
@@ -259,7 +261,7 @@ export function mountDesk(el,ctx,first){
   // Crossing the phone width changes the default window: the markup and the
   // board follow together.
   const resize=()=>{sync(board,replay(ctx,r,narrow.matches));draw();scene.measure()}
-  narrow.addEventListener('change',resize)
+  for(const query of [upright,side])query.addEventListener('change',resize)
   const paper=event=>scene.paper(event.type==='beforeprint')
   window.addEventListener('beforeprint',paper)
   window.addEventListener('afterprint',paper)
@@ -284,7 +286,7 @@ export function mountDesk(el,ctx,first){
     },
     destroy(){
       document.removeEventListener('pointerdown',outside,true)
-      narrow.removeEventListener('change',resize)
+      for(const query of [upright,side])query.removeEventListener('change',resize)
       window.removeEventListener('beforeprint',paper)
       window.removeEventListener('afterprint',paper)
       chip.hide()

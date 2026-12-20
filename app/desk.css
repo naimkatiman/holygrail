@@ -60,7 +60,7 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 
 /* Labels placed by app/replay-tags.js. */
 .rp-pin { position:absolute; left:0; top:0; z-index:2; visibility:hidden; will-change:transform; white-space:nowrap; font-variant-numeric:tabular-nums }
-.rp-tick,.rp-time { font-size:12px; line-height:16px; font-weight:600; color:var(--text-3); pointer-events:none }
+.rp-tick,.rp-time { font-size:13px; line-height:16px; font-weight:600; color:var(--text-3); pointer-events:none }
 .rp-level { display:flex; align-items:center; gap:7px; padding:5px 11px; border-radius:999px; font-size:13px; line-height:18px; color:var(--text-3); background:#fff; box-shadow:0 1px 2px #1b2a4a2e,0 6px 16px #1b2a4a1a; pointer-events:none }
 .rp-level b { font-size:14px; color:var(--text); font-weight:680 }
 .rp-level>i { position:absolute; left:-7px; top:calc(50% + var(--lead-top,0px)); width:2px; height:var(--lead-h,0px); border-radius:1px; background:#1a45cc }
@@ -138,6 +138,7 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-corner button:hover,.rp-corner button[aria-expanded=true] { background:#fff; color:var(--text) }
 .rp-corner svg { color:var(--text-2); flex:none }
 .rp-corner b { color:var(--text); font-size:13px }
+.rp-corner i { font-style:normal }
 .rp-corner b.up { color:var(--gain) }
 .rp-corner b.down { color:var(--loss) }
 /* While a finger holds a reading, the chip carries it: the candle tag and
@@ -229,9 +230,12 @@ html:not(.stage-locked) body[data-view=replay] .stage-safe { bottom:var(--rp-saf
   .rp-corner { left:auto; right:12px; top:calc(var(--top-h) + 52px); bottom:auto }
   .rp-corner button { min-height:44px; width:auto; padding:0 12px 0 10px }
   .rp-corner span { position:static; width:auto; height:auto; overflow:visible; clip-path:none }
+  /* The tally alone: the count is in the sheet and the button name. */
+  .rp-corner span:has(b) i { display:none }
   .rp-stage:has(.rp-history:not([hidden])) .rp-line { margin-right:0 !important }
   .rp-sheet,#rp-ticket,#rp-log { left:10px; right:10px; top:auto; width:auto; translate:none; bottom:4px; max-height:calc(100% - var(--top-h) - 20px); z-index:8 }
   .rp-level { padding:4px 9px; font-size:12px; gap:5px }
+  .rp-tick,.rp-time { font-size:12px }
   .rp-level b { font-size:13px }
   .rp-handle { display:grid; justify-items:start; gap:0; padding:3px 10px 4px 26px; line-height:16px; min-height:40px }
   .rp-handle span { font-size:12px }
@@ -241,6 +245,8 @@ html:not(.stage-locked) body[data-view=replay] .stage-safe { bottom:var(--rp-saf
   .rp-word span,#desk-play .rp-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 }
 @media screen and (max-width:359px) {
+  /* The board names the event; the headline keeps its number on one row. */
+  .rp-side-tag { display:none }
   .rp-transport button,.rp-transport select { padding:0 7px }
   .rp-orders button { font-size:15px; gap:5px }
 }
