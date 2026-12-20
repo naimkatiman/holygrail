@@ -13,7 +13,7 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 /* The flat board, drawn with the same parts as the 3D one. */
 .rp-board { fill:#fbfbfd; stroke:#fff; stroke-width:1.5; filter:drop-shadow(0 16px 26px #1b2a4a22) drop-shadow(0 2px 3px #1b2a4a1f) }
 .rp-well { fill:#f6f7fa }
-.rp-column { fill:#fff; stroke:#dfe4ee }
+.rp-column { stroke:#6b85ea; stroke-width:1.5; fill:none }
 .rp-groove { stroke:#dde2ec; stroke-width:1; fill:none }
 .rp-body.up,.rp-wick.up { fill:#3f8f74 }
 .rp-body.down,.rp-wick.down { fill:#c47c5d }
@@ -22,7 +22,6 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-body.down { fill-opacity:.88 }
 .rp-body.on { stroke:#131f38; stroke-width:1.5 }
 .rp-veil { fill:#e3e8f1; fill-opacity:.92 }
-.rp-next { fill:#f4f6fa; stroke:#cfd6e3; stroke-dasharray:3 3 }
 .rp-edge { stroke:#1a45cc; stroke-width:2.5; fill:none }
 .rp-zone.gain { fill:#3f8f74; fill-opacity:.2 }
 .rp-zone.loss { fill:#c47c5d; fill-opacity:.24 }

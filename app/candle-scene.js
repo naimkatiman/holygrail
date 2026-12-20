@@ -28,9 +28,8 @@ function model(host,targets,handlers){
   const tint=(color,opacity)=>new SheetMaterial({color,roughness:.2,metalness:0,transparent:true,opacity,depthWrite:false,envMapIntensity:1.4,rimColor:'#ffffff',rimStrength:.35})
   const zone={reward:tint(paint.gain,.26),risk:tint(paint.loss,.26),wasReward:tint(paint.gain,.13),wasRisk:tint(paint.loss,.13)}
   const veil=new SheetMaterial({color:'#dde3ee',roughness:.42,metalness:0,transparent:true,opacity:.86,depthWrite:false,envMapIntensity:1.2,rimColor:'#ffffff',rimStrength:.55})
-  const nextVeil=new SheetMaterial({color:'#ffffff',roughness:.3,metalness:0,transparent:true,opacity:.72,depthWrite:false,envMapIntensity:1.2,rimColor:'#ffffff',rimStrength:.7})
   const solid=color=>new MeshStandardMaterial({color,roughness:.45,metalness:0})
-  const made=[...Object.values(zone),veil,nextVeil]
+  const made=[...Object.values(zone),veil]
   const zones={},rods={}
   for(const key of Object.keys(zone)){zones[key]=new Mesh(pane,zone[key]);zones[key].renderOrder=3}
   for(const [key,color] of [['target',paint.gain],['stop',paint.deep],['entry',paint.cord],['wasTarget',paint.gain],['wasStop',paint.deep]]){
@@ -39,13 +38,13 @@ function model(host,targets,handlers){
     rods[key]=new Mesh(rod,material)
   }
   const latest=new Mesh(rod,glaze),edge=new Mesh(post,glaze)
-  const curtain=new Mesh(pane,veil),next=new Mesh(pane,nextVeil)
-  curtain.renderOrder=next.renderOrder=2
+  const curtain=new Mesh(pane,veil)
+  curtain.renderOrder=2
   const setPieces=new Mesh(board,porcelain),data3d=new Mesh(row,matte),bits=new Mesh(marks,matte)
   for(const mesh of [setPieces,data3d,bits]){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
   bits.castShadow=false
   const lines=[...Object.values(rods),latest,edge]
-  for(const mesh of [...lines,...Object.values(zones),curtain,next]){mesh.frustumCulled=false;mesh.castShadow=false}
+  for(const mesh of [...lines,...Object.values(zones),curtain]){mesh.frustumCulled=false;mesh.castShadow=false}
   const spot=[0,0]
   const touch=()=>stage?.invalidate()
   const Y=value=>EDGE+(value-view.min)/(view.max-view.min||1)*RISE
@@ -135,8 +134,9 @@ function model(host,targets,handlers){
       block(marks,rough,k,tick&&y>.06&&y<TOP-.06?{x:0,y,z:.002,hx:lay.wide/2-.04,hy:.009,hz:.004,r:groove.r*.86,g:groove.g*.86,b:groove.b*.9}:none,.004)
     }
     const c=now[chosen()]
-    // The inspected candle stands in a lit column of the board.
-    block(marks,rough,TICKS,c?{x:c.x,y:TOP/2,z:.003,hx:Math.max(pitch*.5,at*6),hy:TOP/2-.02,hz:.004,r:1.1,g:1.1,b:1.12}:none,.004)
+    // The inspected candle: a crisp cobalt hairline through it, from the top
+    // of the well to the time margin, behind the candle.
+    block(marks,rough,TICKS,c?{x:c.x,y:TOP/2,z:.003,hx:Math.max(.006,at*.75),hy:TOP/2-.02,hz:.004,r:.42,g:.52,b:.92}:none,.002)
     const n=nowX(),right=lay.wide/2+LIP*.5,last=now.at(-1)
     const fill=now[data.filled],closed=data.closed&&now[data.closed.from]&&now[data.closed.to]?data.closed:null
     // The fill: a cobalt stud on its candle at the entry price, at the front
@@ -161,9 +161,6 @@ function model(host,targets,handlers){
     bar(rods.wasStop,a,b,closed?lv.wasStop:NaN,.012,BODY+.07)
     // The latest close runs to the edge of the hidden part.
     bar(latest,last?last.x:n,n,last?lv.last:NaN,.02,BODY+.04)
-    // The slot the next candle comes from.
-    next.scale.set(Math.min(pitch,lay.future*.5),TOP-.08,.05)
-    next.position.set(n+Math.min(pitch,lay.future*.5)/2,TOP/2,PANE+.03)
     for(const g of [row,marks]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
   }
   function step(dt,time){
@@ -230,7 +227,7 @@ function model(host,targets,handlers){
       restored(){if(flat)revive()}
     })
     if(!stage)return false
-    stage.add(setPieces,data3d,bits,...lines,...Object.values(zones),curtain,next)
+    stage.add(setPieces,data3d,bits,...lines,...Object.values(zones),curtain)
     relay()
     stage.animate(step)
     host.classList.add('rp-live')
