@@ -14,10 +14,15 @@ import { tagLayer } from './risk-labels.js'
 // recovery of the chosen decline as a bracket. The chosen snapshot is a
 // slice pulled forward from the mass with a glazed rider on the top edge.
 // Text states every value; the model places them.
-export function sizes(compact){
-  return compact
-    ?{compact,L:5.7,post:1.3,end:.2,deep:7.4,ledge:1.12,roof:.1,front:.56,back:-.8,wall:.02,face:.4,ink:.05}
-    :{compact,L:11.6,post:.9,end:.26,deep:4.2,ledge:.8,roof:.1,front:.6,back:-.85,wall:.02,face:.42,ink:.032}
+// The niche is as deep as the room allows for its width (aspect is the free
+// height over the free width), within limits that keep the levels readable.
+export function sizes(compact,aspect=compact?1.3:.4){
+  const d=compact
+    ?{compact,L:5.7,post:1.3,end:.2,ledge:1.12,roof:.1,front:.56,back:-.8,wall:.02,face:.4,ink:.05}
+    :{compact,L:11.6,post:.9,end:.26,ledge:.8,roof:.1,front:.6,back:-.85,wall:.02,face:.42,ink:.032}
+  const room=(d.L+d.post+d.end)*aspect-d.ledge-d.roof-.32
+  d.deep=Math.round(Math.max(compact?2.6:2.2,Math.min(compact?7.4:4.2,room))*20)/20
+  return d
 }
 const look={...daylight,drift:0,orbit:{azimuth:.3,elevation:.12,rest:.8}}
 const none={hx:0}
@@ -33,7 +38,7 @@ function curtain(runs,d,depth,colour){
   const push=(x,y,z,nx,ny,nz,c)=>{pos.push(x,y,z);nrm.push(nx,ny,nz);col.push(c.r,c.g,c.b);return pos.length/3-1}
   const tint=new Color()
   for(const run of runs){
-    const m=run.length,sign=run.sign
+    const m=run.length,sign=run.sign,lip=colour(0,sign)
     // Outward normal of the edge in the x-y plane, pointing away from the balance line.
     const normal=k=>{
       const a=run[Math.max(0,k-1)],b=run[Math.min(m-1,k+1)]
@@ -51,8 +56,9 @@ function curtain(runs,d,depth,colour){
       const shade=colour(tall/depth,sign)
       tint.copy(shade).lerp(ink,.82)
       const row=[]
-      // Front face from the balance line down to the equity line.
-      row.push(push(x,0,z1,0,0,1,shade))
+      // Front face from the balance line down to the equity line, fired
+      // darker with depth: the deepest moment is the darkest place.
+      row.push(push(x,0,z1,0,0,1,lip))
       row.push(push(x-nx*w,y-ny*w,z1,0,0,1,shade))
       // The equity line: a band of ink of one width on the lower edge itself.
       row.push(push(x-nx*w,y-ny*w,z1,0,0,1,tint))
@@ -271,11 +277,13 @@ function model(host,targets,handlers){
   }
   let axes=null
   const home=size=>{
-    const compact=phone(size)
-    if(compact!==d.compact){d=sizes(compact);if(stage){build();if(data)refresh()}}
     room=targets.room(size,stage?.exploring)
+    const inset=room.inset,free=(size.height-inset.top-inset.bottom)/Math.max(1,size.width-inset.left-inset.right)
+    const next=sizes(phone(size),free)
+    // The set is rebuilt only for a real change of room, never during the first fit.
+    if(next.compact!==d.compact||next.deep!==d.deep){d=next;if(built.length){build();if(data)refresh()}}
     const lift=.2
-    return {azimuth:compact?.05:.07,elevation:compact?.1:.12,box:[[-d.L/2-d.post,-d.roof-d.deep-d.ledge,d.back],[d.L/2+d.end,lift,d.front]],inset:room.inset}
+    return {azimuth:d.compact?.05:.07,elevation:d.compact?.1:.12,box:[[-d.L/2-d.post,-d.roof-d.deep-d.ledge,d.back],[d.L/2+d.end,lift,d.front]],inset:room.inset}
   }
   function start(){
     stage=createStage(host,{
@@ -293,7 +301,6 @@ function model(host,targets,handlers){
     axes=stage.axes()
     for(const mesh of [bitMesh,sliceMesh,gridMesh,rider,...beads]){mesh.castShadow=mesh!==gridMesh;mesh.receiveShadow=true;mesh.frustumCulled=false}
     stage.add(bitMesh,sliceMesh,gridMesh,rider,...beads)
-    build()
     stage.animate(step)
     host.classList.add('vault-live')
     return true
@@ -335,8 +342,9 @@ function model(host,targets,handlers){
       // The mass grows down from the balance line on arrival and on a new measure.
       grow=stage.still?1:first?0:regrow?Math.min(grow,.02):grow
       growGoal=1
+      // The first fit sizes the set to the room; the set is built once, then.
+      if(first){stage.refit(false);build()}
       refresh()
-      if(first)stage.refit(false)
       stage.invalidate()
     },
     // The text of a chip changed (pressed state or words): measure again.

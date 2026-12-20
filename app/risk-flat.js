@@ -58,7 +58,7 @@ export function tagItems(t,data,spot,hovered){
   return [
     {node:t.hover,at:hovered>=0?spot.edge(hovered):null,sides:['below','above','right','left']},
     {node:t.worst,at:data.worst!=null?spot.edge(data.worst):null,sides:['below','right','left']},
-    {node:t.recover,at:data.episode?spot.bracket():null,sides:['right','below']},
+    {node:t.recover,at:data.episode?spot.bracket():null,sides:['right','below','left','above']},
     {node:t.flow,at:data.flow!=null?spot.top(data.flow):null,sides:['above','right','left'],dot:true},
     {node:t.equity,at:data.named!=null?spot.edge(data.named):null,sides:['right','left','below']}
   ]
@@ -75,7 +75,7 @@ export function flatVault(host,targets,handlers){
   const base=make('g','vault-flat'),slice=make('rect','vault-slice'),ghost=make('rect','vault-slice over'),rider=make('rect','vault-rider')
   svg.replaceChildren(base,ghost,slice,rider)
   const xAt=i=>area.left+(data.n>1?i/(data.n-1):.5)*(area.right-area.left)
-  const yOf=v=>area.y0+v*area.scale
+  const yOf=v=>area.y0-v*area.scale
   const edge=i=>[xAt(i),yOf(Number.isFinite(data.values[i])?data.values[i]:0)]
   function layout(){
     const w=host.clientWidth,h=host.clientHeight
@@ -150,7 +150,7 @@ export function flatVault(host,targets,handlers){
   const scrub=scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:null),()=>{
     if(!area||selected<0)return null
     const [x,y]=edge(selected)
-    return [x,Math.min(y,area.y0)]
+    return [x,y]
   }),relay:targets.marks,span:()=>area?[area.left,area.y0,area.right,area.y0]:[0,0,host.clientWidth,0]})
   const watch=new ResizeObserver(layout)
   watch.observe(host)

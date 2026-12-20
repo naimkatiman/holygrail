@@ -121,11 +121,15 @@ body[data-view=risk] #heading .phone-brand,body[data-view=risk] #heading .period
   .vault-open::before { content:""; position:absolute; inset:0; z-index:6; background:#131f3838; pointer-events:none }
 }
 @media screen and (max-width:360px) {
-  .vault-bar { flex-wrap:wrap; border-radius:24px }
+  /* Two rows: the measure, then the stepper with the explore button at its end. */
+  .vault-bar { flex-wrap:wrap; border-radius:26px }
   .vault-switch,.vault-step { flex:1 1 100% }
-  .vault-step { justify-content:space-between }
-  .vault-stage { --stage-explore-bottom:calc(var(--bar-low) + 124px) }
-  .vault-caveat { bottom:calc(var(--bar-low) + 130px) }
+  .vault-step { padding-right:50px }
+  .vault-summary { flex:1 }
+  .vault-stage { --stage-explore-bottom:calc(var(--bar-low) + 6px); --stage-explore-right:16px }
+  .vault-stage .stage-explore { width:44px; padding:0; justify-content:center; background:#e9edf5; border-color:#e9edf5; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; z-index:5 }
+  .vault-stage .stage-explore span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .vault-caveat { right:16px; bottom:calc(var(--bar-low) + 112px) }
 }
 /* A landscape phone: no dock at the bottom, so the bar sits on the first screen;
    the headline keeps the left column and the model takes the rest. */

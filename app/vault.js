@@ -1,4 +1,4 @@
-import { amount, percent, exact, date, day, time, icon } from './ui.js'
+import { amount, percent, exact, day, time, icon } from './ui.js'
 import { vaultScene } from './vault-scene.js'
 import { selectedEpisode, episodeSheet, recoveryWords } from './recovery.js'
 import { levels } from '../lib/levels.js'
@@ -168,12 +168,13 @@ export function connectVault(ctx,r) {
     // A cash flow is marked above the top face: leave its chip a row there.
     const top=exploring?72:Math.max(phone?64:72,head?head[1]+head[3]+(phone?18:22):0)+(domain.flow!=null?(phone?38:30):0)
     // The dated labels hang under the set: keep a row for them above the bar.
-    const floor=Math.min(low?low[1]:height,phone&&explore?explore[1]:height)
+    const caveat=phone?rect(q('.vault-caveat')):null
+    const floor=Math.min(low?low[1]:height,phone&&explore?explore[1]:height,caveat&&getComputedStyle(q('.vault-caveat')).display!=='none'?caveat[1]:height)
     const bottom=exploring?110:Math.max(40,height-floor+(phone?10:18)+24)
     const landscape=!phone&&height<520
     const inset={top,bottom,left:gutter+(landscape&&head?Math.min(width*.4,head[0]+head[2]):0),right:gutter}
     if(landscape)inset.top=(exploring?72:64)+(domain.flow!=null?30:0)
-    return {inset,frame:{left:8,top:Math.max(8,top-(domain.flow!=null?(phone?44:40):6)),right:width-8,bottom:height-bottom+30},avoid:[explore,head].filter(Boolean)}
+    return {inset,frame:{left:8,top:Math.max(8,top-(domain.flow!=null?(phone?44:40):6)),right:width-8,bottom:height-bottom+2},avoid:[explore,head].filter(Boolean)}
   }
   const targets={ties:q('.vault-ties'),chips:Object.values(chips),marks:[chips.worst,chips.recover,chips.flow],bar,room,...chips}
   const handlers={
@@ -202,7 +203,8 @@ export function connectVault(ctx,r) {
       :v=>v===0?'Balance':(step<1?fraction:whole).format(v)
     const t=i=>day(points[i].t)+' '+time(points[i].t)
     chips.worst.hidden=worst==null
-    chips.worst.innerHTML=worst==null?'':'<span>Worst</span><b>'+t(worst)+'</b>'
+    chips.worst.innerHTML=worst==null?'':'<b>Worst</b>'
+    chips.worst.setAttribute('aria-label','Worst, '+t(worst))
     chips.recover.hidden=!e
     chips.recover.innerHTML=e?'<b>'+recoveryWords(series,e)+'</b>':''
     const flow=domain.flow
@@ -224,7 +226,7 @@ export function connectVault(ctx,r) {
     result.classList.toggle('gain',s.sign>0)
     write('unit',s.unit)
     write('rate',s.rate)
-    write('when',(s.rate?'· ':'')+date(p.t)+' · '+time(p.t))
+    write('when',day(p.t)+' '+time(p.t))
     write('count',String(index+1))
     write('total','of '+points.length)
     earlier.disabled=index===0
