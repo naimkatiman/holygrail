@@ -7,6 +7,7 @@ import { defaults } from '../lib/proof.js'
 import { deskModel,windows,precision,formatter } from '../app/replay-model.js'
 import { stack } from '../app/replay-tags.js'
 import { replay } from '../app/desk.js'
+import { attemptReview } from '../app/attempt.js'
 
 const data=example()
 const control={...defaults,stopBps:30,reward:1.5}
@@ -91,6 +92,14 @@ test('the plan keeps its true size on the scale: stop and target are inside the 
       assert.ok(m.min<=Math.min(m.plan.stop,m.plan.target)&&m.max>=Math.max(m.plan.stop,m.plan.target))
     }
   }
+})
+
+test('the practice review writes every price in the desk format',()=>{
+  const {closed}=states()
+  const html=attemptReview(closed.history,closed.history.length-1,data.market)
+  const prices=[...html.matchAll(/data-price="([^"]+)"|<strong>([-\d,.]+)<\/strong>|<b>([-\d,.]+)<\/b>|<span style="top:[^"]*">([-\d,.]+)<\/span>/g)].map(m=>m[1]||m[2]||m[3]||m[4])
+  assert.ok(prices.length>10)
+  for(const value of prices)assert.match(value,/^-?\d{1,3}(,\d{3})*\.\d{2}$/,value)
 })
 
 test('the candles control names the window the desk draws',()=>{
