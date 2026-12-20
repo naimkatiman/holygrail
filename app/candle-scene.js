@@ -85,11 +85,11 @@ function model(host,targets,handlers){
     for(let pass=0;pass<4;pass++){
       wide=Math.max(4.6,Math.min(24,roomW/roomH*(TOP+LIP+base)*.97-label-LIP))
       unit=roomW/(wide+label+LIP)
-      label=Math.max(.5,Math.min(1.8,(narrow?70:80)/unit))
+      label=Math.max(.4,Math.min(1.8,labels.gutter(narrow)/unit))
       base=Math.max(.36,Math.min(1.2,(narrow?30:34)/unit))
     }
     const future=Math.max(narrow?wide*.3:wide*.15,(narrow?108:176)/unit)
-    const next={wide,label,base,small:narrow,future,unit}
+    const next={wide,label,base,small:narrow,future,unit,gutter:labels.gutter(narrow)}
     if(!lay||['wide','label','base','future'].some(key=>Math.abs(next[key]-lay[key])>.01)||next.small!==lay.small){lay=next;relay()}
     return {azimuth:0,elevation:.035,box:[[-wide/2-label,-base,-BOARD],[wide/2+LIP,TOP+LIP,SHELF]],inset}
   }
@@ -314,8 +314,9 @@ function model(host,targets,handlers){
       labels.measure()
       // A headline that grew or shrank (a result chip wrapping on a phone)
       // moves the board's top: frame it again so no text sits on the board.
-      const room=targets.result.offsetHeight+'/'+targets.bar.offsetHeight+'/'+(targets.corner?.offsetHeight||0)
-      if(stage&&room!==framed){const again=framed!=='';framed=room;if(again)stage.refit(true)}
+      const room=targets.result.offsetHeight+'/'+targets.bar.offsetHeight+'/'+(targets.corner?.offsetHeight||0)+'/'+labels.gutter(true)
+      // The first set also refits when the measured price ticks need another margin.
+      if(stage&&room!==framed){const again=framed!==''||Boolean(lay)&&lay.gutter!==labels.gutter(lay.small);framed=room;if(again)stage.refit(true)}
       touch()
     },
     pick(i){

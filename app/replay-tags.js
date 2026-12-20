@@ -202,5 +202,11 @@ export function tagLayer(targets){
       put(node,(g.now+g.right)/2-w/2,above>=below?g.top+8:g.bottom-8-h,room)
     }
   }
-  return {measure,place,release,forget(){seen.clear();band=''}}
+  // The left margin holds the price ticks: as wide as the widest one measured.
+  function gutter(small){
+    let w=0
+    for(const node of targets.ticks)w=Math.max(w,size.get(node)?.[0]||0)
+    return w?Math.max(40,Math.ceil(w)+22):small?70:80
+  }
+  return {measure,place,release,gutter,forget(){seen.clear();band=''}}
 }

@@ -31,8 +31,8 @@ export function replay(ctx,r,narrow=false) {
   // just closed, or else the price coloured by the last move.
   const figure=open?`<p class="rp-figure"><strong class="tone" data-tone="${shape(open.net)}">${multiple(open.net)}</strong><span class="rp-side-tag">${signal.dir===1?'Buy':'Sell'} open</span></p>
       <p class="rp-line">Step to see how it ends.</p>`:
-    closed?`<p class="rp-figure"><strong class="tone" data-tone="${shape(closed.net)}">${multiple(closed.net)}</strong><span class="rp-side-tag">${escape(ending(closed))}</span></p>
-      <p class="rp-line">${closed.sample?'<b>Sample '+(closed.dir===1?'buy':'sell')+'.</b> Your turn.':(closed.dir===1?'Buy ':'Sell ')+'<b>'+show(closed.entry)+'</b> → <b>'+show(closed.exit)+'</b>'}</p>`:
+    closed?`<p class="rp-figure"><strong class="tone" data-tone="${shape(closed.net)}">${multiple(closed.net)}</strong><span class="rp-side-tag">${closed.sample?(closed.dir===1?'Sample buy':'Sample sell'):escape(ending(closed))}</span></p>
+      <p class="rp-line">${closed.sample?'<b>Your turn.</b>':(closed.dir===1?'Buy ':'Sell ')+'<b>'+show(closed.entry)+'</b> → <b>'+show(closed.exit)+'</b>'}</p>`:
     `<p class="rp-figure"><strong class="rp-price">${show(last.c)}</strong><span class="tone" data-tone="${shape(model.change)}">${signed(model.change)}</span></p>
       <p class="rp-line">${done?'Session complete. Every candle is revealed.':'<b>No position.</b> Buy or Sell, then Step.'}</p>`
   const orders=done?`<button type="button" class="rp-go" data-action="restart" id="desk-restart">${icon('reset')}Start again</button>`:

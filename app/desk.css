@@ -184,6 +184,8 @@ html:not(.stage-locked) body[data-view=replay] .stage-safe { bottom:var(--rp-saf
 .rp-stage .rp-scene.rp-scene:focus-visible { outline:0 }
 .rp-ring { position:absolute; left:0; top:0; z-index:1; visibility:hidden; border-radius:10px; box-shadow:0 0 0 3px #2348d0,0 0 0 6px #ffffffcc; opacity:0; pointer-events:none }
 .rp-stage:has(.rp-scene:focus-visible) .rp-ring { opacity:1 }
+/* The board carries the ring; the kit's ring would frame the whole viewport. */
+.rp-scene > [data-stage-focus] { display:none !important }
 .stage-exploring .rp-bar,.stage-exploring .rp-corner,.stage-exploring .rp-sheet { display:none }
 
 @media (prefers-reduced-motion:no-preference) {

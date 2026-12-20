@@ -175,7 +175,11 @@ export function deskModel(ctx,r,narrow=false) {
   })
   const show=formatter(precision(data.points))
   const range=scale(low,high,[plan?.stop,plan?.target,entry],closed?.fresh?[closed.stop,closed.target]:[])
-  for(const tick of range.ticks)tick.label=show(tick.v)
+  // Axis ticks are round numbers: they carry only the decimals that tell
+  // them apart, so the gutter stays narrow. Prices keep the full format.
+  const places=Math.max(0,...range.ticks.map(t=>{const text=String(t.v),dot=text.indexOf('.');return dot<0?0:text.length-dot-1}))
+  const axis=formatter(Math.min(places,precision(data.points)))
+  for(const tick of range.ticks)tick.label=axis(tick.v)
   return {symbol:market.symbol,step:data.step,points,last,change:before?last.c-before.c:0,done,plan,entry,filled,since,open,closed,
     ...range,times,narrow,show}
 }

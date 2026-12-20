@@ -159,10 +159,23 @@ test('the candles control names the window the desk draws',()=>{
   assert.equal(w.chosen,55)
   assert.equal(windows(200,undefined,true).chosen,14)
   assert.equal(windows(200,undefined,false).chosen,40)
+  assert.equal(windows(200,undefined,'short').chosen,24)
   assert.equal(windows(200,12).chosen,12)
   for(const cursor of [2,13,19,25,41,56,300])for(const candles of [undefined,12,18,24,40,55]){
     const {counts,chosen}=windows(cursor,candles)
     assert.ok(counts.includes(chosen),cursor+' '+candles)
+  }
+})
+
+test('axis ticks drop the zero decimals every tick shares, prices keep theirs',()=>{
+  for(const state of Object.values(states())){
+    const ctx={...base,practice:state}
+    const m=deskModel(ctx,analyze('replay',data,ctx.controls,state))
+    const labels=m.ticks.map(t=>t.label)
+    assert.equal(new Set(labels).size,labels.length,labels.join(' '))
+    for(const [k,tick] of m.ticks.entries())assert.equal(Number(labels[k].replace(/,/g,'')),tick.v)
+    if(m.ticks.every(t=>Number.isInteger(t.v)))for(const label of labels)assert.match(label,/^\d{1,3}(,\d{3})*$/,label)
+    assert.match(m.show(m.last.c),/\.\d{2}$/)
   }
 })
 
@@ -231,7 +244,7 @@ test('the example opens on a finished sample trade the engine played, drawn from
     const ctx={...base,practice:state}
     const r=analyze('replay',data,ctx.controls,state)
     const html=replay(ctx,r,narrow)
-    assert.match(html,/Sample buy\./)
+    assert.match(html,/Sample buy<\/span>/)
     assert.match(html,/id="desk-history"[^>]*hidden>/,'one trade already in the headline is not repeated in the corner')
     assert.ok(deskModel(ctx,r,narrow).closed?.fresh,'the closed sample is drawn')
     const changed=later(r.cursor),ctx2={...ctx,data:changed}
