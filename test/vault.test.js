@@ -4,6 +4,7 @@ import { extremes, settled, reading, timeAxis, nameAt } from '../app/vault.js'
 import { bandRuns, edgeRuns, anchored, tagItems } from '../app/risk-flat.js'
 import { levels } from '../lib/levels.js'
 import { spoken, recoveryWords, episodeSheet } from '../app/recovery.js'
+import { tagLayer } from '../app/risk-labels.js'
 import { copyRisk } from '../lib/portfolio.js'
 import { recoveryEpisodes } from '../lib/recovery.js'
 import { example } from '../lib/examples.js'
@@ -143,4 +144,23 @@ test('the decline shortcuts keep their own focus targets when the deepest is als
  assert.match(html,/data-shortcut="deepest"/)
  assert.match(html,/data-shortcut="slowest"/)
  assert.equal((html.match(/data-shortcut=/g)||[]).length,2)
+})
+
+test('a chip above the rim slides past the level column instead of vanishing near the left edge',()=>{
+ const svg=()=>({setAttribute(){}})
+ globalThis.document={createElementNS:svg}
+ const node=()=>({offsetWidth:158,offsetHeight:32,style:{}})
+ const cursor=node(),name=node()
+ const layer=tagLayer({replaceChildren(){}})
+ layer.measure([cursor,name])
+ const zone=[0,40,70,300]
+ // The cursor sits just right of the level labels; centred, its handle would cover them.
+ layer.place([{zone},{node:cursor,at:[72,36],sides:['above','below'],gap:4},{node:name,at:[90,120],sides:['above','below']}],{left:6,top:0,right:390,bottom:400})
+ for(const chip of [cursor,name]){
+   assert.equal(chip.style.visibility,'','shown')
+   const [x,y]=chip.style.transform.match(/-?[\d.]+/g).map(Number)
+   const overlaps=x<zone[0]+zone[2]&&x+158>zone[0]&&y<zone[1]+zone[3]&&y+32>zone[1]
+   assert.ok(!overlaps,'never over a level label')
+ }
+ delete globalThis.document
 })

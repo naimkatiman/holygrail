@@ -89,8 +89,10 @@ export function tagItems(t,data,spot,cursor){
     {node:t.cursor,at:cursor>=0?spot.rim(cursor):null,sides:['above','below'],gap:4},
     {node:t.worst,at:data.worst!=null?spot.low(data.worst):null,sides:['below','left','right']},
     {node:t.recover,at:data.episode?spot.climb():null,sides:['right','left','below']},
-    {node:t.flow,at:data.flow!=null?spot.high(data.flow):null,sides:['above','left','right'],dot:true},
-    {node:t.balance,at:data.n>1?spot.high(Math.min(data.n-1,Math.round((data.n-1)*.04))):null,sides:['above','below']},
+    // A deposit lifts the balance, so the room beside the step, before it, is free.
+    {node:t.flow,at:data.flow!=null?spot.high(data.flow):null,sides:['left','above','right'],dot:true},
+    // Held well clear of the cord on a leader, so the name never covers the line it names.
+    {node:t.balance,at:data.n>1?spot.high(Math.min(data.n-1,Math.round((data.n-1)*.04))):null,sides:['above','below'],gap:26},
     {node:t.equity,at:data.named!=null?spot.low(data.named):null,sides:['left','below','right']}
   ]
 }
@@ -173,10 +175,10 @@ export function flatVault(host,targets,handlers){
     rod(ghost,hovered>=0&&hovered!==selected?hovered:-1)
     if(selected>=0){const [x,y]=at(data.lo,selected);bead.setAttribute('cx',f(x));bead.setAttribute('cy',f(y));bead.setAttribute('r','5')}
     else bead.setAttribute('r','0')
-    const e=data.episode,cursor=hovered>=0?hovered:held?selected:-1
+    const e=data.episode,cursor=hovered>=0?hovered:selected
     if(cursor>=0)handlers.cursor(cursor)
     tags.place(tagItems(targets,data,{
-      low:i=>at(data.lo,i),high:i=>at(data.hi,i),rim:i=>[xAt(i),area.top-6],post:()=>[0,0,area.left-6,area.yLow],
+      low:i=>at(data.lo,i),high:i=>at(data.hi,i),rim:i=>[xAt(i),area.top-6],post:()=>[0,area.top-10,area.left-6,area.yLow-area.top+10],
       climb:()=>{const k=Math.round(e.trough+((e.recovered??e.end)-e.trough)*.5);return at(data.lo,k)}
     },cursor),room.frame,room.avoid)
   }

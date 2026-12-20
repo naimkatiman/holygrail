@@ -4,6 +4,7 @@ import { BufferGeometry, BufferAttribute, BoxGeometry, ExtrudeGeometry, Shape, M
 import { levels } from '../lib/levels.js'
 import { flatVault, scrubbing, tagItems, bandRuns, edgeRuns, anchored } from './risk-flat.js'
 import { tagLayer } from './risk-labels.js'
+import { relief } from './risk-relief.js'
 
 // The account as one clay relief, seen front on so both axes stay true. A
 // porcelain panel carries two edges over one left-to-right time axis: the
@@ -18,8 +19,8 @@ import { tagLayer } from './risk-labels.js'
 // height over the free width), within limits that keep the levels readable.
 export function sizes(compact,aspect=compact?1.3:.4){
   const d=compact
-    ?{compact,L:5.9,post:1.28,end:.26,foot:.36,roof:.14,front:.34,back:-.46,wall:.02,face:.24,ink:.05,cord:.036}
-    :{compact,L:11.8,post:1.02,end:.2,foot:.36,roof:.14,front:.34,back:-.46,wall:.02,face:.24,ink:.034,cord:.026}
+    ?{compact,L:5.9,post:1.28,end:.26,foot:.36,roof:.14,front:.34,back:-.46,wall:.02,face:.24,ink:.05,cord:.036,thin:.03,full:.75}
+    :{compact,L:11.8,post:1.02,end:.2,foot:.36,roof:.14,front:.34,back:-.46,wall:.02,face:.24,ink:.034,cord:.026,thin:.03,full:.62}
   const room=(d.L+d.post+d.end)*aspect-d.foot-d.roof-.1
   d.deep=Math.round(Math.max(compact?3:2.4,Math.min(compact?8.2:4.6,room))*20)/20
   return d
@@ -30,79 +31,39 @@ const look={...daylight,fov:9,drift:0,orbit:{azimuth:.3,elevation:.12,rest:.8}}
 const none={hx:0}
 let fine=null,rough=null
 
-// The band between the balance edge (top) and the equity edge (bottom) for
-// runs of one sign: a front face fired by width, an equity line that fades
-// in only where the gap is wide enough to read (jade along the climb back),
-// and the two side faces back to the wall. Every vertex keeps the y of the
-// balance above it (rest), so the band can grow from the balance in place.
+// The open loss as a clay bead between the balance edge (top) and the equity
+// edge (bottom), one per run of a sign (app/risk-relief.js): pale at the
+// balance lip, fired deeper where the gap is wider, with an equity line
+// that inks in only where the gap is wide enough to read (jade along the
+// climb back). It grows from the balance against the wall in place.
 function band(runs,d,widest,colour,climb){
-  const pos=[],nrm=[],col=[],rest=[],idx=[]
-  const z0=d.wall,z1=d.face
-  const push=(x,y,z,nx,ny,nz,c,r)=>{pos.push(x,y,z);nrm.push(nx,ny,nz);col.push(c.r,c.g,c.b);rest.push(r);return pos.length/3-1}
-  const edge=new Color(),jade=new Color('#2f8a6e'),deepEdge=new Color('#6e2a1d'),gainEdge=new Color('#1d6b52')
-  for(const run of runs){
-    const m=run.length,sign=run.sign,lip=colour(0,sign)
-    const normal=k=>{
-      const a=run[Math.max(0,k-1)],b=run[Math.min(m-1,k+1)]
-      let tx=b[0]-a[0],ty=b[2]-a[2]
-      const l=Math.hypot(tx,ty)||1
-      tx/=l;ty/=l
-      let nx=ty,ny=-tx
-      if(ny*sign<0){nx=-nx;ny=-ny}
-      return [nx,ny]
-    }
-    const rows=[]
-    for(let k=0;k<m;k++){
-      const [x,yh,yl,i]=run[k],[nx,ny]=normal(k),tall=Math.abs(yl-yh),t=tall/widest
+  const r=relief(runs,widest,{wall:d.wall,thin:d.thin,full:d.full,ink:d.ink})
+  const n=r.position.length/3,col=new Float32Array(n*3)
+  const shade=new Color(),edge=new Color(),c=new Color()
+  const warm=new Color('#fbe6da'),jade=new Color('#2f8a6e'),deepEdge=new Color('#6e2a1d'),gainEdge=new Color('#1d6b52')
+  for(let v=0;v<n;v++){
+    const [t,s,inked,sign,i]=r.tone.slice(v*5,v*5+5)
+    colour(t,sign,shade)
+    // The lip under the cord is a lighter tone of the same clay, never a grey.
+    colour(t*.35,sign,c).lerp(warm,.22).lerp(shade,Math.min(1,s/.34))
+    if(inked){
       const back=climb&&i>=climb[0]-1e-9&&i<=climb[1]+1e-9
-      const w=Math.min(back?d.ink*1.7:d.ink,tall*.42)
-      const shade=colour(t,sign)
-      // The line along equity appears with width: teeth stay a wash, the trough gets its edge.
-      const ink=back?jade:sign>0?gainEdge:deepEdge
-      edge.copy(shade).lerp(ink,back?1:Math.min(1,Math.max(0,(t-.06)/.2))*.9)
-      const s=sign<0?1:-1
-      rows.push([
-        push(x,yh,z1,0,0,1,lip,yh),
-        push(x,yl+s*w,z1,0,0,1,shade,yh),
-        push(x,yl+s*w,z1,0,0,1,edge,yh),
-        push(x,yl,z1,0,0,1,edge,yh),
-        push(x,yl,z1,nx,ny,0,edge,yh),
-        push(x,yl,z0,nx,ny,0,edge,yh),
-        // The top side, under the cord: lit like the lip.
-        push(x,yh,z0,0,-sign,0,lip,yh),
-        push(x,yh,z1,0,-sign,0,lip,yh)
-      ])
+      c.copy(shade).lerp(back?jade:sign>0?gainEdge:deepEdge,back?1:Math.min(1,Math.max(0,(t-.06)/.2))*.9)
     }
-    for(let k=0;k+1<m;k++){
-      for(let j=0;j<5;j++){
-        const a=rows[k][j],b=rows[k+1][j],c=rows[k][j+1],e=rows[k+1][j+1]
-        if(sign<0)idx.push(a,c,b,b,c,e);else idx.push(a,b,c,b,e,c)
-      }
-      const a=rows[k][6],b=rows[k+1][6],c=rows[k][7],e=rows[k+1][7]
-      if(sign<0)idx.push(a,c,b,b,c,e);else idx.push(a,b,c,b,e,c)
-    }
-    for(const [k,dir] of [[0,-1],[m-1,1]]){
-      const [x,yh,yl]=run[k]
-      if(Math.abs(yl-yh)<1e-4)continue
-      const c=colour(Math.abs(yl-yh)/widest,sign)
-      const q=[push(x,yh,z1,dir,0,0,c,yh),push(x,yl,z1,dir,0,0,c,yh),push(x,yl,z0,dir,0,0,c,yh),push(x,yh,z0,dir,0,0,c,yh)]
-      if(dir*sign>0)idx.push(q[0],q[1],q[2],q[0],q[2],q[3])
-      else idx.push(q[0],q[2],q[1],q[0],q[3],q[2])
-    }
+    col[v*3]=c.r;col[v*3+1]=c.g;col[v*3+2]=c.b
   }
   const g=new BufferGeometry()
-  g.setAttribute('position',new BufferAttribute(new Float32Array(pos),3))
-  g.setAttribute('normal',new BufferAttribute(new Float32Array(nrm),3))
-  g.setAttribute('color',new BufferAttribute(new Float32Array(col),3))
-  g.setIndex(idx)
-  g.userData={full:new Float32Array(pos.filter((v,k)=>k%3===1)),rest:new Float32Array(rest)}
+  g.setAttribute('position',new BufferAttribute(r.position.slice(),3))
+  g.setAttribute('normal',new BufferAttribute(r.normal,3))
+  g.setAttribute('color',new BufferAttribute(col,3))
+  g.setIndex(r.index)
+  g.userData={full:r.position,rest:r.rest}
   return g
 }
 
 // The balance cord: a rounded bar of one width following the balance, proud of the band.
-function cord(runs,d,w,colour){
+function cord(runs,d,w,colour,z1=d.face+.03,z0=d.face-.12){
   const pos=[],nrm=[],col=[],idx=[]
-  const z1=d.face+.03,z0=d.face-.12
   const push=(x,y,z,nx,ny,nz)=>{pos.push(x,y,z);nrm.push(nx,ny,nz);col.push(colour.r,colour.g,colour.b);return pos.length/3-1}
   for(const run of runs){
     const m=run.length,rows=[]
@@ -162,7 +123,7 @@ function model(host,targets,handlers){
   fine||=corners(6)
   rough||=corners(3)
   const tags=tagLayer(targets.ties)
-  const mass=new MeshStandardMaterial({vertexColors:true,roughness:.7,metalness:0,side:DoubleSide})
+  const mass=matte
   const rope=new MeshStandardMaterial({vertexColors:true,roughness:.46,metalness:0,side:DoubleSide})
   const etch=new MeshStandardMaterial({color:'#d6dbe5',roughness:.9,metalness:0})
   const bits=blocks(rough,96),rods=blocks(fine,2),grid=blocks(rough,12)
@@ -195,6 +156,9 @@ function model(host,targets,handlers){
     for(const mesh of built){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
     // The back wall takes no shadow: a cast copy of the band would read as a second series.
     built[1].receiveShadow=false
+    // Nor does it cast one: the bead lies a hair in front of it, and the wall's
+    // own shadow depth would grey the low slivers.
+    built[1].castShadow=false
     stage.add(...built)
     set=ground(stage,{boxes:[p.box],depth:.3})
   }
@@ -204,11 +168,11 @@ function model(host,targets,handlers){
     marks()
   }
   // Colour by width: a sliver is a pale wash, the widest gap is fired deep.
-  const lip=paint.loss.clone().lerp(new Color('#f6eee8'),.45)
+  const lip=paint.loss.clone().lerp(new Color('#f7efe9'),.62)
   const colour=(t,sign,out=new Color())=>{
     if(sign>0)return out.copy(paint.gain).lerp(new Color('#e9f3ef'),Math.max(0,.5-t))
     const k=Math.max(0,Math.min(1,t))
-    return t<.2?out.copy(lip).lerp(paint.loss,k/.2):out.copy(paint.loss).lerp(paint.deep,((k-.2)/.8)**.8)
+    return k<.3?out.copy(lip).lerp(paint.loss,(k/.3)**1.4):out.copy(paint.loss).lerp(paint.deep,((k-.3)/.7)**.8)
   }
   function hang(){
     for(const old of [hung,rope3,climb])if(old){stage.scene.remove(old);old.geometry.dispose()}
@@ -219,13 +183,17 @@ function model(host,targets,handlers){
     for(const run of runs)for(const p of run)widest=Math.max(widest,Math.abs(p[2]-p[1]))
     const e=data.episode
     hung=new Mesh(band(runs,d,widest,colour,e?[e.trough,e.recovered??e.end]:null),mass)
-    rope3=new Mesh(cord(edgeRuns(data.hi,xAt,v=>yOf(v)),d,d.cord,paint.cord),rope)
+    // The cord lies close on the wall, so no dark crevice opens under it.
+    rope3=new Mesh(cord(edgeRuns(data.hi,xAt,v=>yOf(v)),d,d.cord,paint.cord,d.wall+.15,d.wall),rope)
     // The climb back, low to recovery, as a jade cord on the equity edge (grey while not recovered).
     if(e){
       const stop=e.recovered??e.end,path=data.lo.map((v,i)=>i>=e.trough&&i<=stop?v:NaN)
-      climb=new Mesh(cord(edgeRuns(path,xAt,v=>yOf(v)),d,d.cord*.9,new Color(e.recovered==null?'#8f9ab0':'#2f8a6e')),rope)
+      climb=new Mesh(cord(edgeRuns(path,xAt,v=>yOf(v)),d,d.cord*.9,new Color(e.recovered==null?'#8f9ab0':'#2f8a6e'),d.wall+.2,d.wall),rope)
     }
     for(const mesh of [hung,rope3,climb])if(mesh){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
+    // The cords cast no shadow: a dark copy of the balance under it would read as a second edge.
+    rope3.castShadow=false
+    if(climb)climb.castShadow=false
     shown=-1
     stage.add(hung,rope3,...(climb?[climb]:[]))
     grown()
@@ -236,7 +204,7 @@ function model(host,targets,handlers){
     shown=grow
     if(climb)climb.visible=grow>.98
     const g=hung.geometry,p=g.getAttribute('position').array,{full,rest}=g.userData
-    for(let k=0;k<rest.length;k++)p[k*3+1]=rest[k]+(full[k]-rest[k])*grow
+    for(let k=0;k<rest.length;k++)p[k]=rest[k]+(full[k]-rest[k])*grow
     g.getAttribute('position').needsUpdate=true
   }
   // Static marks: grid lines on the wall, level notches on the post, day
@@ -280,8 +248,8 @@ function model(host,targets,handlers){
   // a hovered one is a fainter cursor.
   const quiet=new Color('#8f9ab0')
   function cursors(){
-    const w=stage.atLeast(.007,slide,(top()+bottom())/2,d.face+.04,2)
-    const rod=(slot,x,c)=>block(rods,fine,slot,{x,y:(top()+bottom())/2,z:d.face+.045,hx:w,hy:d.deep/2+.03,hz:.012,r:c.r,g:c.g,b:c.b},w*.9)
+    const z=d.wall+d.full+.06,w=stage.atLeast(.007,slide,(top()+bottom())/2,z,2)
+    const rod=(slot,x,c)=>block(rods,fine,slot,{x,y:(top()+bottom())/2,z,hx:w,hy:d.deep/2+.03,hz:.012,r:c.r,g:c.g,b:c.b},w*.9)
     if(selected>=0)rod(0,slide,paint.cord);else block(rods,fine,0,none,0)
     if(hovered>=0&&hovered!==selected)rod(1,xAt(hovered),quiet);else block(rods,fine,1,none,0)
     rods.getAttribute('position').needsUpdate=true
@@ -290,8 +258,8 @@ function model(host,targets,handlers){
     if(selected>=0){
       const h=data.hi[selected],l=data.lo[selected]
       const y=Number.isFinite(h)&&Number.isFinite(l)?yOf(h+(l-h)*grow):bottom()
-      rider.position.set(slide,y,d.face+.08)
-      halo.position.set(slide,y,d.face+.08)
+      rider.position.set(slide,y,z+.04)
+      halo.position.set(slide,y,z+.04)
     }
   }
   function step(dt){
@@ -326,11 +294,11 @@ function model(host,targets,handlers){
   function place(){
     if(!data||!room)return
     const p=(x,y,z)=>{const q=stage.project(x,y,z,spot);return q?[q[0],q[1]]:null}
-    const e=data.episode,cursor=hovered>=0?hovered:live?selected:-1
+    const e=data.episode,cursor=hovered>=0?hovered:selected
     if(cursor>=0)handlers.cursor(cursor)
     tags.place(tagItems(targets,data,{
       low:i=>p(xAt(i),yAt(data.lo,i),d.face),
-      post:()=>{const a=p(-d.L/2-.06,top(),d.front),b=p(-d.L/2-.06,bottom()-d.foot,d.front);return a&&b?[0,0,a[0],b[1]]:null},
+      post:()=>{const a=p(-d.L/2-.06,top(),d.front),b=p(-d.L/2-.06,bottom()-d.foot,d.front);return a&&b?[0,a[1]-10,a[0],b[1]-a[1]+10]:null},
       high:i=>p(xAt(i),yAt(data.hi,i),d.face),
       rim:i=>p(cursor===selected?slide:xAt(i),top()+.05,d.front),
       climb:()=>{const k=Math.round(e.trough+((e.recovered??e.end)-e.trough)*.5);return p(xAt(k),yAt(data.lo,k),d.face)}
@@ -343,7 +311,7 @@ function model(host,targets,handlers){
     const next=sizes(phone(size),free)
     // The set is rebuilt only for a real change of room, never during the first fit.
     if(next.compact!==d.compact||next.deep!==d.deep){d=next;if(built.length){build();if(data)refresh()}}
-    return {azimuth:0,elevation:.04,box:[[-d.L/2-d.post,-d.roof-d.deep-d.foot,d.back],[d.L/2+d.end,0,d.front]],inset:room.inset}
+    return {azimuth:0,elevation:.11,box:[[-d.L/2-d.post,-d.roof-d.deep-d.foot,d.back],[d.L/2+d.end,0,d.front]],inset:room.inset}
   }
   function start(){
     stage=createStage(host,{
@@ -434,7 +402,7 @@ function model(host,targets,handlers){
       chart?.destroy()
       tags.release()
       scrap()
-      for(const item of [mass,rope,etch,bits,rods,grid,bead,ring])item.dispose()
+      for(const item of [rope,etch,bits,rods,grid,bead,ring])item.dispose()
       host.classList.remove('vault-live')
     }
   }

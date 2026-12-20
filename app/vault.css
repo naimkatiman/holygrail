@@ -38,7 +38,7 @@ body[data-view=risk] #heading .phone-brand,body[data-view=risk] #heading .period
 /* Chips on the model: one style. A pressed chip is the selected snapshot. */
 .vault-pin { position:absolute; left:0; top:0; z-index:2; will-change:transform }
 .vault-marks button,.vault-name { display:flex; align-items:center; gap:7px; height:32px; padding:0 13px 1px; border-radius:999px; font-size:13px; color:var(--text-3,#56637c); white-space:nowrap;
-  background:#ffffffe6; border:1px solid #fff; box-shadow:0 6px 18px #1b2a4a24,0 1px 2px #1b2a4a1f }
+  background:#fff; border:1px solid #fff; box-shadow:0 6px 18px #1b2a4a24,0 1px 2px #1b2a4a1f }
 .vault-marks button b,.vault-name { font-size:14px; font-weight:650; color:var(--ink); font-variant-numeric:tabular-nums }
 .vault-marks button:before { content:""; position:absolute; inset:-7px -3px }
 .vault-marks button:hover { background:#fff }
@@ -46,9 +46,15 @@ body[data-view=risk] #heading .phone-brand,body[data-view=risk] #heading .period
 .vault-marks button[aria-pressed=true] b { color:#fff }
 .vault-marks button[hidden] { display:none }
 .vault-name { pointer-events:none }
-/* The cursor's date while a finger or pointer is on the model: fixed width, so it is measured once. */
-.vault-cursor-tag { z-index:5; pointer-events:none; display:flex; align-items:center; justify-content:center; width:124px; height:28px; border-radius:8px; background:#2348d0; color:#fff; font-size:13px; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums; box-shadow:0 6px 16px #2348d040 }
+/* The cursor's handle: its date, always on the rim above the selected snapshot. A sideways drag on it scrubs.
+   Fixed width, so it is measured once. */
+.vault-cursor-tag { z-index:5; display:flex; align-items:center; justify-content:space-between; gap:4px; width:158px; height:32px; padding:0 9px; cursor:ew-resize; border-radius:8px; background:#2348d0; color:#fff; font-size:13px; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums; box-shadow:0 6px 16px #2348d040 }
 .vault-cursor-tag:empty { visibility:hidden }
+.vault-cursor-tag::before,.vault-cursor-tag::after { content:""; width:7px; height:7px; border:solid #ffffffc0; border-width:0 0 2px 2px; rotate:45deg; flex:none }
+.vault-cursor-tag::after { rotate:-135deg }
+.vault-cursor-tag:before { margin-left:3px }
+/* The time is on the cursor's handle; the headline keeps it for the live region only. */
+.vault-when { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 /* The headline is the readout here: the kit's finger chip would cover the band it describes. */
 body[data-view=risk]:not(:has(.stage-exploring)) .stage-chip { display:none }
 

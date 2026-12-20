@@ -86,7 +86,7 @@ export function vaultPanel(ctx,r) {
     <svg class="vault-ties" aria-hidden="true" width="100%" height="100%"></svg>
     <div class="vault-result" role="status" aria-live="polite" aria-atomic="true">
       <p class="vault-figure"><strong id="floating"></strong><b data-unit></b></p>
-      <p class="vault-line"><b data-rate></b><i data-state></i><span data-when></span></p>
+      <p class="vault-line"><b data-rate></b><i data-state></i><span class="vault-when" data-when></span></p>
     </div>
     <div class="vault-marks">
       <button type="button" class="vault-pin" data-mark="worst"></button>
@@ -176,14 +176,14 @@ export function connectVault(ctx,r) {
     if(landscape)inset.top=exploring?84:96
     return {inset,frame:{left:6,top:Math.max(6,inset.top-36),right:width-6,bottom:height-bottom-6},avoid:[explore,head,controls].filter(Boolean)}
   }
-  const targets={ties:q('.vault-ties'),chips:Object.values(chips),marks:[chips.worst,chips.recover,chips.flow],bar,room,...chips}
+  const targets={ties:q('.vault-ties'),chips:Object.values(chips),marks:[chips.worst,chips.recover,chips.flow,chips.cursor],bar,room,...chips}
   const speak=()=>result.setAttribute('aria-live',hushed.scrub||hushed.hover?'off':'polite')
   const handlers={
     select:(i,live)=>select(i,live),
     current:()=>index,
     preview,
     held:on=>scene.held(on),
-    // The date of the cursor while it is held or hovered: fixed width, written only on change.
+    // The date on the cursor's handle (the hovered snapshot while a pointer rests): fixed width, written only on change.
     cursor(i){if(i!==dated){dated=i;chips.cursor.textContent=day(points[i].t)+' · '+time(points[i].t)}},
     quiet:on=>{hushed.scrub=on;speak()},
     clear:()=>scene.clear(),

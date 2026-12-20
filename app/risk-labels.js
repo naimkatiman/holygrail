@@ -35,15 +35,26 @@ export function tagLayer(ties){
         if(!item.at||!size||!size[0]){show(item.node,false);continue}
         const [w,h]=size,[x,y]=item.at
         let spot=null
+        const free=b=>!(b[0]<frame.left-.5||b[1]<frame.top-.5||b[0]+b[2]>frame.right+.5||b[1]+b[3]>frame.bottom+.5)&&!taken.some(t=>clash(b,t))&&
+          // A chip may sit right beside the mark it names, never on it.
+          !(item.clear&&b[0]<item.clear[0]+item.clear[2]&&b[0]+w>item.clear[0]&&b[1]<item.clear[1]+item.clear[3]&&b[1]+h>item.clear[1])
         for(const side of item.sides){
           let [bx,by]=box(side,x,y,w,h,item.gap)
-          if(side==='below'||side==='above')bx=Math.max(frame.left,Math.min(frame.right-w,bx))
+          const level=side==='below'||side==='above'
+          if(level)bx=Math.max(frame.left,Math.min(frame.right-w,bx))
           else by=Math.max(frame.top,Math.min(frame.bottom-h,by))
-          const b=[bx,by,w,h]
-          if(bx<frame.left-.5||by<frame.top-.5||bx+w>frame.right+.5||by+h>frame.bottom+.5)continue
-          if(taken.some(t=>clash(b,t)))continue
-          // A chip may sit right beside the mark it names, never on it.
-          if(item.clear&&b[0]<item.clear[0]+item.clear[2]&&b[0]+w>item.clear[0]&&b[1]<item.clear[1]+item.clear[3]&&b[1]+h>item.clear[1])continue
+          let b=[bx,by,w,h]
+          // Above or below, a chip slides along its row past a box in the way,
+          // as long as its anchor stays at the chip's end.
+          if(level&&!free(b))for(const t of taken){
+            if(!clash(b,t))continue
+            for(const nx of [t[0]+t[2]+7,t[0]-w-7]){
+              const c=[nx,by,w,h]
+              if(x>=nx-24&&x<=nx+w+24&&free(c)){b=c;break}
+            }
+            if(free(b))break
+          }
+          if(!free(b))continue
           spot=b
           break
         }
