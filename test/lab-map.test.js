@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { reader, costLimit, delayLimit, answer, quantize, verdict } from '../app/lab-reading.js'
 import { relief, shore, exitOf } from '../app/lab-relief.js'
-import { tickEvery, mapSpec } from '../app/lab-labels.js'
+import { tickEvery, mapSpec, mapLabels } from '../app/lab-labels.js'
 import { connectPaths } from '../app/paths.js'
 import { heldChip } from '../app/lab-gesture.js'
 
@@ -153,6 +153,40 @@ test('the surface passes through every computed result exactly',()=>{
   const list=Array.from({length:5},(_,j)=>Array.from({length:6},(_,i)=>[1,.02,-.3,.6,-1,.05][(i+j)%6]*(1+j/7)))
   const field=gridOf(list)
   for(let j=0;j<5;j++)for(let i=0;i<6;i++)assert.equal(field.at(i,j),list[j][i],'at '+i+','+j)
+})
+
+// Enough DOM for mapLabels: elements that know their parent, and a pen that measures text.
+function labelDom(){
+  let host=null
+  const el=tag=>{
+    const e={tag,children:[],parent:null,style:{},dataset:{},className:'',textContent:'',classList:{toggle(){}},
+      setAttribute(){},getContext:()=>({font:'',measureText:t=>({width:t.length*7})}),
+      append(...kids){for(const k of kids){k.remove();k.parent=e;e.children.push(k)}},
+      remove(){if(e.parent){e.parent.children.splice(e.parent.children.indexOf(e),1);e.parent=null}},
+      get isConnected(){let p=e;while(p.parent)p=p.parent;return p===host}}
+    return e
+  }
+  host=Object.assign(el('div'),{ownerDocument:{createElement:el,createElementNS:(_,tag)=>el(tag)}})
+  globalThis.getComputedStyle=()=>({fontFamily:'sans-serif'})
+  return host
+}
+
+// The defect: a lost graphics context released the label layer and the
+// restored 3D map never put it back, so it showed no ticks, chips or levels.
+test('the map labels come back after the graphics are lost and restored',()=>{
+  const host=labelDom(),labels=mapLabels(host)
+  const spec=(key,text)=>({width:400,height:300,labels:[{key,kind:'tick',text,at:[150,100]}]})
+  labels.place(spec('a','0 bps'))
+  const layer=host.children[0]
+  labels.release()
+  assert.equal(layer.isConnected,false)
+  labels.attach()
+  assert.equal(layer.isConnected,true)
+  labels.place(spec('b','2 bps'))
+  const shown=layer.children.filter(n=>n.tag==='span')
+  assert.deepEqual(shown.map(n=>n.textContent),['2 bps'],'no label from before the loss is left behind')
+  assert.equal(shown[0].style.visibility,'visible')
+  delete globalThis.getComputedStyle
 })
 
 test('a phone keeps every other tick on a 0 to 12 bps axis, a wide map all of them',()=>{
