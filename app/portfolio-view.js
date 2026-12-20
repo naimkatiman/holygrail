@@ -59,9 +59,10 @@ export function risk(ctx,r) {
     <div><dt>Longest gap</dt><dd>${amount(r.interval)} hours</dd></div>
     </dl><p class="helper">Losses between observations can be larger. Balance and equity by themselves cannot establish position sizing or future risk.</p>`)
   const data=ctx.data.equity
-  const list=r.series.map((x,i)=>({...x,raw:data[i],index:i})).sort((a,b)=>b.floating-a.floating)
+  // Listed by the equity minus balance shown, deepest open loss first.
+  const list=r.series.map((x,i)=>({...x,raw:data[i],index:i,gap:data[i].equity-data[i].balance})).sort((a,b)=>a.gap-b.gap)
   const table=card('Largest open losses',statsTable(['Time · UTC','Balance','Equity','Cash flow','Equity minus balance','Below peak'],
-    list.slice(10*ctx.page,10*ctx.page+10).map(x=>tr([`<button type="button" data-snapshot="${x.index}" aria-label="Show ${stamp(x.t)} on the model">${stamp(x.t)}</button>`,amount(x.raw.balance),amount(x.raw.equity),amount(x.raw.flow),amount(x.raw.equity-x.raw.balance),x.dd==null?'–':percent(-(settled(x.dd)))])).join(''))+pager(ctx,list.length))
+    list.slice(10*ctx.page,10*ctx.page+10).map(x=>tr([`<button type="button" data-snapshot="${x.index}" aria-label="Show ${stamp(x.t)} on the model">${stamp(x.t)}</button>`,amount(x.raw.balance),amount(x.raw.equity),amount(x.raw.flow),(x.gap>0?'+':'')+amount(x.gap),x.dd==null?'–':percent(-(settled(x.dd)))])).join(''))+pager(ctx,list.length))
   const warning=r.lossOfCapital||r.unknownBalance?note('Capital reached zero or less, or an external flow exhausted the observed balance. Returns stop at that point.'):''
   return vaultPanel(ctx,r)+`<div class="risk-below" id="measures"><div class="metrics">${m}</div>${warning}<div class="pair">${graph+flags}</div>${table}</div>`
 }

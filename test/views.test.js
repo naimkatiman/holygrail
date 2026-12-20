@@ -48,3 +48,23 @@ test('Lite always renders a replaceable inspector and clears its actions without
   assert.match(empty,/class="price-probe" hidden/)
   assert.doesNotMatch(empty,/open-probe|id="probe-exit"/)
 })
+
+// The CopyRisk page for an account of [balance, equity] snapshots, and its table rows: snapshot, equity minus balance, below peak.
+const account=rows=>{
+  const d={...data,equity:rows.map(([balance,equity],i)=>({t:i*3600000,balance,equity,flow:0}))}
+  return risk({...ctx,view:'risk',data:d},analyze('risk',d))
+}
+const losses=html=>Array.from(html.slice(html.indexOf('Largest open losses')).matchAll(/<tr><td><button type="button" data-snapshot="(\d+)"[^>]*>[^<]*<\/button><\/td>((?:<td>[^<]*<\/td>)+)<\/tr>/g),
+  m=>{const c=m[2].slice(4,-5).split('</td><td>');return [+m[1],c[3],c[4]]})
+
+test('open losses are listed by the equity minus balance they show, deepest first, and a gain carries a plus',()=>{
+  const rows=losses(account([[100,100],[100,120],[100,100],[100,90]]))
+  assert.deepEqual(rows.map(r=>r[1]),['-10.00','0.00','0.00','+20.00'])
+  assert.deepEqual(rows.map(r=>r[0]),[3,0,2,1])
+  // Rows with an open loss keep the order they had when sorted by the loss itself.
+  const equity=[100,95,80,95,110,70,99.5,100]
+  const shown=losses(account(equity.map(e=>[100,e]))).map(r=>r[0])
+  const before=equity.map((e,i)=>({i,loss:Math.max(0,100-e)})).sort((a,b)=>b.loss-a.loss).filter(x=>x.loss>0).map(x=>x.i)
+  assert.deepEqual(shown.slice(0,before.length),before)
+  assert.deepEqual(shown.slice(before.length),[0,7,4])
+})
