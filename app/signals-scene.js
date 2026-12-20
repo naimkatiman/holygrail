@@ -86,7 +86,9 @@ function model(host,targets,handlers){
   const meshes=[bodyMesh,costMesh,edgeMesh,setMesh,markMesh,heroMesh,pieceMesh,panelMesh,capMesh,gridMesh]
   // Only the stand casts: a shadow of the ridge, the marks or the selection
   // would read as another series (a ghost behind the selected mark did).
-  for(const mesh of meshes){mesh.castShadow=mesh===setMesh;mesh.receiveShadow=true;mesh.frustumCulled=false}
+  // The stand casts onto the ground only: a drawdown's plate at the top would
+  // otherwise throw a wall-high grey band behind the fall.
+  for(const mesh of meshes){mesh.castShadow=mesh===setMesh;mesh.receiveShadow=mesh!==setMesh;mesh.frustumCulled=false}
   costMesh.renderOrder=2
   let stage=null,d=sizes(false),data=null,flat=false,chart=null,born=0,grown=1,selected=0,push=0,floor=null,slots=[]
   let show={net:null,gross:null,fees:null,trade:null},goal=null,scale={s:1,plate:0,sl:1,rows:[],low:0}
@@ -124,25 +126,30 @@ function model(host,targets,handlers){
     const ny=new Float64Array(n+1),gy=new Float64Array(n+1),fy=new Float64Array(n+1),dn=new Float64Array(n+1)
     for(let i=0;i<=n;i++){ny[i]=net[i]*scale.s;gy[i]=gross[i]*scale.s;fy[i]=fees[i]*scale.s}
     slopes(ny,x,n,dn)
-    const p0=scale.plate,count=Math.min(n,Math.ceil(grown*n))
+    const p0=scale.plate,count=Math.min(n,Math.ceil(grown*n)),sink=draw?0:(zf-zb)*.3
     const up=(k,sign)=>{const l=Math.hypot(k,1);return [-k/l*sign,1/l*sign,0]}
     // Net body: front, back and the smooth upper (or, under zero, lower) surface.
     for(const [xa,ya,xb,yb] of crossings(Array.from(ny.subarray(0,count+1)),x)){
       const sign=(ya+yb)>=0?1:-1,col=sign>0?gain:loss,ia=Math.round((xa+d.L/2)/d.L*n),ib=Math.round((xb+d.L/2)/d.L*n)
       const na=up(dn[Math.min(n,ia)],sign),nb=up(dn[Math.min(n,ib)],sign)
       // Under zero the profile runs below its base, so the winding flips to keep the front face facing out.
+      // Above zero the upper surface falls away toward the back, so from the
+      // resting camera it never shows over the front edge: where costs are
+      // thin a level roof peeked above the line before costs and read as a
+      // result after costs higher than the result before them.
+      const ra=sign>0?Math.max(0,ya-sink):ya,rb=sign>0?Math.max(0,yb-sink):yb
       const face=[[xa,p0,zf,0,0,1],[xb,p0,zf,0,0,1],[xb,p0+yb,zf,0,0,1],[xa,p0+ya,zf,0,0,1]]
-      const rear=[[xb,p0,zb,0,0,-1],[xa,p0,zb,0,0,-1],[xa,p0+ya,zb,0,0,-1],[xb,p0+yb,zb,0,0,-1]]
+      const rear=[[xb,p0,zb,0,0,-1],[xa,p0,zb,0,0,-1],[xa,p0+ra,zb,0,0,-1],[xb,p0+rb,zb,0,0,-1]]
       if(sign>0){body.quad(...face,col);body.quad(...rear,col)}
       else{body.quad(face[3],face[2],face[1],face[0],col);body.quad(rear[3],rear[2],rear[1],rear[0],col)}
-      const top=[[xa,p0+ya,zf,...na],[xb,p0+yb,zf,...nb],[xb,p0+yb,zb,...nb],[xa,p0+ya,zb,...na]]
+      const top=[[xa,p0+ya,zf,...na],[xb,p0+yb,zf,...nb],[xb,p0+rb,zb,...nb],[xa,p0+ra,zb,...na]]
       if(sign>0)body.quad(...top,tint(col,1.08))
       else body.quad(top[3],top[2],top[1],top[0],tint(col,.92))
     }
     const xe=x(count),ye=ny[count]
     if(Math.abs(ye)>1e-4){
-      const col=ye>0?gain:loss,lo=Math.min(p0,p0+ye),hi=Math.max(p0,p0+ye)
-      body.quad([xe,lo,zf,1,0,0],[xe,lo,zb,1,0,0],[xe,hi,zb,1,0,0],[xe,hi,zf,1,0,0],tint(col,.9))
+      const col=ye>0?gain:loss,lo=Math.min(p0,p0+ye),hi=Math.max(p0,p0+ye),back=ye>0?p0+Math.max(0,ye-sink):hi
+      body.quad([xe,lo,zf,1,0,0],[xe,lo,zb,1,0,0],[xe,back,zb,1,0,0],[xe,hi,zf,1,0,0],tint(col,.9))
     }
     body.done()
     // Cost: the volume between after and before costs, open underneath: fee
