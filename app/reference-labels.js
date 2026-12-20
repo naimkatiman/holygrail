@@ -50,23 +50,31 @@ export function labelLayer(host,targets){
     const bend=ay+(above?1:-1)*Math.min(10,Math.abs(ty-ay)*.5)
     return 'M'+ax+' '+ay+'V'+bend+'L'+tx+' '+(bend+(above?1:-1)*Math.min(8,Math.abs(ty-bend)))+'V'+ty
   }
-  function chip(node,geo,i,lane,lines){
+  // spare: when the chip's own lane is full it may take the other lane; its
+  // stem then meets the bar where it leaves the deck, through the empty
+  // side of its own slot.
+  function chip(node,geo,i,lane,lines,spare){
     const bar=i>=0?geo.bar(i):null
     if(!bar){show(node,false);return null}
     const {w,h}=size(node,geo)
     if(!w){show(node,false);return null}
-    const y=lane==='top'?geo.lanes.top-STEM-h:geo.lanes.bottom+STEM
     // The lanes lie above the highest and below the lowest bar, so a chip may
     // slide over the ranked field too without covering data.
     const low=Math.max(EDGE,geo.field.left),high=Math.min(geo.width-EDGE,geo.field.right)-w
-    const x=high<low?null:slot(bar.x-w/2,w,low,high,lane)
-    if(x===null){show(node,false);return null}
-    const box={x,y,w,h,lane}
-    placed.push(box)
-    put(node,x,y)
-    show(node,true)
-    lines.push(leader(box,bar.x,lane==='top'?bar.tip-2:bar.tip+2,lane==='top'))
-    return box
+    const own=lane==='top'?bar.gain:!bar.gain
+    for(const k of spare?[lane,lane==='top'?'bottom':'top']:[lane]){
+      const x=high<low?null:slot(bar.x-w/2,w,low,high,k)
+      if(x===null)continue
+      const y=k==='top'?geo.lanes.top-STEM-h:geo.lanes.bottom+STEM,box={x,y,w,h,lane:k}
+      placed.push(box)
+      put(node,x,y)
+      show(node,true)
+      const end=k===lane&&own?bar.tip:bar.root
+      lines.push(leader(box,bar.x,k==='top'?end-2:end+2,k==='top'))
+      return box
+    }
+    show(node,false)
+    return null
   }
   function place(geo){
     placed.length=dots.length=0
@@ -77,7 +85,7 @@ export function labelLayer(host,targets){
     for(const [k,i,lane] of want){
       const node=targets.marks[k]
       if(geo.held||i===at||node.hidden||i<0)show(node,false)
-      else chip(node,geo,i,lane,lines)
+      else chip(node,geo,i,lane,lines,k===2)
     }
     // The limit handle sits in the gutter right of the frame, centred on the limit.
     const knob=targets.knob

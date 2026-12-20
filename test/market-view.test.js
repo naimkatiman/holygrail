@@ -128,6 +128,20 @@ test('a chip whose window is the shown one steps aside, since the headline names
   assert.notEqual(marks[0].style.visibility,'hidden')
 })
 
+test('Latest takes the other lane when its own is full, so it never vanishes on a phone',()=>{
+  const marks=[node('Worst',300),node('Best',80),node('Latest',120)],knob=node('Limit',60),ties=[node(''),node('')]
+  const layer=labelLayer({},{marks,knob,ties})
+  // A 440 px window: Worst (bar at 200) and Latest (bar at 680) cannot share the bottom lane.
+  layer.place({...geometry(20,false),width:500,field:{left:80,right:480,top:120,bottom:480},frame:{right:490},
+    bar:i=>({x:i===58?440:i===10?200:i===30?300:250,tip:i===30?150:i===10?440:330,root:250,gain:i===30})})
+  const latest=marks[2]
+  assert.notEqual(latest.style.visibility,'hidden')
+  // it rides the top lane, clear of Best, and its stem ends on the deck at the bar's root
+  assert.equal(at(latest)[1],150-5-28)
+  assert.ok(Math.abs(at(latest)[0]-at(marks[1])[0])>=80)
+  assert.match(ties[0].attrs.d,/V248/)
+})
+
 test('the limit handle never leaves a narrow screen',()=>{
   const marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit 1%',54),ties=[node(''),node('')]
   const layer=labelLayer({},{marks,knob,ties})
