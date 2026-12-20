@@ -1,7 +1,7 @@
 import { createStage, ease } from './stage-kit.js'
 import { paint, ink, phone, daylight, materials, corners, blocks, block, shade, backdrop } from './clay-world.js'
 import { labelLayer } from './reference-labels.js'
-import { flatChart, frameOf, lens } from './reference-flat.js'
+import { flatChart, frameOf, lens, scrubbing } from './reference-flat.js'
 import { plinth, ribbon, engrave, clay, sizes } from './reference-parts.js'
 import { BoxGeometry, PlaneGeometry, CapsuleGeometry, CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, MeshPhysicalMaterial, SpotLight, BackSide, Color } from '../lib/three.js'
 
@@ -39,7 +39,7 @@ function model(host,targets,handlers){
   const centre=new Float32Array(120),pitch=new Float32Array(120),spot=[0,0]
   let stage=null,d=null,compact=false,built=[],sheet=null,sheetEdge=null,tide=null,knob=null,arm=null,dates=null,inset=null
   let data=null,now=[],slots=0,selected=-1,hovered=-1,born=0,flat=false,chart=null
-  let focus=0,level=0,levelGoal=0,held=false,grab=0,press=1,crest=.3,struck=0,from=null,total=1
+  let focus=0,level=0,levelGoal=0,held=false,grab=0,press=1,crest=.3
 
   // Static set: rebuilt only when the layout changes between wide and phone.
   function build(){
@@ -98,7 +98,7 @@ function model(host,targets,handlers){
     compact=phone(size)
     if(stage&&d.compact!==compact)build()
     const s=sizes(compact)
-    inset=frameOf(host,targets,size,compact)
+    inset=frameOf(host,targets,size,compact,stage?.exploring)
     return {azimuth:compact?.06:.08,elevation:compact?.25:.27,box:[[s.x0,s.floor,s.back],[s.x1,crest*s.rise+.1,s.front]],inset}
   }
   const tone=t=>.93+.14*((Math.sin(t*12.9898)*43758.5453)%1+1)%1
@@ -109,7 +109,7 @@ function model(host,targets,handlers){
     target.lift=i===hovered?.04:0
   }
   function draw(){
-    total=lens(slots,focus,d.swell,d.reach,-d.L/2,d.L,centre,pitch)
+    lens(slots,focus,d.swell,d.reach,-d.L/2,d.L,centre,pitch)
     const steps=data.steps,deep=Math.min(d.depth,d.L/slots*1.3)
     for(let i=0;i<capacity;i++){
       const b=now[i]
@@ -179,20 +179,13 @@ function model(host,targets,handlers){
     draw()
     return moving
   }
-  // Where a ray meets the front of the blocks.
-  const strike=ray=>{
+  // True when a ray meets the front of the model, so a hover names a window
+  // only over the model itself.
+  function over(ray){
     const o=ray.origin,v=ray.direction
-    if(Math.abs(v.z)<1e-9)return null
-    const t=(d.face-o.z)/v.z
-    return [o.x+v.x*t,o.y+v.y*t]
-  }
-  // The window whose slot is under a ray, or null outside the model.
-  function hit(ray){
-    const at=strike(ray)
-    if(!at||!data||at[1]<d.floor||at[1]>crest*d.rise+.3||Math.abs(at[0])>d.L/2)return null
-    struck=at[0]
-    for(let t=data.steps;t<slots;t++)if(Math.abs(at[0]-centre[t])<=pitch[t]/2)return t-data.steps
-    return null
+    if(!data||Math.abs(v.z)<1e-9)return false
+    const t=(d.face-o.z)/v.z,x=o.x+v.x*t,y=o.y+v.y*t
+    return y>=d.floor&&y<=crest*d.rise+.3&&Math.abs(x)<=d.L/2
   }
   function hover(i){
     const next=i??-1
@@ -222,17 +215,17 @@ function model(host,targets,handlers){
   function start(){
     stage=createStage(host,{
       look,home,
-      pointer:{
-        hit,hover,
-        press(i){hover(null);from={slot:i+data.steps,x:struck,step:d.L/total};handlers.select(i)},
-        drag(ray){
-          const at=strike(ray)
-          if(!at||!from)return
-          const i=Math.max(0,Math.min(now.length-1,Math.round(from.slot+(at[0]-from.x)/from.step)-data.steps))
-          if(i!==selected)handlers.select(i)
-        },
-        release(){from=null}
-      },
+      // Sideways selects, vertical scrolls, the camera moves only in explore.
+      // The axis runs along the face over the slots of the windows as they
+      // stand without the lens.
+      scrub:{...scrubbing(handlers,()=>now.length,(i,event)=>hover(i!==null&&over(stage.ray(event))?i:null),()=>{
+        const bar=selected>=0?where().bar(selected):null
+        return bar?[bar.x,Math.min(bar.tip,bar.root)]:null
+      }),axis:()=>{
+        const u=d.L/slots
+        return [[-d.L/2+(data.steps+.5)*u,0,d.face],[d.L/2-u/2,0,d.face]]
+      }},
+      explore:{before:targets.bar},
       drawn(){if(data&&now.length)labels.place(where())},
       lost(){fallback()},
       restored(){if(flat)revive()}
@@ -298,6 +291,7 @@ function model(host,targets,handlers){
       selected=i
       press=stage.still?1:0
       stage.invalidate()
+      stage.synced()
     },
     limit(value){
       if(flat){chart.limit(value);return}

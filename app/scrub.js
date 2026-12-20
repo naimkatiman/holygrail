@@ -1,0 +1,179 @@
+import { decide, along, keyStep } from '../lib/gesture.js'
+import { readout } from './readout.js'
+import { moved } from './stage-kit.js'
+
+// One owner for pointer, touch and keys on a scrubbed surface, 3D or flat.
+// The first 7 px decide a press: sideways is a scrub along the view's axis,
+// holds the pointer, never scrolls the page and never turns the camera;
+// vertical belongs to the page (the host keeps touch-action:pan-y, so the
+// browser scrolls and the stage does nothing). A press that never travelled
+// is a tap. A mouse without buttons gives a hover reading. Arrow keys, Page
+// keys, Home and End drive the same callbacks.
+//
+// options:
+//   span()          axis on screen in host px: [ax,ay,bx,by], start to end. Read once per press.
+//   start(p,e) move(p,e) end(p,e)   a scrub, p from 0 at the axis start to 1 at its end
+//   tap(p,e)        a press that did not travel (default: start, then end)
+//   hover(p,e)      mouse over the host without buttons; p is null off the axis ends
+//   read()          lines for the chip: {what, value, money, sign}; omit for no chip
+//   steps()         stops on the axis for the keyboard; position() the current p
+//   anchor()        host px [x,y] the keyboard chip points at
+//   label           accessible name of the slider
+//   claim(e)        return false to leave a press alone (a handle inside the host)
+export function scrubber(host,options){
+  const chip=options.read?readout():null
+  const view=host.ownerDocument.defaultView
+  let press=null,paused=false,open=true,queued=null,keying=null,last=NaN
+  const seen={x:NaN,y:NaN}
+  host.classList.add('stage-scrub')
+  host.tabIndex=0
+  host.setAttribute('role','slider')
+  host.setAttribute('aria-orientation','horizontal')
+  host.setAttribute('aria-valuemin','0')
+  host.setAttribute('aria-valuemax','100')
+  if(options.label)host.setAttribute('aria-label',options.label)
+  const lines=()=>options.read?.()||null
+  function where(event,clamp=true){
+    const s=press.span
+    return along(event.clientX-press.left,event.clientY-press.top,s[0],s[1],s[2],s[3],clamp)
+  }
+  // The live value for assistive technology, written when a reading settles.
+  function settleValue(){
+    const p=options.position?.()
+    if(Number.isFinite(p))host.setAttribute('aria-valuenow',String(Math.round(p*100)))
+    const l=lines()
+    if(l)host.setAttribute('aria-valuetext',[l.what,l.value,l.money].filter(Boolean).join(', '))
+  }
+  // At most one move reaches the view per display frame. The first in a frame
+  // goes at once, so the picture of that frame shows it; any later one waits
+  // for the next frame.
+  function feed(p,event,x,y){
+    if(open){
+      open=false
+      apply(p,event,x,y)
+      view.requestAnimationFrame(reopen)
+    }else queued=[p,event,x,y]
+  }
+  function reopen(){
+    if(!queued){open=true;return}
+    const q=queued
+    queued=null
+    view.requestAnimationFrame(()=>{apply(...q);view.requestAnimationFrame(reopen)})
+  }
+  function apply(p,event,x,y){
+    if(p!==last){last=p;options.move?.(p,event)}
+    chip?.move(lines(),x,y)
+  }
+  function down(event){
+    if(paused||press||!event.isPrimary||event.button>0)return
+    if(options.claim&&options.claim(event)===false)return
+    const box=host.getBoundingClientRect()
+    press={id:event.pointerId,x:event.clientX,y:event.clientY,left:box.left,top:box.top,span:options.span(),state:null,type:event.pointerType}
+    // A mouse holds the pointer from the start, so a drag may leave the host.
+    if(event.pointerType==='mouse')try{host.setPointerCapture(event.pointerId)}catch{}
+  }
+  function move(event){
+    if(paused)return
+    if(!press){
+      if(event.pointerType==='mouse'&&event.buttons===0&&options.hover&&moved(event,seen)){
+        const box=host.getBoundingClientRect(),s=options.span(),p=along(event.clientX-box.left,event.clientY-box.top,s[0],s[1],s[2],s[3],false)
+        options.hover(p<-.02||p>1.02?null:Math.max(0,Math.min(1,p)),event)
+      }
+      return
+    }
+    if(event.pointerId!==press.id)return
+    if(press.state===null){
+      press.state=decide(event.clientX-press.x,event.clientY-press.y)
+      if(press.state===null)return
+      if(press.state!=='scrub')return
+      try{host.setPointerCapture(event.pointerId)}catch{}
+      host.dataset.gesture='scrub'
+      options.hover?.(null,event)
+      last=where(event)
+      options.start?.(last,event)
+      chip?.hold(lines(),event.clientX,event.clientY)
+    }
+    if(press.state==='scrub')feed(where(event),event,event.clientX,event.clientY)
+  }
+  function up(event){
+    if(!press||event.pointerId!==press.id)return
+    const held=press
+    if(held.state==='scrub'){
+      queued=null
+      const p=event.type==='pointerup'?where(event):last
+      apply(p,event,event.clientX,event.clientY)
+      options.end?.(p,event)
+      chip?.settle(lines())
+      settleValue()
+    }else if(held.state===null&&event.type==='pointerup'){
+      const p=where(event)
+      if(options.tap)options.tap(p,event)
+      else{options.start?.(p,event);options.end?.(p,event)}
+      last=p
+      if(chip){chip.hold(lines(),event.clientX,event.clientY);chip.settle(lines())}
+      settleValue()
+    }
+    press=null
+    delete host.dataset.gesture
+  }
+  // Once a finger scrubs, the page must not take the gesture over.
+  const hold=event=>{if(press?.state==='scrub'&&event.cancelable)event.preventDefault()}
+  const leave=event=>{if(!press&&event.pointerType==='mouse')options.hover?.(null,event)}
+  function key(event){
+    if(event.altKey||event.ctrlKey||event.metaKey||!options.position)return
+    const now=options.position(),p=keyStep(event.key,now,options.steps?.()??101)
+    if(p===null)return
+    event.preventDefault()
+    const anchor=()=>{
+      const a=options.anchor?.()
+      if(!a)return null
+      const box=host.getBoundingClientRect()
+      return [box.left+a[0],box.top+a[1]]
+    }
+    if(!keying){
+      options.start?.(now,event)
+      keying={}
+    }
+    clearTimeout(keying.timer)
+    if(p!==now)options.move?.(p,event)
+    last=p
+    const at=anchor()
+    if(chip&&at){if(chip.held)chip.move(lines(),at[0],at[1]);else chip.hold(lines(),at[0],at[1])}
+    // A burst of keys is one scrub: it settles when the keys rest.
+    keying.timer=setTimeout(()=>{
+      keying=null
+      options.end?.(last,event)
+      if(chip&&at)chip.settle(lines());else chip?.say(lines())
+      settleValue()
+    },450)
+  }
+  host.addEventListener('pointerdown',down)
+  host.addEventListener('pointermove',move)
+  host.addEventListener('pointerup',up)
+  host.addEventListener('pointercancel',up)
+  host.addEventListener('pointerleave',leave)
+  host.addEventListener('touchmove',hold,{passive:false})
+  host.addEventListener('keydown',key)
+  return {
+    // Explore mode takes the host's pointer while it is open. Keys still scrub.
+    pause(on){paused=on;if(on&&press){press=null;delete host.dataset.gesture}},
+    get active(){return press?.state==='scrub'||Boolean(keying)},
+    // The reading changed outside a gesture (a button, new data). During a
+    // gesture the value is written once, when it settles.
+    sync(){if(!(press?.state==='scrub'||keying))settleValue()},
+    destroy(){
+      clearTimeout(keying?.timer)
+      host.removeEventListener('pointerdown',down)
+      host.removeEventListener('pointermove',move)
+      host.removeEventListener('pointerup',up)
+      host.removeEventListener('pointercancel',up)
+      host.removeEventListener('pointerleave',leave)
+      host.removeEventListener('touchmove',hold)
+      host.removeEventListener('keydown',key)
+      host.classList.remove('stage-scrub')
+      for(const name of ['role','tabindex','aria-orientation','aria-valuemin','aria-valuemax','aria-valuenow','aria-valuetext','aria-label'])host.removeAttribute(name)
+      delete host.dataset.gesture
+      chip?.hide()
+    }
+  }
+}
