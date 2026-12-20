@@ -159,6 +159,7 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
   .dna-value,.dna-caption { font-size:12px; line-height:16px }
   .dna-caption { padding:1px 5px }
   .dna-name { min-width:0; min-height:24px; padding:0 4px; font-size:12px; letter-spacing:-.01em }
+  .dna-name::after { inset:-10px -3px }
   .dna-value { padding:1px 2px }
   .dna-value .tone::before { display:none }
   .dna-bar { left:var(--gutter); right:var(--gutter); translate:none; padding:5px; border-radius:28px }

@@ -68,7 +68,9 @@ function plinth(form,size,cuts){
   return [frame,floor]
 }
 
-let fine=null,tiny=null
+// The glass of a quiet gain lives for the page, as the shared materials do, so
+// coming back to the view never compiles its program again.
+let fine=null,tiny=null,glass=null
 function model(host,targets,handlers){
   const {matte,porcelain}=materials()
   fine||=corners(8)
@@ -82,7 +84,7 @@ function model(host,targets,handlers){
   // hang in their wells and cast nothing, so no shadow on the face can be read
   // as a second block.
   const bars=blocks(fine,16),ghosts=blocks(fine,8),hangs=blocks(fine,8),strip=blocks(tiny,180)
-  const glass=new SheetMaterial({color:'#cfe6dc',roughness:.22,metalness:0,transparent:true,opacity:.3,depthWrite:false,envMapIntensity:1.2,rimColor:'#f4fbf8',rimStrength:.55})
+  glass||=new SheetMaterial({color:'#cfe6dc',roughness:.22,metalness:0,transparent:true,opacity:.3,depthWrite:false,envMapIntensity:1.2,rimColor:'#f4fbf8',rimStrength:.55})
   const root=new Group()
   const ghost=new Mesh(ghosts,glass)
   ghost.frustumCulled=false
@@ -321,7 +323,6 @@ function model(host,targets,handlers){
     if(!stage)return false
     stage.own(recess)
     stage.own(rule)
-    stage.own(glass)
     stage.add(root,beam,beam.target)
     stage.animate(step)
     axes=stage.axes()

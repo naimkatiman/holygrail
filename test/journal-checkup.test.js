@@ -190,6 +190,16 @@ test('the chosen bucket wins a clash: its name and value are placed before a nei
   assert.equal(lead(targets.values[1]),true)
   assert.equal(lead(targets.names[0]),false)
   assert.equal(lead(targets.values[0]),false)
+  // Crowded out, a gain's value steps up a line; a loss's moves beside its well,
+  // never down onto the bucket names.
+  const spec=n=>added.find(([m])=>m===n)[1]
+  const lost=spec(targets.values[1]).alt,won=spec(targets.values[0]).alt,out=[0,0,0]
+  assert.equal(lost.side(),'right')
+  assert.equal(lost.gap,6)
+  assert.equal(lost.at(out),true)
+  assert.equal(out[0],2+.5+SEAT)
+  assert.equal(won.side(),'above')
+  assert.equal(won.gap,30)
 })
 
 test('a value under its well has room for its own line above the bucket names',async()=>{
