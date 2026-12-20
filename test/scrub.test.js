@@ -50,6 +50,29 @@ test('a sideways finger scrubs and keeps the page out of it',()=>{
   assert.deepEqual(log.map(e=>e[0]),['start','move','end'])
 })
 
+test('a finger tap the scrubber took is not also clicked on whatever glides under it',()=>{
+  // The selection moves the chips; the click a browser makes after touchend
+  // would land on a chip that just arrived under the finger.
+  const {host,node}=surface(),chip=node(),{log,options}=record({relay:[chip]})
+  scrubber(host,options)
+  fire(host,'pointerdown',{clientX:150})
+  fire(host,'pointerup',{clientX:150})
+  assert.deepEqual(log,[['tap',.5]])
+  assert.equal(fire(host,'touchend',{touches:[]}).defaultPrevented,true)
+  // Only that tap: a scroll, and a tap on a relayed chip, keep their default.
+  fire(host,'pointerdown',{clientX:150})
+  fire(host,'pointermove',{clientX:150,clientY:90})
+  fire(host,'pointercancel',{clientX:150,clientY:90})
+  assert.equal(fire(host,'touchend',{touches:[]}).defaultPrevented,false)
+  fire(chip,'pointerdown',{clientX:100})
+  fire(chip,'pointerup',{clientX:100})
+  assert.equal(fire(chip,'touchend',{touches:[]}).defaultPrevented,false)
+  // A mouse tap has no touchend and keeps its click.
+  fire(host,'pointerdown',{clientX:120,pointerType:'mouse'})
+  fire(host,'pointerup',{clientX:120,pointerType:'mouse'})
+  assert.equal(fire(host,'touchend',{touches:[]}).defaultPrevented,false)
+})
+
 test('a second finger turns the press into a pinch for the browser and never selects',()=>{
   // Both fingers land together, then spread sideways.
   const {host,run}=surface(),{log,options}=record()

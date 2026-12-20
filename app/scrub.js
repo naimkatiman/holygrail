@@ -31,7 +31,7 @@ export function scrubber(host,options){
   const chip=options.read?readout():null
   const view=host.ownerDocument.defaultView
   const relays=options.relay||[]
-  let press=null,paused=false,keying=null,last=NaN
+  let press=null,paused=false,keying=null,last=NaN,swallow=false
   const seen={x:NaN,y:NaN}
   host.classList.add('stage-scrub')
   host.tabIndex=0
@@ -119,6 +119,9 @@ export function scrubber(host,options){
       chip?.settle(lines())
       settleValue()
     }else if(held.state===null&&event.type==='pointerup'&&!held.relayed){
+      // The tap moves the selection and the chips with it: the click a browser
+      // makes after touchend must not land on a chip that arrived under the finger.
+      swallow=held.type==='touch'
       const p=where(event)
       if(options.tap)options.tap(p,event)
       else{options.start?.(p,event);options.end?.(p,event)}
@@ -136,6 +139,10 @@ export function scrubber(host,options){
     const fingers=event.touches?.length??1
     if(press&&fingers>1){finish(event);return}
     if(holds(press?.state,fingers)&&event.cancelable)event.preventDefault()
+  }
+  function lift(event){
+    if(swallow&&event.cancelable)event.preventDefault()
+    swallow=false
   }
   const leave=event=>{if(!press&&event.pointerType==='mouse')options.hover?.(null,event)}
   function key(event){
@@ -170,6 +177,8 @@ export function scrubber(host,options){
   for(const node of [host,...relays])for(const [type,f,o] of pointers)node.addEventListener(type,f,o)
   for(const node of relays)node.classList.add('stage-relay')
   host.addEventListener('pointerleave',leave)
+  host.addEventListener('touchend',lift)
+  host.addEventListener('touchcancel',lift)
   host.addEventListener('keydown',key)
   return {
     // Explore mode takes the host's pointer while it is open. Keys still scrub.
@@ -183,6 +192,8 @@ export function scrubber(host,options){
       for(const node of [host,...relays])for(const [type,f] of pointers)node.removeEventListener(type,f)
       for(const node of relays)node.classList.remove('stage-relay')
       host.removeEventListener('pointerleave',leave)
+      host.removeEventListener('touchend',lift)
+      host.removeEventListener('touchcancel',lift)
       host.removeEventListener('keydown',key)
       host.classList.remove('stage-scrub')
       for(const name of ['role','tabindex','aria-orientation','aria-valuemin','aria-valuemax','aria-valuenow','aria-valuetext','aria-label'])host.removeAttribute(name)
