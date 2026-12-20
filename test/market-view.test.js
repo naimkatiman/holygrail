@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { span, reached, horizons, ceilingOf, keepEnd, periods } from '../app/reference-windows.js'
-import { sizes, field, modeOf } from '../app/reference-parts.js'
+import { sizes, field, modeOf, extent, ranked } from '../app/reference-parts.js'
 import { labelLayer } from '../app/reference-labels.js'
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
@@ -18,12 +18,31 @@ test('the landing check value holds: EUR/USD long 10,000 over 5 intervals',()=>{
   assert.equal(w.length,59)
 })
 
-test('one scale holds all four holding periods, so a change of period never rescales',()=>{
+test('each period is drawn on a scale fitted to its own windows that always shows the limit',()=>{
   const h=horizons(rows,'EUR/USD',10000,1)
-  for(const n of periods)for(const p of h.all[n]){assert.ok(p.change>=h.lo&&p.change<=h.hi)}
-  assert.ok(h.lo<0&&h.hi>0)
+  for(const n of periods)for(const limit of [.005,.01,.03,.05]){
+    const v=h.all[n].map(p=>p.change),r=extent(v,limit)
+    for(const x of v)assert.ok(x>=r.lo&&x<=r.hi)
+    assert.ok(r.lo<=-limit&&r.hi>0)
+    // fitted: no more than a few percent of air beyond the data and the limit
+    const low=Math.min(-limit,...v),high=Math.max(0,...v)
+    assert.ok(r.lo>=low-(high-low)*.05,n+' '+limit)
+  }
+  // the five-day scale no longer carries the twenty-day range
+  const five=extent(h.all[5].map(p=>p.change),.01),twenty=extent(h.all[20].map(p=>p.change),.01)
+  assert.ok(five.lo>-.022&&twenty.lo<-.036)
   // each slot holds the window that ends there
   for(const n of periods)h.all[n].forEach((p,j)=>assert.equal(h.bySlot[n][j+n],p.change))
+})
+
+test('the ranked row runs from the best change to the worst, and the windows past the limit are its tail',()=>{
+  const w=horizons(rows,'EUR/USD',10000,1).all[5],v=w.map(p=>p.change),{order,rank}=ranked(v)
+  for(let k=1;k<order.length;k++)assert.ok(v[order[k-1]]>=v[order[k]])
+  order.forEach((i,k)=>assert.equal(rank[i],k))
+  const hits=w.filter(p=>reached(p,1)).length
+  // the last `hits` ranks are exactly the windows that lost more than the limit
+  assert.ok(order.slice(-hits).every(i=>reached(w[i],1)))
+  assert.ok(order.slice(0,-hits).every(i=>!reached(w[i],1)))
 })
 
 test('the limit cannot sit deeper than the deepest loss of any period',()=>{
@@ -45,11 +64,14 @@ test('a change of period keeps the shown end date, and a first visit opens on th
   assert.equal(keepEnd(twenty,five[0].end),0)
 })
 
-test('the frame keeps every bar inside the field at any proportion, and a screen change rebuilds only proportions',()=>{
+test('the frame keeps every bar and the air for its chips inside the field at any proportion',()=>{
   for(const mode of ['compact','wide','short'])for(const aspect of [.4,.8,1.6,2.4,4]){
-    const d=sizes(mode,aspect),f=field(d,64,-.04,.012)
-    assert.ok(f.y(-.04)>=-1e-9&&f.y(.012)<=d.H+1e-9,mode+' '+aspect)
+    const d=sizes(mode,aspect),pad=d.H*.1,f=field(d,64,-.04,.012,pad)
+    assert.ok(Math.abs(f.y(-.04)-pad)<1e-9&&Math.abs(f.y(.012)-(d.H-pad))<1e-9,mode+' '+aspect)
     assert.ok(d.H>0&&d.lip>0)
+    // the dated field, the rib and the ranked field sit side by side inside the window
+    assert.ok(d.in0<d.t0&&d.t1<d.r0&&d.r1<d.in1)
+    assert.ok(f.rank(0,59)>d.r0&&f.rank(58,59)<d.r1&&f.x(63)<d.t1)
   }
   // the landscape phone is the shell's: up to 959 by 610 and wider than tall
   assert.equal(modeOf({width:768,height:390},{width:844,height:390}),'short')
@@ -65,43 +87,49 @@ function node(text,w=80){
     setAttribute(k,v){attrs[k]=v},attrs}
 }
 const at=n=>n.style.transform.match(/-?[\d.]+/g).map(Number)
+// Worst at 10 (tip 440), Best at 30 (tip 150), Latest at 58 (a loss, tip 330).
 function geometry(shown,held){
   const xs=i=>100+i*10
   return {width:800,height:600,compact:false,shown,held,indices:[10,30,58],limit:300,
-    bar:i=>({x:xs(i),tip:i===30?150:400,root:250,gain:i===30}),
-    field:{left:80,right:720,top:120,bottom:480},lanes:{top:110,bottom:500}}
+    bar:i=>({x:xs(i),tip:i===30?150:i===10?440:330,root:250,gain:i===30}),
+    field:{left:80,right:720,top:120,bottom:480},plot:{left:90,right:690},frame:{right:730},lanes:{top:150,bottom:440}}
 }
 
-test('Best, Worst and Latest keep fixed lanes during a scrub, and step aside while a finger is down',()=>{
-  const when=node('10–17 Dec'),marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit 1%',90)
-  const ties=[node(''),node(''),node('')]
-  const layer=labelLayer({},{when,marks,knob,ties})
-  const lanes=[]
+test('Best sits just above its bar and Worst just below its bar, in fixed lanes, and all step aside while a finger is down',()=>{
+  const marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit 1%',90),ties=[node(''),node('')]
+  const layer=labelLayer({},{marks,knob,ties})
   for(const shown of [0,12,24,40,57]){
     layer.place(geometry(shown,false))
-    lanes.push(marks.map(m=>m.style.visibility==='hidden'?null:at(m)[1]))
+    const [worst,best,latest]=marks.map(m=>m.style.visibility==='hidden'?null:at(m))
+    // a short stem: the chip edge is within 6 px of the bar tip
+    assert.equal(best[1],150-5-28)
+    assert.equal(worst[1],440+5)
+    // a loss Latest takes the lane under the lowest bar
+    assert.equal(latest[1],440+5)
+    // chips stay inside the dated field and never overlap each other
+    for(const p of [worst,best,latest])assert.ok(p[0]>=90&&p[0]+80<=690)
+    assert.ok(Math.abs(worst[0]-latest[0])>=80)
   }
-  // Worst sits below the frame, Best above it, Latest below; never another lane
-  for(const row of lanes){
-    if(row[0]!==null)assert.equal(row[0],500)
-    if(row[1]!==null)assert.equal(row[1],110-28)
-    if(row[2]!==null)assert.equal(row[2],500)
-  }
-  // the tag travels in the top lane
-  assert.equal(at(when)[1],110-28)
-  // a finger down hides Best, Worst, Latest and the tag; the knob stays
+  // a finger down hides Best, Worst and Latest; the handle stays
   layer.place(geometry(20,true))
   for(const m of marks)assert.equal(m.style.visibility,'hidden')
-  assert.equal(when.style.visibility,'hidden')
   assert.notEqual(knob.style.visibility,'hidden')
-  // the limit handle stays on the frame's left edge, centred on the limit
-  assert.equal(at(knob)[1],300-14)
+  // the limit handle sits in the gutter right of the frame, centred on the limit
+  assert.deepEqual(at(knob),[702,300-14])
+  assert.ok(at(knob)[0]>=730-30)
 })
 
-test('a chip whose window is the shown one gives way to the tag',()=>{
-  const when=node('3–10 Dec'),marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit',60),ties=[node(''),node(''),node('')]
-  const layer=labelLayer({},{when,marks,knob,ties})
+test('a chip whose window is the shown one steps aside, since the headline names that window',()=>{
+  const marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit',60),ties=[node(''),node('')]
+  const layer=labelLayer({},{marks,knob,ties})
   layer.place(geometry(58,false))
   assert.equal(marks[2].style.visibility,'hidden')
   assert.notEqual(marks[0].style.visibility,'hidden')
+})
+
+test('the limit handle never leaves a narrow screen',()=>{
+  const marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit 1%',54),ties=[node(''),node('')]
+  const layer=labelLayer({},{marks,knob,ties})
+  layer.place({...geometry(0,false),width:320,frame:{right:300}})
+  assert.ok(at(knob)[0]+54<=320-8)
 })

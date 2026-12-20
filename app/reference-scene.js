@@ -1,21 +1,21 @@
 import { createStage, ease } from './stage-kit.js'
 import { paint, daylight, materials, corners, blocks, block, ground } from './clay-world.js'
 import { labelLayer } from './reference-labels.js'
-import { flatChart, frameOf, scrubbing, pct } from './reference-flat.js'
-import { sizes, field, modeOf, frame, ribbon, calendar, clay } from './reference-parts.js'
+import { flatChart, frameOf, scrubbing, pct, AIR } from './reference-flat.js'
+import { sizes, field, modeOf, frame, calendar, clay, ranked } from './reference-parts.js'
 import { levels } from '../lib/levels.js'
-import { BoxGeometry, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, SpotLight, Color } from '../lib/three.js'
+import { BoxGeometry, Mesh, MeshStandardMaterial, SpotLight, Color } from '../lib/three.js'
 
-// The exposure history in a shallow porcelain frame, seen almost straight on
-// through a long lens, so equal values look equal. One slot per ECB
-// publication day runs left to right. A window stands in the slot of its last
-// day on the zero deck: a gain rises from it, a loss hangs below it, all four
-// holding periods on one linear scale. The other three periods run as fine
-// cords behind the bars; the cursor marks the same end date on all of them.
-// The limit is a sheet below the deck that deeper losses pierce. The lip
-// carries the months and the reference rate, with a bracket from the entry
-// day to the exit day of the shown window. Text states every value. This places it.
-const look={...daylight,fov:10,near:6,sunFrom:[-.5,.7,.55],haze:[1.3,3.6],drift:0,orbit:{azimuth:.5,elevation:.16,rest:.8}}
+// The exposure history in a shallow porcelain slab, seen straight on through
+// a very long lens, so the face is flat and equal values look equal. On the
+// left one slot per ECB publication day: a window stands in the slot of its
+// last day on the zero deck, a gain rises from it, a loss hangs below it. On
+// the right the same windows stand ranked from best to worst on the same
+// scale, so the limit sheet cuts the ranked row exactly where the losses
+// that count begin. The lip carries the reference rate, with a bracket from
+// the entry day to the exit day of the shown window. Text states every
+// value. This places it.
+const look={...daylight,fov:6,near:20,far:3000,sunFrom:[-.5,.72,.5],haze:[1.6,4],drift:0,orbit:{azimuth:.5,elevation:.16,rest:.8}}
 const none={hx:0}
 let rough=null,fine=null
 function model(host,targets,handlers){
@@ -25,130 +25,147 @@ function model(host,targets,handlers){
   const labels=labelLayer(host,targets)
   const capacity=96,band={value:.03},dip={value:-1e3},wet={value:new Color(paint.deep.r/paint.loss.r,paint.deep.g/paint.loss.g,paint.deep.b/paint.loss.b)},edge={value:0}
   const body=clay(new MeshStandardMaterial({vertexColors:true,metalness:0,envMapIntensity:1.1}),dip,wet,edge,band,[.48,.84])
-  const chosen=clay(new MeshPhysicalMaterial({vertexColors:true,metalness:0,clearcoat:.8,clearcoatRoughness:.2,envMapIntensity:1.6}),dip,wet,edge,band,[.3,.44])
+  const chosen=clay(new MeshStandardMaterial({vertexColors:true,metalness:0,envMapIntensity:1.5}),dip,wet,edge,band,[.26,.4])
   const glass=materials().sheet.clone()
-  glass.color.set('#ee9a7c');glass.opacity=.3
-  const lit=new MeshStandardMaterial({color:'#e7805c',emissive:'#ff7a4d',emissiveIntensity:.5,roughness:.35})
-  const accent=new MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:0})
-  const back=new MeshStandardMaterial({color:'#eceff5',roughness:.9,metalness:0})
-  const groove=new MeshStandardMaterial({color:'#cdd4e1',roughness:.9,metalness:0})
-  const inlay=new MeshStandardMaterial({color:'#dde2eb',roughness:.95,metalness:0})
-  const cobalt=new MeshStandardMaterial({color:'#2348d0',roughness:.4,metalness:0,emissive:'#2348d0',emissiveIntensity:.18})
-  const row=blocks(rough,capacity),hero=blocks(fine,1),bits=blocks(rough,48),pins=blocks(fine,4)
-  const rowMesh=new Mesh(row,body),heroMesh=new Mesh(hero,chosen),bitMesh=new Mesh(bits,groove),pinMesh=new Mesh(pins,accent)
-  const path=ribbon(capacity),leg=ribbon(32),cords=[ribbon(capacity),ribbon(capacity),ribbon(capacity)]
-  const pathMesh=new Mesh(path.geometry,line),legMesh=new Mesh(leg.geometry,accent),cordMeshes=cords.map(c=>new Mesh(c.geometry,accent))
+  glass.color.set('#ee9a7c');glass.opacity=.26
+  const lit=new MeshStandardMaterial({color:'#e7805c',emissive:'#ff7a4d',emissiveIntensity:.55,roughness:.35})
+  const back=new MeshStandardMaterial({color:'#eef0f5',roughness:.92,metalness:0})
+  const groove=new MeshStandardMaterial({color:'#d3d9e4',roughness:.9,metalness:0})
+  const cobalt=new MeshStandardMaterial({color:'#2348d0',roughness:.4,metalness:0,emissive:'#2348d0',emissiveIntensity:.2})
+  const halo=new MeshStandardMaterial({color:'#dfe6fb',roughness:.9,metalness:0,emissive:'#cdd9ff',emissiveIntensity:.32})
+  const row=blocks(rough,capacity),hero=blocks(fine,2),rank=blocks(rough,capacity),bits=blocks(rough,24),marks=blocks(fine,5)
+  const rowMesh=new Mesh(row,body),heroMesh=new Mesh(hero,chosen),rankMesh=new Mesh(rank,body),bitMesh=new Mesh(bits,groove),markMesh=new Mesh(marks,cobalt)
   const unit=new BoxGeometry(1,1,1)
-  const deck=new Mesh(unit,porcelain),deckEdge=new Mesh(unit,line),rod=new Mesh(unit,cobalt),sheet=new Mesh(unit,glass),sheetEdge=new Mesh(unit,lit)
-  const beam=new SpotLight('#fff1dc',0,0,.06,1,0)
-  const spot=[0,0],tint=new Color()
-  let stage=null,d=null,mode='',built=[],set=null,axes=null,inset=null
-  let data=null,now=[],slots=0,selected=-1,hovered=-1,born=0,flat=false,chart=null,held=false
-  let lo=-.01,hi=.01,level=0,levelGoal=0,grabbed=false,grab=0,press=1
+  const deck=new Mesh(unit,porcelain),deckEdge=new Mesh(unit,line),rod=new Mesh(unit,cobalt),sheet=new Mesh(unit,glass),sheetEdge=new Mesh(unit,lit),column=new Mesh(unit,halo),rankColumn=new Mesh(unit,halo)
+  const beam=new SpotLight('#fff1dc',0,0,.05,1,0)
+  const spot=[0,0]
+  let stage=null,d=null,built=[],set=null,axes=null,inset=null,pad=0
+  let data=null,now=[],line_=[],order=[],rankOf=[],slots=0,selected=-1,hovered=-1,born=0,flat=false,chart=null,held=false
+  let lo=-.01,hi=.01,level=0,levelGoal=0,grabbed=false,press=1
   const shown=()=>hovered>=0?hovered:selected
+  const at=f=>field(d,slots,lo,hi,pad)
 
   // Static set: rebuilt only when the frame's proportions change.
   function build(){
     for(const item of built){stage.scene.remove(item);item.geometry.dispose()}
     set?.release()
     const f=frame(d)
-    const solid=[new Mesh(f.case,porcelain),new Mesh(f.panel,back),new Mesh(f.track,inlay)]
+    const solid=[new Mesh(f.case,porcelain),new Mesh(f.panel,back),new Mesh(f.rib,porcelain)]
     solid[0].castShadow=solid[0].receiveShadow=true
     // The back panel takes no cast shadows: a shadow of a bar there would
     // read as a second set of bars.
     solid[1].receiveShadow=false
-    solid[2].receiveShadow=true
+    solid[2].castShadow=false;solid[2].receiveShadow=false
+
     built=solid
     for(const mesh of built)mesh.frustumCulled=false
     stage.add(...built)
-    set=ground(stage,{boxes:[f.box],level:d.yb,pool:[0,d.H*.4,d.compact?16:14],depth:.4})
+    set=ground(stage,{boxes:[f.box],level:d.yb,pool:[0,d.H*.4,d.compact?9:15],depth:.34})
   }
   const home=size=>{
     const next=modeOf(size,{width:innerWidth,height:innerHeight})
     inset=frameOf(host,targets,size,next,stage?.exploring)
     if(!stage?.exploring||!d){
       const fresh=sizes(next,(size.width-inset.left-inset.right)/Math.max(40,size.height-inset.top-inset.bottom))
-      if(!d||fresh.mode!==d.mode||fresh.H!==d.H){d=fresh;mode=next;if(stage)build();if(data)rescale()}
+      if(!d||fresh.mode!==d.mode||fresh.H!==d.H){d=fresh;if(stage)build();if(data)rescale()}
     }
-    return {azimuth:d.compact?-.012:-.018,elevation:d.compact?.07:.085,box:[[d.x0,d.yb,d.zb-.12],[d.x1,d.yt,d.zf]],inset}
+    return {azimuth:0,elevation:d.compact?.035:.045,box:[[d.x0,d.yb,d.zb-.1],[d.x1,d.yt,d.zf]],inset}
   }
-  // Numbered levels on the right of the frame and month names in the lip.
+  // Numbered levels on the left of the frame; month names and the ranked
+  // field's name under it.
   function rescale(){
     if(!axes||!data)return
+    const f=()=>at()
     axes.set({
-      value:{min:data.lo,max:data.hi,most:d.mode==='wide'?6:4,side:'right',format:pct,
-        at:v=>[d.x1,field(d,slots,lo,hi).y(v),d.zf],stop:v=>[d.x1-.02,field(d,slots,lo,hi).y(v),d.zf]},
-      along:{side:'below',ticks:calendar(data.dates,d.compact).map(m=>({at:[field(d,slots,lo,hi).x(m.slot),d.dateY,d.zf],text:m.text}))}
+      value:{min:data.lo,max:data.hi,most:d.mode==='wide'?6:5,side:'left',format:pct,
+        at:v=>[d.x0,f().y(v),d.zf],stop:v=>[d.in0,f().y(v),d.zf]},
+      along:{side:'below',ticks:[{at:[(d.r0+d.r1)/2,d.yb,d.zf],text:'Ranked'},
+        ...calendar(data.dates,d.compact).map(m=>({at:[f().x(m.slot),d.yb,d.zf],text:m.text}))]}
     })
   }
-  const tone=t=>.94+.12*((Math.sin(t*12.9898)*43758.5453)%1+1)%1
+  const tone=t=>.95+.1*((Math.sin(t*12.9898)*43758.5453)%1+1)%1
   function aim(b,i){
     const value=data.values[i],base=value>=0?paint.gain:paint.loss,vary=tone(i+data.steps)
     b.goal=value
     b.tr=base.r*vary;b.tg=base.g*vary;b.tb=base.b*vary
   }
+  const lift=(i,y)=>.88+.12*Math.min(1,Math.abs(y)/.3)
   function draw(){
-    const f=field(d,slots,lo,hi),steps=data.steps,at=shown()
-    const half=stage.atLeast(f.u*.34,0,f.y0,d.barZ,2.2),deep=d.depth/2,front=d.barZ
+    pad=AIR*stage.pixels(0,d.H/2,d.zf)
+    const f=at(),steps=data.steps,shownAt=shown(),y0=f.y0,front=d.barZ,deep=d.depth/2
+    const half=stage.atLeast(f.u*(d.compact?.4:.35),0,y0,front,2)
+    const bar=(g,tpl,slot,x,b,hx,z,glow)=>{
+      const tall=Math.max(Math.abs(b.v)*f.K,.012)*b.grow,up=b.v>=0
+      block(g,tpl,slot,{x,y:up?y0+d.deck/2+tall/2:y0-d.deck/2-tall/2,z,hx,hy:tall/2,hz:deep,r:b.r*glow,g:b.g*glow,b:b.b*glow},Math.min(d.line*.9,hx*.5),(k,y)=>lift(k,y-y0))
+    }
     for(let i=0;i<capacity;i++){
       const b=now[i]
-      if(!b||i===at||b.grow<.01){block(row,rough,i,none,0);continue}
-      const tall=Math.max(Math.abs(b.v)*f.K,.012)*b.grow,up=b.v>=0
-      block(row,rough,i,{x:f.x(i+steps),y:up?f.y0+d.deck/2+tall/2:f.y0-d.deck/2-tall/2,z:front,hx:half,hy:tall/2,hz:deep,r:b.r,g:b.g,b:b.b},d.line*.9,(k,y)=>.86+.14*Math.min(1,Math.abs(y-f.y0)/Math.max(.3,tall*.5)))
+      if(!b||i===shownAt||b.grow<.01){block(row,rough,i,none,0);continue}
+      bar(row,rough,i,f.x(i+steps),b,half,front,1)
     }
-    const s=now[at]
+    // The ranked field: the same windows from best to worst, touching, so
+    // the row reads as one profile that the limit cuts.
+    const m=line_.length,ph=f.pitch(m)/2,picked=shownAt>=0?rankOf[shownAt]:-1
+    for(let k=0;k<capacity;k++){
+      const b=line_[k]
+      if(!b||k===picked||b.grow<.01){block(rank,rough,k,none,0);continue}
+      bar(rank,rough,k,f.rank(k,m),b,ph,front,1)
+    }
+    const s=now[shownAt]
     if(s){
-      const x=f.x(at+steps),tall=Math.max(Math.abs(s.v)*f.K,.012),up=s.v>=0
-      block(hero,fine,0,{x,y:up?f.y0+d.deck/2+tall/2:f.y0-d.deck/2-tall/2,z:front+d.lift*press,hx:half*1.55,hy:tall/2,hz:deep,r:s.r*1.08,g:s.g*1.08,b:s.b*1.08},d.line*.9)
-      beam.position.set(x-2.5,f.y0+d.H*.9,d.zf+16)
-      beam.target.position.set(x,up?f.y0+tall*.5:f.y0-tall*.5,front)
-      beam.intensity=1.3*press
-      rod.visible=true
-      rod.position.set(x,(d.top-d.mb)/2,d.rodZ)
-      rod.scale.set(stage.atLeast(d.rod,x,f.y0,d.rodZ,1.4)*2,d.top+d.mb,d.rod*2)
-    }else{block(hero,fine,0,none,0);beam.intensity=0;rod.visible=false}
-    for(const g of [row,hero]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
-    // The zero deck and its inked front edge, the limit sheet below it.
-    const span=d.in1-d.in0-.02
-    deck.position.set(0,f.y0,(d.zb+d.zf-.04)/2)
-    deck.scale.set(span,d.deck,d.zf-.04-d.zb)
-    deckEdge.position.set(0,f.y0,d.zf-.035)
+      const x=f.x(shownAt+steps),tall=Math.abs(s.v)*f.K,up=s.v>=0
+      bar(hero,fine,0,x,s,half*(d.compact?1.2:1.3),front+d.lift*press,1.03)
+      const r=line_[picked]
+      if(r)bar(hero,fine,1,f.rank(picked,m),r,Math.max(ph,stage.atLeast(ph,0,y0,front,2.2)),front+d.lift*press,1.03);else block(hero,fine,1,none,0)
+      // A lit column on the back panel behind the shown window and behind its
+      // rank, so the selection reads at a glance on a field of thin bars.
+      const lane=(mesh,cx,w)=>{mesh.visible=true;mesh.position.set(cx,d.H/2,d.zb+.002);mesh.scale.set(w,d.H,.004)}
+      lane(column,x,Math.max(f.u,stage.atLeast(f.u/2,x,y0,d.zb,7)*2))
+      if(r)lane(rankColumn,f.rank(picked,m),Math.max(f.pitch(m),stage.atLeast(ph,0,y0,d.zb,5)*2));else rankColumn.visible=false
+      beam.position.set(x-3,y0+d.H*.9,d.zf+40)
+      beam.target.position.set(x,up?y0+tall*.5:y0-tall*.5,front)
+      beam.intensity=.6*press
+      // The cursor: from the top of the field down to the bar, never over it.
+      const end=up?y0+d.deck/2+tall:y0+d.deck/2
+      rod.visible=end<d.top-.02
+      rod.position.set(x,(d.top+end)/2,d.rodZ)
+      rod.scale.set(stage.atLeast(d.rod,x,y0,d.rodZ,1.4)*2,Math.max(.01,d.top-end),d.rod*2)
+      // A cobalt mark on the top rim over the shown slot and over its rank.
+      const my=d.top+d.bw*.5,mz=d.zf+.005
+      block(marks,fine,0,{x,y:my,z:mz,hx:d.caret,hy:d.bw*.3,hz:.03,r:1,g:1,b:1},d.bw*.15)
+      if(picked>=0)block(marks,fine,1,{x:f.rank(picked,m),y:my,z:mz,hx:d.caret,hy:d.bw*.3,hz:.03,r:1,g:1,b:1},d.bw*.15);else block(marks,fine,1,none,0)
+    }else{block(hero,fine,0,none,0);block(hero,fine,1,none,0);block(marks,fine,0,none,0);block(marks,fine,1,none,0);beam.intensity=0;rod.visible=false;column.visible=rankColumn.visible=false}
+    for(const g of [row,hero,rank]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
+    marks.getAttribute('position').needsUpdate=true
+    // The zero deck and its inked front edge across both fields, the limit sheet below it.
+    const span=d.in1-d.in0-.02,mid=(d.zb+d.zf-.04)/2,thick=d.zf-.04-d.zb
+    deck.position.set(0,y0,mid)
+    deck.scale.set(span,d.deck,thick)
+    deckEdge.position.set(0,y0,d.zf-.035)
     deckEdge.scale.set(span,d.deck*.42,.012)
-    const on=data.limit<=-data.lo+1e-12,y=f.y0-level*f.K
-    sheet.visible=sheetEdge.visible=on
-    sheet.position.set(0,y,(d.zb+d.zf-.04)/2)
-    sheet.scale.set(span,d.sheet,d.zf-.04-d.zb)
+    const y=y0-level*f.K
+    sheet.position.set(0,y,mid)
+    sheet.scale.set(span,d.sheet,thick)
     sheetEdge.position.set(0,y+d.sheet*.36,d.zf-.035)
     sheetEdge.scale.set(span,d.sheet*.3,.02)
-    dip.value=on?y:-1e3
+    dip.value=y
     band.value=d.sheet*.55
-    edge.value=on?1:0
+    edge.value=1
     // Gridlines grooved into the back panel at every numbered level.
     let slot=0
     const bit=(x,y,hx,hy,hz,z)=>block(bits,rough,slot++,{x,y,z,hx,hy,hz,r:1,g:1,b:1},Math.min(hx,hy)*.9)
-    for(const v of levels(data.lo,data.hi,d.mode==='wide'?6:4))if(v&&slot<10)bit(0,f.y(v),span/2,d.grid,.004,d.zb+.004)
-    // The other holding periods as cords on the same scale, each with a pin
-    // where the cursor crosses it.
-    data.lanes.forEach((lane,k)=>{
-      tint.set(lane.tone)
-      cords[k].set(slots-lane.steps,t=>f.x(t+lane.steps),t=>f.y(lane.values[t+lane.steps]),d.cordZ+k*.012,stage.atLeast(d.cord/2,0,f.y0,d.cordZ,.75)*2,tint)
-      const v=s?lane.values[at+steps]:NaN
-      block(pins,fine,k,Number.isFinite(v)?{x:f.x(at+steps),y:f.y(v),z:d.cordZ+.06,hx:d.dot,hy:d.dot,hz:d.dot*.6,r:tint.r,g:tint.g,b:tint.b}:none,d.dot)
-    })
-    for(let k=data.lanes.length;k<3;k++){cords[k].set(0);block(pins,fine,k,none,0)}
-    pins.getAttribute('position').needsUpdate=true;pins.getAttribute('color').needsUpdate=true
-    // Rate path in the lip, with the shown window's leg and bracket.
-    const z=d.zf+.012,span2=data.high-data.low
-    const yOf=rate=>d.pathLow+(d.pathHigh-d.pathLow)*(span2>0?(rate-data.low)/span2:.5)
-    path.set(slots,t=>f.x(t),t=>yOf(data.rates[t]),z+.006,d.line*2)
+    for(const v of levels(data.lo,data.hi,d.mode==='wide'?6:5))if(v&&slot<10)bit(0,f.y(v),span/2,d.grid,.004,d.zb+.004)
+    // A bracket in the lip from the first to the last day of the shown
+    // window: the bar stands on the last day and measures the whole span.
+    while(slot<10)block(bits,rough,slot++,none,0)
     if(s){
-      const a=at,b=at+steps,mid=(d.pathHigh+d.pathLow)/2,reach=(d.pathHigh-d.pathLow)/2+d.line*3
-      bit(f.x(a),mid,d.line*1.2,reach,.02,d.zf+.02)
-      bit(f.x(b),mid,d.line*1.2,reach,.02,d.zf+.02)
-      bit((f.x(a)+f.x(b))/2,mid-reach,(f.x(b)-f.x(a))/2,d.line*1.2,.02,d.zf+.02)
-      leg.set(steps+1,k=>f.x(a+k),k=>yOf(data.rates[a+k]),z+.03,d.line*3,s.v>=0?paint.gain:paint.deep)
-    }else leg.set(0)
-    while(slot<48)block(bits,rough,slot++,none,0)
+      const a=f.x(shownAt),b=f.x(shownAt+steps),mid2=-d.mb-d.lip*.5,reach=d.lip*.26,thick=Math.max(d.line*1.2,stage.pixels(a,mid2,d.zf)*1.2)
+      block(marks,fine,2,{x:a,y:mid2,z:d.zf+.02,hx:thick,hy:reach,hz:.02,r:1,g:1,b:1},thick*.9)
+      block(marks,fine,3,{x:b,y:mid2,z:d.zf+.02,hx:thick,hy:reach,hz:.02,r:1,g:1,b:1},thick*.9)
+      block(marks,fine,4,{x:(a+b)/2,y:mid2-reach+thick,z:d.zf+.02,hx:Math.max(thick,(b-a)/2),hy:thick,hz:.02,r:1,g:1,b:1},thick*.9)
+    }else for(const k of [2,3,4])block(marks,fine,k,none,0)
+    marks.getAttribute('position').needsUpdate=true
+    while(slot<24)block(bits,rough,slot++,none,0)
     bits.getAttribute('position').needsUpdate=true
   }
   function step(dt,time){
@@ -159,27 +176,34 @@ function model(host,targets,handlers){
       if(next!==target)moving=true
       return next
     }
-    // Arrival: the bars rise left to right and are all up by about 1.1 s.
-    for(let i=0;i<now.length;i++){
+    // Arrival: the dated bars rise left to right, the ranked row after them;
+    // everything stands by about 1.2 s.
+    const n=now.length
+    for(let i=0;i<n;i++){
       const b=now[i]
-      if(!snap&&time<born+i/now.length*520){moving=true;continue}
-      b.grow=reach(b.grow,1,9,1e-3);b.v=reach(b.v,b.goal,9,1e-6)
+      if(!snap&&time<born+i/n*480){moving=true;continue}
+      b.grow=reach(b.grow,1,10,1e-3);b.v=reach(b.v,b.goal,9,1e-6)
       b.r=reach(b.r,b.tr,12,1e-3);b.g=reach(b.g,b.tg,12,1e-3);b.b=reach(b.b,b.tb,12,1e-3)
+    }
+    for(const b of line_){
+      if(!snap&&time<born+380){moving=true;continue}
+      b.grow=reach(b.grow,1,10,1e-3);b.v=reach(b.v,b.goal,9,1e-6)
+      const base=b.v>=0?paint.gain:paint.loss
+      b.r=base.r;b.g=base.g;b.b=base.b
     }
     lo=reach(lo,data.lo,8,1e-6);hi=reach(hi,data.hi,8,1e-6)
     level=grabbed?levelGoal:reach(level,levelGoal,10,1e-6)
-    grab=reach(grab,grabbed?1:0,16,1e-3)
     press=reach(press,1,12,1e-3)
     draw()
     return moving
   }
-  // True when a ray meets the face of the field, so a hover names a window
-  // only over the frame itself.
+  // True when a ray meets the face of the dated field, so a hover names a
+  // window only over the bars themselves.
   function over(ray){
     const o=ray.origin,v=ray.direction
     if(!data||Math.abs(v.z)<1e-9)return false
     const t=(d.barZ-o.z)/v.z,x=o.x+v.x*t,y=o.y+v.y*t
-    return y>=d.yb&&y<=d.yt&&x>=d.in0&&x<=d.in1
+    return y>=-d.mb&&y<=d.top&&x>=d.in0&&x<=d.t1+d.gap*.2
   }
   function hover(i){
     const next=i??-1
@@ -189,20 +213,22 @@ function model(host,targets,handlers){
     handlers.preview(next<0?null:next)
     stage?.invalidate(false)
   }
-  // Where things are on screen, for the chips.
+  // Where things are on screen, for the chips. Projections only, no layout.
   function where(){
-    const f=field(d,slots,lo,hi),steps=data.steps,on=data.limit<=-data.lo+1e-12
-    const at=(x,y,z)=>{const p=stage.project(x,y,z,spot);return p?[p[0],p[1]]:null}
+    const f=at(),steps=data.steps,shownAt=shown()
+    const to=(x,y,z)=>{const p=stage.project(x,y,z,spot);return p?[p[0],p[1]]:null}
     const bar=i=>{
       const b=now[i]
       if(!b)return null
-      const x=f.x(i+steps),z=i===shown()?d.barZ+d.lift*press:d.barZ,tall=Math.abs(b.v)*f.K*b.grow
-      const tip=at(x,b.v>=0?f.y0+d.deck/2+tall:f.y0-d.deck/2-tall,z+d.depth/2),root=at(x,f.y0,d.zf)
+      const x=f.x(i+steps),z=i===shownAt?d.barZ+d.lift*press:d.barZ,tall=Math.abs(b.v)*f.K*b.grow
+      const tip=to(x,b.v>=0?f.y0+d.deck/2+tall:f.y0-d.deck/2-tall,z+d.depth/2),root=to(x,f.y0,d.zf)
       return tip&&root?{x:tip[0],tip:tip[1],root:root[1],gain:b.v>=0}:null
     }
-    const tl=at(d.in0,d.top,d.zf),br=at(d.in1,-d.mb,d.zf),top=at(0,d.yt,d.zf),low=at(0,d.yb,d.zf),limit=on?at(d.in0,f.y0-level*f.K,d.zf):null
-    return {width:stage.width,height:stage.height,compact:d.compact,bar,shown:shown(),held,indices:data.indices,limit:limit?limit[1]:null,
-      field:{left:tl?.[0]??0,right:br?.[0]??0,top:tl?.[1]??0,bottom:br?.[1]??0},lanes:{top:(top?.[1]??0)-6,bottom:(low?.[1]??0)+6}}
+    const tl=to(d.in0,d.top,d.zf),br=to(d.in1,-d.mb,d.zf),edge=to(d.x1,0,d.zf),p0=to(d.t0,0,d.zf),p1=to(d.t1,0,d.zf)
+    const high=to(0,f.y(data.top)+d.deck/2,d.zf),low=to(0,f.y(data.bottom)-d.deck/2,d.zf),limit=to(d.in1,f.y0-level*f.K,d.zf)
+    return {width:stage.width,height:stage.height,compact:d.compact,bar,shown:shownAt,held,indices:data.indices,limit:limit?limit[1]:null,
+      field:{left:tl?.[0]??0,right:br?.[0]??0,top:tl?.[1]??0,bottom:br?.[1]??0},plot:{left:p0?.[0]??0,right:p1?.[0]??0},frame:{right:edge?.[0]??0},
+      lanes:{top:high?.[1]??0,bottom:low?.[1]??0}}
   }
   const own={...handlers,hold:on=>{held=on;stage?.invalidate(false)}}
   function start(){
@@ -214,7 +240,7 @@ function model(host,targets,handlers){
         const bar=shown()>=0?where().bar(shown()):null
         return bar?[bar.x,Math.min(bar.tip,bar.root)]:null
       }),axis:()=>{
-        const f=field(d,slots,lo,hi)
+        const f=at()
         return [[f.x(data.steps),f.y0,d.barZ],[f.x(slots-1),f.y0,d.barZ]]
       },relay:targets.marks},
       explore:{before:targets.after},
@@ -225,10 +251,10 @@ function model(host,targets,handlers){
     if(!stage)return false
     axes=stage.axes()
     build()
-    for(const mesh of [rowMesh,heroMesh])mesh.castShadow=mesh.receiveShadow=true
+    for(const mesh of [rowMesh,heroMesh,rankMesh])mesh.castShadow=mesh.receiveShadow=true
     for(const mesh of [deck,sheet,sheetEdge])mesh.receiveShadow=true
     deck.castShadow=true
-    const parts=[rowMesh,heroMesh,bitMesh,pinMesh,pathMesh,legMesh,...cordMeshes,deck,deckEdge,rod,sheet,sheetEdge]
+    const parts=[rowMesh,heroMesh,rankMesh,bitMesh,markMesh,deck,deckEdge,rod,sheet,sheetEdge,column,rankColumn]
     for(const mesh of parts)mesh.frustumCulled=false
     sheet.renderOrder=3
     stage.add(...parts,beam,beam.target)
@@ -260,13 +286,13 @@ function model(host,targets,handlers){
     flat=false
     d=null
     if(!start())fallback()
-    else if(data){const keep=data,was=selected;data=null;now=[];selected=-1;api.set(keep);api.point(was)}
+    else if(data){const keep=data,was=selected;data=null;now=[];line_=[];selected=-1;api.set(keep);api.point(was)}
     if(had&&host.hasAttribute('tabindex'))host.focus({preventScroll:true})
   }
   const api={
     set(next){
       if(flat){data=next;chart.set(next);return}
-      const first=!data,old=now,was=first?next.steps:data.steps
+      const first=!data,old=now,oldLine=line_,was=first?next.steps:data.steps
       data=next
       slots=next.dates.length
       // A bar keeps its slot (its end date) across a change of period, so it
@@ -279,8 +305,16 @@ function model(host,targets,handlers){
         aim(b,i)
         if(b.raw){b.r=b.tr;b.g=b.tg;b.b=b.tb;b.raw=false}
       }
+      // The ranked row keeps its shape: rank k starts from the old row's
+      // value at the same fraction and eases to its new value.
+      ;({order,rank:rankOf}=ranked(next.values))
+      const m=order.length
+      line_=order.map((i,k)=>{
+        const o=oldLine[Math.round(k/Math.max(1,m-1)*Math.max(0,oldLine.length-1))]
+        return {v:o?o.v:0,grow:first||!o?0:1,goal:next.values[i],r:0,g:0,b:0}
+      })
       if(hovered>=now.length)hovered=-1
-      levelGoal=Math.min(next.limit,-next.lo)
+      levelGoal=next.limit
       if(first){
         born=performance.now()
         lo=next.lo;hi=next.hi
@@ -301,7 +335,14 @@ function model(host,targets,handlers){
     limit(value){
       if(flat){chart.limit(value);return}
       data.limit=value
-      levelGoal=Math.min(value,-data.lo)
+      levelGoal=value
+      stage.invalidate()
+    },
+    // A new range (a limit set past the drawn one, by keys or the sheet).
+    range(lo_,hi_){
+      if(flat){chart.range(lo_,hi_);return}
+      data.lo=lo_;data.hi=hi_
+      rescale()
       stage.invalidate()
     },
     grip(on){
@@ -309,17 +350,23 @@ function model(host,targets,handlers){
       grabbed=on
       stage.invalidate()
     },
-    // The loss, in percent, at a pointer height on the limit sheet.
+    // The loss, in percent, at a pointer height on the limit; and the
+    // deepest loss the drawn field can show.
     reach(clientY){
       if(flat)return chart.reach(clientY)
-      const f=field(d,slots,lo,hi),zero=stage.project(d.in0,f.y0,d.zf,spot)?.[1]??0,one=stage.project(d.in0,f.y0-.01*f.K,d.zf,spot)?.[1]??1
+      const f=at(),zero=stage.project(d.in1,f.y0,d.zf,spot)?.[1]??0,one=stage.project(d.in1,f.y0-.01*f.K,d.zf,spot)?.[1]??1
       return (clientY-host.getBoundingClientRect().top-zero)/(one-zero)
+    },
+    floor(){
+      if(flat)return chart.floor()
+      const f=at()
+      return f.y0/f.K*100
     },
     clear(){if(flat)chart.clear();else hover(null)},
     destroy(){
       chart?.destroy()
       scrap()
-      for(const item of [row,hero,bits,pins,unit,path.geometry,leg.geometry,...cords.map(c=>c.geometry),body,chosen,glass,lit,accent,back,groove,inlay,cobalt])item.dispose()
+      for(const item of [row,hero,rank,bits,marks,unit,body,chosen,glass,lit,back,groove,cobalt,halo])item.dispose()
       beam.dispose()
       host.classList.remove('fx-live')
       host.style.cursor=''
@@ -330,7 +377,7 @@ function model(host,targets,handlers){
   return api
 }
 
-// data: {values, steps, dates, rates, low, high, lo, hi, limit, indices:[worst,best,latest], lanes:[{steps, values by slot, tone}]}
+// data: {values, steps, dates, rates, low, high, lo, hi, top, bottom, limit, indices:[worst,best,latest]}
 export function referenceScene(host,lite,targets,handlers){
   if(!lite)return model(host,targets,handlers)
   return flatChart(host,targets,handlers)

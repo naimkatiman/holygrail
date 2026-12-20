@@ -1,13 +1,11 @@
 import { polarity } from '../lib/levels.js'
 import { referenceScene } from './reference-scene.js'
 import { windowTable } from './reference-table.js'
+import { extent } from './reference-parts.js'
 import { periods, span, reached, horizons, ceilingOf, keepEnd } from './reference-windows.js'
 import { icon } from './ui.js'
 
 const pairs=['EUR/USD','USD/MYR','USD/JPY','GBP/USD','EUR/MYR']
-// One quiet ink per holding period, the same wherever it appears: a cord in
-// the frame, a pin on the cursor, a swatch on its chip.
-const tones={1:'#bcc4d3',5:'#a1abbf',10:'#8591a9',20:'#6b7893'}
 const options={pair:pairs[0],units:10000,side:1,steps:5,limit:1,end:''}
 const date=d=>new Date(d+'T00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})
 const day=d=>date(d)+' '+d.slice(0,4)
@@ -26,6 +24,7 @@ export function mountMarket(el,lite,save){
   const last=rows.at(-1)[0],dates=rows.map(row=>row[0])
   const age=(Date.now()-Date.parse(last))/86400000
   const state=age>5?'ECB older snapshot':data.dataset.mode==='feed'?'ECB reference':'ECB snapshot'
+  const named=age>5?'ECB rates, older copy':'ECB daily rates'
   const unit=n=>n.toLocaleString('en-US')
   const fx=options
   function rate(n){return n.toFixed(fx.pair.endsWith('JPY')?3:5)}
@@ -33,22 +32,21 @@ export function mountMarket(el,lite,save){
     <div class="fx-head">
       <div class="fx-result" role="status" aria-live="polite" aria-atomic="true">
         <p class="fx-figure"><strong id="fx-pnl">0.00</strong><b id="fx-quote"></b></p>
-        <p class="fx-line"><span id="fx-say"></span><b class="tone" id="fx-pct">0%</b><span class="fx-say" id="fx-rates"></span></p>
+        <p class="fx-line"><span id="fx-say"></span><b class="tone" id="fx-pct">0%</b><span class="fx-dot" aria-hidden="true">·</span><span id="fx-when"></span><span class="fx-say" id="fx-rates"></span></p>
       </div>
       <div class="fx-row">
         <button type="button" class="fx-position" aria-expanded="false" aria-controls="fx-setup">
           <span id="fx-sum-side"></span><span id="fx-sum-units"></span><b id="fx-sum-pair"></b>${icon('settings',16)}
         </button>
-        <button type="button" class="fx-source" aria-expanded="false" aria-controls="fx-more" aria-label="Data source, methods and downloads">${icon('info',18)}<span>${state}</span></button>
+        <button type="button" class="fx-source" aria-expanded="false" aria-controls="fx-more" aria-label="Data source, methods and downloads">${icon('info',18)}<span>${named}</span></button>
       </div>
-      <p class="fx-count"><b class="tone" id="fx-hit"></b> <span>lost over</span> <b id="fx-level"></b></p>
+      <p class="fx-count"><i class="fx-swatch" aria-hidden="true"></i><b id="fx-hit"></b> <span>lost over</span> <b id="fx-level"></b></p>
     </div>
     <div class="fx-scene"><svg width="100%" height="100%" aria-hidden="true"></svg></div>
-    <svg class="fx-ties" aria-hidden="true" width="100%" height="100%"><path/><path/><path/></svg>
-    <span class="fx-when fx-pin" data-fixed="1" aria-hidden="true"></span>
-    <div class="fx-marks">${[1,0,2].map(k=>`<button type="button" class="fx-pin" data-fx="jump" value="${k}"></button>${k===1?'<button type="button" class="fx-knob fx-pin" role="slider" aria-orientation="vertical" aria-label="Loss limit" aria-valuemin="0.1"><i aria-hidden="true"></i><span>Limit</span><b id="fx-knob-value"></b></button>':''}`).join('')}</div>
+    <svg class="fx-ties" aria-hidden="true" width="100%" height="100%"><path/><path/></svg>
+    <div class="fx-marks">${[1,0,2].map(k=>`<button type="button" class="fx-pin" data-fx="jump" value="${k}"></button>`).join('')}<button type="button" class="fx-knob fx-pin" role="slider" aria-orientation="vertical" aria-label="Loss limit" aria-valuemin="0.1"><span>Limit</span><b id="fx-knob-value"></b></button></div>
     <div class="fx-bar">
-      <div class="fx-periods" role="group" aria-label="Holding period, with each period's change for the shown end date">${periods.map(n=>`<button type="button" data-fx="steps" value="${n}"><i style="--tone:${tones[n]}"></i><span>${n}d</span><b class="tone"></b></button>`).join('')}</div>
+      <div class="fx-periods" role="group" aria-label="Holding period, with each period's change for the shown end date">${periods.map(n=>`<button type="button" data-fx="steps" value="${n}"><span>${n}d</span><b class="tone"></b></button>`).join('')}</div>
     </div>
     <div class="fx-sheet" id="fx-setup" role="group" aria-label="Position" hidden>
       <div class="fx-field"><label for="fx-pair">Pair</label>
@@ -67,6 +65,7 @@ export function mountMarket(el,lite,save){
       <button type="button" class="fx-done">Done</button>
     </div>
     <div class="fx-sheet" id="fx-more" hidden>
+      <p class="fx-honest">Research only. Past changes cannot predict future ones.</p>
       <div class="fx-next">
         <button type="button" data-action="review-file">${icon('journal',20)}<span>Review my trades</span>${icon('arrow',16)}</button>
         <button type="button" data-action="spread-review">${icon('chart',20)}<span>Check my broker spread</span>${icon('arrow',16)}</button>
@@ -74,7 +73,7 @@ export function mountMarket(el,lite,save){
       </div>
       <p class="fx-attribution">Free daily rates from the ${link}<span>${day(rows[0][0])} to ${day(last)} · ${state}</span></p>
       <details><summary>How this works</summary>
-        <p>Each slot is one ECB publication day and each bar is one window, standing on its last day. Its height is the change over that window: the deck in the middle is zero, gains rise from it and losses hang below it. All four holding periods share one scale; the period you choose is drawn as bars and the other three as cords, and the cursor marks the same end date on all of them. Drag the limit handle on the left edge to move the loss limit: bars that hang through the sheet lost more than that, and the count describes this sample only. The line in the lip is the reference rate, with a bracket from the first to the last day of the shown window. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
+        <p>Each bar is one holding window. On the left it stands on the window's last ECB publication day; on the right the same windows stand ranked from best to worst. Its height is the change over that window: the deck is zero, gains rise from it and losses hang below it. Each holding period is drawn on its own scale, fitted to its windows and the loss limit; the numbered levels on the left say which. The period buttons show each period's change for the window ending on the shown day. Drag the limit handle to move the loss limit: the part of a bar below it turns dark, and the count describes this sample only. The line in the lip is the reference rate, with a bracket from the first to the last day of the shown window. Holidays and weekends may lengthen a window. TradingRail calculates cross rates from same-day euro references and compares overlapping windows. Long uses end minus start, short reverses it. Quote currency change equals that difference times base units. Percentages use the starting rate.</p>
         <p>These are historical reference values. Actual trading costs, execution prices and leverage are excluded. “Worst” selects the lowest observed change in this sample. Losses can exceed it.</p>
       </details>
     </div>
@@ -82,9 +81,9 @@ export function mountMarket(el,lite,save){
   <section class="fx-below" aria-labelledby="fx-below-title"></section>`
   const q=s=>el.querySelector(s)
   const write=(id,value)=>{q('#fx-'+id).textContent=value}
-  const board=q('.fx-stage'),units=q('#fx-units'),when=q('.fx-when'),knob=q('.fx-knob'),result=q('.fx-result')
-  // Tab order runs top to bottom (Best, the limit, Worst, Latest); the
-  // array keeps the order of indices: worst, best, latest.
+  const board=q('.fx-stage'),units=q('#fx-units'),knob=q('.fx-knob'),result=q('.fx-result')
+  // Tab order runs top to bottom (Best, Worst, Latest); the array keeps the
+  // order of indices: worst, best, latest.
   const jump=Array.from(el.querySelectorAll('[data-fx="jump"]')).sort((a,b)=>+a.value-+b.value)
   const sizes=Array.from(el.querySelectorAll('[data-size]'))
   const chips=Array.from(el.querySelectorAll('[data-fx="steps"]'))
@@ -92,10 +91,10 @@ export function mountMarket(el,lite,save){
   const pair=q('#fx-pair')
   const table=windowTable(q('.fx-below'))
   pair.value=fx.pair
-  const targets={when,marks:jump,knob,head:q('.fx-head'),after:q('#fx-setup'),ties:Array.from(el.querySelectorAll('.fx-ties path')),bar:q('.fx-bar'),stamp:0}
-  let span_=null,windows=[],indices=[],current=-1,ceiling=1
-  // The headline, the tag and every period chip state the shown window:
-  // the selection, or the window under a resting pointer.
+  const targets={marks:jump,knob,head:q('.fx-head'),after:q('#fx-setup'),ties:Array.from(el.querySelectorAll('.fx-ties path')),bar:q('.fx-bar')}
+  let span_=null,windows=[],indices=[],current=-1,ceiling=1,values=[],dragging=false
+  // The headline and every period chip state the shown window: the
+  // selection, or the window under a resting pointer.
   function show(i){
     const p=windows[i]
     if(!p)return
@@ -105,18 +104,17 @@ export function mountMarket(el,lite,save){
     pct.textContent=signed(p.change*100)+'%'
     pct.dataset.tone=tone.tone
     write('say',fx.steps+'-day change ')
+    write('when',span(p.start,p.end))
     write('rates',rate(p.from)+' → '+rate(p.to))
-    when.textContent=span(p.start,p.end)
     result.classList.toggle('loss',p.pnl<0)
     result.classList.toggle('gain',p.pnl>0)
     const slot=i+fx.steps
     for(const b of chips){
       const n=+b.value,v=span_.bySlot[n][slot],out=b.querySelector('b')
-      out.textContent=Number.isFinite(v)?signed(v*100)+'%':'–'
+      out.textContent=Number.isFinite(v)?signed(v*100)+'%':'n/a'
       out.dataset.tone=Number.isFinite(v)?polarity(v).tone:'flat'
       b.setAttribute('aria-label',days(n)+', '+(Number.isFinite(v)?signed(v*100)+'%':'no window ending '+date(windows[i].end)))
     }
-    targets.stamp++
   }
   function point(i){
     const p=windows[i]
@@ -143,7 +141,6 @@ export function mountMarket(el,lite,save){
     const size=windows.length,hits=windows.filter(p=>reached(p,fx.limit)).length,text=percent(fx.limit)
     const hit=q('#fx-hit')
     hit.textContent=hits+' of '+size
-    hit.dataset.tone=hits?'loss':'flat'
     write('level',text)
     write('knob-value',text)
     write('count',hits+' of '+size+' windows lost more')
@@ -156,9 +153,13 @@ export function mountMarket(el,lite,save){
     knob.setAttribute('aria-valuenow',String(fx.limit))
     knob.setAttribute('aria-valuetext',text+', '+hits+' of '+size+' windows lost more than '+text)
     table.limit(fx.limit)
-    targets.stamp++
   }
-  function update(){
+  // The scale of the shown period: its own windows and the limit.
+  function range(){
+    const r=extent(values,fx.limit/100)
+    return {lo:r.lo,hi:r.hi}
+  }
+  function update(rescaled){
     const valid=units.validity.valid
     q('#fx-error').hidden=valid
     board.classList.toggle('fx-invalid',!valid)
@@ -175,6 +176,7 @@ export function mountMarket(el,lite,save){
     sizes[1].disabled=fx.units>50000000
     span_=horizons(rows,fx.pair,fx.units,fx.side)
     windows=span_.all[fx.steps]
+    values=windows.map(p=>p.change)
     const size=windows.length
     indices=[windows.reduce((j,p,i)=>p.pnl<windows[j].pnl?i:j,0),windows.reduce((j,p,i)=>p.pnl>windows[j].pnl?i:j,0),size-1]
     write('base',fx.pair.slice(0,3))
@@ -195,27 +197,38 @@ export function mountMarket(el,lite,save){
     const rates=dates.map((d,j)=>j<size?windows[j].from:windows[j-fx.steps].to)
     table.set(windows,{quote:fx.pair.slice(-3),limit:fx.limit,span})
     count()
-    scene.set({values:windows.map(p=>p.change),steps:fx.steps,dates,rates,low:Math.min(...rates),high:Math.max(...rates),
-      lo:span_.lo,hi:span_.hi,limit:fx.limit/100,indices,
-      lanes:periods.filter(n=>n!==fx.steps).map(n=>({steps:n,values:span_.bySlot[n],tone:tones[n]}))})
-    // The tag keeps the width of its longest date for this dataset, read
-    // once here so a scrub never measures it.
-    const longest=windows.reduce((a,p)=>{const t=span(p.start,p.end);return t.length>a.length?t:a},'')
-    when.style.minWidth=''
-    when.textContent=longest
-    when.style.minWidth=Math.ceil(when.getBoundingClientRect().width)+'px'
+    scene.set({values,steps:fx.steps,dates,rates,low:Math.min(...rates),high:Math.max(...rates),...range(),
+      top:Math.max(0,...values),bottom:Math.min(0,...values),limit:fx.limit/100,indices})
     // The same end date in the new period, or the nearest window to it.
     // A first visit opens on the latest window.
     const keep=keepEnd(windows,fx.end)
     current=-1
     point(keep)
+    // A new period has its own scale: the numbered levels light up as they move.
+    if(rescaled){
+      board.classList.remove('fx-rescaled')
+      void board.offsetWidth
+      board.classList.add('fx-rescaled')
+      clearTimeout(flash)
+      flash=setTimeout(()=>board.classList.remove('fx-rescaled'),900)
+    }
   }
-  function setLimit(value){
-    const next=Math.round(Math.max(.1,Math.min(ceiling,value))*10)/10
+  let flash=0
+  // A limit set by keys or the sheet may reach past the drawn range, which
+  // then grows to show it; a dragged one stops at the bottom of the field
+  // and the range follows when the finger lifts.
+  function setLimit(value,drag=false){
+    const floor=drag?Math.min(ceiling,Math.floor(scene.floor()*10+1e-9)/10):ceiling
+    const next=Math.round(Math.max(.1,Math.min(floor,value))*10)/10
     if(next===fx.limit)return
     fx.limit=next
     count()
     scene.limit(next/100)
+    if(!drag)fit()
+  }
+  function fit(){
+    const r=range()
+    scene.range(r.lo,r.hi)
   }
   // The handle: drag it, or step it with the arrow keys.
   let slip=0
@@ -224,11 +237,18 @@ export function mountMarket(el,lite,save){
     event.preventDefault()
     try{knob.setPointerCapture(event.pointerId)}catch{}
     slip=scene.reach(event.clientY)-fx.limit
+    dragging=true
     scene.grip(true)
     board.classList.add('fx-holding')
   }
-  knob.onpointermove=event=>{if(knob.hasPointerCapture(event.pointerId))setLimit(scene.reach(event.clientY)-slip)}
-  knob.onpointerup=knob.onpointercancel=()=>{scene.grip(false);board.classList.remove('fx-holding')}
+  knob.onpointermove=event=>{if(dragging&&knob.hasPointerCapture(event.pointerId))setLimit(scene.reach(event.clientY)-slip,true)}
+  knob.onpointerup=knob.onpointercancel=()=>{
+    if(!dragging)return
+    dragging=false
+    scene.grip(false)
+    board.classList.remove('fx-holding')
+    fit()
+  }
   knob.onkeydown=event=>{
     const move={ArrowDown:.1,ArrowLeft:-.1,ArrowUp:-.1,ArrowRight:.1,PageDown:.5,PageUp:-.5}[event.key]
     if(move)setLimit(fx.limit+move)
@@ -266,18 +286,19 @@ export function mountMarket(el,lite,save){
   // A dialog opened from the source sheet returns focus to the source
   // button: focus moves there before the sheet hides its own button.
   q('#fx-more').addEventListener('click',event=>{if(event.target.closest('[data-action]'))sheet(-1,true)})
-  units.oninput=update
-  pair.onchange=()=>{fx.pair=pair.value;update()}
-  sizes.forEach(b=>b.onclick=()=>{units.value=String(Math.floor(fx.units*Number(b.dataset.size)));update();if(b.disabled)units.focus({preventScroll:true})})
+  units.oninput=()=>update(false)
+  pair.onchange=()=>{fx.pair=pair.value;update(true)}
+  sizes.forEach(b=>b.onclick=()=>{units.value=String(Math.floor(fx.units*Number(b.dataset.size)));update(false);if(b.disabled)units.focus({preventScroll:true})})
   jump.forEach((b,i)=>b.onclick=()=>point(indices[i]))
-  for(const b of el.querySelectorAll('[data-fx=steps],[data-fx=side]'))b.onclick=()=>{if(+b.value!==fx[b.dataset.fx]){fx[b.dataset.fx]=+b.value;update()}}
+  for(const b of el.querySelectorAll('[data-fx=steps],[data-fx=side]'))b.onclick=()=>{if(+b.value!==fx[b.dataset.fx]){fx[b.dataset.fx]=+b.value;update(true)}}
   q('#fx-save').onclick=()=>{
     const csv=['source,pair,side,base_units,intervals,start,end,start_rate,end_rate,change_percent,change_in_'+fx.pair.slice(-3)+',loss_threshold_pct,reached',
       ...windows.map(p=>['ECB (TradingRail calculations)',fx.pair,fx.side===1?'long':'short',fx.units,fx.steps,p.start,p.end,p.from,p.to,(p.change*100).toFixed(6),p.pnl.toFixed(4),fx.limit,reached(p,fx.limit)?'yes':'no'].join(','))]
     save('tradingrail-'+fx.pair.replace('/','')+'-'+last+'.csv',csv.join('\r\n'),'text/csv')
   }
-  update()
+  update(false)
   return ()=>{
+    clearTimeout(flash)
     document.removeEventListener('pointerdown',outside,true)
     table.release()
     scene.destroy()

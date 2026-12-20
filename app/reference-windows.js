@@ -15,19 +15,18 @@ export function span(start,end){
 // The loss count: a window counts when it lost the limit or more.
 export const reached=(p,limit)=>p.change*100<=-limit+1e-10
 
-// All four holding periods, the shared scale and every chip's reading,
-// computed once per dataset. Values by slot (end date), NaN before a
-// period's first window. lo and hi bound every period, so a change of
-// period never changes the scale.
+// All four holding periods and every chip's reading, computed once per
+// dataset. Values by slot (end date), NaN before a period's first window.
+// deepest is the deepest loss of any period, which bounds the limit.
 export function horizons(rows,pair,units,side){
   const all={},bySlot={}
-  let low=0,high=0
+  let low=0
   for(const n of periods){
     all[n]=exposures(rows,pair,units,n,side)
     bySlot[n]=new Array(rows.length).fill(NaN)
-    all[n].forEach((p,j)=>{bySlot[n][j+n]=p.change;low=Math.min(low,p.change);high=Math.max(high,p.change)})
+    all[n].forEach((p,j)=>{bySlot[n][j+n]=p.change;low=Math.min(low,p.change)})
   }
-  return {all,bySlot,lo:Math.min(-.0025,low*1.06),hi:Math.max(.0025,high*1.06),deepest:-low}
+  return {all,bySlot,deepest:-low}
 }
 
 // The deepest limit worth setting, in percent: the deepest loss of any
