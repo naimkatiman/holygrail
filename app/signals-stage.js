@@ -41,14 +41,15 @@ function words(i){
   if(!p)return null
   const o=p.order,v=o?.net??0,state=states[o?.state]||''
   const run=model.draw?(p.drawdown?multiple(p.drawdown)+' below the high':'At a new high'):'Running '+multiple(p.net)
-  return {what:stamp(p.t)+' · exit '+i+' of '+model.n,value:multiple(v)+(state?' · '+state.toLowerCase():''),
+  return {what:'Closed '+stamp(p.t)+' · exit '+i+' of '+model.n,value:multiple(v)+(state?' · '+state.toLowerCase():''),
     money:i<model.n||model.draw?run:'',sign:v,state,v}
 }
 
 function write(i){
   const {tag}=live.targets,w=words(i)
   if(!w){tag.innerHTML='';return}
-  tag.innerHTML='<span class="sp-when">'+day(exit(i).t)+'<span class="sp-time"> '+time(exit(i).t)+'</span></span><span class="sp-what">'+signed(w.v)+(w.state?'<small>'+w.state+'</small>':'')+'</span>'+
+  // The ridge and the lane are drawn at exits, so the tag names the close (the ledger lists the signal time).
+  tag.innerHTML='<span class="sp-when">Closed '+day(exit(i).t)+'<span class="sp-time"> '+time(exit(i).t)+'</span></span><span class="sp-what">'+signed(w.v)+(w.state?'<small>'+w.state+'</small>':'')+'</span>'+
     (w.money?'<span class="sp-run">'+w.money+'</span>':'')
   tag.setAttribute('aria-label','Open exit '+i+': '+[w.what,w.value,w.money].filter(Boolean).join(', '))
 }
@@ -146,7 +147,8 @@ const handlers={
   // 60 px tall on a phone, 80 px on a desktop) stays under the top bar, and
   // under the headline where it would meet it.
   roof:(small,a=-Infinity,b=Infinity)=>{
-    const tall=small?68:86,bar=(small?64:72)+tall,head=live?.now.roof
+    // A landscape phone's top bar ends at about 54 px.
+    const tall=small?68:86,bar=(live?.now.sideways?58:small?64:72)+tall,head=live?.now.roof
     return head&&a<head[1]&&b>head[0]?Math.max(bar,head[2]+tall):bar
   },
   lean:place=>{if(live)lean(place)},
@@ -154,6 +156,8 @@ const handlers={
   small:phone=>phone||!!live?.now.sideways,
   // Half the width of the exit-group row, to keep it inside the screen.
   half:()=>live?.now.kindsHalf||0,
+  // A landscape phone's Explore button sits right of the exit groups' row.
+  aside:()=>live?.now.sideways?128:0,
   flat(on){
     if(!live)return
     live.now.board.classList.toggle('sp-flat',on)

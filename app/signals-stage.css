@@ -282,7 +282,8 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
   .sp-kind-mark { display:none }
   .sp-switch button { padding:0 8px }
   .sp-stage .sp-summary { padding:0 12px }
-  .sp-honest span { display:none }
+  /* The research line stays; it wraps to two short lines beside Explore. */
+  .sp-honest { line-height:1.3 }
 }
 /* Landscape phone: answer and bar on the left, the stand on the right. */
 @media screen and (max-height:610px) and (orientation:landscape) {

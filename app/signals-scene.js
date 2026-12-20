@@ -330,7 +330,7 @@ function model(host,targets,handlers){
       if(!data?.n||!selected)return false
       out.set(x(selected),yOf(Math.max(0,show.gross[selected],show.net[selected]))+.18,d.zf);return true
     },wide)
-    stage.anchor(kinds,out=>{if(!data?.n)return false;out.set(0,scale.low-.14,d.front+.012);return true},()=>{const h=handlers.half()+8;return [0,h,0,h]})
+    stage.anchor(kinds,out=>{if(!data?.n)return false;out.set(0,scale.low-.14,d.front+.012);return true},()=>{const h=handlers.half()+8;return [0,h+(handlers.aside?.()||0),0,h]})
     knobAnchor=stage.anchor(knob,out=>{
       if(!data?.n||data.draw)return false
       const n=data.n;out.set(x(n),yOf((show.net[n]+show.gross[n])/2),d.zf);return true
@@ -349,7 +349,7 @@ function model(host,targets,handlers){
     const knob=!data.draw&&stage.project(x(n),yOf((show.net[n]+show.gross[n])/2),d.zf,spot),small=handlers.small(phone(stage))
     // The value levels stand just left of the stand: the card starts right of them.
     const levels=stage.project(-d.L/2-.36,yOf(data.top),d.zf,edge)
-    const place=leanFor(n>1?(selected-1)/(n-1):.5,at,knob||null,small,stage.width,(a,b)=>handlers.roof(small,a,b),levels?levels[0]:4)
+    const place=leanFor(n>1?(selected-1)/(n-1):.5,at,knob||null,small,stage.width,(a,b)=>handlers.roof(small,a,b),levels?levels[0]+8:4)
     tagTop=place.top
     handlers.lean(place)
   }
