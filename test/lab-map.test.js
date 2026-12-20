@@ -4,6 +4,7 @@ import { reader, costLimit, delayLimit, answer, quantize, verdict } from '../app
 import { relief, shore, exitOf } from '../app/lab-relief.js'
 import { tickEvery, mapSpec } from '../app/lab-labels.js'
 import { connectPaths } from '../app/paths.js'
+import { heldChip } from '../app/lab-gesture.js'
 
 // A grid like lib/landscape.js returns, with a result that falls with cost
 // and with delay: avg = 1 - cost/5.55 - delay/1000.
@@ -150,6 +151,32 @@ test('the cost axis name sits below the marker chip at full height, wherever the
   }
 })
 
+test('the tags step out of the reading chip where the kit really draws it, measured once per press',()=>{
+  let reads=0
+  const rect=r=>()=>{reads++;return r}
+  const chip={offsetWidth:200,offsetHeight:90,dataset:{state:'held'}},safe={getBoundingClientRect:rect({left:0,top:0,right:390,bottom:844})}
+  const host={getBoundingClientRect:rect({left:0,top:100}),ownerDocument:{querySelector:s=>s==='.stage-chip'?chip:s==='.stage-safe'?safe:null}}
+  const held=heldChip(host)
+  // A finger at host (195,400) is client (195,500): the chip sits 56 px above it, centred.
+  const a={...held.at(195,400)}
+  assert.ok(Math.abs(a.x-(195-108-6))<1e-9&&Math.abs(a.y-(500-56-97.2-100-6))<1e-9,JSON.stringify(a))
+  assert.ok(Math.abs(a.w-228)<1e-9&&a.soft)
+  // Near the top it moves beside the finger, as the kit does, and nothing is read again.
+  const before=reads,b=held.at(60,-60)
+  assert.ok(b.x>60,JSON.stringify(b))
+  assert.equal(reads,before)
+  // Settled after a release or a tap it still shows, and still claims its box.
+  chip.dataset.state='settled'
+  assert.ok(held.at(195,400))
+  assert.equal(reads,before)
+  // Faded: nothing to keep out of; the next time it shows it is measured again.
+  delete chip.dataset.state
+  assert.equal(held.at(195,400),null)
+  chip.dataset.state='held'
+  held.at(195,400)
+  assert.equal(reads,before+2)
+})
+
 // Enough DOM for connectPaths: one flat with pointer handlers, its readouts and sliders.
 function stressDom(){
   const nodes=new Map()
@@ -196,4 +223,13 @@ test('the drawdown-limit pill stays whole inside the clipped columns at both edg
   const bottom=parseFloat(flat.pill.style.top)
   assert.ok(198+bottom>=0&&198+bottom+30<=200,'pill top '+bottom)
   delete globalThis.document
+})
+
+test('a hidden reading chip claims no room and its last size is never kept for the next press',()=>{
+  const chip={offsetWidth:30,offsetHeight:12,dataset:{}},safe={getBoundingClientRect:()=>({left:0,top:0,right:390,bottom:844})}
+  const host={getBoundingClientRect:()=>({left:0,top:0}),ownerDocument:{querySelector:s=>s==='.stage-chip'?chip:s==='.stage-safe'?safe:null}}
+  const held=heldChip(host)
+  assert.equal(held.at(195,400),null)
+  Object.assign(chip,{offsetWidth:200,offsetHeight:90,dataset:{state:'held'}})
+  assert.ok(Math.abs(held.at(195,400).w-228)<1e-9)
 })

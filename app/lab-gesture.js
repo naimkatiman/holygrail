@@ -1,3 +1,5 @@
+import { chipAt } from '../lib/gesture.js'
+
 // What the model and the flat map both hand to the kit's scrubber. The marker
 // is the costs being tested. A sideways drag moves it along the cost axis and
 // never scrolls the page; a mouse drag also follows the pointer across the
@@ -5,6 +7,30 @@
 // sets both. Arrow keys, Page keys, Home and End step the cost in 0.5 bps.
 // locate(event) maps a pointer to grid units {u,v} on the map or null.
 export const KEY_STEP=.5
+
+// Where the kit's reading chip is, in host px, while it shows (held, and for a
+// moment after a release or a tap), so the map's tags that may move step out
+// of it instead of hiding under it; null when it is not on screen. Its size
+// and the safe box are read once each time it appears, then the kit's own
+// chipAt() gives the place on every frame, so no frame reads layout.
+export function heldChip(host){
+  const box={x:0,y:0,w:0,h:0,soft:true},doc=host.ownerDocument
+  let seen=null,chip=null
+  return {
+    at(fx,fy){
+      if(!chip||chip.isConnected===false)chip=doc.querySelector('.stage-chip')
+      if(!chip||!chip.dataset?.state){seen=null;return null}
+      if(!seen){
+        const safe=doc.querySelector('.stage-safe')
+        if(!safe||!chip.offsetWidth)return Object.assign(box,{x:fx-120,y:fy-150,w:240,h:180})
+        const r=host.getBoundingClientRect()
+        seen={w:chip.offsetWidth*1.08,h:chip.offsetHeight*1.08,safe:safe.getBoundingClientRect(),dx:r.left,dy:r.top}
+      }
+      const p=chipAt(fx+seen.dx,fy+seen.dy,seen.w,seen.h,seen.safe)
+      return Object.assign(box,{x:p.x-seen.dx-6,y:p.y-seen.dy-6,w:seen.w+12,h:seen.h+12})
+    }
+  }
+}
 
 export function markScrub(handlers,locate,anchor){
   const pointer=event=>event&&'pointerType' in event

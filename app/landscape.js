@@ -63,8 +63,8 @@ export function mountLandscape(ctx,r,apply){
     <div class="lab-scene" id="lab-probe" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter"><svg class="lab-board" width="100%" height="100%" aria-hidden="true"></svg></div>
     <div class="lab-result" role="status" aria-live="polite" aria-atomic="true">
       <p class="lab-figure"><strong id="lab-avg" class="tone"></strong><b>R <span>per signal</span></b></p>
-      <p class="lab-what" id="lab-what" hidden><span>what if</span><b id="lab-base"></b></p>
       <p class="lab-say" id="lab-say"></p>
+      <p class="lab-what" id="lab-what"><span>what if</span><b id="lab-base"></b></p>
       <p class="lab-note" id="lab-note" hidden></p>
     </div>
     <div class="lab-bar">
@@ -119,9 +119,11 @@ export function mountLandscape(ctx,r,apply){
     result.dataset.tone=s.tone
     limit=s.cost
     q('#lab-say').textContent=s.say
-    // A marker away from the costs in use is a what-if, and says so beside the result in use.
+    // A marker away from the costs in use is a what-if, and says so beside the
+    // result in use. Its line keeps its room when empty, so the map below is
+    // fitted once and nothing moves when it appears.
     const what=q('#lab-what')
-    what.hidden=s.here||s.base==null
+    what.classList.toggle('on',!(s.here||s.base==null))
     q('#lab-base').textContent=s.base==null?'':'in use '+multiple(s.base)
     const note=q('#lab-note'),few=s.n>0&&s.n<30
     note.hidden=!few

@@ -4,7 +4,7 @@ import { BufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, MeshStandardMa
 import { slab } from './lab-ticks.js'
 import { flatBoard } from './lab-flat.js'
 import { mapLabels, mapSpec } from './lab-labels.js'
-import { markScrub } from './lab-gesture.js'
+import { markScrub, heldChip } from './lab-gesture.js'
 
 // The cost map as a clay relief in a porcelain tray, filled with still water
 // up to break-even. Spread cost runs left to right, entry delay from the
@@ -311,7 +311,8 @@ function model(host,targets,handlers){
     if(!field||!stage)return null
     const fresh=strict||!box
     if(fresh)box=host.getBoundingClientRect()
-    if(held)finger=[event.clientX-box.left,event.clientY-box.top]
+    // A press, a drag or a tap: where the kit's reading chip will float. A hover is not one.
+    if(held||event.type!=='pointermove')finger=[event.clientX-box.left,event.clientY-box.top]
     const ray=cast(event,box)
     if(!ray)return null
     const o=ray.origin,d=ray.direction,{cols,rows}=field
@@ -383,13 +384,18 @@ function model(host,targets,handlers){
   // The pin's head is kept clear too, so a tag never sits on the marker.
   // While a finger is down the kit's reading chip floats above it: the tags
   // that may move step out of that box instead of hiding under the chip.
-  const headAt=[0,0],pinBox={x:0,y:0,w:0,h:0,soft:true},chipBox={x:0,y:0,w:0,h:0,soft:true}
+  const headAt=[0,0],pinBox={x:0,y:0,w:0,h:0,soft:true}
+  const chip=heldChip(host)
+  let recheck=0
   function drawn(){
     if(!field||!view.text)return
     const p=meshes.head.position,r=small?16:22
     const near=stage.project(p.x,p.y,p.z,headAt)
     const keep=near?[...avoid,Object.assign(pinBox,{x:near[0]-r,y:near[1]-r,w:r*2,h:r*2})]:[...avoid]
-    if(held&&finger)keep.push(Object.assign(chipBox,{x:finger[0]-120,y:finger[1]-150,w:240,h:180}))
+    // While the chip shows the tags keep out of it, and a later frame puts them
+    // back once the kit has faded it.
+    const over=finger&&chip.at(finger[0],finger[1])
+    if(over){keep.push(over);clearTimeout(recheck);recheck=setTimeout(()=>stage?.invalidate(false),300)}
     labels.place(mapSpec({...view.text,mark:{...view.text.mark,u:mark.u,v:mark.v},hover:view.hover&&view.text.hover?{...view.text.hover,u:view.hover.u,v:view.hover.v}:null,ghost:view.ghost,spans:view.spans},spot,{width:stage.width,height:stage.height,avoid:keep}))
   }
   function start(){
@@ -481,12 +487,13 @@ function model(host,targets,handlers){
     grip(on){
       if(flat){chart.grip(on);return}
       held=on
-      if(on){mark.u=mark.tu;mark.v=mark.tv}else finger=null
+      if(on){mark.u=mark.tu;mark.v=mark.tv}
       stage?.invalidate()
     },
     destroy(){
       if(field&&!flat&&now)memory={cols:field.cols,rows:field.rows,now:goal?Float32Array.from(goal):now.slice()}
       chart?.destroy()
+      clearTimeout(recheck)
       labels.release()
       scrap()
       for(const item of [body,sides,lake,stem,head,bead,cap,dot,surface,walls,veil,water])item.dispose()

@@ -2,13 +2,14 @@ import { scrubber } from './scrub.js'
 import { phone } from './clay-world.js'
 import { shore } from './lab-relief.js'
 import { mapLabels, mapSpec } from './lab-labels.js'
-import { markScrub } from './lab-gesture.js'
+import { markScrub, heldChip } from './lab-gesture.js'
 
 // The cost map without depth, for Lite, browsers without WebGL and after a
 // lost context: the same map seen from above, the same colours shaded as if
 // lit from the front left, the same contours, break-even line, marker,
 // labels and gestures. Spread cost runs left to right, delay bottom to top.
-const RIM=10
+// Losing ground is seen through the same pale water as on the model.
+const RIM=10,WATER=[190,214,232]
 const ramp=[[0,[228,240,234]],[.6,[95,169,141]],[1,[43,110,88]]],sink=[[0,[246,231,223]],[.6,[207,139,108]],[1,[150,59,44]]]
 function tone(list,t){
   for(let k=1;k<list.length;k++)if(t<=list[k][0]){
@@ -28,9 +29,10 @@ function raster(field,doc){
   const span=Math.max(1e-6,field.high-field.low),e=.12
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const u=x/(w-1)*(cols-1),v=(1-y/(h-1))*(rows-1),r=field.at(u,v)
-    const c=field.trust(u,v)<.999?[201,206,216]:r>=0?tone(ramp,Math.min(1,r/Math.max(field.high,1e-6))):tone(sink,Math.min(1,r/Math.min(field.low,-1e-6)))
+    const ground=field.trust(u,v)<.999?[201,206,216]:r>=0?tone(ramp,Math.min(1,r/Math.max(field.high,1e-6))):tone(sink,Math.min(1,r/Math.min(field.low,-1e-6)))
     const sx=(field.at(u+e,v)-field.at(u-e,v))/span*3.2,sz=(field.at(u,v+e)-field.at(u,v-e))/span*3.2
     const light=Math.max(.8,Math.min(1.12,1-(sx*.6-sz*.45)*.5))
+    const c=r<0&&field.trust(u,v)>=.999?ground.map((q,k)=>q*.7+WATER[k]*.3):ground
     const o=(y*w+x)*4
     px[o]=Math.min(255,c[0]*light);px[o+1]=Math.min(255,c[1]*light);px[o+2]=Math.min(255,c[2]*light);px[o+3]=255
   }
@@ -39,10 +41,10 @@ function raster(field,doc){
 }
 
 export function flatBoard(host,targets,handlers){
-  const svg=host.querySelector('svg'),doc=host.ownerDocument,labels=mapLabels(host)
+  const svg=host.querySelector('svg'),doc=host.ownerDocument,labels=mapLabels(host),chip=heldChip(host)
   let data=null,field=null,area=null,picture='',avoid=[],box=null
   const mark={u:0,v:0},view={ghost:null,bead:null,hover:null,text:null}
-  let held=false,frame=0
+  let held=false,frame=0,finger=null,recheck=0
   const px=u=>area.left+u/(field.cols-1)*(area.right-area.left)
   const py=v=>area.bottom-v/(field.rows-1)*(area.bottom-area.top)
   function room(width,height){
@@ -106,7 +108,10 @@ export function flatBoard(host,targets,handlers){
     g.innerHTML=out
     // The pin is kept clear of every label, as on the model.
     const keep=[...avoid,{x:x-14,y:y-14,w:28,h:28,soft:true}]
-    if(view.text)labels.place(mapSpec({...view.text,mark:{...view.text.mark,u:mark.u,v:mark.v},hover:view.hover&&view.text.hover?{...view.text.hover,u:view.hover.u,v:view.hover.v}:null,ghost:view.ghost},spot,{width:area.width,height:area.height,avoid:keep}))
+    // The tags keep out of the kit's reading chip while it shows, and come back after.
+    const over=finger&&chip.at(finger[0],finger[1])
+    if(over){keep.push(over);clearTimeout(recheck);recheck=setTimeout(later,300)}
+    if(view.text)labels.place(mapSpec({...view.text,mark:{...view.text.mark,u:mark.u,v:mark.v},hover:view.hover&&view.text.hover?{...view.text.hover,u:view.hover.u,v:view.hover.v}:null,ghost:view.ghost,spans:view.spans},spot,{width:area.width,height:area.height,avoid:keep}))
   }
   const later=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;moving()})}
   function spot(u,v,where){
@@ -121,6 +126,7 @@ export function flatBoard(host,targets,handlers){
     if(!area||!field)return null
     if(strict||!box)box=host.getBoundingClientRect()
     const x=event.clientX-box.left,y=event.clientY-box.top
+    if(held||event.type!=='pointermove')finger=[x,y]
     const u=(x-area.left)/(area.right-area.left)*(field.cols-1),v=(area.bottom-y)/(area.bottom-area.top)*(field.rows-1)
     if(!Number.isFinite(u)||!Number.isFinite(v))return null
     const pad=.45
@@ -150,6 +156,7 @@ export function flatBoard(host,targets,handlers){
     sync(){scrub.sync()},
     destroy(){
       cancelAnimationFrame(frame)
+      clearTimeout(recheck)
       watch.disconnect()
       scrub.destroy()
       labels.release()

@@ -71,7 +71,7 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-figure>b span { font-size:clamp(14px,1.15vw,17px); font-weight:560; color:#56637c; letter-spacing:0 }
 .lab-result[data-tone=flat] .lab-figure>b { display:none }
 .lab-what { display:flex; align-items:center; gap:8px; margin-top:6px!important; font-size:13px; font-weight:600; color:#3a4763 }
-.lab-what[hidden] { display:none }
+.lab-what:not(.on) { visibility:hidden }
 .lab-what span { padding:2px 9px; border-radius:999px; background:#1a45cc; color:#fff; font-weight:660 }
 .lab-what b { font-weight:620; font-variant-numeric:tabular-nums }
 .lab-say { margin-top:10px!important; max-width:30em; font-size:17px; line-height:1.4; font-weight:560; color:#26324d }
