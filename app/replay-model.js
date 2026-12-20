@@ -48,16 +48,20 @@ export function precision(points) {
 }
 export const formatter=digits=>value=>Number.isFinite(value)?value.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits}):'–'
 
-// One linear scale. A level near the candles is on it. One further away than
-// six tenths of their range is named at the edge instead of squeezing them.
-export function scale(low,high,levels) {
+// One linear scale. The trade's own levels stay on it so its risk and reward
+// keep their true sizes, unless one is so far that the candles would shrink
+// to a sliver; other levels join only when they are near. A level left off
+// is named at the edge.
+export function scale(low,high,levels,near=[]) {
   if(low===high){
     const pad=Math.abs(low)*.0005||.01
     low-=pad;high+=pad
   }
-  const reach=(high-low)*.6
   let bottom=low,top=high
-  for(const level of levels)if(Number.isFinite(level)&&level>=low-reach&&level<=high+reach){bottom=Math.min(bottom,level);top=Math.max(top,level)}
+  for(const [list,span] of [[levels,2.5],[near,.6]]){
+    const reach=(high-low)*span
+    for(const level of list)if(Number.isFinite(level)&&level>=low-reach&&level<=high+reach){bottom=Math.min(bottom,level);top=Math.max(top,level)}
+  }
   const pad=(top-bottom)*.06,min=bottom-pad,max=top+pad
   const rough=(max-min)/5
   const magnitude=10**Math.floor(Math.log10(rough))
@@ -90,6 +94,9 @@ export function deskModel(ctx,r,narrow=false) {
     halfSpread(last,position.opts),Math.abs(signal.entry-signal.stop),position.opts)
   // The candle the position was filled on, while it is still on the desk.
   const filled=entry==null?-1:points.findIndex(p=>p.t===market.bars[position.start].t)
+  // Where the position's zones begin: its fill candle, or the left edge once
+  // that candle has scrolled off the desk.
+  const since=entry==null?-1:filled>=0?filled:0
   // The last closed practice trade, while its fill is on the desk and no
   // other position is open. fresh: it closed on the latest step.
   const row=position?null:r.history.at(-1)
@@ -98,8 +105,10 @@ export function deskModel(ctx,r,narrow=false) {
     // The step that closed it revealed exactly one candle: the exit's. A time
     // exit uses the close of the candle before its limit.
     const seen=market.bars[row.observedCount-1].t
-    const from=points.findIndex(p=>p.t===row.entryAt),to=row.state==='time'?candleAt(points,row.at-1):points.findIndex(p=>p.t===seen)
-    if(from>=0&&to>=from)closed={dir:row.dir,entry:row.entry,exit:row.exit,stop:row.stop,target:row.target,state:row.state,net:row.net,from,to,fresh:row.observedCount===r.cursor}
+    // A fill already off the desk starts the zones at its left edge.
+    const at=points.findIndex(p=>p.t===row.entryAt),from=at>=0?at:row.entryAt<points[0].t?0:-1
+    const to=row.state==='time'?candleAt(points,row.at-1):points.findIndex(p=>p.t===seen)
+    if(from>=0&&to>=from)closed={dir:row.dir,entry:row.entry,exit:row.exit,stop:row.stop,target:row.target,state:row.state,net:row.net,from,to,cut:at<0,fresh:row.observedCount===r.cursor}
   }
   let low=Infinity,high=-Infinity
   for(const p of points){low=Math.min(low,p.l);high=Math.max(high,p.h)}
@@ -110,8 +119,8 @@ export function deskModel(ctx,r,narrow=false) {
     return {i,label:oneDay?time(points[i].t):day(points[i].t)}
   })
   const show=formatter(precision(data.points))
-  const range=scale(low,high,[plan?.stop,plan?.target,entry,closed?.stop,closed?.target])
+  const range=scale(low,high,[plan?.stop,plan?.target,entry],[closed?.stop,closed?.target])
   for(const tick of range.ticks)tick.label=show(tick.v)
-  return {symbol:market.symbol,step:data.step,points,last,change:before?last.c-before.c:0,done,plan,entry,filled,open,closed,
+  return {symbol:market.symbol,step:data.step,points,last,change:before?last.c-before.c:0,done,plan,entry,filled,since,open,closed,
     ...range,times,narrow,show}
 }

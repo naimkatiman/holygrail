@@ -10,7 +10,7 @@ import { tagLayer } from './replay-tags.js'
 // data, and the scale and framing come from revealed candles only. The trade
 // is drawn where it lives: the plan over the hidden part, an open position
 // from its fill candle onward, a closed one between its fill and its exit.
-const RISE=6,EDGE=.34,TOP=RISE+EDGE*2,BASE=.62,BOARD=.34,LIP=.2,FOOT=.12,BODY=.2,THIN=.12,PANE=.62,SHELF=.7,SLOTS=56,TICKS=10
+const RISE=6,EDGE=.34,TOP=RISE+EDGE*2,BOARD=.22,LIP=.2,BODY=.2,THIN=.12,PANE=.62,SHELF=.7,SLOTS=56,TICKS=10
 const hash=t=>((Math.sin(t*.0001+12.9898)*43758.5453)%1+1)%1
 const none={r:0,g:0,b:0,x:0,y:0,z:0,hx:0,hy:0,hz:0}
 
@@ -59,23 +59,25 @@ function model(host,targets,handlers){
     const narrow=phone(size),exploring=Boolean(stage?.exploring)
     const inset=frameOf(host,targets,size,narrow,exploring)
     const roomW=Math.max(40,size.width-inset.left-inset.right),roomH=Math.max(40,size.height-inset.top-inset.bottom)
-    const tall=TOP+LIP+BASE+FOOT
-    let label=.9,wide=10
-    for(let pass=0;pass<3;pass++){
-      wide=Math.max(4.6,Math.min(24,roomW/roomH*tall*.97-label-LIP))
-      label=Math.max(.5,Math.min(1.6,(narrow?50:66)/(roomW/(wide+label+LIP))))
+    // The margins carry the labels: the left one the prices, the bottom one
+    // the times. Both are sized in screen pixels, so no label leaves the board.
+    let base=.6,label=.9,wide=10,unit=40
+    for(let pass=0;pass<4;pass++){
+      wide=Math.max(4.6,Math.min(24,roomW/roomH*(TOP+LIP+base)*.97-label-LIP))
+      unit=roomW/(wide+label+LIP)
+      label=Math.max(.5,Math.min(1.8,(narrow?70:80)/unit))
+      base=Math.max(.36,Math.min(1.2,(narrow?30:34)/unit))
     }
-    const unit=roomW/(wide+label+LIP)
     const future=Math.max(narrow?wide*.3:wide*.15,(narrow?108:176)/unit)
-    const next={wide,label,small:narrow,future,unit}
-    if(!lay||Math.abs(next.wide-lay.wide)>.01||Math.abs(next.label-lay.label)>.01||Math.abs(next.future-lay.future)>.01||next.small!==lay.small){lay=next;relay()}
-    return {azimuth:narrow?.05:.07,elevation:.1,box:[[-wide/2-label,-BASE-FOOT,-BOARD],[wide/2+LIP,TOP+LIP,SHELF]],inset}
+    const next={wide,label,base,small:narrow,future,unit}
+    if(!lay||['wide','label','base','future'].some(key=>Math.abs(next[key]-lay[key])>.01)||next.small!==lay.small){lay=next;relay()}
+    return {azimuth:narrow?.05:.07,elevation:.1,box:[[-wide/2-label,-base,-BOARD],[wide/2+LIP,TOP+LIP,SHELF]],inset}
   }
   function relay(){
     if(!stage||!lay)return
     const x0=-lay.wide/2-lay.label,x1=lay.wide/2+LIP
-    block(board,fine,0,{x:(x0+x1)/2,y:(TOP+LIP-BASE)/2,z:-BOARD/2,hx:(x1-x0)/2,hy:(TOP+LIP+BASE)/2,hz:BOARD/2,r:1,g:1,b:1},.1)
-    block(board,fine,1,{x:(x0+x1)/2,y:-BASE-FOOT/2,z:(SHELF+.5-BOARD-.2)/2,hx:(x1-x0)/2+.12,hy:FOOT/2,hz:(SHELF+.5+BOARD+.2)/2,r:1,g:1,b:1},.05)
+    block(board,fine,0,{x:(x0+x1)/2,y:(TOP+LIP-lay.base)/2,z:-BOARD/2,hx:(x1-x0)/2,hy:(TOP+LIP+lay.base)/2,hz:BOARD/2,r:1,g:1,b:1},.1)
+    block(board,fine,1,none,0)
     block(board,fine,2,none,0)
     board.getAttribute('position').needsUpdate=true
     const n=nowX(),right=lay.wide/2+LIP*.5
@@ -84,7 +86,7 @@ function model(host,targets,handlers){
     edge.scale.set(.032,TOP+.04,.032)
     edge.position.set(n,TOP/2,PANE+.02)
     set?.release()
-    set=ground(stage,{boxes:[[x0,-BASE-FOOT,-BOARD,x1,TOP+LIP,0],[x0-.12,-BASE-FOOT,-BOARD-.2,x1+.12,-BASE,SHELF+.5]],depth:.34})
+    set=ground(stage,{boxes:[[x0,-lay.base,-BOARD,x1,TOP+LIP,0]],depth:.3})
     if(data)aims()
   }
   function aims(){
@@ -143,15 +145,15 @@ function model(host,targets,handlers){
     // A closed trade: a stud where it left, in the colour of its result.
     const out=closed?now[closed.to]:null,tone=closed?.net<0?paint.loss:paint.gain
     block(marks,rough,TICKS+2,out?{x:out.x,y:shelf(lv.exit),z:BODY+.16,hx:.085,hy:.085,hz:.06,r:tone.r*.85,g:tone.g*.85,b:tone.b*.85}:none,.06)
-    block(marks,rough,TICKS+3,closed?{x:now[closed.from].x,y:shelf(lv.was),z:BODY+.16,hx:.07,hy:.07,hz:.05,r:.45,g:.5,b:.62}:none,.05)
+    block(marks,rough,TICKS+3,closed&&!closed.cut?{x:now[closed.from].x,y:shelf(lv.was),z:BODY+.16,hx:.07,hy:.07,hz:.05,r:.45,g:.5,b:.62}:none,.05)
     // Plan or position: risk and reward as tinted volumes. The plan lives over
     // the hidden part; a position runs from its fill candle to the edge.
-    const plan=data.plan,from=fill?fill.x-pitch/2:n,base=Number.isFinite(lv.entry)?lv.entry:lv.last
+    const plan=data.plan,since=now[data.since],from=since?since.x-pitch/2:n,base=Number.isFinite(lv.entry)?lv.entry:lv.last
     slab(zones.reward,from,right,base,plan?lv.target:NaN,SHELF)
     slab(zones.risk,from,right,base,plan?lv.stop:NaN,SHELF)
     bar(rods.target,from,right,plan?lv.target:NaN,.026,SHELF+.01)
     bar(rods.stop,from,right,plan?lv.stop:NaN,.026,SHELF+.01)
-    bar(rods.entry,fill?fill.x:n,right,fill?lv.entry:NaN,.016,SHELF+.01)
+    bar(rods.entry,fill?fill.x:since?since.x-pitch/2:n,right,since?lv.entry:NaN,.016,SHELF+.01)
     const a=closed?now[closed.from].x-pitch/2:0,b=closed?now[closed.to].x+pitch/2:0
     slab(zones.wasReward,a,b,lv.was,closed?lv.wasTarget:NaN,BODY+.06)
     slab(zones.wasRisk,a,b,lv.was,closed?lv.wasStop:NaN,BODY+.06)
@@ -191,7 +193,7 @@ function model(host,targets,handlers){
     const n=nowX(),p=(x,y,z)=>stage.project(x,y,z,spot)?.slice()||[0,0]
     const left=p(-lay.wide/2,TOP/2,0)[0],now0=p(n,TOP/2,SHELF)[0],right=p(lay.wide/2+LIP*.3,TOP/2,SHELF)[0]
     const top=p(n,TOP,SHELF)[1],bottom=p(n,0,SHELF)[1]
-    return {left,now:now0,right,top,bottom,n:now.length,small:lay.small,width:stage.width,height:stage.height,
+    return {left,now:now0,right,top,bottom,n:now.length,edge:v=>p(-lay.wide/2,Y(v),0)[1],under:i=>(p(now[i].x,0,0)[1]+p(now[i].x,-lay.base,0)[1])/2,small:lay.small,width:stage.width,height:stage.height,
       y:v=>p(n,shelf(v),SHELF)[1],x:i=>p(now[i].x,TOP/2,BODY)[0],high:i=>p(now[i].x,Y(now[i].h),BODY)[1]}
   }
   const inWell=event=>{

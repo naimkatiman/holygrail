@@ -77,16 +77,17 @@ export function tagLayer(targets){
     const every=g.small&&m.ticks.length>4?2:1
     targets.ticks.forEach((node,k)=>{
       const tick=m.ticks[k],[w,h]=dims(node)
-      const y=tick?g.y(tick.v):0
+      const y=tick?(g.edge??g.y)(tick.v):0
       put(node,g.left-8-w,y-h/2,Boolean(tick)&&inside(y)&&k%every===0)
     })
+    // Times sit centred in the board's bottom margin, under their candles.
     let right=-1e9
     targets.times.forEach((node,k)=>{
-      const mark=m.times[k],[w]=dims(node)
+      const mark=m.times[k],[w,h]=dims(node)
       const x=mark?Math.max(g.left+w/2,Math.min(g.now-w/2-4,g.x(mark.i))):0
       const ok=Boolean(mark)&&x-w/2>right+8
       if(ok)right=x+w/2
-      put(node,x-w/2,g.bottom+8,ok)
+      put(node,x-w/2,(mark?g.under(mark.i):0)-h/2,ok)
     })
     // The inspected candle: its tag stands over it and stays left of now.
     {
@@ -118,7 +119,8 @@ export function tagLayer(targets){
       const x=side==='left'?g.now+6:side==='right'?g.right-6-w:(g.now+g.right)/2-w/2
       put(node,Math.max(g.now+4,x),t)
       // A leader from the tag back to its level when stacking moved it.
-      const lead=Math.round(items[k].y-(t+items[k].h/2)),text=String(lead)
+      // A leader shorter than the tag's own rounding would read as a stray dot.
+      const shift=Math.round(items[k].y-(t+items[k].h/2)),lead=Math.abs(shift)<items[k].h/2?0:shift,text=String(lead)
       if(node.dataset.lead!==text){
         node.dataset.lead=text
         node.style.setProperty('--lead-top',Math.min(0,lead)+'px')

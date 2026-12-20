@@ -60,6 +60,9 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-level { display:flex; align-items:center; gap:7px; padding:5px 11px; border-radius:999px; font-size:13px; line-height:18px; color:var(--text-3); background:#fff; box-shadow:0 1px 2px #1b2a4a2e,0 6px 16px #1b2a4a1a; pointer-events:none }
 .rp-level b { font-size:14px; color:var(--text); font-weight:680 }
 .rp-level>i { position:absolute; left:-7px; top:calc(50% + var(--lead-top,0px)); width:2px; height:var(--lead-h,0px); border-radius:1px; background:#1a45cc }
+.rp-target>i { background:var(--gain) }
+.rp-stop>i { background:var(--loss) }
+.rp-entry>i { background:var(--text) }
 .rp-now { background:var(--text); padding:5px 11px }
 .rp-now b { color:#fff }
 .rp-now small { font-size:12px; color:#dfe4ee; font-weight:560 }
@@ -92,6 +95,8 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-handle::before { content:""; position:absolute; inset:-5px -3px }
 .rp-handle:hover,.rp-stage[data-drag=stop] .rp-stop,.rp-stage[data-drag=target] .rp-target { box-shadow:0 0 0 3px #fff,0 8px 22px #1b2a4a3a }
 .rp-handle[aria-disabled=true] { cursor:default; pointer-events:none; padding-left:12px }
+.rp-stage .rp-target:focus-visible { outline-color:var(--gain) }
+.rp-stage .rp-stop:focus-visible { outline-color:var(--loss) }
 .rp-handle[aria-disabled=true]::after { display:none }
 .rp-handle[data-off=up] b::after { content:" ↑" }
 .rp-handle[data-off=down] b::after { content:" ↓" }

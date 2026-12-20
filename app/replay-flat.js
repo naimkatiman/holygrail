@@ -43,7 +43,7 @@ export function flatDesk(host,targets,handlers,live=true){
     const small=phone({width:w}),inset=frameOf(host,targets,{width:w,height:h},small)
     const {points,min,max,plan}=model,n=points.length
     const x0=inset.left,x1=w-inset.right,y0=inset.top,y1=h-inset.bottom
-    const left=x0+(small?50:66),right=n0(x1-10),top=y0+10,bottom=Math.max(top+40,y1-34)
+    const left=x0+(small?70:80),right=n0(x1-10),top=y0+10,bottom=Math.max(top+40,y1-34)
     const future=Math.max((right-left)*(small?.3:.15),small?108:176),now=right-future
     const start=left+8,end=now-8,pitch=n0(end-start)/Math.max(n,6),half=Math.max(1.25,Math.min(16,pitch*.34)),wick=Math.max(.75,pitch*.05)
     const pad=10,X=i=>end-(n-i-.5)*pitch,Y=v=>bottom-pad-(v-min)/(max-min||1)*n0(bottom-top-pad*2)
@@ -67,16 +67,17 @@ export function flatDesk(host,targets,handlers,live=true){
     })
     // The hidden part, its hard edge at now and the slot the next candle comes from.
     body+=rect('rp-veil',now,top,right-now,bottom-top,0)+rect('rp-next',now,top+4,Math.min(pitch,future*.5),bottom-top-8,2)
-    const fill=model.filled>=0&&points[model.filled]?model.filled:-1,base=model.entry??model.last.c,from=fill>=0?X(fill)-pitch/2:now
+    const fill=model.filled>=0&&points[model.filled]?model.filled:-1,base=model.entry??model.last.c,since=model.since>=0&&points[model.since]?model.since:-1,from=since>=0?X(since)-pitch/2:now
     if(plan){
       body+=band('rp-zone gain',from,right,base,plan.target)+band('rp-zone loss',from,right,base,plan.stop)
       body+=line('rp-rail target'+(held==='target'?' on':''),from,right,shelf(plan.target))+line('rp-rail stop'+(held==='stop'?' on':''),from,right,shelf(plan.stop))
     }
-    if(fill>=0)body+=line('rp-cord',X(fill),right,shelf(model.entry))+'<circle class="rp-stud" cx="'+X(fill).toFixed(1)+'" cy="'+shelf(model.entry).toFixed(1)+'" r="5"/>'
+    if(since>=0)body+=line('rp-cord',fill>=0?X(fill):from,right,shelf(model.entry))
+    if(fill>=0)body+='<circle class="rp-stud" cx="'+X(fill).toFixed(1)+'" cy="'+shelf(model.entry).toFixed(1)+'" r="5"/>'
     if(closed)body+='<circle class="rp-stud '+(closed.net<0?'loss':'gain')+'" cx="'+X(closed.to).toFixed(1)+'" cy="'+shelf(closed.exit).toFixed(1)+'" r="5"/>'
     body+=line('rp-now',X(n-1)+half,now,Y(model.last.c))+'<path class="rp-edge" d="M'+now.toFixed(1)+' '+(top-2).toFixed(1)+'V'+(bottom+2).toFixed(1)+'"/>'
     svg.innerHTML=body
-    labels.place({left,now,right,top,bottom,n,small,width:w,height:h,y:shelf,x:X,high:i=>Y(points[i].h)},model,c,held)
+    labels.place({left,now,right,top,bottom,under:()=>(bottom+y1)/2,n,small,width:w,height:h,y:shelf,x:X,high:i=>Y(points[i].h)},model,c,held)
   }
   const inside=event=>{
     if(!area)return false

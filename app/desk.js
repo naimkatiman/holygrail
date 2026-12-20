@@ -24,7 +24,8 @@ export function replay(ctx,r,narrow=false) {
   const interval=!market.step?from:openTime+' to '+(sameDate?stopTime:clock)
   const when=`<time datetime="${new Date(last.t+(market.step||0)).toISOString()}" title="${market.step?'Close ':'Tick '}${clock}">${interval}</time>`
   const opts=ctx.controls.costs
-  const closed=model.closed?.fresh?r.history.at(-1):null
+  // A trade that closed on this step leads, even when its fill has left the desk.
+  const latest=r.history.at(-1),closed=!signal&&latest&&latest.entry!=null&&latest.exit!=null&&Number.isFinite(latest.net)&&latest.observedCount===r.cursor?latest:null
   const state=done?'done':signal?'open':closed?'closed':'flat'
   const armed=ctx.practiceSide===-1?-1:1
   // The headline is what is being practised: the open result, a trade that

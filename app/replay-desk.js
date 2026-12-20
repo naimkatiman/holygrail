@@ -179,7 +179,9 @@ export function mountDesk(el,ctx,first){
     scene.measure()
   }
   // A level moves only when its own tag is dragged up or down. The rest of
-  // the board keeps the page's vertical scroll.
+  // the board keeps the page's vertical scroll. The handles sit at the right
+  // edge, so the reading is held in from it: its three lines stay whole.
+  const inside=x=>Math.min(x,window.innerWidth-180)
   for(const kind of ['stop','target']){
     const node=targets[kind]
     let from=null
@@ -190,12 +192,12 @@ export function mountDesk(el,ctx,first){
       try{node.setPointerCapture(event.pointerId)}catch{}
       from={y:event.clientY,level:model.plan[kind],span:scene.span()}
       grab(kind)
-      chip.hold(lines(kind),event.clientX,event.clientY)
+      chip.hold(lines(kind),inside(event.clientX),event.clientY)
     }
     node.onpointermove=event=>{
       if(!from)return
       level(kind,from.level-(event.clientY-from.y)/from.span)
-      chip.move(lines(kind),event.clientX,event.clientY)
+      chip.move(lines(kind),inside(event.clientX),event.clientY)
     }
     node.onpointerup=node.onpointercancel=()=>{
       if(!from)return
