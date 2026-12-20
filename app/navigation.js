@@ -2,11 +2,12 @@ import { views, available } from '../lib/workspace.js'
 import { names } from './ui.js'
 import { toolIcon } from './tool-icons.js'
 
-const labels={market:'FX',signals:'Signals',lab:'Lab',journal:'Trades',risk:'Risk',replay:'Replay'}
-const groups={market:'Research',journal:'Portfolio',replay:'Practice'}
+const labels={signals:'Signals',lab:'Lab',market:'FX',journal:'Trades',risk:'Risk',replay:'Replay'}
+const groups={signals:'Research',journal:'Portfolio',replay:'Practice'}
+const order=['signals','lab','market','journal','risk','replay']
 
 export function navigation(compact=false) {
-  return ['market',...views].map(key=>{
+  return order.map(key=>{
     const group=!compact&&groups[key]?'<h2>'+groups[key]+'</h2>':''
     const label=compact?labels[key]:names[key]
     return group+`<a href="#${key}" data-tool="${key}" title="${names[key]}">

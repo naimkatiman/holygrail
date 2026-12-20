@@ -2,6 +2,12 @@ import { parseRates } from '../lib/reference.js'
 
 const source='https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml'
 const marker=/<template id="ecb-fixings" data-mode="snapshot">([\s\S]+?)<\/template>/
+const staticAssets={
+  '/og.png':'image/png',
+  '/robots.txt':'text/plain; charset=utf-8',
+  '/sitemap.xml':'application/xml; charset=utf-8',
+  '/llms.txt':'text/plain; charset=utf-8'
+}
 
 async function load(cache,key,requestFeed,state) {
   try {
@@ -31,6 +37,19 @@ export async function withReference(request,assets,cache,requestFeed) {
   const url=new URL(request.url)
   if(!['HEAD','GET'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}})
   if(url.pathname!=='/'){
+    if(Object.hasOwn(staticAssets,url.pathname)){
+      if(url.search)return Response.redirect(url.origin+url.pathname,302)
+      const asset=await assets.fetch(new Request(url.origin+url.pathname))
+      if(!asset.ok)return new Response(null,{status:503})
+      const headers=new Headers({
+        'Content-Type':staticAssets[url.pathname],
+        'Cache-Control':'public, max-age=3600',
+        'X-Content-Type-Options':'nosniff',
+        'Referrer-Policy':'no-referrer',
+        'X-Frame-Options':'DENY'
+      })
+      return new Response(request.method==='HEAD'?null:asset.body,{headers})
+    }
     const match=url.pathname.match(/^\/(demo|quotes)(\/)?$/)
     if(!match)return new Response(null,{status:404})
     const path='/'+match[1]+'/'
