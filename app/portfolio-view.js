@@ -1,5 +1,5 @@
 import { reviewPanel } from './trade-review.js'
-import { vaultPanel } from './vault.js'
+import { vaultPanel, settled } from './vault.js'
 import { patternPanel } from './position-review.js'
 import { weekPanel,filteredPositions } from './week.js'
 import { icon, small, badge, escape, metric, card, note, tone, percent, amount, stamp, statsTable, tr } from './ui.js'
@@ -50,18 +50,18 @@ export function risk(ctx,r) {
   const m=metric('Equity change',percent(r.equityReturn),'Adjusted for cash flows',tone(r.equityReturn))+
     metric('Equity drawdown',percent(-r.maxDD),'Largest observed decline','down')+
     metric('Balance drawdown',percent(-r.balanceDD),'Closed balance only')+
-    metric('Largest floating loss',amount(r.worstFloat),'Account currency')
+    metric('Largest open loss',amount(-r.worstFloat),'Equity minus balance','down')
   const graph=card('Equity versus balance',legend(chartData(ctx,r))+frame)
   const flags=card('Exposure review',`<dl>
-    <div><dt>Peak floating loss / balance</dt><dd>${percent(r.floatRate)}</dd></div>
+    <div><dt>Largest open loss, share of balance</dt><dd>${percent(-r.floatRate)}</dd></div>
     <div><dt>Equity below balance</dt><dd>${r.under} / ${r.series.length}</dd></div>
     <div><dt>Net cash flow</dt><dd>${amount(r.flow)}</dd></div>
     <div><dt>Longest gap</dt><dd>${amount(r.interval)} hours</dd></div>
     </dl><p class="helper">Losses between observations can be larger. Balance and equity by themselves cannot establish position sizing or future risk.</p>`)
   const data=ctx.data.equity
   const list=r.series.map((x,i)=>({...x,raw:data[i],index:i})).sort((a,b)=>b.floating-a.floating)
-  const table=card('Largest open losses',statsTable(['Time · UTC','Balance','Equity','Cash flow','Floating loss','Drawdown'],
-    list.slice(10*ctx.page,10*ctx.page+10).map(x=>tr([`<button type="button" data-snapshot="${x.index}">${stamp(x.t)}</button>`,amount(x.raw.balance),amount(x.raw.equity),amount(x.raw.flow),amount(x.floating),percent(x.dd)])).join(''))+pager(ctx,list.length))
+  const table=card('Largest open losses',statsTable(['Time · UTC','Balance','Equity','Cash flow','Equity minus balance','Below peak'],
+    list.slice(10*ctx.page,10*ctx.page+10).map(x=>tr([`<button type="button" data-snapshot="${x.index}" aria-label="Show ${stamp(x.t)} on the model">${stamp(x.t)}</button>`,amount(x.raw.balance),amount(x.raw.equity),amount(x.raw.flow),amount(x.raw.equity-x.raw.balance),x.dd==null?'–':percent(-(settled(x.dd)))])).join(''))+pager(ctx,list.length))
   const warning=r.lossOfCapital||r.unknownBalance?note('Capital reached zero or less, or an external flow exhausted the observed balance. Returns stop at that point.'):''
   return vaultPanel(ctx,r)+`<div class="risk-below" id="measures"><div class="metrics">${m}</div>${warning}<div class="pair">${graph+flags}</div>${table}</div>`
 }
