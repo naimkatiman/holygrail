@@ -1,4 +1,5 @@
 const paths = {
+  market:'M3 12h18M7 12V6.5M11.5 12V4M16 12v6M20 12v3.5',
   code:'M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18',
   signals:'M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11ZM8 12l3 3 5-6',
   lab:'M9 3h6m-5 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M7 15q3-2 5 0t5 0',
@@ -29,12 +30,13 @@ const paths = {
   clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2',
   stack:'m3 7 9-4 9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4',
   target:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-5 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
-  bars:'M5 19V9m7 10V4m7 15v-6'
+  bars:'M5 19V9m7 10V4m7 15v-6',
+  more:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'
 }
 export function icon(key,size=18) {
   return '<svg class="icon" aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>'
 }
-export const names = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA', risk:'CopyRisk', replay:'MarketReplay' }
+export const names = { market:'FX exposure', signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA', risk:'CopyRisk', replay:'MarketReplay' }
 export function escape(value) {
   return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 }

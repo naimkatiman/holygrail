@@ -1,11 +1,89 @@
-HolyGrail
-=========
+TradingRail
+===========
 
-[Open HolyGrail](https://naimkatiman.github.io/holygrail/) · [Use Lite without WebGL](https://naimkatiman.github.io/holygrail/?lite=1) · [Download V21 for offline use](https://github.com/naimkatiman/holygrail/releases/download/hg-v21/HolyGrail.html) · [Browse all 21 versions](docs/releases.md)
+[Open TradingRail](https://tradingrail.com/) · [Live quotes](https://tradingrail.com/quotes/) · [Use Lite without WebGL](https://tradingrail.com/?lite=1) · [Download TradingRail for offline use](https://github.com/naimkatiman/holygrail/releases/download/tradingrail-v1.3.1/TradingRail.html) · [Browse the original 21 versions](docs/releases.md)
 
-Would a published trade have worked at the price available when you could act?
+Open-source, local-first execution-cost verification. Replay trading signals after spread and slippage, measure what your broker actually quoted, gate AI trading agents in CI or over MCP, and contribute anonymized receipts to the Open Broker Spread Index. Runs in your browser or Node 22+ with zero dependencies and no broker login. Places no orders.
 
-HolyGrail replays time-stamped signals against a price history. See the cost of execution, inspect a trade at its recorded time, or try a different assumption. The workbench runs in your browser with no broker login, API key or subscription. It places no orders.
+![SignalProof showing the cost of execution on synthetic gold data](docs/signalproof.png)
+
+CLI, CI cost gate & MCP server for AI agents
+--------------------------------------------
+
+TradingRail ships a unified CLI (`bin/tradingrail.js`), programmatic ESM SDK (`index.js`), and zero-dependency stdio Model Context Protocol (MCP) server (`mcp.js`) so quant pipelines and AI trading agents verify strategies after real spread, slippage, and delay before touching capital.
+
+    # Replay signals and fail CI (exit code 3) if net expectancy or R drops below threshold
+    node bin/tradingrail.js audit --demo XAUUSD --fail-if-net-lte 40
+    node bin/tradingrail.js audit --prices quotes.csv --signals ideas.csv --spread 2.0 --slip 0.5 --fail-if-net-lte 0
+
+    # Measure MT5 tick spreads by UTC hour or export a signed anonymized receipt
+    node bin/tradingrail.js spreads --ticks mt5-ticks.tsv --symbol XAUUSD --offset 120 --units 100
+    node bin/tradingrail.js spreads --ticks mt5-ticks.tsv --symbol XAUUSD --offset 120 --broker "Broker Name" --account raw --receipt > receipt.json
+
+    # Verify and aggregate community receipts into the Open Broker Spread Index
+    node bin/tradingrail.js index verify data/spread-index/*.json
+    node bin/tradingrail.js index merge data/spread-index/*.json
+
+Connect any MCP client (Claude Desktop, Claude Code, Codex, Cursor) to run local verification with zero network egress:
+
+    {
+      "mcpServers": {
+        "tradingrail": {
+          "command": "node",
+          "args": ["mcp.js"]
+        }
+      }
+    }
+
+Exposed MCP tools: `audit_signals`, `stress_test_strategy`, `measure_broker_spreads`, `audit_trade_journal`, and `verify_public_record`.
+
+Open Broker Spread Index (`tradingrail-spread/0.1`)
+---------------------------------------------------
+
+In MT5 Spreads (`Broker spread check -> Export anonymized Open Spread Index receipt`) or via `tradingrail spreads --receipt`, TradingRail computes nearest-rank median, P95, peak, and UTC-hour spreads in basis points, strips all raw ticks, timestamps, units, and account IDs, and signs the canonical summary with SHA-256. See [data/spread-index/README.md](data/spread-index/README.md) and [data/spread-index/SCHEMA.json](data/spread-index/SCHEMA.json) to contribute verified receipts via PR. Rankings sort strictly by ascending tick-weighted `medianBps`, then `p95Bps`.
+
+![FX exposure with dated ECB reference data](docs/exposure.png)
+
+Live indicative quotes
+----------------------
+
+Open [Live quotes](https://tradingrail.com/quotes/) for immediate access without an account, token or signup. Share [gold](https://tradingrail.com/quotes/#XAUUSD), [EUR/USD](https://tradingrail.com/quotes/#EURUSD) or [Bitcoin](https://tradingrail.com/quotes/#BTCUSD) directly. Copy market link shares only the selected symbol. Select gold, EUR/USD or BTC/USD to compare the latest spread with up to 60 observations. A quiet market can leave an instrument blank. The screen hides prices after ten seconds and labels fallback snapshots. Pause clears the session. [BiQuote](https://biquote.io/docs/) supplies indicative prices. Its [terms](https://biquote.io/terms.html) include upstream restrictions and no uptime guarantee. Your broker may quote different prices.
+
+Connect an R StocksTrader demo
+------------------------------
+
+Only for your own account, open [Checkup](https://tradingrail.com/#journal) and select Private sync. The public tools work without this step. Create a fresh token under [Settings → API integration](https://help.stockstrader.com/en/support/solutions/articles/33000290140-how-to-gain-access-to-the-api) using a dedicated demo-only login. The token may have trading permissions. Never share it in chat or use a live account token. If exposed, invalidate it using the broker’s [logout instructions](https://help.stockstrader.com/en/support/solutions/articles/33000294486-guide-to-stockstrader-api-error-codes).
+
+Select an enabled demo account and choose 7, 30 or 90 days. Import opens Checkup with settled deals. The form sends the token directly to StocksTrader via two read-only API paths. Cloudflare serves the form and never needs a broker secret. The connector forgets the token on success, error, close or timeout. Reconnect to refresh. Clear data removes the imported ledger from the workspace.
+
+The hosted site keeps the quote screen, demo connection and private review separate. The downloadable HTML keeps the dated ECB snapshot and local imports. It has no online connection controls.
+
+Review your trading history
+---------------------------
+
+[Open Checkup](https://tradingrail.com/#journal) and choose Import trades. You can also use Review my trades from the home page. Start with a closed-positions CSV or an English MT5 Positions report in one account currency. Use the With charges example for the itemized CSV format. All processing happens in your browser.
+
+![Personal trade checkup using synthetic positions](docs/checkup.png)
+
+Select an entry window to see the net result of positions opened then. Size cap lets you compare the effects on losing and winning trades separately. Charges shows reported commissions, fees and overnight financing. Net-only files cannot provide this breakdown.
+
+Select a column or use the arrow keys below it. Open the trade count to jump to the contributing rows, ordered by absolute impact. Choose one to inspect its position ID, timestamps and earlier trades in the same instrument. Trade CSV includes identifiers and the selected group’s evidence. Keep that file private.
+
+Check a position
+----------------
+
+Choose a currency pair, direction and size in base units. Pick a holding period of 1, 5, 10 or 20 ECB publication intervals. Select a bar or use the arrow keys to inspect its dates and values. Worst, Best and Latest jump directly to those windows. Change the loss threshold to see how often the historical change reached that level. Overlapping windows are related observations. Counts do not predict future losses.
+
+The public site checks the [free European Central Bank reference history](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml) on the server, using an hourly cache. Source data is provided by the European Central Bank. TradingRail calculates cross rates and changes. The chart shows the actual latest observation date. The download and local build use a dated saved copy. [ECB reuse terms](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html) apply to its data.
+
+Measure your broker's spreads
+-----------------------------
+
+In MT5 Market Watch open Symbols, select Ticks, choose dates and use Request, then Export. Open MT5 spreads in TradingRail and choose the file. Enter the broker clock offset in minutes east of UTC, the missing symbol if needed and the number of base units. Split files when the offset changes. The export needs unique millisecond timestamps with complete bid and ask values.
+
+Inspect hourly medians and 95th percentiles. An hour with a single quote is weak evidence. Check the observation counts and the broker's contract specification before interpreting the base-unit estimate. The spread review stays on this device and is cleared when closed.
+
+The other workspaces open with labelled synthetic examples. Use your own local files to replace them.
 
 ![SignalProof showing the cost of execution on synthetic gold data](docs/signalproof.png)
 
@@ -13,6 +91,8 @@ Try the comparison
 ------------------
 
 1. Open SignalProof. In the synthetic gold example, 126 of 128 signals have a score. The modeled gross of +57.35R becomes +44.75R after costs. One R is the planned entry-to-stop distance.
+   Drag the chart or move the exit slider to see the running net at that point. Inspect exit opens the selected signal. You can also use the arrow keys and Enter. TradingRail keeps the same scored signal selected across 2D and 3D views and cost changes when available.
+
 2. Select Try 2× spread & slippage. The simulation changes the spread from 1.2 to 2.4 basis points and slippage from 0.4 to 0.8 basis points per side. Net becomes +36.69R. These numbers describe this example only.
 3. Open the comparison. Wider spreads move some simulated exits, so even the result before costs can change. Inspect the original and tested values for the same signal. Restore original returns to the prior settings.
 4. Choose Test my signals, or drop the price history and signals onto the chart. Review the file assignments and clock settings before submitting. The form includes example files. Clear workspace removes imported records from the app. If you change a selection as a file is being read, submit again to confirm the new set.
@@ -24,20 +104,25 @@ Use Node.js 22.13 or newer. The required browser modules are included. No packag
 
     npm start
 
-Open http://127.0.0.1:4173 in your browser. To build a self-contained copy, run the command below and open dist/HolyGrail.html.
+Open http://127.0.0.1:4173 in your browser. To build a self-contained copy, run the command below and open dist/TradingRail.html.
 
     npm run build
 
+For the hosted version run `npm run build:hosted` in a clean checkout. Only the allowlisted public assets (`index.html`, `demo/index.html`, `quotes/index.html`, `og.png`, `robots.txt`, `sitemap.xml`, `llms.txt`) in dist/public are served by the Worker in edge/wrangler.toml. Use the Worker to preview the sandbox, security headers and routes. The default local server intentionally serves only the offline workspace.
+
 Lite uses flat charts throughout the workspace. It works with keyboard navigation, has a dated exit selector and skips WebGL initialization. To start in this mode, add ?lite=1 before the route fragment.
 
-Five tools
-----------
+TradingRail keeps the original 0.1 calculation method and `holygrail/0.1` report identifier. This keeps previously exported reports verifiable.
+
+Six tools
+---------
 
 | Tool | What it answers | What to bring |
 | --- | --- | --- |
+| FX exposure | How much did an exposure change over real historical windows? | ECB daily rates included. Optional MT5 ticks for a separate spread check |
 | SignalProof | Which signals had an entry after publication, and which are uncertain? | One market's candles or bid/ask ticks plus signal CSV or a supported Telegram Desktop JSON export |
 | Strategy Lab | Do the results hold up in a later period, after costs or in another market regime? | Candles for built-in rules, or prices with your own signal history |
-| TraderDNA | How often did position size increase after a loss? | Completed trades in CSV or an English MT5 Positions HTML table |
+| TraderDNA | Which trades contributed to a result by entry time, size cap or reported charge? | Completed trades in CSV or an English MT5 Positions HTML table |
 | CopyRisk | Did the closed balance hide open losses? | Time-aligned equity, balance and external cash flows |
 | MarketReplay | What would I do before the next observation? | Candle or tick history for a simulated session |
 
@@ -51,7 +136,7 @@ Save a PNG for a visual summary or choose Save JSON for a reproducible report. C
     node audit.js --demo XAUUSD
     node audit.js --prices quotes.csv --signals signals.csv
     node audit.js --prices bars.csv --view lab --rule breakout --length 12
-    node audit.js --demo XAUUSD --verify holygrail-signals.json
+    node audit.js --demo XAUUSD --verify tradingrail-signals.json
     node audit.js --help
 
 The verification command returns exit code 2 on a mismatch. Windows PowerShell users saving output should use UTF-8 to preserve JSON text. The browser download is ready to verify directly.

@@ -1,4 +1,4 @@
-import { candleScene } from './candle-scene.js'
+import { bindRail } from './rail-inspector.js'
 import { showRelief } from './relief.js'
 import { day, time, exact, price, multiple, amount, percent, escape } from './ui.js'
 
@@ -16,7 +16,7 @@ export function chartData(ctx,r) {
     return { points:r.series, format:'pct',lines:[['equity','Equity',colors.teal],['balance','Balance',colors.blue]] }
   }
   if (ctx.view === 'journal') {
-    return { points:r.series, format:'money',lines:[['net','Net P&L',colors.teal]] }
+    return { points:r.series, format:'money',lines:[['net',ctx.data?.broker?'Settled P&L':'Net P&L',colors.teal]] }
   }
   const series=r.summary.series
   if (!series.length) return { points:[], lines:[], format:'r' }
@@ -25,7 +25,7 @@ export function chartData(ctx,r) {
     ...series.map(p=>({...p,order:orders.get(p.id)}))]
   if (ctx.chart === 'drawdown') return { points:points.map(p=>({...p, drawdown:-p.drawdown})),
     format:'r', lines:[['drawdown','Drawdown',ctx.lite?'#ae4221':'#ff957d']] }
-  return { points,format:'r',lines:[['net','After costs',ctx.lite?'#08715f':'#88f2c3'],['gross','Before costs',ctx.lite?'#955414':'#ffd292']] }
+  return { points,format:'r',lines:[['net','After costs',ctx.lite?'#08715f':'#bcd5ff'],['gross','Before costs',ctx.lite?'#955414':'#ffd292']] }
 }
 
 export function legend(data) {
@@ -68,18 +68,11 @@ export function canExtrude(data) {
     data.points.every(p=>Number.isFinite(p.net)&&Number.isFinite(p.gross))
 }
 
-export function plot(el,data,openRow=null,spatial=false,practice=null) {
+export function plot(el,data,openRow=null,spatial=false,selection=null) {
   spatial=spatial&&canExtrude(data)
   if (!el) return
   const { lines, format, levels } = data
-  const sizeLimit=practice?.candles??(el.clientWidth<500?24:55)
-  const points=practice?data.points.slice(-sizeLimit):data.points
-  if(practice) {
-    const picker=el.closest('.practice-desk').querySelector('#desk-window')
-    const counts=[12,24,55].filter(n=>n===55||n<data.points.length)
-    picker.innerHTML=counts.map(n=>'<option value="'+n+'"'+(Math.min(data.points.length,n)===points.length?' selected':'')+'>Last '+Math.min(data.points.length,n)+'</option>').join('')
-    picker.disabled=counts.length<2
-  }
+  const points=data.points
   if (!points.length) {
     el.innerHTML='<p class="empty">No scored outcomes. Review the unscored rows or adjust the input period.</p>'
     el.onpointermove=null
@@ -107,8 +100,8 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
   const axis=(candle?Math.min(100,Math.max(52,price(high).length*7.3+10)):format==='r'?43:56)
   const depth=spatial?Math.min(54,width*0.067,height*0.2):0
   const showCosts=!!openRow&&format==='r'&&lines.length===2
-  const endLabel=spatial&&showCosts&&el.closest('.workbench')&&points.at(-1).cost>0
-  const left=axis,right=width-(levels&&candle?52:showCosts?22:13),top=endLabel?32:13,bottom=height-30,size=right-left
+  const rail=showCosts&&el.closest('.plot-panel')?.querySelector('.rail-inspector input')
+  const left=axis,right=width-(levels&&candle?52:showCosts?22:13),top=rail?38:13,bottom=height-30,size=right-left
   const unit=size/(points.length-(candle?0:1)||1)
   const x=i=>left+(i+(candle?0.5:0))*unit
   const y=v=>bottom-(v-min)/(max-min||1)*(bottom-top)
@@ -127,9 +120,6 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
     svg.push('<text x="'+x(index)+'" y="'+(height-6)+'" text-anchor="'+(i===0?'start':i===ticks-1?'end':'middle')+'">'+label+'</text>')
   }
   if (candle) {
-    if(practice&&!data.step){
-      svg.push('<path d="'+shape(points,'c',x,y,size)+'" stroke="#9ddbcf" stroke-width="1.5" fill="none"/>')
-    }
     points.forEach((p,i)=>{
       const ink=p.c>=p.o?'#64e2b5':'#ff976f'
       const w=Math.min(36,Math.max(1,unit*0.65))
@@ -160,30 +150,18 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
     }
   }
   el.innerHTML=svg.join('')+'</svg><div class="cross" hidden></div><div class="tooltip" aria-live="polite" hidden></div>'
-  const highlight=candle&&practice?candleScene(el,{width,height,points,x,y,unit},practice):null
   if(spatial) showRelief(el,{width,height,points,x,y,depth})
   const box=el.querySelector('.tooltip'), ruler=el.querySelector('.cross')
-  const bracket=showCosts?document.createElement('span'):null
+  const bracket=showCosts&&!rail?document.createElement('span'):null
   if(bracket){
     bracket.className='fee-span'
     bracket.setAttribute('aria-hidden','true')
     el.append(bracket)
   }
-  const tag=endLabel?document.createElement('span'):null
-  if(tag){
-    const last=points.at(-1)
-    let clear=y(last.gross)
-    for(let i=points.length-2;i>=0&&x(i)>right-125;i--)clear=Math.min(clear,y(points[i].gross))
-    tag.className='cost-pin'
-    tag.textContent=multiple(last.cost,false)+' costs'
-    tag.style.cssText='right:'+(width-right-14)+'px;top:'+(clear-30)+'px;--lead:'+(y(last.gross)-clear+7)+'px'
-    el.append(tag)
-  }
   const setBracket=i=>{
     if(!bracket)return
     const p=points[i],cost=y(p.net)-y(p.gross)
-    if(tag)tag.hidden=i!==points.length-1
-    bracket.hidden=cost<3&&(!tag||tag.hidden)
+    bracket.hidden=cost<3
     bracket.style.cssText='left:'+(x(i)+6)+'px;top:'+y(p.gross)+'px;height:'+cost+'px'
   }
   setBracket(points.length-1)
@@ -219,12 +197,13 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
     details.setAttribute('aria-label',name)
     details.title=name
   }
-  let index=points.length-1
+  const sync=rail?bindRail(el,points,x,y,openRow,selection):null
+  let index=rail?+rail.value:points.length-1
   const show=(i,commit=false)=>{
-    index=Math.max(0,Math.min(points.length-1,i))
+    index=Math.max(rail?1:0,Math.min(points.length-1,i))
+    sync?.(index)
     const p=points[index]
     if(commit)updateProbe(index)
-    highlight?.(index)
     const when=candle&&data.step?'Open · ':''
     box.innerHTML='<b>'+when+escape(exact(p.t).replace('.000',''))+'</b>'+(candle?['o','h','l','c'].map(k=>k.toUpperCase()+' '+price(p[k])).join(' · '):
       lines.map(([key,name])=>'<div>'+name+' <strong>'+formats[format](p[key])+'</strong></div>').join(''))
@@ -238,7 +217,7 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
     ruler.style.left=x(index)+'px'
     box.style.left=Math.max(0,Math.min(width-box.offsetWidth,x(index)>width/2?x(index)-box.offsetWidth-12:x(index)+12))+'px'
   }
-  const hide=()=>{ ruler.hidden=box.hidden=true; highlight?.(-1);if(track)index=+track.value;setBracket(track?+track.value:points.length-1) }
+  const hide=()=>{ ruler.hidden=box.hidden=true;if(track||rail)index=+(track||rail).value;setBracket(track||rail?index:points.length-1) }
   const point=e=>Math.round((e.clientX-el.getBoundingClientRect().left-left)/unit-(candle?0.5:0))
   el.onpointermove=e=>show(point(e))
   const inspect=()=>{
@@ -271,6 +250,7 @@ export function plot(el,data,openRow=null,spatial=false,practice=null) {
   el.onclick=e=>{show(point(e),true);inspect()}
   el.onpointerleave=el.onblur=hide
   el.onkeydown=e=>{
+    if(rail&&box.hidden)index=+rail.value
     if(e.key==='Escape') hide()
     if(e.key==='Enter' && openRow) {
       e.preventDefault()

@@ -12,7 +12,10 @@ coverage/
 !index.html
 *.json
 !package.json
+!data/spread-index/*.json
 *.xml
 *.txt
 *.zip
 local/
+!online/demo.html
+!online/quotes.html
