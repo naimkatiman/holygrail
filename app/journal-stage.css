@@ -26,9 +26,9 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 .dna-channel { fill:#dfe4ee }
 .dna-pocket { fill:#dde2ec; stroke:#cbd2df }
 .dna-col { transition:fill .16s }
-.dna-col.gain { fill:#a9cdbf }
-.dna-col.gain.now,.dna-col.gain.over,.dna-col.gain.cap,.dna-col.gain.tile { fill:#4d9c82 }
-.dna-col.loss { fill:#c98466 }
+.dna-col.gain { fill:#e2eee9; stroke:#a9cdbf; stroke-width:1 }
+.dna-col.gain.now,.dna-col.gain.over,.dna-col.gain.cap,.dna-col.gain.tile { fill:#4d9c82; stroke:none }
+.dna-col.loss { fill:#cc6a45 }
 .dna-col.none { fill:#b9c2d1 }
 .dna-col.rest { fill-opacity:.7 }
 .dna-col.now { filter:brightness(1.06) }
@@ -68,11 +68,17 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 .dna-pin { position:absolute; left:0; top:0; z-index:2; visibility:hidden; white-space:nowrap; will-change:transform }
 .dna-value { padding:1px 4px; border-radius:6px; font-size:13px; line-height:18px; font-weight:650; font-variant-numeric:tabular-nums; background:#f6f7fac4; pointer-events:none }
 .dna-value.now { background:#fff; box-shadow:0 3px 10px #131f3824 }
-.dna-caption { padding:2px 6px; border-radius:6px; font-size:13px; line-height:18px; color:var(--text-2); background:#f6f7fac4; font-variant-numeric:tabular-nums; pointer-events:none }
+.dna-caption { padding:0 2px; font-size:13px; line-height:18px; color:var(--text-2); font-variant-numeric:tabular-nums; pointer-events:none }
 .dna-caption b { font-weight:650 }
-.dna-worst { font-size:12px; line-height:16px; font-weight:600; color:#3d1d12; font-variant-numeric:tabular-nums; pointer-events:none }
-.dna-worst b.tone[data-tone=loss] { color:#3d1d12; font-weight:700 }
+.dna-caption i { display:inline-block; width:14px }
+.dna-worst { font-size:12px; line-height:16px; font-weight:700; font-variant-numeric:tabular-nums; pointer-events:none }
+.dna-worst b.tone[data-tone=loss] { color:#3a160c }
+.dna-worst b.tone[data-tone=gain] { color:#0c2c20 }
 .dna-worst .tone::before { display:none }
+/* While the kit's chip is held it carries the reading; the values it could cover step aside. */
+.dna-value,.dna-probe { transition:opacity .12s }
+.dna-held .dna-value,.dna-held .dna-probe { opacity:0 }
+.dna-scene .stage-axis span:empty { display:none }
 .dna-name { display:flex; align-items:center; justify-content:center; min-width:52px; min-height:28px; padding:0 10px; border-radius:999px; font-size:13px; font-weight:620; color:var(--text-2); font-variant-numeric:tabular-nums; z-index:3 }
 .dna-name::after { content:""; position:absolute; inset:-8px -2px }
 .dna-name:hover { color:var(--ink); background:#ffffffc8 }
@@ -98,6 +104,8 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 .dna-switch button[aria-pressed=true] svg { color:var(--jade) }
 .dna-leak { font-size:var(--fs-secondary,13px); font-weight:650; color:var(--text-3); font-variant-numeric:tabular-nums }
 .dna-leak.tone::before { margin-right:.25em }
+/* The open lens's finding is the headline; its tab does not say it a third time. */
+.dna-switch button[aria-pressed=true] .dna-leak { visibility:hidden }
 .dna-summary { display:flex; align-items:center; justify-content:center; gap:6px; min-height:48px; padding:0 12px 0 18px; border-radius:999px; font-size:var(--fs-control,14px); color:#d5dbea; background:var(--ink); white-space:nowrap }
 .dna-summary:hover,.dna-summary[aria-expanded=true] { background:#22335a }
 .dna-summary b { color:#fff; font-size:15px }

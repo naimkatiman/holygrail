@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { exampleWithCharges } from '../lib/examples.js'
 import { analyze } from '../lib/workspace.js'
 import { tradeReview } from '../lib/trade-review.js'
-import { wide, slim, slots, measure, level, tray, tileAt, rows, pockets, SEAT } from '../app/journal-layout.js'
+import { wide, slim, slots, measure, level, tray, tileAt, rows, pockets, tall, SEAT } from '../app/journal-layout.js'
 import { labelLayer } from '../app/journal-labels.js'
 import { money, shade, bucketTable, reviewPanel, finding, leak } from '../app/trade-review.js'
 import { trader } from '../app/portfolio-view.js'
@@ -58,23 +58,27 @@ test('the longer row takes the tray share from its left edge, the shorter one th
     close(t.start,-form.length/2+.14)
     close(t.ends.loss-t.start,(form.length-.28)*form.tray)
     close(t.ends.win-t.start,(t.ends.loss-t.start)/2)
-    assert.ok(t.end>Math.max(t.ends.win,t.ends.loss),'the captions keep the tray end')
+    assert.ok(t.end>=Math.max(t.ends.win,t.ends.loss)-1e-9,'the rows end inside the tray')
   }
   // A trade long enough to touch keeps its rank, so a tap names it.
-  const one=tray({up:[50,1],upAt:[7,9],down:[],downAt:[]},wide,measure({up:1,down:1},wide,4),.2)
+  const one=tray({up:[50,1],upAt:[7,9],down:[],downAt:[]},wide,measure({up:1,down:1},wide,4),.4)
   assert.deepEqual(one.tiles.map(tile=>tile.at),[7,-1])
 })
 
-test('every loss is a pocket cut down from the top, as deep as its bar',()=>{
-  const size=measure({up:200,down:80},slim,6,.3,.12)
+test('every loss is a well under an unbroken break-even roof, its bar ending at its value',()=>{
+  const size=measure({up:200,down:80},slim,6,.3,.12,.05)
   const values=[-80,40,null,-1,200,0]
   const cut=pockets(values,slim,size),list=slots(6,slim)
   assert.equal(cut.length,2)
   close(cut[0].depth,80*size.scale+SEAT)
-  // A tiny loss is still a pocket you can see.
-  close(cut[1].depth,.12+SEAT)
+  // The roof of break-even stays whole over every well.
+  assert.ok(cut.every(p=>p.top===-.05&&p.depth>-p.top))
+  // A tiny loss still shows a bar under the roof.
+  close(cut[1].depth,.05+.12+SEAT)
+  close(tall(-1,size),-(.05+.12))
+  close(tall(-80,size),-80*size.scale)
   assert.ok(cut[0].x0<list[0].x-list[0].w/2&&cut[0].x1>list[0].x+list[0].w/2)
-  assert.ok(cut.every(p=>p.depth<size.pit),'every pocket ends above the lip')
+  assert.ok(cut.every(p=>p.depth<size.pit),'every well ends above the lip')
 })
 
 test('each lens opens on its finding and its tab says the leak in one figure',()=>{

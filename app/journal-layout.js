@@ -1,24 +1,25 @@
 // Where every piece of the Checkup model sits, in model units, for the 3D
 // stage and the flat chart alike. Pure: no DOM, no three.js.
 //
-// The plinth's top is break-even, one plane for every bucket. Each bucket
-// owns one equal slot along it, so the axis stays even and linear. A gain
-// stands on the top; a loss is sunk into it: a bar set into a pocket cut
-// down from the top, as deep as the loss, open at the front so its depth
-// reads, its front a little behind the plinth's face. Both on one scale per
-// lens. Under the deepest pocket a lip names the buckets. Under the lip a tray
-// holds the trades of the selected bucket in two rows, wins over losses, each
-// trade a tile whose length is its share of the bucket. Both rows start at
-// the same edge, so the longer row is the side that won.
+// The plinth's top is break-even, one unbroken plane for every bucket. Each
+// bucket owns one equal slot along it, so the axis stays even and linear. A
+// gain stands on the top; a loss hangs under it: a bar in a well cut into the
+// plinth's face under a thin roof of the plane itself, as deep as the loss,
+// its front a little behind the face so the well's walls show its depth.
+// Both on one scale per lens: a bar's far end is its value. Under the
+// deepest well a lip names the buckets. Under the lip a tray holds the trades
+// of the selected bucket in two rows, wins over losses, each trade a tile
+// whose length is its share of the bucket. Both rows start at the same edge,
+// so the longer row is the side that won.
 export const FRONT=.55,FACE=FRONT-.16,DEEP=.9,BACK=FACE-DEEP-.02,GAP=.1,ROW=.4,LIP=.7,BASE=.2,CUT=.22
 export const CHANNEL=ROW*2+GAP*3
-// A loss bar sits in its pocket with this much clearance at the sides and the floor.
+// A loss bar sits in its well with this much clearance at the sides and the floor.
 export const SEAT=.028
 // A wide plinth for a desk, a short one in the hand. share: block width per
 // slot; most: the tallest the value scale may get, in model units; tray: the
 // share of the tray the longer row takes, the rest holds its caption.
-export const wide={length:13,block:1.45,share:.56,most:6.4,margin:.34,cap:.36,tray:.7,narrow:false}
-export const slim={length:7.2,block:.9,share:.6,most:7.6,margin:.1,cap:.14,tray:.62,narrow:true}
+export const wide={length:13,block:1.45,share:.56,most:6.4,margin:.34,cap:.36,tray:1,narrow:false}
+export const slim={length:7.2,block:.9,share:.6,most:7.6,margin:.1,cap:.14,tray:1,narrow:true}
 export const side=form=>form.length/2+form.margin+form.cap
 
 // The levels of one lens: the highest gain and the deepest loss among bucket totals.
@@ -33,37 +34,44 @@ export function level(values){
 // leaves. The plinth is as deep as the deepest pocket plus room for its
 // label, so no well stands empty below the data. room is that label room;
 // least the shallowest a non-zero bucket may be drawn (a few pixels).
-export function measure(lv,form,budget,room=.45,least=.05){
+// roof is the thickness of break-even over a well; a loss is never drawn
+// shorter than the roof plus least, so its bar always shows under it.
+export function measure(lv,form,budget,room=.45,least=.05,roof=.05,base=BASE){
   const total=lv.up+lv.down,scale=total>0?budget/total:1
-  const high=lv.up*scale,low=Math.max(lv.down?least:0,lv.down*scale)
-  return {scale,high,low,pit:Math.max(.42,low+room),peak:high+room,room,least}
+  const short=roof+least
+  const high=lv.up*scale,low=Math.max(lv.down?short:0,lv.down*scale)
+  return {scale,high,low,pit:Math.max(.42,low+room),peak:high+room,room,least,roof,base}
 }
 // Model units of value height the screen leaves once the fixed parts (lip,
 // tray, base and the label rooms) are paid for. unit is CSS px per model unit
 // at the width the plinth spans.
 export function budget(view,inset,form){
   const unit=Math.max(40,view.width-inset.left-inset.right)/(side(form)*2)
-  const fixed=LIP+CHANNEL+BASE
+  const fixed=LIP+CHANNEL+baseOf(unit)
   const free=(view.height-inset.top-inset.bottom)/unit-fixed-2*(26/unit)
   return {unit,value:Math.max(1.6,Math.min(form.most,free))}
 }
-export const bottom=size=>-(size.pit+LIP+CHANNEL+BASE)
+// The face under the tray carries the tray's sum on one line: room for it.
+export const baseOf=unit=>Math.max(BASE,30/unit)
+export const bottom=size=>-(size.pit+LIP+CHANNEL+(size.base??BASE))
+// The roof over a well: at least 4 CSS px, so it reads as the plane's own edge.
+export const roofOf=unit=>Math.max(.05,4/unit)
 
 // Equal slots: centre, block width and the slot's own span.
 export function slots(n,form){
   const u=form.length/Math.max(1,n),w=Math.min(u*form.share,form.block)
   return Array.from({length:n},(_,i)=>{const x0=-form.length/2+i*u;return {x:x0+u/2,x0,x1:x0+u,w}})
 }
-// A block's signed height. A non-zero value never vanishes: it keeps the
-// scale's least height, so a small loss is still a pocket you can see.
-export const tall=(v,size)=>v===null?0:v===0?0:Math.sign(v)*Math.max(Math.abs(v)*size.scale,size.least??.05)
-// The pockets cut into the plinth's top for one lens: one per losing bucket,
-// as wide as its bar plus the seat, as deep as its bar plus the seat.
+// A block's signed reach from break-even. A non-zero value never vanishes: a
+// gain keeps the least height, a loss reaches at least past the roof.
+export const tall=(v,size)=>v===null?0:v===0?0:v>0?Math.max(v*size.scale,size.least??.05):-Math.max(-v*size.scale,(size.roof??0)+(size.least??.05))
+// The wells cut into the plinth's face for one lens: one per losing bucket,
+// as wide as its bar plus the seat, from under the roof down past its bar's end.
 export function pockets(values,form,size){
   const list=slots(values.length,form),out=[]
   values.forEach((v,i)=>{
     const h=tall(v,size)
-    if(h<0)out.push({x0:list[i].x-list[i].w/2-SEAT,x1:list[i].x+list[i].w/2+SEAT,depth:-h+SEAT})
+    if(h<0)out.push({i,x0:list[i].x-list[i].w/2-SEAT,x1:list[i].x+list[i].w/2+SEAT,top:-(size.roof??0),depth:-h+SEAT})
   })
   return out
 }

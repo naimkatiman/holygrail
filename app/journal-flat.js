@@ -1,7 +1,7 @@
 import { scrubber } from './scrub.js'
 import { axisLayer } from './stage-axes.js'
 import { labelLayer } from './journal-labels.js'
-import { LIP, FRONT, FACE, DEEP, BACK, ROW, CHANNEL, SEAT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt } from './journal-layout.js'
+import { LIP, FRONT, FACE, DEEP, BACK, ROW, CHANNEL, SEAT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt, roofOf, baseOf } from './journal-layout.js'
 
 // The short plinth serves the hand, upright or on its side.
 export const sideways=size=>size.height<520&&size.width>size.height*1.4
@@ -85,23 +85,24 @@ export function wire(layer,targets,get){
     out[0]=b.x;out[1]=-(s.pit+LIP/2);out[2]=FRONT
     return true
   }}))
-  // A caption ends at the tray's right end, on its own row.
-  const row=k=>out=>{
+  // The tray's sum sits on the face under it, from the rows' start.
+  targets.captions.forEach(node=>layer.add(node,{side:'right',gap:0,at:out=>{
     const s=get()
     if(!s.tray||s.grow<.98)return false
-    out[0]=s.tray.end;out[1]=k?s.tray.rows.loss:s.tray.rows.win;out[2]=FRONT
+    out[0]=s.tray.start-.02;out[1]=s.tray.rows.low-(s.size.base??.2)/2;out[2]=FRONT
     return true
-  }
-  targets.captions.forEach((node,k)=>layer.add(node,{side:'left',gap:6,at:row(k)}))
-  // The bucket's biggest loss is named on its own tile, when the tile is long enough.
-  if(targets.worst){
-    const item=layer.add(targets.worst,{side:'centre',at:out=>{
-      const s=get(),t=s.tray&&s.grow>=.98?s.tray.tiles.find(tile=>tile.row===-1):null
-      if(!t||t.at<0||(t.x1-t.x0)*s.unit<item.w+8)return false
+  }}))
+  // The largest trades of the side that decides the bucket's sign are named
+  // on their own tiles, each only when its tile is long enough to hold it.
+  ;(targets.worst||[]).forEach((node,k)=>{
+    const item=layer.add(node,{side:'centre',at:out=>{
+      const s=get(),row=(s.data?.values[s.selected]??0)<0?-1:1
+      const t=s.tray&&s.grow>=.98?s.tray.tiles.filter(tile=>tile.row===row)[k]:null
+      if(!t||t.at<0||(t.x1-t.x0)*s.unit<item.w+10)return false
       out[0]=(t.x0+t.x1)/2;out[1]=t.y;out[2]=FRONT
       return true
     }})
-  }
+  })
   // A value sits just past its block's end; when a neighbour's value is there
   // already, it steps one line further out.
   const end=i=>out=>{
@@ -120,8 +121,12 @@ export function wire(layer,targets,get){
 // In the hand the width belongs to the slots: the gain levels sit on their
 // lines at the left end, and every block carries its own value.
 export function axisSpec(data,size,form,narrow){
-  const words=v=>v===0?'0 · break-even':(v>0?'+':'-')+Math.abs(v).toLocaleString('en-US',{maximumFractionDigits:2})
-  if(narrow)return {value:{min:-data.level.down,max:data.level.up,at:v=>[-side(form)+.06,v*size.scale,BACK],format:v=>v>0?words(v):'',side:'right',most:3}}
+  const words=v=>v===0?'0 break-even':(v>0?'+':'-')+Math.abs(v).toLocaleString('en-US',{maximumFractionDigits:2})
+  // Zero is named where the first slots leave the plane free above it.
+  const free=k=>!(data.values[k]>0)
+  const zero=free(0)&&free(1)?'0 break-even':free(0)?'0':''
+  // Zero sits just above the plane it names, never over the wells under it.
+  if(narrow)return {value:{min:-data.level.down,max:data.level.up,at:v=>[-side(form)+.06,v?v*size.scale:size.room*.5,BACK],format:v=>v>0?words(v):v===0?zero:'',side:'right',most:3}}
   return {value:{min:-data.level.down,max:data.level.up,at:v=>[side(form)+.04,v*size.scale,v>0?BACK:FRONT],format:words,side:'right',most:5}}
 }
 
@@ -141,7 +146,7 @@ export function flatChart(host,targets,handlers){
     room=claims(host,targets,small)
     const inset={...room.inset,right:room.inset.right+extra}
     const b=budget({width:w,height:h},inset,form)
-    const size=state.size=measure(data.level,form,b.value,26/b.unit,6/b.unit)
+    const size=state.size=measure(data.level,form,b.value,26/b.unit,6/b.unit,roofOf(b.unit),baseOf(b.unit))
     state.pit=size.pit
     const list=slots(state.n=data.values.length,form)
     state.bars=list.map((s,i)=>({x:s.x,w:s.w,h:tall(data.values[i],size),lift:0}))
@@ -164,9 +169,9 @@ export function flatChart(host,targets,handlers){
       const v=data.values[i]
       if(v===null||!bar.w)return
       const kind=v>0?'gain':v<0?'loss':'none',now=i===state.selected,over=state.hovered&&state.hovered.kind==='b'&&state.hovered.i===i
-      const lo=Math.min(0,bar.h),hi=Math.max(0,bar.h)
-      // A loss sits in a pocket cut down from the top.
-      if(bar.h<0){state.pockets[i]=-bar.h+SEAT;body+=rect('dna-pocket',bar.x-bar.w/2-SEAT,bar.h-SEAT,bar.x+bar.w/2+SEAT,0,3)}
+      const roof=bar.h<0?size.roof:0,lo=Math.min(0,bar.h),hi=Math.max(0,bar.h)-roof
+      // A loss hangs in a well under the roof of break-even.
+      if(bar.h<0){state.pockets[i]=-bar.h+SEAT;body+=rect('dna-pocket',bar.x-bar.w/2-SEAT,bar.h-SEAT,bar.x+bar.w/2+SEAT,-roof,2)}
       if(now)body+=rect('dna-lift',bar.x-bar.w/2-.03,lo-(bar.h<0?.05:0),bar.x+bar.w/2+.03,hi+(bar.h>=0?.05:0),Math.min(6,bar.w*unit*.12))
       body+=rect('dna-col '+kind+(now?' now':'')+(over?' over':''),bar.x-bar.w/2,lo,bar.x+bar.w/2,hi,Math.min(5,bar.w*unit*.1))
       // A quiet gain keeps its sign in a green cap, as on the model.

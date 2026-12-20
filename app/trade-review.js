@@ -60,8 +60,8 @@ export function reviewPanel(switches){
   <div class="dna-scene"><svg width="100%" height="100%" aria-hidden="true"></svg></div>
   <div class="dna-pins" aria-hidden="true">
     ${each(()=>'<span class="dna-pin dna-value"></span>')}
-    <span class="dna-pin dna-caption"></span><span class="dna-pin dna-caption"></span>
-    <span class="dna-pin dna-worst"></span>
+    <span class="dna-pin dna-caption"></span>
+    ${Array.from({length:3},()=>'<span class="dna-pin dna-worst"></span>').join('')}
     <span class="dna-pin dna-tag"></span>
   </div>
   <div class="dna-names" aria-hidden="true">${each(i=>`<button type="button" class="dna-pin dna-name" tabindex="-1" data-group="${i}"></button>`)}</div>
@@ -110,7 +110,7 @@ function phrase(lens,g,demo){
   const n=g.indices.length,label='<span>'+escape(named(g))+'</span>',v=g.value
   if(v===null)return lens==='size'?'A size cap needs five earlier closes in the same market':lens==='costs'?'No itemized charges in this file':'No trades opened '+label
   if(lens==='timing'){
-    if(v<=-.005)return 'Trades opened '+label+' lose the most'
+    if(v<=-.005)return 'Trades opened '+label+' lose most'
     return 'No entry window lost money. The weakest opened '+label
   }
   if(lens==='size'){
@@ -141,11 +141,11 @@ export function connectReview(ctx,r,save){
   const data=tradeReview(r.rows)
   const answers=Object.fromEntries(lenses.map(([lens])=>[lens,finding(lens,data[lens],data.initial[lens])]))
   const state=ctx.review??={lens:'timing',group:{...answers},page:0}
-  let group,indices=[],pinned=-1,quiet=false,touch=false,probing=-1
+  let group,indices=[],pinned=-1,probing=-1
   const get=s=>root.querySelector(s)
   const all=s=>Array.from(root.querySelectorAll(s))
   const tabs=all('[data-lens]'),names=all('.dna-name'),values=all('.dna-value'),captions=all('.dna-caption')
-  const tag=get('.dna-pins .dna-tag'),worst=get('.dna-worst'),trade=get('.dna-trade'),readout=get('.dna-readout'),said=get('.dna-said'),summary=get('.dna-summary'),drawer=get('#dna-drawer')
+  const tag=get('.dna-pins .dna-tag'),worst=all('.dna-worst'),trade=get('.dna-trade'),readout=get('.dna-readout'),said=get('.dna-said'),summary=get('.dna-summary'),drawer=get('#dna-drawer')
   const probe=get('.dna-probe span'),back=get('.dna-back')
   const list=get('.dna-list'),pages=get('.dna-pages'),download=get('.dna-save')
   const [prev,next]=pages.querySelectorAll('button')
@@ -204,13 +204,12 @@ export function connectReview(ctx,r,save){
     tag.classList.add('on')
     scene.measure()
   }
-  // The chip under a mouse or a key: the bucket in words, its result, its trades.
-  // A finger already reads the same line under the headline, so it gets no chip
-  // over the model.
+  // The kit's chip while a finger, pointer or key scrubs: the bucket and its
+  // trades on one line, its net under it. Two lines, so it covers little.
   function chip(){
-    if(!group||touch)return null
-    const n=indices.length,what=state.lens==='timing'?'Opened '+named(group):state.lens==='size'?'Capped at '+group.short+' usual size':group.label
-    return {what,value:money(group.value)+(broker?' '+broker.currency:''),money:count(n),sign:group.value??0}
+    if(!group)return null
+    const what=(state.lens==='timing'?named(group).replace(' UTC',''):state.lens==='size'?group.short+' cap':group.label)+' · '+count(indices.length)
+    return {what,value:group.value===null?'no data':money(group.value)+(broker?' '+broker.currency:''),sign:group.value??0}
   }
   const scene=journalScene(get('.dna-scene'),ctx.lite,{values,names,captions,worst,tag,pin:trade,readout,bar:get('.dna-bar'),head:get('.journal-modes'),
     explore:()=>root.querySelector('.stage-explore')},{
@@ -220,11 +219,11 @@ export function connectReview(ctx,r,save){
       if(open&&pinned>=0)show(pinned)
     },
     preview,read:chip,
-    press(event){touch=event?.pointerType==='touch'},
+    // While the chip is held it is the reading: the values it could cover step
+    // aside, so none is ever seen clipped under it.
     quiet(on){
-      quiet=on
       said.setAttribute('aria-live',on?'off':'polite')
-      if(!on)touch=false
+      root.classList.toggle('dna-held',on)
     },
     current:()=>state.group[state.lens],
     count:()=>data[state.lens].length,
@@ -303,11 +302,13 @@ export function connectReview(ctx,r,save){
     names.forEach((b,k)=>{b.classList.toggle('now',k===i);b.setAttribute('aria-pressed',String(k===i))})
     values.forEach((b,k)=>b.classList.toggle('now',k===i))
     const [up,down]=rows[lens],split=model.splits[i]
-    captions[0].innerHTML=split.up.length?'<b class="tone" data-tone="gain">'+money(group.positive)+'</b> '+up:''
-    captions[1].innerHTML=split.down.length?'<b class="tone" data-tone="loss">'+money(group.negative)+'</b> '+down:''
-    // The bucket's biggest single loss: the trade that proves it, named on its tile.
-    const first=split.down.length?split.downAt[0]:-1
-    worst.innerHTML=first>=0?'<b class="tone" data-tone="loss">'+money(split.down[0])+'</b>':''
+    // The tray's sum on one line under it: what the rows add up to.
+    captions[0].innerHTML=[split.up.length?'<b class="tone" data-tone="gain">'+money(group.positive)+'</b> '+up:'',
+      split.down.length?'<b class="tone" data-tone="loss">'+money(group.negative)+'</b> '+down:''].filter(Boolean).join('<i></i>')
+    // The trades that prove the bucket's sign, named on their own tiles: the
+    // largest of the side that decides it.
+    const proof=(group.value??0)<0?split.down:split.up
+    worst.forEach((node,k)=>{node.innerHTML=k<proof.length?'<b class="tone" data-tone="'+tone(proof[k])+'">'+money(proof[k])+'</b>':''})
     const n=indices.length
     summary.innerHTML='<span>View</span><b>'+n.toLocaleString('en-US')+'</b><span>'+(n===1?'trade':'trades')+'</span>'+icon('right',16)
     summary.disabled=!n&&group.value===null&&lens!=='costs'
