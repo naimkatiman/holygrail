@@ -126,6 +126,12 @@ export function clearVault() {
 
 // The equity edge is named halfway up the fall into the worst moment, so the chip points at the line that matters and never
 // competes with the Worst chip for one place.
+// The named moment (worst, recovered, deposit) within one snapshot of i, else i.
+export function detent(i,keys){
+  for(const k of keys)if(k!=null&&Math.abs(k-i)<=1)return k
+  return i
+}
+
 export function nameAt(values,worst){
   if(worst==null)return null
   const half=Math.abs(values[worst])/2,n=values.length
@@ -180,6 +186,12 @@ export function connectVault(ctx,r) {
   const speak=()=>result.setAttribute('aria-live',hushed.scrub||hushed.hover?'off':'polite')
   const handlers={
     select:(i,live)=>select(i,live),
+    // A finger or pointer passing within one snapshot of a named moment lands on it, with a tick where the phone can.
+    detent(i){
+      const key=detent(i,[shown?.worst,shown?.e?.end,domain.flow])
+      if(key!==i&&key!==index)navigator.vibrate?.(8)
+      return key
+    },
     current:()=>index,
     preview,
     held:on=>scene.held(on),

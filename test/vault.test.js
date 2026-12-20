@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { extremes, settled, reading, timeAxis, nameAt } from '../app/vault.js'
-import { bandRuns, edgeRuns, anchored, tagItems } from '../app/risk-flat.js'
+import { extremes, settled, reading, timeAxis, nameAt, detent } from '../app/vault.js'
+import { bandRuns, edgeRuns, anchored, tagItems, scrubbing } from '../app/risk-flat.js'
 import { levels } from '../lib/levels.js'
 import { spoken, recoveryWords, episodeSheet } from '../app/recovery.js'
 import { tagLayer } from '../app/risk-labels.js'
@@ -180,4 +180,24 @@ test('the relief stands out in proportion to the gap, faces the viewer and keeps
  assert.equal(y(col(2).at(-1)),6)
  assert.equal(profile(1),0)
  assert.ok(profile(0)>.5&&profile(.5)>profile(0))
+})
+
+test('a scrub lands on the worst, recovered or deposit snapshot when it passes within one of it',()=>{
+ assert.equal(detent(41,[42,60,null]),42)
+ assert.equal(detent(43,[42,60,null]),42)
+ assert.equal(detent(44,[42,60,null]),44)
+ assert.equal(detent(59,[null,60,70]),60)
+ assert.equal(detent(5,[]),5)
+})
+
+test('keys step past a named snapshot one at a time; a pointer is drawn to it and stays on release',()=>{
+ let at=40,picked=[]
+ const h={current:()=>at,select:(i,live)=>{picked.push([i,live]);at=i},quiet(){},clear(){},held(){},read(){},detent:i=>detent(i,[42])}
+ const s=scrubbing(h,()=>101,()=>{})
+ const key={type:'keydown'},drag={type:'pointermove'}
+ s.move(.41,key);s.move(.42,key);s.move(.43,key)
+ assert.deepEqual(picked.map(p=>p[0]),[41,42,43])
+ at=40;picked=[]
+ s.move(.41,drag);s.end(.43,{type:'pointerup'})
+ assert.deepEqual(picked,[[42,true],[42,false]])
 })

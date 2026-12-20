@@ -95,11 +95,8 @@ body[data-view=risk]:not(:has(.stage-exploring)) .stage-chip { display:none }
 .vault-niche { fill:#eceff5 }
 .vault-grid { stroke:#ffffff; stroke-width:1.5; fill:none }
 .vault-notch { stroke:#1b2947; stroke-opacity:.6; stroke-width:1.25; fill:none }
-.vault-mass { fill:#c98466; stroke:none }
 /* Adjacent quads of one tone share a hairline stroke of that tone, so no seam shows. */
-.vault-mass.t0 { fill:#e2bba7; stroke:#e2bba7 } .vault-mass.t1 { fill:#d69a7d; stroke:#d69a7d } .vault-mass.t2 { fill:#c67a5c; stroke:#c67a5c }
-.vault-mass.t3 { fill:#b45c43; stroke:#b45c43 } .vault-mass.t4 { fill:#9c3f30; stroke:#9c3f30 }
-.vault-mass[class*=" t"] { stroke-width:.6; stroke-linejoin:round }
+.vault-mass { stroke-width:.6; stroke-linejoin:round }
 .vault-edge.deep { stroke-opacity:.9 }
 .vault-mass.gain { fill:#4d9c82 }
 .vault-span { fill:#dcece5 }
