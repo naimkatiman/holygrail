@@ -68,3 +68,18 @@ test('open losses are listed by the equity minus balance they show, deepest firs
   assert.deepEqual(shown.slice(0,before.length),before)
   assert.deepEqual(shown.slice(before.length),[0,7,4])
 })
+
+test('a figure that rounds to zero at the precision shown carries no sign',()=>{
+  const metric=(html,label)=>html.match(new RegExp('<span>'+label+'</span><div class="metric-number[^"]*"><strong>([^<]*)</strong>'))[1]
+  const never=account([[100,100],[100,120],[100,100.004]])
+  assert.equal(metric(never,'Largest open loss'),'0.00')
+  assert.deepEqual(losses(never).map(r=>r[1]),['0.00','0.00','+20.00'])
+  const tiny=account([[100000,100000],[100000,99999.996],[100000,99999.99]])
+  assert.equal(metric(tiny,'Largest open loss'),'-0.01')
+  assert.match(tiny,/<dt>Largest open loss, share of balance<\/dt><dd>0\.0%<\/dd>/)
+  const rows=losses(tiny)
+  assert.deepEqual(rows.map(r=>r[1]),['-0.01','0.00','0.00'])
+  // 1e-7 and 4e-8 below the peak: past the at-peak residue, under half a tenth of a percent.
+  assert.deepEqual(rows.map(r=>r[2]),['0.0%','0.0%','0.0%'])
+  assert.deepEqual(losses(never).map(r=>r[2]),['0.0%','-16.7%','0.0%'])
+})
