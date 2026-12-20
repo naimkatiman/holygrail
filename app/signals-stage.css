@@ -218,6 +218,16 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
    bar and the honesty line give way, the chips still state every value. */
 .sp-stage:has(.stage-exploring) .sp-head,.sp-stage:has(.stage-exploring) .sp-bar { visibility:hidden }
 
+/* Wide screens: the sentence and what costs took stand beside the number, one
+   compact answer, so the stand gets the height under it. */
+@media screen and (min-width:700px) and (min-height:611px) {
+  .sp-result { display:grid; grid-template-columns:auto auto; grid-template-rows:1fr auto auto; column-gap:clamp(14px,1.6vw,26px); align-items:end }
+  .sp-figure { display:contents }
+  .sp-figure strong { grid-row:1/4; grid-column:1; align-self:center }
+  .sp-side { grid-column:2; grid-row:1; align-self:end; margin:0 0 4px!important }
+  .sp-verdict { grid-column:2; grid-row:2; margin-top:0!important }
+  .sp-line { grid-column:2; grid-row:3; margin-top:4px!important; margin-bottom:.3em!important }
+}
 @media screen and (max-width:1180px) {
   .sp-sum { display:none }
 }
@@ -267,13 +277,14 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
   .sp-kind { display:grid; grid-template-columns:auto auto; justify-items:start; align-content:center; column-gap:6px; padding:2px 12px 3px 8px; line-height:1.2; text-align:left }
   .sp-kind span { font-size:12px }
   .sp-kind-mark { grid-row:1/3; align-self:center }
-  /* The grip is the knob: centred on the amber layer, its value beside it. */
-  .sp-knob:before { display:none }
-  .sp-knob .sp-handle { translate:-22px -50%; gap:2px; padding:0; background:none; border:0; box-shadow:none }
-  .sp-knob .sp-handle:after,.sp-knob .sp-handle .fine { display:none }
-  .sp-knob .sp-handle .slider { display:grid; grid-template-columns:auto; gap:0; padding:0 0 0 2px; line-height:1.15 }
+  /* The knob rides the amber layer; the grip stands just right of the run with
+     its value under it, so nothing covers the newest exits. */
+  .sp-knob .sp-handle { translate:12px -22px; flex-direction:column; gap:1px; padding:0; background:none; border:0; box-shadow:none }
+  .sp-knob .sp-handle:after { top:22px; width:12px }
+  .sp-knob .sp-handle .fine { display:none }
+  .sp-knob .sp-handle .slider { display:grid; grid-template-columns:auto; justify-items:center; gap:0; padding:0; line-height:1.15; text-align:center }
   .sp-knob .sp-handle label { font-size:12px }
-  .sp-knob .sp-handle output { font-size:14px }
+  .sp-knob .sp-handle output { min-width:0; font-size:14px }
   .sp-knob .sp-grip { width:44px; height:44px; background:#fffffff0; border:3px solid #c4680a; box-shadow:0 4px 12px #1b2a4a38 }
 }
 @media screen and (max-width:360px) {
@@ -298,12 +309,13 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
   .sp-kind { display:grid; grid-template-columns:auto auto; justify-items:start; align-content:center; column-gap:6px; padding:2px 12px 3px 8px; line-height:1.2; text-align:left }
   .sp-kind span { font-size:12px }
   .sp-kind-mark { grid-row:1/3; align-self:center }
-  /* The grip is the knob, its value beside it, as on a portrait phone. */
-  .sp-knob:before,.sp-knob .sp-handle:after,.sp-knob .sp-handle .fine { display:none }
-  .sp-knob .sp-handle { translate:-22px -50%; gap:2px; padding:0; background:none; border:0; box-shadow:none }
-  .sp-knob .sp-handle .slider { display:grid; grid-template-columns:auto; gap:0; padding:0 0 0 2px; line-height:1.15 }
+  /* The grip stands right of the run, its value under it, as on a portrait phone. */
+  .sp-knob .sp-handle .fine { display:none }
+  .sp-knob .sp-handle { translate:12px -22px; flex-direction:column; gap:1px; padding:0; background:none; border:0; box-shadow:none }
+  .sp-knob .sp-handle:after { top:22px; width:12px }
+  .sp-knob .sp-handle .slider { display:grid; grid-template-columns:auto; justify-items:center; gap:0; padding:0; line-height:1.15; text-align:center }
   .sp-knob .sp-handle label { font-size:12px }
-  .sp-knob .sp-handle output { font-size:14px }
+  .sp-knob .sp-handle output { min-width:0; font-size:14px }
   .sp-knob .sp-grip { width:44px; height:44px; background:#fffffff0; border:3px solid #c4680a; box-shadow:0 4px 12px #1b2a4a38 }
   .sp-verdict { margin-top:2px!important; font-size:15px }
   .sp-line { font-size:13px; gap:0 12px }

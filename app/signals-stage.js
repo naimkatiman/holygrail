@@ -10,6 +10,8 @@ import { multiple, day, time } from './ui.js'
 let live=null
 // The landscape phone layout of signals-stage.css.
 const SIDEWAYS='(max-height:610px) and (orientation:landscape)'
+// The phone layout, where the first screen hides the selected exit until one is picked.
+const PHONE='(max-width:699px)'
 
 function labels(world){
   const make=(name,style,quiet=true)=>{
@@ -40,9 +42,13 @@ function words(i){
   const p=exit(i),{model}=live.now
   if(!p)return null
   const o=p.order,v=o?.net??0,state=states[o?.state]||''
-  const run=model.draw?(p.drawdown?multiple(p.drawdown)+' below the high':'At a new high'):'Running '+multiple(p.net)
+  // The trade's own cost, so the cost is read on one exit as well as on the total.
+  const paid=Number.isFinite(o?.cost)&&!model.draw?'Cost '+multiple(-o.cost):''
+  // The running total is left out at the last exit, where it is the headline.
+  const run=model.draw?(p.drawdown?multiple(p.drawdown)+' below the high':'At a new high'):i<model.n?'running '+multiple(p.net):''
+  const money=[paid,run].filter(Boolean).join(' · ')
   return {what:'Closed '+stamp(p.t)+' · exit '+i+' of '+model.n,value:multiple(v)+(state?' · '+state.toLowerCase():''),
-    money:i<model.n||model.draw?run:'',sign:v,state,v}
+    money:money&&money[0].toUpperCase()+money.slice(1),sign:v,state,v}
 }
 
 function write(i){
@@ -83,7 +89,13 @@ function choose(key){
   live.focus=live.focus===key?null:key
   for(const node of live.targets.kinds.children)node.setAttribute('aria-pressed',String(node.dataset.kind===live.focus))
   live.scene.focus(live.focus)
-  if(live.focus){live.touched=true;live.now.board.classList.add('sp-touched');handlers.select(g.pick+1)}
+  if(live.focus){if(!live.touched)touched();handlers.select(g.pick+1)}
+}
+// The first pick on a phone: the tag, the slice and the trade's ruler appear.
+function touched(){
+  live.touched=true
+  live.now.board.classList.add('sp-touched')
+  live.scene.reveal()
 }
 
 const handlers={
@@ -104,7 +116,7 @@ const handlers={
     if(!live)return
     clearTimeout(live.reading)
     // A phone shows the tag once the trader has picked an exit; the first screen leads with the totals.
-    if(on&&!live.touched){live.touched=true;live.now.board.classList.add('sp-touched')}
+    if(on&&!live.touched)touched()
     if(on)live.world.classList.add('sp-reading')
     else live.reading=setTimeout(()=>live?.world.classList.remove('sp-reading'),1700)
   },
@@ -136,10 +148,11 @@ const handlers={
     }
     // The exit groups hang under the lane, so the room below keeps them clear of the bar.
     // On a short phone the ridge's high end needs room above it for the tag.
-    const top=Math.max(90,head.bottom-base.top+(compact?(size.height<720?56:18):34))
+    const top=Math.max(90,head.bottom-base.top+(compact?(size.height<720?30:18):34))
     const above=Math.min(bar.top,board.querySelector('.sp-honest').getBoundingClientRect().top)
     const bottom=Math.max(60,base.top+size.height-above+(compact?56:72))
-    const inset=compact?{top,bottom,left:42,right:88}:{top,bottom,left:Math.max(96,size.width*.07),right:Math.max(220,size.width*.17)}
+    // The phone's right margin holds the cost grip and its value, about 70 px.
+    const inset=compact?{top,bottom,left:42,right:size.width<360?64:72}:{top,bottom,left:Math.max(96,size.width*.07),right:Math.max(220,size.width*.17)}
     live.now.band=[top-40,size.height-bottom+40]
     return inset
   },
@@ -154,6 +167,8 @@ const handlers={
   lean:place=>{if(live)lean(place)},
   // A short landscape screen uses the phone's two-line tag and ring handle.
   small:phone=>phone||!!live?.now.sideways,
+  // A phone's first screen leads with the totals: the selected exit is drawn once one is picked.
+  veiled:()=>!!live&&!live.touched&&matchMedia(PHONE).matches,
   // Half the width of the exit-group row, to keep it inside the screen.
   half:()=>live?.now.kindsHalf||0,
   // A landscape phone's Explore button sits right of the exit groups' row.

@@ -129,7 +129,8 @@ export function leanFor(p,foot,knob,small,width,roof=0,left=4){
   const span=k=>k==='sp-left'?[foot[0]-w+24,foot[0]+24]:k==='sp-right'?[foot[0]-24,foot[0]+w-24]:[foot[0]-w/2,foot[0]+w/2]
   const low=k=>{const [a,b]=span(k);return ceiling(a,b)}
   const y=k=>Math.max(foot[1],low(k))
-  const handle=knob&&(small?[knob[0]-26,knob[0]+124,knob[1]-26,knob[1]+26]:[knob[0]-12,knob[0]+278,knob[1]-26,knob[1]+26])
+  // A phone's grip stands right of the knob with its value under it; a desktop's pill runs to the right.
+  const handle=knob&&(small?[knob[0]-10,knob[0]+72,knob[1]-26,knob[1]+58]:[knob[0]-12,knob[0]+278,knob[1]-26,knob[1]+26])
   const inside=k=>{const [a,b]=span(k);return a>=left&&b<=width-4}
   const clear=k=>{const [a,b]=span(k);return !handle||b<=handle[0]||a>=handle[1]||y(k)<=handle[2]||y(k)-h>=handle[3]}
   const side=order.find(k=>inside(k)&&clear(k))

@@ -14,14 +14,14 @@ import { Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BufferGeometry, Buffe
 // steps forward and shows its own path from stop to target with its cost.
 // Text states every value; the model places it.
 const MOST=480
-const amber=new Color('#f0a83a'),honey=new Color('#e8962a')
+const amber=new Color('#f0a83a')
 const lift=1.14
 
 function sizes(compact){
   // World units. A phone gets a taller stand, so the whole run fills half the screen.
-  const L=compact?12:16,rise=compact?11.6:6.4,lane=compact?4.2:2.1
+  const L=compact?12:16,rise=compact?12.8:6.4,lane=compact?4.4:2.1
   return {compact,L,rise,lane,gap:compact?.62:.5,below:compact?.42:.36,side:L/2+.45,
-    zb:-.62,zf:.32,back:-1.1,front:.78,wall:.13,out:.13}
+    zb:-.62,zf:.32,back:-1.1,front:.78,wall:.13,out:.07}
 }
 
 // A growing list of lit triangles with their own normals and colours.
@@ -65,8 +65,10 @@ function slopes(ys,x,n,out){
 function model(host,targets,handlers){
   const {matte,glaze,porcelain,line,sheet:glass}=materials()
   const rough=corners(3),fine=corners(6)
-  const resin=new MeshPhysicalMaterial({color:amber,transparent:true,opacity:.6,roughness:.3,metalness:0,clearcoat:.5,clearcoatRoughness:.2,
-    envMapIntensity:1.2,emissive:'#d07a10',emissiveIntensity:.16,depthWrite:false})
+  // Dense enough that the green floor under it does not print through as a
+  // second, stepped band; still light enough to read as a layer, not a wall.
+  const resin=new MeshPhysicalMaterial({color:amber,transparent:true,opacity:.84,roughness:.42,metalness:0,clearcoat:0,
+    envMapIntensity:.7,emissive:'#d07a10',emissiveIntensity:.14,depthWrite:false})
   const inlay=new MeshStandardMaterial({color:'#dfe3ec',roughness:.9,metalness:0})
   const cursor=glass.clone()
   cursor.color.set('#b9c9f5');cursor.rimColor='#e3ebff';cursor.rimStrength=.7;cursor.opacity=.3
@@ -77,7 +79,8 @@ function model(host,targets,handlers){
   const panelGeo=blocks(rough,2),panelMesh=new Mesh(panelGeo,inlay),capGeo=blocks(fine,1),capMesh=new Mesh(capGeo,resin),grid=blocks(rough,12),gridMesh=new Mesh(grid,inlay)
   const meshes=[bodyMesh,costMesh,edgeMesh,setMesh,markMesh,heroMesh,pieceMesh,sliceMesh,panelMesh,capMesh,gridMesh]
   for(const mesh of meshes){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}  // Nothing translucent or on the back wall writes a shadow that could be read as another series.
-  for(const mesh of [costMesh,sliceMesh,capMesh,gridMesh,edgeMesh,heroMesh,pieceMesh,markMesh,panelMesh])mesh.castShadow=false
+  // The ridge casts none either: on the back wall its shadow read as a ghost copy of the line.
+  for(const mesh of [bodyMesh,costMesh,sliceMesh,capMesh,gridMesh,edgeMesh,heroMesh,pieceMesh,markMesh,panelMesh])mesh.castShadow=false
   costMesh.renderOrder=2;capMesh.renderOrder=2;sliceMesh.renderOrder=3
   let stage=null,d=sizes(false),data=null,flat=false,chart=null,born=0,grown=1,selected=0,push=0,floor=null,slots=[]
   let show={net:null,gross:null,trade:null},goal=null,scale={s:1,plate:0,sl:1,zero:0}
@@ -107,10 +110,9 @@ function model(host,targets,handlers){
     const n=data.n,net=show.net,gross=show.gross,zf=d.zf,zb=d.zb,draw=data.draw
     body.reset();cost.reset();edges.reset()
     if(!n){body.done();cost.done();edges.done();return}
-    const ny=new Float64Array(n+1),gy=new Float64Array(n+1),dn=new Float64Array(n+1),dg=new Float64Array(n+1)
-    const reveal=i=>i<=grown*n
+    const ny=new Float64Array(n+1),gy=new Float64Array(n+1),dn=new Float64Array(n+1)
     for(let i=0;i<=n;i++){ny[i]=net[i]*scale.s;gy[i]=gross[i]*scale.s}
-    slopes(ny,x,n,dn);slopes(gy,x,n,dg)
+    slopes(ny,x,n,dn)
     const p0=scale.plate,count=Math.min(n,Math.ceil(grown*n))
     const up=(k,sign)=>{const l=Math.hypot(k,1);return [-k/l*sign,1/l*sign,0]}
     // Net body: front, back and the smooth upper (or, under zero, lower) surface.
@@ -133,16 +135,14 @@ function model(host,targets,handlers){
     // a crisp lip along its top edge (the result before costs).
     const wide=stage.pixels(0,p0,zf)
     if(!draw){
+      // One even amber sheet on the front face, so the layer reads as a single
+      // ribbon whose top edge is the lip: no gradient band at the seam, and no
+      // receding top face, which printed as a pale ghost above the lip.
       for(let i=0;i<count;i++){
         const xa=x(i),xb=x(i+1),na=p0+ny[i],nb=p0+ny[i+1],ga=p0+gy[i],gb=p0+gy[i+1]
         if(ga-na<1e-5&&gb-nb<1e-5)continue
-        const lo=honey,hi=amber
-        cost.quad([xa,na,zf+.003,0,0,1],[xb,nb,zf+.003,0,0,1],[xb,gb,zf+.003,0,0,1],[xa,ga,zf+.003,0,0,1],[lo,lo,hi,hi])
-        const a=up(dg[i],1),b=up(dg[i+1],1)
-        cost.quad([xa,ga,zf+.003,...a],[xb,gb,zf+.003,...b],[xb,gb,zb,...b],[xa,ga,zb,...a],amber)
+        cost.quad([xa,na,zf+.003,0,0,1],[xb,nb,zf+.003,0,0,1],[xb,gb,zf+.003,0,0,1],[xa,ga,zf+.003,0,0,1],amber)
       }
-      const ge=p0+gy[count],ne=p0+ye
-      if(ge-ne>1e-4)cost.quad([xe,ne,zf+.003,1,0,0],[xe,ne,zb,1,0,0],[xe,ge,zb,1,0,0],[xe,ge,zf+.003,1,0,0],honey)
       // Lip: about two pixels of deep amber on the front top edge.
       const h=Math.max(.022,wide*2.2)
       const lipCol=new Color('#c4680a'),netCol=new Color('#2c7a5f')
@@ -192,11 +192,16 @@ function model(host,targets,handlers){
   const faded={gain:mix(gain,'#e3e7ee',.7),loss:mix(loss,'#e3e7ee',.7)}
   function drawLane(){
     const n=data.n,trade=show.trade,front=d.front+.012,pitch=d.L/Math.max(1,n)
+    // Under about 1.6 px per exit the marks are allowed to touch and read as a band.
+    const dense=pitch/stage.pixels(0,scale.zero,front)<1.6
     let k=0
     for(const i of slots){
       if(k>=MOST)break
       if(i+1>grown*n+1e-9){block(marks,rough,k++,none,0);continue}
-      const v=trade[i],xc=x(i+1),full=Math.max(pitch*.3,stage.atLeast(.001,xc,scale.zero,front,2.2)),y0=scale.zero,y1=laneY(v)
+      // At least a pixel and a quarter wide, never wider than about two thirds of
+      // the pitch: neighbours stay apart, so the lane reads as marks, not blocks.
+      const xc=x(i+1),least=stage.atLeast(.001,xc,scale.zero,front,1.25)
+      const v=trade[i],full=dense?Math.max(pitch*.5,least):Math.min(pitch*.34,Math.max(pitch*.3,least)),y0=scale.zero,y1=laneY(v)
       const hx=data.kind[i]==='time'?full*.5:full,dim=lit&&data.kind[i]!==lit
       const lo=Math.min(y0,y1),hi=Math.max(y0,y1,lo+.01)
       part(marks,rough,k++,xc-hx,lo,front,xc+hx,hi,front+d.out,Math.min(hx*.6,.02),v>=0?(dim?faded.gain:gain):(dim?faded.loss:loss))
@@ -211,7 +216,7 @@ function model(host,targets,handlers){
     const i=selected,n=data.n
     for(let k=0;k<8;k++)block(hero,fine,k,none,0)
     block(slice,fine,0,none,0);block(slice,fine,1,none,0);block(capGeo,fine,0,none,0)
-    if(!i||!n||i>grown*n+1e-9)return
+    if(!i||!n||i>grown*n+1e-9||handlers.veiled?.())return
     const xc=x(i),top=yOf(Math.max(0,show.gross[i],show.net[i])),floorY=Math.min(scale.plate,yOf(show.net[i]))
     const px=stage.pixels(xc,top,d.zf)
     // A glass slice through the ridge at the selected exit, at least ten pixels wide.
@@ -220,22 +225,24 @@ function model(host,targets,handlers){
     const v=data.trade[i-1],g=data.tradeGross[i-1],front=d.front+.012+push*.2,deep=front+d.out*1.3
     const col=v>=0?gain:loss,bright=tint(col,lift),hx=Math.max(d.L/n*.42,px*3.5)*(data.kind[i-1]==='time'?.6:1)
     const y0=scale.zero,y1=laneY(v)
-    // The trade itself: a glass sleeve from its stop to its target, the result
-    // standing inside it, the cost an amber cap from after to before costs.
+    // The trade itself, stepped forward: its result bar from entry (the lane's
+    // zero) with the cost an amber cap from after to before costs, and beside
+    // it a ruler of its plan: a rod from stop to target, a red foot at the
+    // stop, a green head at the target and a dark tick at the entry.
     const stop=data.stop[i-1],target=data.target[i-1],clip=y=>Math.max(scale.low+.02,Math.min(-d.gap-.02,y))
     const known=Number.isFinite(stop)&&Number.isFinite(target)
-    const lo=clip(known?laneY(Math.min(stop,target,v,g)):Math.min(y0,y1)),hi=clip(known?laneY(Math.max(stop,target,v,g)):Math.max(y0,y1))
-    const sleeve=hx*2.3
-    part(slice,fine,1,xc-sleeve,lo,front-.04,xc+sleeve,Math.max(hi,lo+.02),deep+.06,.02)
     part(hero,fine,0,xc-hx,Math.min(y0,y1),front,xc+hx,Math.max(y0,y1,Math.min(y0,y1)+.012),deep,.025,bright)
     if(Math.abs(g-v)>1e-4)part(capGeo,fine,0,xc-hx,Math.min(laneY(g),y1),front,xc+hx,Math.max(laneY(g),y1),deep+.004,.012)
+    // The ruler stands right of the bar, or left of it where the right would leave the lane panel.
+    const arm=px*5,rim=d.L/2+.2,right=xc+hx+px*4
+    const t=Math.max(.012,px*1.25),rod=right+arm>rim-px*2?xc-hx-px*4:right,face=deep+.03
     if(known){
-      const t=Math.max(.008,px*.75)
-      const notch=(slot,y,c)=>part(hero,fine,slot,xc-sleeve,clip(y)-t,deep+.02,xc+sleeve,clip(y)+t,deep+.05,.004,c)
-      notch(1,laneY(stop),paint.deep)
-      notch(2,laneY(target),tint(gain,.78))
-    }
-    part(hero,fine,3,xc-sleeve,y0-Math.max(.008,px*.75),deep+.02,xc+sleeve,y0+Math.max(.008,px*.75),deep+.05,.004,paint.glaze)
+      const a=clip(laneY(Math.min(stop,target))),b=clip(laneY(Math.max(stop,target)))
+      part(hero,fine,1,rod-Math.max(.008,px*.8),a,face-.02,rod+Math.max(.008,px*.8),b,face,.004,paint.cord)
+      part(hero,fine,2,rod-arm,clip(laneY(stop))-t,face-.02,rod+arm,clip(laneY(stop))+t,face+.01,.006,paint.deep)
+      part(hero,fine,5,rod-arm,clip(laneY(target))-t,face-.02,rod+arm,clip(laneY(target))+t,face+.01,.006,tint(gain,.8))
+    }else{block(hero,fine,1,none,0);block(hero,fine,2,none,0);block(hero,fine,5,none,0)}
+    part(hero,fine,3,(known?rod:xc)-arm,y0-t*.8,face-.02,(known?rod:xc+hx)+arm,y0+t*.8,face+.012,.004,paint.cord)
     // A glazed tab on the deck edge ties the slice to the lane below.
     part(hero,fine,4,xc-half,-.05,d.front-.06,xc+half,.012,d.front+.03,.01,paint.glaze)
   }
@@ -283,8 +290,17 @@ function model(host,targets,handlers){
   // and never moves while a selection changes.
   const home=size=>{
     const compact=phone(size)
-    if(compact!==d.compact){d=sizes(compact);if(stage&&data){scale=measure(data);build()}}
     const inset=handlers.inset(size,compact,stage?.exploring)
+    // A phone's stand takes the shape of the room it has: tall on a tall
+    // screen, lower and wider on a short one, so it always fills the width.
+    let next=compact===d.compact?d:sizes(compact)
+    if(compact&&!stage?.exploring){
+      const w=size.width-inset.left-inset.right,h=size.height-inset.top-inset.bottom
+      const fit=w>40&&h>40?(next.L+.9)*h/w*.9-(next.gap+next.lane+next.below+.3):next.rise
+      const rise=Math.max(6.4,Math.min(12.8,fit))
+      if(Math.abs(rise-next.rise)>.2)next={...next,rise}
+    }
+    if(next!==d){d=next;if(stage&&data){scale=measure(data);build();label(true)}}
     // A new resting camera changes how many pixels a world unit covers.
     redraw()
     const base=-(d.gap+d.lane+d.below)
@@ -424,6 +440,7 @@ function model(host,targets,handlers){
       stage.synced()
     },
     synced(){if(flat)chart.synced();else stage?.synced()},
+    reveal(){if(flat){chart.reveal();return}dirty.pick=true;stage?.invalidate(false)},
     focus(key){
       if(flat){lit=key;chart.focus(key);return}
       if(key===lit)return

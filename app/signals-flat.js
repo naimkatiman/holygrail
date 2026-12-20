@@ -81,14 +81,16 @@ export function signalChart(host,targets,handlers){
     }
     body+='<path class="sp-zero" d="M'+f(left-6)+' '+f(laneZero)+'H'+f(right+6)+'"/>'
     // The selected exit: a cursor band, its mark, its cost and its path.
-    if(selected&&n){
+    if(selected&&n&&!handlers.veiled?.()){
       const cx=x(selected),wide=Math.max(pitch,6),v=data.trade[selected-1],g=data.tradeGross[selected-1],hx=Math.max(pitch*.42,3.5)*(data.kind[selected-1]==='time'?.6:1)
       body+=rect('sp-cursor',cx-wide/2,y(Math.max(0,data.gross[selected],data.net[selected]))-10,wide,Math.max(0,ridgeLow-y(Math.max(0,data.gross[selected],data.net[selected]))+10),3)
       const stop=data.stop[selected-1],target=data.target[selected-1]
       if(Number.isFinite(stop)&&Number.isFinite(target)){
         const a=ly(Math.min(data.laneHi,Math.max(stop,target))),b=ly(Math.max(data.laneLo,Math.min(stop,target)))
-        body+=rect('sp-rod',cx+hx+3,a,2,b-a,1)+rect('sp-notch stop',cx+hx,ly(Math.max(data.laneLo,stop))-1.5,8,3,1.5)+
-          rect('sp-notch target',cx+hx,ly(Math.min(data.laneHi,target))-1.5,8,3,1.5)+rect('sp-notch entry',cx+hx,laneZero-1.5,8,3,1.5)
+        // The ruler stands right of the bar, or left of it at the lane's right end.
+        const at=cx+hx+8>right+4?cx-hx-8:cx+hx
+        body+=rect('sp-rod',at+3,a,2,b-a,1)+rect('sp-notch stop',at,ly(Math.max(data.laneLo,stop))-1.5,8,3,1.5)+
+          rect('sp-notch target',at,ly(Math.min(data.laneHi,target))-1.5,8,3,1.5)+rect('sp-notch entry',at,laneZero-1.5,8,3,1.5)
       }
       const a=ly(v)
       body+=rect('sp-mark now '+(v>=0?'gain':'loss'),cx-hx,Math.min(a,laneZero),hx*2,Math.max(1.5,Math.abs(a-laneZero)),2)
@@ -119,6 +121,7 @@ export function signalChart(host,targets,handlers){
     set(next){const fresh=!data||next.n!==data.n||next.draw!==data.draw;data=next;if(selected>next.n)selected=next.n;layout(fresh)},
     point(i){if(i!==selected){selected=i;layout(false)}scrub.sync()},
     synced(){scrub.sync()},
+    reveal(){layout(false)},
     focus(key){if(key!==lit){lit=key;layout(false)}},
     relabel(){layout()},
     destroy(){
