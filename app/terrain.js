@@ -304,7 +304,7 @@ function model(host,targets,handlers){
     const f=frame(next),peak=Math.max(.3,field?field.high*scale:1)+PIN+.2,bottom=floor-THICK
     const b=[[-f.W/2-f.rim,bottom,-f.D/2-f.rim],[f.W/2+f.rim,peak,f.D/2+f.rim]]
     if(stage?.exploring)return {azimuth:next?0:.1,elevation:next?.9:.7,box:b,inset:next?{top:120,bottom:120,left:16,right:48}:{top:90,bottom:110,left:60,right:110}}
-    return {azimuth:next?0:.06,elevation:next?.9:.64,box:b,inset}
+    return {azimuth:next?0:.06,elevation:next?.9:.74,box:b,inset}
   }
   // What the page lays over the stage, measured on resize only: the headline,
   // the bar, the explore button. The model is fitted into what is left, and
@@ -322,7 +322,7 @@ function model(host,targets,handlers){
     const below=Math.min(...[bar,button].filter(r=>r&&r.y>size.height*.5).map(r=>r.y),size.height)
     const top=result?result.y+result.h:80
     if(result&&bar&&bar.x+bar.w<size.width*.5&&size.width>size.height*1.5)return {top:72,bottom:28,left:Math.max(result.x+result.w,bar.x+bar.w)+24,right:92}
-    if(phone(size))return {top:top+36,bottom:size.height-below+62,left:14,right:46}
+    if(phone(size))return {top:top+28,bottom:size.height-below+50,left:14,right:46}
     return {top:top+40,bottom:size.height-below+70,left:Math.max(40,size.width*.04),right:Math.max(110,size.width*.08)}
   }
   function spot(u,v,where){

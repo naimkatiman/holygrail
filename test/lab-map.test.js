@@ -45,10 +45,10 @@ test('the delay limit names the last measured delay that still makes money',()=>
 
 test('the sentence states both limits, waits for the delay during a drag and never contradicts the sign',()=>{
   const cross={state:'cross',last:5.5,first:5.6,rising:false}
-  assert.equal(answer(.3,cross,{state:'cross',last:900,first:1800}),'Stays profitable up to 5.5 bps spread, or up to 15 min delay.')
-  assert.equal(answer(.3,cross,{state:'gain'}),'Stays profitable up to 5.5 bps spread, or at any delay tested.')
-  assert.equal(answer(.3,cross,{state:'pending'}),'Stays profitable up to 5.5 bps spread.')
-  assert.equal(answer(.3,{state:'gain'},{state:'gain'}),'Stays profitable at every spread and delay tested.')
+  assert.equal(answer(.3,cross,{state:'cross',last:900,first:1800}),'Profitable up to 5.5 bps spread, or up to 15 min delay.')
+  assert.equal(answer(.3,cross,{state:'gain'}),'Profitable up to 5.5 bps spread, or at any delay tested.')
+  assert.equal(answer(.3,cross,{state:'pending'}),'Profitable up to 5.5 bps spread.')
+  assert.equal(answer(.3,{state:'gain'},{state:'gain'}),'Profitable at every spread and delay tested.')
   assert.equal(answer(-.2,cross,{state:'pending'}),'Loses money here. Needs under 5.6 bps spread.')
   assert.equal(answer(-.2,{state:'loss'},{state:'loss'}),'Loses money at every spread with this delay.')
   assert.equal(answer(null,cross,{state:'pending'}),'No scored signals at these costs.')

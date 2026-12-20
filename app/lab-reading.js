@@ -75,10 +75,10 @@ export function answer(value,cost,delay,{noun='spread'}={}){
   if(value>0){
     const c=cost.state==='cross'&&!cost.rising?'up to '+costText(cost.last)+' '+noun:cost.state==='gain'?'at any '+noun+' tested':null
     const d=delay.state==='cross'?'up to '+delayText(delay.last)+' delay':delay.state==='gain'?'at any delay tested':null
-    if(cost.state==='gain'&&delay.state==='gain')return 'Stays profitable at every '+noun+' and delay tested.'
-    if(c&&d)return 'Stays profitable '+c+', or '+d+'.'
-    if(c||d)return 'Stays profitable '+(c||d)+'.'
-    if(delay.state==='pending')return 'Stays profitable here.'
+    if(cost.state==='gain'&&delay.state==='gain')return 'Profitable at every '+noun+' and delay tested.'
+    if(c&&d)return 'Profitable '+c+', or '+d+'.'
+    if(c||d)return 'Profitable '+(c||d)+'.'
+    if(delay.state==='pending')return 'Profitable here.'
     return cost.state==='many'?'Crosses break-even more than once at this delay.':'Some tested costs have no scored signals.'
   }
   if(cost.state==='cross'&&!cost.rising)return 'Loses money here. Needs under '+costText(cost.first)+' '+noun+'.'
