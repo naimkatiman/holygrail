@@ -28,15 +28,15 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
 .sp-side { display:grid; justify-items:start; gap:2px; margin:0 0 .5em!important; font-size:clamp(14px,1.2vw,17px) }
 .sp-figure strong { font:640 clamp(64px,7.6vw,120px)/.96 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; letter-spacing:-.055em; color:var(--text); margin-left:-.04em; font-variant-numeric:tabular-nums }
 .sp-result.gain .sp-figure strong { color:#1c7559 }
-.sp-result.loss .sp-figure strong { color:#a83d27 }
+.sp-result.loss .sp-figure strong { color:#b0283f }
 .sp-scope { font-size:clamp(14px,1.2vw,17px); font-weight:600; color:var(--text-3) }
 .sp-verdict { margin-top:8px!important; font-size:clamp(16px,1.35vw,19px); font-weight:620; letter-spacing:-.01em; color:var(--text) }
 .sp-line { display:flex; flex-wrap:wrap; align-items:center; gap:2px 16px; margin-top:6px!important; font-size:14px; color:var(--text-3) }
 .sp-line>span { display:inline-flex; align-items:center; gap:7px }
 .sp-line b { color:var(--text); font-weight:640; font-variant-numeric:tabular-nums }
 .sp-line small { font-size:13px; color:var(--text-3) }
-.sp-gross:before,.sp-cost:before { content:""; width:12px; height:12px; border-radius:3px; background:#f0a83a; box-shadow:inset 0 2px #c4680a }
-.sp-gross:before { background:none; box-shadow:inset 0 3px #c4680a; border-radius:1px; height:12px }
+.sp-gross:before,.sp-cost:before { content:""; width:12px; height:12px; border-radius:3px; background:linear-gradient(#f5c063 0 50%,#e49a2e 50%); box-shadow:inset 0 2px #b55f08 }
+.sp-gross:before { background:none; box-shadow:inset 0 3px #b55f08; border-radius:1px; height:12px }
 .sp-unit { pointer-events:auto; display:inline-flex; align-items:center; min-height:44px; margin-block:-11px; padding:0; border:0; background:none; font-size:13px; font-weight:560; color:#2348d0; text-decoration:underline; text-decoration-color:#2348d055; text-underline-offset:3px }
 .sp-unit:hover { color:#12339e; text-decoration-color:currentColor }
 
@@ -48,12 +48,12 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
 .sp-compare .compare-net>div { display:grid; gap:1px; white-space:nowrap }
 .sp-compare .compare-net strong { font-size:15px; letter-spacing:-.01em; color:var(--text); font-variant-numeric:tabular-nums }
 .sp-compare .compare-net strong.up { color:#1c7559 }
-.sp-compare .compare-net strong.down { color:#a83d27 }
+.sp-compare .compare-net strong.down { color:#b0283f }
 .sp-compare .compare-net small { font-size:13px; color:var(--text-3) }
 .sp-compare .compare-net small+small { display:none }
 .sp-compare .compare-net button,.sp-compare .net-note { display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:0 14px; border:0; border-radius:999px; background:#e9edf5; color:var(--text); font-size:14px; font-weight:620; white-space:nowrap }
 .sp-compare .compare-net button:hover,.sp-compare .net-note:hover { background:#dde3ee }
-.sp-compare .net-note b { color:#a83d27 }
+.sp-compare .net-note b { color:#b0283f }
 .sp-compare .compare-net.trial { padding:5px }
 
 .sp-none { display:none; position:absolute; z-index:2; left:50%; top:52%; translate:-50% -50%; max-width:min(420px,calc(100% - 40px)); margin:0; text-align:center; font-size:15px; color:var(--text-3) }
@@ -62,47 +62,72 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
 
 /* Pins ride the model: the kit sets their transform every drawn frame. */
 .sp-pin { position:absolute; left:0; top:0; z-index:2; will-change:transform }
-.sp-tag { background:#fff; border:1px solid #fff; box-shadow:0 10px 28px #1b2a4a2e,0 1px 2px #1b2a4a1f; color:var(--text-3) }
-.sp-tag { --lift:0px; display:grid; justify-items:start; gap:1px; padding:7px 13px 8px; border-radius:14px; text-align:left; white-space:nowrap; translate:-50% calc(-100% - 12px - var(--lift)); cursor:pointer; z-index:4 }
-.sp-tag:after { content:""; position:absolute; left:50%; top:100%; width:1.5px; height:calc(11px + var(--lift)); margin-left:-.75px; background:#131f3870 }
-/* Near an end of the run the card leans inward, its stem still on the exit;
+/* The flag on the hairline: the selected exit's result, nothing else. */
+.sp-tag { --lift:0px; display:inline-flex; align-items:center; min-height:30px; padding:0 11px; border-radius:999px; background:#fff; border:1px solid #fff;
+  box-shadow:0 6px 18px #1b2a4a2e,0 1px 2px #1b2a4a1f; white-space:nowrap; translate:-50% calc(-100% - 10px - var(--lift)); cursor:pointer; z-index:4 }
+.sp-tag:after { content:""; position:absolute; left:50%; top:100%; width:1.5px; height:calc(9px + var(--lift)); margin-left:-.75px; background:#131f38 }
+/* Near an end of the run the flag leans inward, its stem still on the exit;
    over the cost handle it rises on a longer stem. */
-.sp-tag.sp-left { translate:calc(-100% + 24px) calc(-100% - 12px - var(--lift)) }
-.sp-tag.sp-left:after { left:auto; right:23px; margin:0 }
-.sp-tag.sp-right { translate:-24px calc(-100% - 12px - var(--lift)) }
-.sp-tag.sp-right:after { left:23px; margin:0 }
+.sp-tag.sp-left { translate:calc(-100% + 18px) calc(-100% - 10px - var(--lift)) }
+.sp-tag.sp-left:after { left:auto; right:17px; margin:0 }
+.sp-tag.sp-right { translate:-18px calc(-100% - 10px - var(--lift)) }
+.sp-tag.sp-right:after { left:17px; margin:0 }
 .sp-tag[data-edge]:after { display:none }
 .sp-tag:empty { display:none }
-.sp-tag:hover { box-shadow:0 12px 32px #1b2a4a40,0 0 0 2px #2348d0 }
-.sp-when { font-size:12px; line-height:16px; color:var(--text-4) }
-.sp-what { display:flex; align-items:baseline; gap:8px; line-height:22px }
-.sp-what b { font-size:17px; font-weight:700; font-variant-numeric:tabular-nums }
-.sp-what small { font-size:13px; font-weight:600; color:var(--text-2) }
-.sp-run { font-size:13px; line-height:17px; color:var(--text-3); font-variant-numeric:tabular-nums }
-/* While the kit's chip states the reading, the tag steps aside: one label per idea. */
-.plot[data-gesture=scrub]~.sp-tag,.sp-reading .sp-tag { visibility:hidden }
-/* How the trades closed, under the lane: one button per group with its total. */
-.sp-kinds { display:flex; gap:6px; translate:-50% 10px; z-index:3 }
-.sp-kinds:empty { display:none }
-.sp-kind { display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:0 13px 0 11px; border-radius:999px; background:#ffffffe8; border:1px solid #fff;
-  box-shadow:0 6px 18px #1b2a4a24,0 1px 2px #1b2a4a1a; font-size:13px; font-weight:560; color:var(--text-3); white-space:nowrap; cursor:pointer }
+.sp-tag:hover { box-shadow:0 8px 22px #1b2a4a40,0 0 0 2px #2348d0 }
+.sp-tag b { font-size:15px; font-weight:700; font-variant-numeric:tabular-nums }
+/* The first screen is the whole history: the flag, the hairline and the reading appear with the first pick. */
+.sp-stage:not(.sp-touched) .sp-tag,.sp-stage:not(.sp-touched) .sp-read { visibility:hidden }
+
+/* One reading, in one place, in the kit chip's three lines: top right on a
+   wide screen, over the headline's second lines on a phone. While a finger or
+   pointer holds a scrub, the kit's own chip takes the same place. */
+.sp-read,body[data-view=signals] .stage-chip { position:absolute; z-index:5; top:calc(var(--head-top) + 4px); right:var(--gutter); left:auto; display:grid; justify-items:start; gap:1px;
+  padding:9px 16px 10px; border-radius:16px; background:#fff; border:1px solid #fff; box-shadow:0 12px 30px #1b2a4a2b,0 1px 2px #1b2a4a1f; color:var(--text); white-space:nowrap; font-variant-numeric:tabular-nums; pointer-events:none }
+body[data-view=signals] .stage-chip { position:fixed; top:calc(var(--top-h) + clamp(6px,2.4svh,22px) + 4px); right:var(--gutter); transform:none!important; scale:1!important; transform-origin:100% 0 }
+.sp-read span,body[data-view=signals] .stage-chip span { font-size:13px; line-height:18px; color:var(--text-3) }
+.sp-read b,body[data-view=signals] .stage-chip b { font-size:16px; line-height:21px; font-weight:700 }
+.sp-read strong,body[data-view=signals] .stage-chip strong { font-size:14px; line-height:19px; font-weight:620; color:var(--text-2) }
+.sp-read:has(b:empty) { display:none }
+.sp-read b:before { content:""; display:inline-block; width:0; height:0; margin:0 .32em .1em 0; vertical-align:middle }
+.sp-read[data-tone=gain] b,body[data-view=signals] .stage-chip[data-tone=gain] b { color:#1c7559 }
+.sp-read[data-tone=gain] b:before { border-inline:.34em solid transparent; border-bottom:.52em solid currentColor }
+.sp-read[data-tone=loss] b,body[data-view=signals] .stage-chip[data-tone=loss] b { color:#b0283f }
+.sp-read[data-tone=loss] b:before { border-inline:.34em solid transparent; border-top:.52em solid currentColor }
+.sp-read[data-tone=flat] b:before { width:.42em; height:.42em; border-radius:50%; background:currentColor }
+/* While the kit's chip states the reading, the pinned reading steps aside: one label per idea. */
+.plot[data-gesture=scrub]~.sp-read,.sp-reading .sp-read { visibility:hidden }
+/* A loss is a cool red here, never the amber of the cost layer. */
+.sp-stage .tone[data-tone=loss] { color:#b0283f }
+
+/* How the trades closed: one button per row of the lane with its total. */
+.sp-kinds { position:absolute; inset:0; z-index:3; pointer-events:none }
+.sp-kind { pointer-events:auto; display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:0 13px 0 9px; border-radius:999px; background:#fffffff2; border:1px solid #fff;
+  box-shadow:0 6px 18px #1b2a4a24,0 1px 2px #1b2a4a1a; font-size:13px; font-weight:560; color:var(--text-3); white-space:nowrap; cursor:pointer; translate:14px -50% }
+.sp-kind[hidden] { display:none }
 .sp-kind b { font-size:14px; font-weight:700; font-variant-numeric:tabular-nums }
 .sp-kind:hover { box-shadow:0 8px 22px #1b2a4a30,0 0 0 2px #2348d055 }
+/* The group of the selected exit is ringed while that exit is read. */
+.sp-touched .sp-kind.sp-here { box-shadow:0 6px 18px #1b2a4a24,0 0 0 2px #131f38 }
 .sp-kind[aria-pressed=true] { background:#131f38; border-color:#131f38; color:#e9edf6 }
 .sp-kind[aria-pressed=true] b[data-tone=gain] { color:#7fe0bd }
-.sp-kind[aria-pressed=true] b[data-tone=loss] { color:#ffab92 }
-/* The swatch is the lane mark: full width for a stop or a target, half for a time exit. */
+.sp-kind[aria-pressed=true] b[data-tone=loss] { color:#ff9fae }
+/* The swatch is the row's mark: rising for a target, hanging for a stop, half width both ways for a time exit. */
 .sp-kind-mark { position:relative; width:14px; height:22px; flex:none; background:linear-gradient(#3a4763 0 0) 0 50%/100% 1.5px no-repeat }
 .sp-kind-mark:before,.sp-kind-mark:after { content:""; position:absolute; left:3px; width:8px; border-radius:2px }
-.sp-kind-mark:before { bottom:50%; height:10px; background:#3d8f73 }
-.sp-kind-mark:after { top:50%; height:0; background:#c4704f }
+.sp-kind-mark:before { bottom:50%; height:10px; background:#3f9a7c }
+.sp-kind-mark:after { top:50%; height:0; background:#cc4b61 }
 .sp-kind-mark.stop:before { height:0 }
-.sp-kind-mark.stop:after { height:10px }
+.sp-kind-mark.stop:after { height:8px }
 .sp-kind-mark.time:before { left:5px; width:4px; height:7px }
 .sp-kind-mark.time:after { left:5px; width:4px; height:5px }
 .sp-kind-mark:not(.target):not(.stop):not(.time):before { height:6px }
 .sp-kind-mark:not(.target):not(.stop):not(.time):after { height:6px }
 .sp-name { font-size:13px; font-weight:620; line-height:1.15; color:var(--text-2); white-space:nowrap; translate:calc(-100% - 10px) -50%; pointer-events:none; text-align:right }
+.sp-name.lane { display:none }
+/* The lower cost stratum named at the run's end, the spread above it carries the handle. */
+.sp-name.cost { translate:70px 28px; text-align:left; font-weight:600; color:#7a4a00 }
+.sp-name.cost:empty,.sp-draw .sp-name.cost,.sp-docked .sp-name.cost { display:none }
 
 /* The cost handle sits on the amber layer: drag the grip up or down. The range
    input stays the keyboard path, the − and + buttons the precise one. */
@@ -113,18 +138,27 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
   background:#fff; border:1px solid #fff; box-shadow:0 10px 28px #1b2a4a2e,0 1px 2px #1b2a4a1f; white-space:nowrap }
 .sp-handle:after { content:""; position:absolute; right:100%; top:50%; width:15px; height:1.5px; margin-top:-.75px; background:#c4680a }
 .sp-grip { display:grid; place-items:center; flex:none; width:38px; height:38px; border-radius:50%; background:#fbeccd; color:#7a4a00; cursor:ns-resize; touch-action:none }
-.sp-grip i { width:12px; height:14px; background:linear-gradient(#a86414 0 0) 0 0/12px 2px no-repeat,linear-gradient(#a86414 0 0) 0 6px/12px 2px no-repeat,linear-gradient(#a86414 0 0) 0 12px/12px 2px no-repeat }
+/* The grip shows its travel: up and down, never a menu. */
+.sp-grip i { position:relative; width:12px; height:20px }
+.sp-grip i:before,.sp-grip i:after { content:""; position:absolute; left:0; border-inline:6px solid transparent }
+.sp-grip i:before { top:0; border-bottom:7px solid #a86414 }
+.sp-grip i:after { bottom:0; border-top:7px solid #a86414 }
 .sp-grip:hover,.sp-handle.held .sp-grip { background:#f6d79b }
 .sp-handle .slider { position:relative; display:flex; align-items:center; gap:7px; margin:0; padding:0 2px 0 4px }
 .sp-handle label { font-size:13px; font-weight:560; color:var(--text-3) }
 .sp-handle .rate-hint { display:none }
+/* How far that cost can grow before the history stops making money. */
+.sp-even { display:none }
+.sp-knob .sp-even { display:block; position:absolute; left:48px; top:calc(100% + 25px); font-size:13px; font-weight:560; color:var(--text-3); white-space:nowrap; pointer-events:none }
 .sp-handle output { padding:0; border:0; background:none; font-size:15px; font-weight:700; color:#7a4a00; font-variant-numeric:tabular-nums }
 .sp-handle .fine { display:flex; gap:2px; margin-left:2px }
 .sp-handle .fine button { display:grid; place-items:center; width:38px; height:38px; border:0; border-radius:50%; background:#eef1f6; color:var(--text); font-size:18px; line-height:1 }
 .sp-handle .fine button:hover { background:#e1e6ef }
 .sp-knob .sp-handle input[type=range] { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; pointer-events:none }
 .sp-knob .sp-handle:has(input:focus-visible) { outline:3px solid #2348d0; outline-offset:2px }
-.sp-world.stage-exploring .sp-knob,.sp-world.stage-exploring .sp-kinds { display:none }
+.sp-world.stage-exploring .sp-knob,.sp-world.stage-exploring .sp-kinds,.sp-world.stage-exploring .sp-name,.sp-world.stage-exploring .sp-read { display:none }
+/* No blur behind Explore: over a live canvas it re-blurs every scrub frame. */
+.sp-world .stage-explore { -webkit-backdrop-filter:none; backdrop-filter:none; background:#fff }
 
 /* The bar: Costs and the chart switch. */
 .sp-bar { position:absolute; z-index:4; left:50%; bottom:var(--rest); translate:-50% 0; display:flex; align-items:center; gap:8px; padding:7px; border-radius:999px;
@@ -195,26 +229,30 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
 .sp-level.zero { stroke:#56637c; stroke-width:1.5 }
 .sp-axis { font-size:12px; font-weight:620; fill:#3a4763; font-variant-numeric:tabular-nums }
 .sp-net { fill:#4d9c82 }
-.sp-net.loss,.sp-net.fall { fill:#c98466 }
-.sp-band { fill:#f0a83a; fill-opacity:.55 }
-.sp-lip { fill:none; stroke:#c4680a; stroke-width:2.2; stroke-linejoin:round }
+.sp-net.loss,.sp-net.fall { fill:#cc4b61 }
+.sp-band { fill:#f5c063; fill-opacity:.8 }
+.sp-band.fee { fill:#e49a2e; fill-opacity:.8 }
+.sp-lip { fill:none; stroke:#b55f08; stroke-width:2.2; stroke-linejoin:round }
 .sp-seam { fill:none; stroke:#2c7a5f; stroke-width:1.2; stroke-linejoin:round }
 .sp-lane { fill:#dfe3ec; fill-opacity:.7 }
-.sp-mark.gain { fill:#4d9c82 }
-.sp-mark.loss { fill:#c98466 }
+.sp-mark.gain { fill:#3f9a7c }
+.sp-mark.loss { fill:#cc4b61 }
 .sp-mark.dim.gain { fill:#bed6cd }
-.sp-mark.dim.loss { fill:#e5cdc1 }
+.sp-mark.dim.loss { fill:#ecc8ce }
 .sp-mark.now { stroke:#131f38; stroke-width:1.5 }
 .sp-mark.now.gain { fill:#5fb495 }
-.sp-mark.now.loss { fill:#dc9476 }
+.sp-mark.now.loss { fill:#dc6175 }
 .sp-zero { stroke:#3a4763; stroke-width:1.5 }
-.sp-cursor { fill:#b9c9f5; fill-opacity:.38; stroke:#8ea6ea; stroke-width:1 }
-.sp-rod { fill:#1b2947 }
-.sp-notch.stop { fill:#9c3f30 }
+.sp-hair { stroke:#131f38; stroke-width:1.5; fill:none }
+.sp-dot { stroke:#fff; stroke-width:1.5 }
+.sp-dot.gain { fill:#2c7a5f }
+.sp-dot.loss { fill:#a8304a }
+.sp-dot.gross { fill:#b55f08 }
+.sp-rod { fill:#7d869a }
+.sp-notch.stop { fill:#cc4b61 }
 .sp-notch.target { fill:#2f8f72 }
-.sp-notch.entry { fill:#1a45cc }
+.sp-notch.entry { fill:#131f38 }
 .sp-cap { fill:#f0a83a; fill-opacity:.8 }
-.sp-tab { fill:#1a45cc }
 
 /* Kit: the explore button shares the bar's line; in explore the headline, the
    bar and the honesty line give way, the chips still state every value. */
@@ -258,7 +296,7 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
   .sp-compare .compare-net small { display:none }
   .sp-compare .compare-net button,.sp-compare .net-note { background:#fff; box-shadow:var(--clay-shadow); padding:0 13px }
   .sp-compare .net-note { white-space:normal; max-width:132px; line-height:1.2 }
-  .sp-bar { left:10px; right:10px; translate:none; justify-content:space-between; gap:6px; padding:6px; border-radius:28px; flex-wrap:wrap }
+  .sp-bar { left:var(--gutter); translate:none; justify-content:space-between; gap:6px; padding:4px; border-radius:28px; flex-wrap:wrap }
   .sp-setup { position:static; flex:1 1 auto }
   .sp-stage .sp-summary { justify-content:center; background:#eef1f6 }
   .sp-switch { flex:1 1 auto }
@@ -269,17 +307,23 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
   .sp-dock-slot .sp-handle input[type=range] { flex:1; width:auto; min-width:60px }
   .sp-dock-slot .sp-handle .fine button { width:44px; height:44px }
   .sp-sheet { left:0; right:0; width:auto; bottom:calc(100% + 8px); max-height:calc(100svh - var(--top-h) - var(--dock-h) - 96px); padding:20px 18px 18px; border-radius:24px }
-  .sp-honest { left:var(--gutter); right:auto; max-width:calc(100% - var(--gutter) * 2 - 130px); bottom:calc(var(--rest) + 66px); min-height:44px; gap:0 8px }
-  .sp-docked .sp-honest { bottom:calc(var(--rest) + 118px) }
-  .sp-world { --stage-explore-bottom:calc(var(--rest) + 66px) }
-  .sp-docked .sp-world { --stage-explore-bottom:calc(var(--rest) + 118px) }
-  .sp-tag { padding:6px 11px 7px }
-  .sp-time,.sp-run { display:none }
-  /* The first screen leads with the totals; the tag appears once an exit is picked. */
-  .sp-stage:not(.sp-touched) .sp-tag { visibility:hidden }
-  .sp-what b { font-size:16px }
-  .sp-kinds { gap:5px }
-  .sp-kind { display:grid; grid-template-columns:auto auto; justify-items:start; align-content:center; column-gap:6px; padding:2px 12px 3px 8px; line-height:1.2; text-align:left }
+  .sp-honest { left:var(--gutter); right:var(--gutter); max-width:none; bottom:calc(var(--rest) + 64px); min-height:36px; gap:0 8px }
+  .sp-docked .sp-honest { bottom:calc(var(--rest) + 116px) }
+  /* Explore shares the bar's row as a 52 px icon button, so the thumb zone holds one row of controls. */
+  .sp-bar { right:calc(var(--gutter) + 58px) }
+  .sp-world { --stage-explore-bottom:calc(var(--rest) + 3px); --stage-explore-right:var(--gutter) }
+  .sp-world .stage-explore { width:52px; height:52px; padding:0; justify-content:center }
+  .sp-world .stage-explore span { display:none }
+  /* The phone keeps to its word budget: the exit count reads in the chip ("exit 86 of 126"), the break-even in the Costs sheet. */
+  .sp-scope,.sp-knob .sp-even { display:none }
+  /* A phone reads the selected exit from the flag; the full reading is the
+     kit's chip while the finger is down, laid over the headline's second
+     lines, never over the run under the finger. */
+  .sp-read { display:none }
+  body[data-view=signals] .stage-chip { top:calc(var(--top-h) + 58px); left:var(--gutter); right:var(--gutter); justify-items:start; transform-origin:0 0 }
+  /* The reading takes the place of the headline's second lines while it shows. */
+  .sp-stage:has(.sp-reading) :is(.sp-verdict,.sp-line) { visibility:hidden }
+  .sp-kind { display:grid; grid-template-columns:auto auto; justify-items:start; align-content:center; column-gap:6px; min-height:44px; padding:2px 12px 3px 8px; line-height:1.2; text-align:left; translate:var(--dx,0px) 8px }
   .sp-kind span { font-size:12px }
   .sp-kind-mark { grid-row:1/3; align-self:center }
   /* The knob rides the amber layer; the grip stands just right of the run with
@@ -298,7 +342,7 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
   .sp-knob .sp-handle:has(input:focus-visible) .sp-grip { outline:3px solid #2348d0; outline-offset:2px }
 }
 @media screen and (max-width:360px) {
-  .sp-what small,.sp-dock-slot .sp-handle .fine { display:none }
+  .sp-dock-slot .sp-handle .fine { display:none }
   .sp-kind { grid-template-columns:auto; padding:2px 10px 3px }
   .sp-kind-mark { display:none }
   .sp-switch button { padding:0 8px }
@@ -314,9 +358,9 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
   .sp-figure strong { font-size:clamp(38px,5.4vw,46px) }
   .sp-side { font-size:13px }
   .sp-scope { font-size:13px }
-  .sp-name.lane,.sp-run,.sp-time { display:none }
-  .sp-kinds { gap:4px }
-  .sp-kind { display:grid; grid-template-columns:auto auto; justify-items:start; align-content:center; column-gap:5px; padding:2px 10px 3px 7px; line-height:1.2; text-align:left }
+  .sp-kind { display:grid; grid-template-columns:auto auto; justify-items:start; align-content:center; column-gap:5px; padding:2px 10px 3px 7px; line-height:1.2; text-align:left; translate:var(--dx,0px) 24px }
+  .sp-read { display:none }
+  body[data-view=signals] .stage-chip { top:calc(var(--top-h) + 4px); right:var(--gutter); left:auto }
   .sp-kind span { font-size:12px }
   .sp-kind-mark { grid-row:1/3; align-self:center }
   /* The grip stands right of the run, its value under it, as on a portrait phone. */

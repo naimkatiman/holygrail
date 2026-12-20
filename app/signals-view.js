@@ -1,5 +1,6 @@
 import { netNote } from './experiment.js'
 import { verdict } from './signals-shape.js'
+import { breakEven, evenWords } from './signals-even.js'
 import { doubleCosts } from '../lib/experiment.js'
 import { icon, multiple, percent, note } from './ui.js'
 
@@ -26,7 +27,9 @@ export function signalPanel(ctx,r,parts) {
       <p class="sp-line">${terms}</p>
     </div>`
   // Spread on candles, slippage where the quotes carry the spread: the cost the stand's handle moves.
-  const handle=`<div class="sp-handle"><span class="sp-grip" aria-hidden="true"><i></i></span>${ticks?parts.slider('slip','Slippage',0,10,0.1,slip,' bps'):parts.slider('spread','Spread',0,20,0.1,spread,' bps')}</div>`
+  // Beside it, how far that cost can grow before the history stops making money (lib/landscape.js zeroBand).
+  const sweep=draw||!s.n?null:breakEven(ctx.data.market,r.inputs,ctx.controls.costs),even=evenWords(sweep)
+  const handle=`<div class="sp-handle"><span class="sp-grip" aria-hidden="true"><i></i></span>${ticks?parts.slider('slip','Slippage',0,10,0.1,slip,' bps'):parts.slider('spread','Spread',0,20,0.1,spread,' bps')}${even?`<span class="sp-even">${even}</span>`:''}</div>`
   const rest=[ticks?note('Uses recorded bid and ask quotes.'):parts.slider('slip','Slippage per side',0,10,0.1,slip,' bps'),
     parts.slider('delay','Entry delay',0,delayMax,ticks||ctx.data.market.step%30000?1:30,delay,' s'),
     parts.slider('fee','Round-trip fee',0,20,0.1,fee,' bps'),
@@ -49,6 +52,7 @@ export function signalPanel(ctx,r,parts) {
         <summary class="sp-summary" aria-controls="sp-costs-sheet">${icon('settings',17)}<b>Costs</b></summary>
         <div class="sp-sheet" id="sp-costs-sheet" role="group" aria-label="Cost assumptions">
           <p class="sp-sheet-title">Trading costs used for every exit</p>${share?`<p class="sp-share">${share.trim()}</p>`:""}
+          ${even?`<p class="sp-share sp-even-note">${evenWords(sweep,true)}.${ticks?'':' A wider spread also moves where stops and targets fill, so the result before costs shifts a little.'}</p>`:''}
           ${rest}${trial}
           <p class="helper">1 bp = 0.01%. Prices use the first observation at or after the delay. An explicit signal expiry overrides the holding limit.</p>
           <button type="button" class="sp-reset" data-action="reset-costs">${icon('reset',16)}Reset assumptions</button>

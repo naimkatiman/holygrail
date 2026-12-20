@@ -13,20 +13,33 @@ const SIDEWAYS='(max-height:610px) and (orientation:landscape)'
 // The phone layout, where the first screen hides the selected exit until one is picked.
 const PHONE='(max-width:699px)'
 
+// Up to four exit groups (target, stop, time and one other), one button each.
+const GROUPS=4
 function labels(world){
-  const make=(name,style,quiet=true)=>{
+  const make=(name,style,quiet=true,into=world)=>{
     const node=document.createElement(name)
     node.className=style+' sp-pin'
     if(quiet)node.setAttribute('aria-hidden','true')
-    world.append(node)
+    into.append(node)
     return node
   }
-  const tag=make('button','sp-tag',false),kinds=make('div','sp-kinds',false)
+  const tag=make('button','sp-tag',false)
   tag.type='button';tag.tabIndex=-1
-  kinds.setAttribute('role','group');kinds.setAttribute('aria-label','Result after costs by how the trades closed')
-  const knob=make('div','sp-knob',false),laneName=make('span','sp-name lane')
+  // The exit groups sit in one labelled group; each button rides its own row.
+  const group=document.createElement('div')
+  group.className='sp-kinds'
+  group.setAttribute('role','group');group.setAttribute('aria-label','Result after costs by how the trades closed')
+  world.append(group)
+  const kinds=Array.from({length:GROUPS},()=>{const node=make('button','sp-kind',false,group);node.type='button';node.hidden=true;return node})
+  const knob=make('div','sp-knob',false),costName=make('span','sp-name cost'),laneName=make('span','sp-name lane')
   laneName.textContent='Each trade'
-  return {tag,kinds,knob,laneName,relay:[tag]}
+  // The full reading of the selected exit, in the one place readings go.
+  const read=document.createElement('div')
+  read.className='sp-read'
+  read.setAttribute('aria-hidden','true')
+  read.innerHTML='<span></span><b></b><strong></strong>'
+  world.append(read)
+  return {tag,group,kinds,knob,costName,laneName,read,relay:[tag,...kinds]}
 }
 
 const stamp=t=>day(t)+' · '+time(t)
@@ -48,11 +61,18 @@ function words(i){
 }
 
 function write(i){
-  const {tag}=live.targets,w=words(i)
-  if(!w){tag.innerHTML='';return}
-  // The ridge and the lane are drawn at exits, so the tag names the close (the ledger lists the signal time).
-  tag.innerHTML='<span class="sp-when">Closed '+day(exit(i).t)+'<span class="sp-time"> '+time(exit(i).t)+'</span></span><span class="sp-what">'+signed(w.v)+(w.state?'<small>'+w.state+'</small>':'')+'</span>'+
-    (w.money?'<span class="sp-run">'+w.money+'</span>':'')
+  const {tag,read,kinds}=live.targets,w=words(i)
+  const [what,value,money]=read.children
+  // The selected exit's group button is ringed, so the lane, the row and its total read as one.
+  const key=w?live.now.model.kind[i-1]:null
+  for(const node of kinds)node.classList.toggle('sp-here',!!key&&node.dataset.kind===key)
+  if(!w){tag.innerHTML='';what.textContent=value.textContent=money.textContent='';return}
+  // The flag on the hairline carries the result; the reading carries the rest,
+  // in the same three lines as the kit's chip. The ridge and the lane are drawn
+  // at exits, so the reading names the close (the ledger lists the signal time).
+  tag.innerHTML=signed(w.v)
+  what.textContent=w.what;value.textContent=w.value;money.textContent=w.money||''
+  read.dataset.tone=toneOf(w.v)
   tag.setAttribute('aria-label','Open exit '+i+': '+[w.what,w.value,w.money].filter(Boolean).join(', '))
 }
 // The model or the flat chart says which way the tag leans (see leanFor).
@@ -70,24 +90,36 @@ function lean({side,lift}){
 function marks(){
   const {model}=live.now,{kinds}=live.targets
   if(live.focus&&!model.kinds.some(g=>g.key===live.focus))live.focus=null
-  kinds.innerHTML=model.kinds.map(g=>{
+  const shown=model.kinds.slice(0,GROUPS)
+  kinds.forEach((node,k)=>{
+    const g=shown[k]
+    node.hidden=!g
+    if(!g){node.removeAttribute('data-kind');return}
     const name=states[g.key]||'Other'
-    return '<button type="button" class="sp-kind" data-kind="'+g.key+'" aria-pressed="'+(live.focus===g.key)+'" aria-label="'+
-      g.n+' '+name.toLowerCase()+(g.n===1?' exit':' exits')+', '+multiple(g.net)+' after costs. Show them">'+
-      '<i class="sp-kind-mark '+g.key+'" aria-hidden="true"></i><span>'+name+'</span>'+signed(g.net)+'</button>'
-  }).join('')
-  // Measured once per render, so the row is kept inside the screen without reading layout per frame.
-  live.now.kindsHalf=kinds.offsetWidth/2
+    node.dataset.kind=g.key
+    node.setAttribute('aria-pressed',String(live.focus===g.key))
+    node.setAttribute('aria-label',g.n+' '+name.toLowerCase()+(g.n===1?' exit':' exits')+', '+multiple(g.net)+' after costs. Show them')
+    node.innerHTML='<i class="sp-kind-mark '+g.key+'" aria-hidden="true"></i><span>'+name+'</span>'+signed(g.net)
+  })
+  // On a phone the buttons share one row under the lane: each is offset from
+  // the row's centre by the widths before it, measured once per render, so
+  // the row is kept inside the screen without reading layout per frame.
+  const widths=kinds.map(node=>node.hidden?0:node.offsetWidth),gap=5
+  const total=widths.reduce((a,w)=>a+w,0)+gap*Math.max(0,widths.filter(Boolean).length-1)
+  let at=-total/2
+  kinds.forEach((node,k)=>{if(!node.hidden){node.style.setProperty('--dx',Math.round(at)+'px');at+=widths[k]+gap}})
+  live.now.kindsHalf=total/2
 }
 function choose(key){
   const {model}=live.now,g=model.kinds.find(item=>item.key===key)
   if(!g)return
   live.focus=live.focus===key?null:key
-  for(const node of live.targets.kinds.children)node.setAttribute('aria-pressed',String(node.dataset.kind===live.focus))
+  for(const node of live.targets.kinds)node.setAttribute('aria-pressed',String(!!live.focus&&node.dataset.kind===live.focus))
   live.scene.focus(live.focus)
   if(live.focus){if(!live.touched)touched();handlers.select(g.pick+1)}
 }
-// The first pick on a phone: the tag, the slice and the trade's ruler appear.
+// The first pick: the hairline, the flag, the reading and the trade's plan appear.
+// Until then the first screen is the whole history and nothing else.
 function touched(){
   live.touched=true
   live.now.board.classList.add('sp-touched')
@@ -122,6 +154,7 @@ const handlers={
     const band=live.now.band
     const y=event?event.clientY-live.world.getBoundingClientRect().top:NaN
     if(band&&(y<band[0]||y>band[1]))return
+    if(!live.touched)touched()
     handlers.select(exitAt(p,live.now.model.n))
   },
   inspect(){
@@ -142,13 +175,14 @@ const handlers={
       live.now.band=null
       // The exit groups' row is wider than the stand: it keeps right of the bar.
       live.now.lead=bar.right-base.left+8
-      return {top:92,bottom:80,left:Math.max(head.right,bar.right)-base.left+46,right:112}
+      return {top:92,bottom:100,left:Math.max(head.right,bar.right)-base.left+46,right:112}
     }
     // The exit groups hang under the lane, so the room below keeps them clear of the bar.
     // On a short phone the ridge's high end needs room above it for the tag.
     const top=Math.max(90,head.bottom-base.top+(compact?(size.height<720?30:18):34))
     const above=Math.min(bar.top,board.querySelector('.sp-honest').getBoundingClientRect().top)
-    const bottom=Math.max(60,base.top+size.height-above+(compact?56:72))
+    // A phone adds the dates and the group row under the lane; a wide screen only the dates.
+    const bottom=Math.max(60,base.top+size.height-above+(compact?62:30))
     // The phone's right margin holds the cost grip and its value, about 70 px.
     // The drawdown has no grip on the stand, so its wider levels (−10R) get the room.
     const fall=live.now.model.draw
@@ -156,19 +190,19 @@ const handlers={
     live.now.band=[top-40,size.height-bottom+40]
     return inset
   },
-  // The highest a tag's foot may sit for a card from a to b: the card (about
-  // 60 px tall on a phone, 80 px on a desktop) stays under the top bar, and
-  // under the headline where it would meet it.
+  // The highest the flag's foot may sit for a flag from a to b: the flag
+  // (about 34 px tall) stays under the top bar, and under the headline where
+  // it would meet it.
   roof:(small,a=-Infinity,b=Infinity)=>{
     // A landscape phone's top bar ends at about 54 px.
-    const tall=small?68:86,bar=(live?.now.sideways?58:small?64:72)+tall,head=live?.now.roof
+    const tall=small?40:44,bar=(live?.now.sideways?58:small?64:72)+tall,head=live?.now.roof
     return head&&a<head[1]&&b>head[0]?Math.max(bar,head[2]+tall):bar
   },
   lean:place=>{if(live)lean(place)},
   // A short landscape screen uses the phone's two-line tag and ring handle.
   small:phone=>phone||!!live?.now.sideways,
   // A phone's first screen leads with the totals: the selected exit is drawn once one is picked.
-  veiled:()=>!!live&&!live.touched&&matchMedia(PHONE).matches,
+  veiled:()=>!!live&&!live.touched,
   // Half the width of the exit-group row, to keep it inside the screen.
   half:()=>live?.now.kindsHalf||0,
   // A landscape phone's Explore button sits right of the exit groups' row.
@@ -262,7 +296,7 @@ export function signalStage(node,data,openRow,lite,selection){
     live={world,lite,targets,now:{points,model,board,openRow,selection,selected:0,band:null},scene:null}
     live.scene=signalScene(world.querySelector('.plot'),lite,targets,handlers)
     targets.tag.onclick=()=>handlers.inspect()
-    targets.kinds.onclick=event=>{const node=event.target.closest('.sp-kind');if(node)choose(node.dataset.kind)}
+    targets.group.onclick=event=>{const node=event.target.closest('.sp-kind');if(node?.dataset.kind)choose(node.dataset.kind)}
   }
   if(!watching){
     watching=true
@@ -284,6 +318,8 @@ export function signalStage(node,data,openRow,lite,selection){
   // A new run (another file, the other chart) starts without a group lit.
   if(fresh)live.focus=null
   marks()
+  // The fee and slippage stratum is named at the run's end; the spread above it carries the handle.
+  targets.costName.textContent=n&&!draw&&model.charges>0?'Fee + slippage '+multiple(-model.charges):''
   scene.focus(live.focus)
   scene.set(model)
   const at=!n?0:known>0?known:!fresh&&keep>0&&keep<=n?keep:n
@@ -321,5 +357,5 @@ function gone(){
   const old=live
   live=null
   old?.scene.destroy()
-  old?.world.querySelectorAll('.sp-pin').forEach(node=>node.remove())
+  old?.world.querySelectorAll('.sp-pin,.sp-kinds,.sp-read').forEach(node=>node.remove())
 }

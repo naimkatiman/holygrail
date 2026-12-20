@@ -1,4 +1,27 @@
 import { levels } from '../lib/levels.js'
+import { day } from './ui.js'
+
+// The view's two meaning colours. A loss is a cool red, so it never reads as
+// the amber of the cost layer; a gain is the shell's green. mark fills the
+// model and the flat chart, text is the readable tone (5:1 or better on white).
+export const GAIN={mark:'#3f9a7c',edge:'#2c7a5f',text:'#1c7559'}
+export const LOSS={mark:'#cc4b61',edge:'#a8304a',text:'#b0283f'}
+
+// Date ticks along the run, in priority order: the first exit, the last,
+// then evenly spaced exits between that fall on a new day. t: the exit times
+// (index 0 the origin). most: how many to offer; the axis drops any that
+// would collide.
+export function dateTicks(t,n,most=4){
+  if(!n)return []
+  const out=[{i:1,text:day(t[1])}]
+  if(n>1&&day(t[n])!==day(t[1]))out.push({i:n,text:day(t[n])})
+  const seen=new Set(out.map(o=>o.text))
+  for(let k=1;k<most-1;k++){
+    const i=1+Math.round(k*(n-1)/(most-1)),text=day(t[i])
+    if(!seen.has(text)){seen.add(text);out.push({i,text})}
+  }
+  return out
+}
 
 // The numbers behind the SignalProof picture, shared by the 3D model, the
 // flat chart and the readouts so all of them show the same values. Nothing
@@ -9,18 +32,26 @@ import { levels } from '../lib/levels.js'
 // draw: the drawdown chart, where the ridge is the decline below the peak.
 export function signalModel(points,draw=false){
   const n=Math.max(0,points.length-1)
-  const net=new Float64Array(n+1),gross=new Float64Array(n+1),trade=new Float64Array(n),tradeGross=new Float64Array(n)
-  const stop=new Float64Array(n),target=new Float64Array(n),kind=new Array(n)
-  let lo=0,hi=0,laneLo=0,laneHi=0,wins=0,losses=0
+  const net=new Float64Array(n+1),gross=new Float64Array(n+1),fees=new Float64Array(n+1),trade=new Float64Array(n),tradeGross=new Float64Array(n)
+  const stop=new Float64Array(n),target=new Float64Array(n),kind=new Array(n),t=new Float64Array(n+1)
+  let lo=0,hi=0,laneLo=0,laneHi=0,wins=0,losses=0,spread=0,charges=0
+  t[0]=points[0]?.t??0
   for(let i=1;i<=n;i++){
     const p=points[i],o=p.order
     net[i]=draw?(p.drawdown||0):p.net
     gross[i]=draw?net[i]:Math.max(p.gross,p.net)
+    t[i]=p.t
     lo=Math.min(lo,net[i]);hi=Math.max(hi,gross[i])
     const k=i-1,v=o?.net??0
     trade[k]=v
     tradeGross[k]=o?.gross??v
     kind[k]=o?.state||'other'
+    // The cost splits into the spread and the charges (fee and slippage) that
+    // lib/proof.js result() reports for every exit; their running sums are the
+    // two strata of the cost layer, charges next to the result after costs.
+    if(Number.isFinite(o?.spread))spread+=o.spread
+    if(Number.isFinite(o?.charges))charges+=o.charges
+    fees[i]=draw?net[i]:Math.min(gross[i],net[i]+charges)
     const path=reach(o)
     stop[k]=path.stop;target[k]=path.target
     laneLo=Math.min(laneLo,v,Math.min(tradeGross[k],0));laneHi=Math.max(laneHi,v,tradeGross[k])
@@ -32,9 +63,28 @@ export function signalModel(points,draw=false){
   // The scale runs to the next round level past the data, so the top label
   // sits on the model and the highest point can be read against it.
   const top=hi>0?Math.ceil(hi/step-1e-9)*step:0,bottom=lo<0?Math.floor(lo/step+1e-9)*step:0
-  // The trade lane always shows a full planned loss (1R) and the largest gain.
   laneLo=Math.min(laneLo,-1);laneHi=Math.max(laneHi,1)
-  return {n,net,gross,trade,tradeGross,stop,target,kind,kinds:exitKinds(trade,kind),draw,lo,hi,top,bottom,step,laneLo,laneHi,wins,losses}
+  const kinds=exitKinds(trade,kind,tradeGross)
+  return {n,net,gross,fees,t,trade,tradeGross,stop,target,kind,kinds,rows:laneRows(kinds),draw,lo,hi,top,bottom,step,laneLo,laneHi,wins,losses,spread,charges}
+}
+
+// The trade lane is one row per way a trade closed, in the order of the exit
+// groups, all on one R scale so a +1.5R target stands half again as tall as a
+// 1R stop hangs. Each row spans its own lowest to highest exit (before or
+// after costs) and has its own zero. Offsets run down from the lane's top in
+// R: top, zero and bottom of each row, with gap R between rows; span is the
+// whole lane in R.
+export function laneRows(kinds,gap=.32){
+  let at=0
+  const rows=kinds.map(g=>{
+    const hi=Math.max(0,g.hi),lo=Math.min(0,g.lo),wide=Math.max(hi-lo,.5)
+    // A row with only gains (or only losses) keeps a sliver past its zero, so its zero line stays visible.
+    const pad=(wide-(hi-lo))/2
+    const top=at,zero=top+pad+hi
+    at=top+wide+gap
+    return {key:g.key,top,zero,bottom:top+wide}
+  })
+  return {rows,span:Math.max(.5,at-gap)}
 }
 
 // Which exits made or lost the result: the scored exits grouped by how they
@@ -43,13 +93,14 @@ export function signalModel(points,draw=false){
 // a group that made money and the deepest loss of one that lost it. Ties go
 // to the exit nearest the middle of the run.
 const ORDER=['target','stop','time']
-export function exitKinds(trade,kind){
+export function exitKinds(trade,kind,gross=trade){
   const groups=new Map(),n=trade.length
   for(let k=0;k<n;k++){
     const key=kind[k]
-    if(!groups.has(key))groups.set(key,{key,n:0,net:0,exits:[]})
+    if(!groups.has(key))groups.set(key,{key,n:0,net:0,exits:[],lo:0,hi:0})
     const g=groups.get(key)
     g.n++;g.net+=trade[k];g.exits.push(k)
+    g.lo=Math.min(g.lo,trade[k],gross[k]);g.hi=Math.max(g.hi,trade[k],gross[k])
   }
   const out=[]
   for(const g of groups.values()){
@@ -59,7 +110,7 @@ export function exitKinds(trade,kind){
       const better=sign*trade[k]>sign*trade[pick],same=trade[k]===trade[pick]
       if(better||(same&&Math.abs(k-mid)<Math.abs(pick-mid)))pick=k
     }
-    out.push({key:g.key,n:g.n,net:g.net,pick})
+    out.push({key:g.key,n:g.n,net:g.net,pick,lo:g.lo,hi:g.hi})
   }
   const rank=key=>{const i=ORDER.indexOf(key);return i<0?ORDER.length:i}
   return out.sort((a,b)=>rank(a.key)-rank(b.key)||b.n-a.n)
