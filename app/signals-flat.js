@@ -1,133 +1,160 @@
-import { moved } from './stage-kit.js'
+import { scrubber } from './scrub.js'
+import { levels } from '../lib/levels.js'
+import { crossings, exitAt, placeOf, leanFor, dateTicks, rowButtons } from './signals-shape.js'
 
-// Nice scale marks inside [lo,hi], at most three, never zero.
-export function scaleMarks(lo,hi){
-  const span=hi-lo
-  if(!(span>0))return []
-  const rough=span/3.4,size=10**Math.floor(Math.log10(rough))
-  const stride=[1,2,2.5,5,10].find(n=>n*size>=rough)*size
-  const marks=[]
-  for(let v=Math.ceil(lo/stride)*stride;v<=hi+stride*1e-9;v+=stride){
-    const value=Math.abs(v)<stride*1e-6?0:+v.toPrecision(12)
-    if(value!==0&&value>=lo&&value<=hi)marks.push(value)
+// What both the model and the flat chart hand to the kit's scrubber: p runs
+// from the first scored exit (0) to the last (1), one stop per exit. A press
+// silences the live text so only the settled reading is spoken.
+export function scrubbing(handlers,count,hover,anchor){
+  const pick=p=>{const i=exitAt(p,count());if(i&&i!==handlers.current())handlers.select(i)}
+  return {
+    label:'Scored exits, oldest to latest',steps:count,position:()=>placeOf(handlers.current(),count()),
+    start(p){handlers.quiet(true);pick(p)},move:pick,end(p){pick(p);handlers.quiet(false)},tap(p){handlers.quiet(true);pick(p);handlers.quiet(false)},
+    hover:(p,event)=>hover(p,event),read:handlers.read,anchor
   }
-  return marks.slice(-3)
 }
 
-// Flat drawing of the same model for Lite, for browsers without WebGL and
-// after a lost context. Same scale rule, same colours, same selection.
+// Same proportions as the porcelain stand, so Lite reads like the model.
+const SHARE={rise:6.4,gap:.5,lane:2.1,below:.36},TALL={rise:9.6,gap:.62,lane:3.6,below:.42}
+const f=v=>v.toFixed(1)
+const signed=v=>(v>0?'+':v<0?'−':'')+Math.abs(+v.toPrecision(6))+'R'
+const plain=v=>(v<0?'−':'')+Math.abs(+v.toPrecision(6))+'R'
+
+// Flat drawing of the same picture for Lite, for browsers without WebGL and
+// after a lost context: the ridge after costs, the amber cost band, the trade
+// lane with its own zero, the selected exit and its path, numbered levels.
 export function signalChart(host,targets,handlers){
-  const svg=host.querySelector('svg'),seen={x:NaN,y:NaN}
-  let data=null,selected=-1,pick=null,hovered=-1,area=null,pressed=null,handle=null
+  const svg=host.querySelector('svg')
+  let data=null,selected=0,area=null,room=null,lit=null
   const put=(node,x,y,show=true)=>{
+    if(!node)return
     node.style.visibility=show?'':'hidden'
-    node.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px)'
+    if(show)node.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px)'
   }
-  const rect=(kind,x,y,w,h,r=0)=>h<.5||w<=0?'':'<rect class="'+kind+'" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="'+r+'"/>'
-  function layout(){
-    const w=host.clientWidth,h=host.clientHeight
-    if(!w||!h||!data)return
-    const small=w<700,n=data.net.length
-    const left=small?18:w*.06,right=w-(small?18:Math.max(180,w*.115)),deep=small?20:30
-    const bottom=h-(small?Math.min(330,h*.39)+deep+8:Math.max(206,h*.225)),top=small?Math.min(212,h*.25)+40:Math.max(150,h*.2)
-    let lo=0,hi=0
-    const value=i=>{
-      const exact=i===selected&&pick?pick:null,net=exact?exact.net:data.net[i]
-      return [net,Math.max(net,exact?exact.gross:data.gross[i])]
+  const rect=(kind,x,y,w,h,r=0)=>!(w>0&&h>0)?'':'<rect class="'+kind+'" x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'" rx="'+f(Math.max(0,Math.min(r,w/2,h/2)))+'"/>'
+  const text=(kind,x,y,body,anchor='end')=>'<text class="'+kind+'" x="'+f(x)+'" y="'+f(y)+'" text-anchor="'+anchor+'">'+body+'</text>'
+  // measure: read the page's room again (resize, new data); a selection reuses it.
+  function layout(measure=true){
+    if(!data)return
+    if(measure||!room){
+      const w=host.clientWidth,h=host.clientHeight
+      if(w<2||h<2){room=null;return}
+      // No handle rides the flat drawing, so its right side only needs the lane's levels.
+      const inset=handlers.inset({width:w,height:h},w<700,false)
+      // A phone keeps 34 px: the last exit's tag leans left on a stem 24 px from its right end and stays off the screen edge.
+      room={w,h,inset:{...inset,right:Math.min(inset.right,w<700?34:64)}}
+      // The flat drawing centres its group row itself.
+      host.parentElement.style.setProperty('--kinds-shift','0px')
     }
-    for(let i=0;i<n;i++){const [net,gross]=value(i);lo=Math.min(lo,net);hi=Math.max(hi,gross)}
-    const s=(bottom-top)/((hi-lo)||1),zero=bottom+lo*s,step=n?(right-left)/n:0,y=v=>zero-v*s
-    area={left,right,top,bottom,step,n}
-    let body=rect('sp-niche',left-20,zero,right-left+40,bottom-zero+2)+rect('sp-base',left-20,bottom,right-left+40,deep,7)
-    const crown=[]
-    for(let i=0;i<n;i++){
-      const [net,gross]=value(i),x=left+i*step+step*(i===selected?0:.04),wide=step*(i===selected?1:.92)
-      const tone=(i===selected?' now':'')+(i===hovered?' over':'')+(data.kind[i]<0?' lost':'')
-      if(net>=0)body+=rect('sp-col gain'+tone,x,y(net),wide,net*s)+rect('sp-col cost'+tone,x,y(gross),wide,(gross-net)*s)
-      else if(gross<=0)body+=rect('sp-col loss'+tone,x,zero,wide,-gross*s)+rect('sp-col burnt'+tone,x,y(gross),wide,(gross-net)*s)
-      else body+=rect('sp-col cost'+tone,x,y(gross),wide,gross*s)+rect('sp-col burnt'+tone,x,zero,wide,-net*s)
-      crown.push(y(Math.max(0,gross)))
-      if(data.pins&&step>=7&&data.kind[i]){
-        const size=Math.min(3,step*.26),cx=left+(i+.5)*step,cy=crown[i]-size-3
-        body+=data.kind[i]>0?'<circle class="sp-win" cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="'+size.toFixed(1)+'"/>':rect('sp-lose',cx-size,cy-size,size*2,size*2)
+    const {w,h,inset}=room,compact=w<700,k=compact?TALL:SHARE,small=handlers.small(compact)
+    const left=inset.left+(compact?34:48),right=w-inset.right-(small?0:150),top=inset.top,bottom=h-inset.bottom-22
+    if(right-left<20||bottom-top<40){svg.innerHTML='';return}
+    const unit=(bottom-top)/(k.rise+k.gap+k.lane),n=data.n
+    const ridgeLow=top+k.rise*unit,laneTop=ridgeLow+k.gap*unit,laneLow=laneTop+k.lane*unit
+    const span=(data.top-data.bottom)||1,s=(ridgeLow-top)/span,zero=ridgeLow+data.bottom*s
+    // One row per way a trade closed, all on one R scale (signals-shape.js laneRows).
+    const sl=(laneLow-laneTop)/data.rows.span
+    const rows=data.rows.rows.map(r=>({key:r.key,top:laneTop+r.top*sl,zero:laneTop+r.zero*sl,bottom:laneTop+r.bottom*sl})),index={}
+    rows.forEach((r,j)=>{index[r.key]=j})
+    const rowOf=i=>rows[index[data.kind[i]]]||rows[0]
+    const x=i=>left+(n?i/n:0)*(right-left),y=v=>zero-v*s,ly=(v,i)=>rowOf(i).zero-v*sl
+    area={left,right,top,bottom,zero,laneZero:laneTop+(laneLow-laneTop)/2,x,y,n}
+    let body=rect('sp-wall',left-6,top-4,right-left+12,ridgeLow-top+4,10)
+    for(const v of levels(data.bottom,data.top,5))body+='<path class="sp-level'+(v===0?' zero':'')+'" d="M'+f(left-6)+' '+f(y(v))+'H'+f(right+6)+'"/>'+text('sp-axis',left-12,y(v)+4,plain(v))
+    // Ridge: after costs, split at zero, then the two cost strata and the lip.
+    if(n){
+      let up='',down=''
+      for(const [xa,ya,xb,yb] of crossings(Array.from(data.net,v=>v*s),i=>x(i))){
+        const piece='M'+f(xa)+' '+f(zero)+'L'+f(xa)+' '+f(zero-ya)+'L'+f(xb)+' '+f(zero-yb)+'L'+f(xb)+' '+f(zero)+'Z'
+        if(ya+yb>=0)up+=piece;else down+=piece
+      }
+      body+='<path class="sp-net'+(data.draw?' fall':'')+'" d="'+up+'"/><path class="sp-net loss" d="'+down+'"/>'
+      if(!data.draw){
+        const strip=(lo,hi)=>{
+          let d='M'+f(x(0))+' '+f(y(lo[0]))
+          for(let i=1;i<=n;i++)d+='L'+f(x(i))+' '+f(y(lo[i]))
+          for(let i=n;i>=0;i--)d+='L'+f(x(i))+' '+f(y(hi[i]))
+          return d+'Z'
+        }
+        let lip='M'+f(x(0))+' '+f(y(data.gross[0])),seam='M'+f(x(0))+' '+f(y(data.net[0]))
+        for(let i=1;i<=n;i++){lip+='L'+f(x(i))+' '+f(y(data.gross[i]));seam+='L'+f(x(i))+' '+f(y(data.net[i]))}
+        body+='<path class="sp-band fee" d="'+strip(data.net,data.fees)+'"/><path class="sp-band" d="'+strip(data.fees,data.gross)+'"/><path class="sp-seam" d="'+seam+'"/><path class="sp-lip" d="'+lip+'"/>'
       }
     }
-    body+=rect('sp-plate',left-20,zero-2,right-left+40,4,2)
-    if(selected>=0&&selected<n){
-      const cx=left+(selected+.5)*step,[net]=value(selected),half=Math.max(step*.62,5)
-      body+=rect('sp-tab',cx-half,zero-3,half*2,6,3)+rect('sp-band',cx-Math.max(step*.5,3)-1,y(net)-2,Math.max(step,6)+2,4,2)
+    // Lane: one row per way a trade closed, each mark on its row's zero, losses hanging under it.
+    for(const r of rows)body+=rect('sp-lane',left-6,r.top-4,right-left+12,r.bottom-r.top+8,6)
+    const pitch=n?(right-left)/n:0,full=Math.max(.8,Math.min(pitch*.32,4))
+    for(let i=0;i<n;i++){
+      if(i===selected-1&&!handlers.veiled?.())continue
+      const v=data.trade[i],r=rowOf(i),a=ly(v,i),half=data.kind[i]==='time'?Math.max(.6,full*.5):full
+      body+=rect('sp-mark '+(v>=0?'gain':'loss')+(lit&&data.kind[i]!==lit?' dim':''),x(i+1)-half,Math.min(a,r.zero),half*2,Math.max(1,Math.abs(a-r.zero)),Math.min(half,1.5))
     }
-    const marks=scaleMarks(lo,hi)
-    for(const mark of marks)body+='<path class="sp-rule" d="M'+(right+22)+' '+y(mark).toFixed(1)+'h8"/>'
+    for(const r of rows)body+='<path class="sp-zero" d="M'+f(left-6)+' '+f(r.zero)+'H'+f(right+6)+'"/>'
+    // When the run began and ended, under the lane.
+    const ticks=dateTicks(data.t,n,2),placed=[]
+    for(const tick of ticks){
+      const cx=x(tick.i),half=tick.text.length*3.4+4
+      if(cx-half<2||cx+half>w-2||placed.some(([a,b])=>cx+half>a-6&&cx-half<b+6))continue
+      placed.push([cx-half,cx+half])
+      body+=text('sp-axis',cx,laneLow+18,tick.text,'middle')
+    }
+    // The selected exit: a hairline with a dot on each edge, its mark, its cost and its plan.
+    if(selected&&n&&!handlers.veiled?.()){
+      const cx=x(selected),i=selected-1,v=data.trade[i],g=data.tradeGross[i],r=rowOf(i),hx=Math.max(pitch*.42,3.5)*(data.kind[i]==='time'?.6:1)
+      const net=data.net[selected],gross=data.gross[selected],high=y(Math.max(0,gross,net))
+      body+='<path class="sp-hair" d="M'+f(cx)+' '+f(high-14)+'V'+f(Math.max(y(Math.min(0,net)),zero))+'M'+f(cx)+' '+f(laneTop-4)+'V'+f(laneLow+4)+'"/>'
+      body+='<circle class="sp-dot '+(net>=0?'gain':'loss')+'" cx="'+f(cx)+'" cy="'+f(y(net))+'" r="4.5"/>'
+      if(!data.draw&&gross-net>1e-4)body+='<circle class="sp-dot gross" cx="'+f(cx)+'" cy="'+f(y(gross))+'" r="4.5"/>'
+      const stop=data.stop[i],target=data.target[i]
+      const clip=p=>Math.max(laneTop-3,Math.min(laneLow+3,p))
+      if(Number.isFinite(stop)&&Number.isFinite(target)){
+        const a=clip(ly(Math.max(stop,target),i)),b=clip(ly(Math.min(stop,target),i))
+        // The plan stands right of the bar, or left of it at the lane's right end.
+        const at=cx+hx+10>right+4?cx-hx-10:cx+hx+2
+        body+=rect('sp-rod',at+3,a,2,b-a,1)+rect('sp-notch stop',at,clip(ly(stop,i))-1.5,8,3,1.5)+
+          rect('sp-notch target',at,clip(ly(target,i))-1.5,8,3,1.5)+rect('sp-notch entry',at+1,r.zero-1.25,6,2.5,1.25)
+      }
+      const a=ly(v,i)
+      body+=rect('sp-mark now '+(v>=0?'gain':'loss'),cx-hx,Math.min(a,r.zero),hx*2,Math.max(1.5,Math.abs(a-r.zero)),2)
+      if(Math.abs(g-v)>1e-4)body+=rect('sp-cap',cx-hx,Math.min(ly(g,i),a),hx*2,Math.abs(ly(g,i)-a),1)
+    }
     svg.innerHTML=body
-    const at=i=>left+(i+.5)*step
-    put(targets.tag,selected>=0&&n?Math.max(88,Math.min(w-88,at(selected))):0,selected>=0&&n?crown[selected]-12:0,selected>=0&&selected<n)
-    put(targets.hover,hovered>=0?at(hovered):0,hovered>=0?crown[hovered]-12:0,hovered>=0&&hovered!==selected&&hovered<n)
-    if(small)put(targets.zero,w-12,bottom+deep-8,n>0)
-    else put(targets.zero,right+24,zero,n>0)
-    targets.ticks.forEach((node,k)=>{
-      const text=k<marks.length?+marks[k].toPrecision(4)+'R':''
-      if(node.textContent!==text)node.textContent=text
-      put(node,right+34,k<marks.length?y(marks[k]):0,k<marks.length&&!small)
-    })
-    targets.ends.forEach((node,k)=>put(node,k?right:left,bottom+deep,n>0&&!small))
-  }
-  const index=event=>{
-    const box=host.getBoundingClientRect()
-    return Math.max(0,Math.min(area.n-1,Math.floor((event.clientX-box.left-area.left)/area.step)))
-  }
-  const inside=event=>{
-    const box=host.getBoundingClientRect(),x=event.clientX-box.left,y=event.clientY-box.top
-    return area&&area.n>0&&x>=area.left-6&&x<=area.right+6&&y>=area.top-30&&y<=area.bottom+24
-  }
-  function hover(i){
-    if(i===hovered)return
-    hovered=i
-    layout()
-    handlers.preview(i<0?null:i)
-  }
-  host.onpointerdown=event=>{
-    if(!event.isPrimary||event.button>0||!inside(event))return
-    try{host.setPointerCapture(event.pointerId)}catch{}
-    const col=index(event)
-    pressed={col,open:col===selected,moved:false}
-    hover(-1)
-    handlers.select(col)
-  }
-  host.onpointermove=event=>{
-    if(pressed){
-      const col=index(event)
-      if(col!==selected){pressed.moved=true;handlers.select(col)}
-      return
+    // Readouts: the flag over the ridge, the exit groups on their rows (or under the lane on a phone).
+    const at=i=>Math.max(left,Math.min(right,x(i)))
+    const foot=[at(selected),selected?y(Math.max(0,data.gross[selected],data.net[selected]))-14:0]
+    const flagged=Boolean(selected&&n&&!handlers.veiled?.())
+    if(flagged){
+      const place=leanFor(n>1?(selected-1)/(n-1):.5,foot,null,small,w,(a,b)=>handlers.roof(small,a,b),left-4)
+      handlers.lean(place)
+      foot[1]=Math.max(place.top,foot[1])
     }
-    if(event.pointerType!=='mouse'||!moved(event,seen))return
-    const over=inside(event)
-    host.style.cursor=over?'pointer':''
-    hover(over?index(event):-1)
+    put(targets.tag,foot[0],foot[1],flagged)
+    const half=handlers.half()+8,mid=Math.max(half,Math.min(w-half,(left+right)/2))
+    // Rows shorter than a button fan the buttons apart, as on the model.
+    const stand=small?null:rowButtons(rows,46)
+    targets.kinds.forEach((node,j)=>{
+      const r=rows[j]
+      if(small)put(node,w/2,laneLow+28,n>0&&!!r)
+      else put(node,right+12,r?stand[j]:0,n>0&&!!r)
+    })
+    put(targets.laneName,left-12,rows[0]?.zero??laneTop,false)
+    put(targets.costName,0,0,false)
   }
-  host.onpointerup=()=>{
-    const done=pressed
-    pressed=null
-    if(done&&!done.moved&&done.open)handlers.inspect(done.col)
-  }
-  host.onpointercancel=()=>{pressed=null}
-  host.onpointerleave=()=>{if(!pressed)hover(-1)}
-  const watch=new ResizeObserver(layout)
+  const scrub=scrubber(host,{...scrubbing(handlers,()=>data?.n||0,(p,event)=>handlers.hover(p,event),()=>area&&selected?[area.x(selected),area.y(Math.max(0,data.gross[selected],data.net[selected]))-8]:null),
+    relay:targets.relay,span:()=>area&&area.n?[area.x(1),area.laneZero,area.x(area.n),area.laneZero]:[0,0,host.clientWidth,0]})
+  const watch=new ResizeObserver(()=>layout())
   watch.observe(host)
   handlers.flat?.(true)
   return {
-    set(next){data=next;layout()},
-    point(i,exact=null){selected=i;pick=exact;layout()},
-    clear(){hover(-1)},
-    // The flat screen docks the cost control in the bar, so nothing is anchored.
-    attach(node){
-      handle=node
-      if(handle){handle.style.transform='';handle.style.visibility=''}
-    },
+    set(next){const fresh=!data||next.n!==data.n||next.draw!==data.draw;data=next;if(selected>next.n)selected=next.n;layout(fresh)},
+    point(i){if(i!==selected){selected=i;layout(false)}scrub.sync()},
+    synced(){scrub.sync()},
+    reveal(){layout(false)},
+    focus(key){if(key!==lit){lit=key;layout(false)}},
+    relabel(){layout()},
     destroy(){
       watch.disconnect()
-      host.onpointerdown=host.onpointermove=host.onpointerup=host.onpointercancel=host.onpointerleave=null
-      host.style.cursor=''
+      scrub.destroy()
       svg.innerHTML=''
       handlers.flat?.(false)
     }

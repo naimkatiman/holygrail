@@ -1,180 +1,263 @@
-/* Landing: the stage is the screen. Everything else floats over it. */
-body[data-view=market] #page { max-width:none; padding:0; position:relative }
-body[data-view=market] #topbar { position:absolute; z-index:6; left:var(--nav); right:0; top:0; height:72px; background:none; border:0; pointer-events:none; padding-inline:clamp(16px,2.4vw,36px) }
-body[data-view=market] #topbar>* { pointer-events:auto }
-body[data-view=market] #topbar .primary span { display:inline }
-body[data-view=market] #heading { position:absolute; z-index:4; left:clamp(20px,3.2vw,48px); top:25px; margin:0; pointer-events:none }
-body[data-view=market] #heading h1 { font-size:15px; line-height:1.5; font-weight:620; letter-spacing:-.01em; color:#3a4763 }
-body[data-view=market] footer { position:absolute; z-index:4; left:0; right:0; bottom:13px; width:auto; padding:0; text-align:center; white-space:nowrap; font-size:12px; line-height:1.4; color:#5d6a83; pointer-events:none }
-.fx-stage { --rest:clamp(40px,5.4svh,56px); position:relative; height:100svh; min-height:560px; overflow:hidden; isolation:isolate; color:var(--ink); background:radial-gradient(120% 90% at 30% 20%,#fbfcfe,#e6eaf1) }
+/* FX exposure: the stage is the first screen. The shell owns the top bar,
+   rail, dock and footer; this sheet places only what lives in the stage. */
+.fx-stage { --rest:clamp(24px,3.2svh,36px); --gut:var(--gutter,16px); position:relative; height:100svh; min-height:600px; overflow:hidden; isolation:isolate; color:var(--text,#131f38); background:radial-gradient(120% 90% at 30% 20%,#fbfcfe,#e6eaf1) }
 .fx-scene { position:absolute; inset:0; touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none; cursor:ew-resize }
 .fx-scene canvas,.fx-scene svg { position:absolute; inset:0; width:100%; height:100%; display:block }
 .fx-scene.fx-live svg,.fx-scene:not(.fx-live) canvas { display:none }
 .fx-ties { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:visible }
 .fx-ties path { fill:none; stroke:#131f38; stroke-opacity:.5; stroke-width:1.25; stroke-linecap:round; stroke-linejoin:round }
 .fx-ties path+path { fill:#131f38; fill-opacity:.8; stroke:none }
-.fx-ties path+path+path { fill:none; stroke:#131f38; stroke-opacity:.3; stroke-width:1.25 }
 
-/* Flat chart: the same model drawn without depth. */
-.fx-body { fill:#f7f8fb; stroke:#d5dbe7 }
-.fx-niche { fill:#e9ecf3 }
-.fx-under { fill:#d9694a; fill-opacity:.1 }
-.fx-plate { fill:#fff; stroke:#c9d1df }
+/* Flat chart: the same frame drawn straight on. */
+.fx-case { fill:#f7f8fb; stroke:#d5dbe7 }
+.fx-field { fill:#eceff5 }
+.fx-grid { stroke:#d3d9e4; stroke-width:1; fill:none }
+.fx-under { fill:#d9694a; fill-opacity:.07 }
+.fx-rod { stroke:#2348d0; stroke-width:1.5 }
+.fx-mark { fill:#2348d0 }
 .fx-col.gain { fill:#4d9c82 }
 .fx-col.loss { fill:#c98466 }
 .fx-col.deep { fill:#9c3f30 }
-.fx-col.over { filter:brightness(1.12) }
-.fx-ring { fill:none; stroke:#131f38; stroke-width:2 }
-.fx-cord { stroke:#e7805c; stroke-width:3; fill:none; stroke-linecap:round }
-.fx-rail { stroke:#1b2947; stroke-width:2; fill:none; stroke-linecap:round }
-.fx-notch { stroke:#1b2947; stroke-opacity:.5; stroke-width:1.5; fill:none }
-.fx-grip { fill:#1a45cc; stroke:#fff; stroke-width:2 }
-.fx-grip.held { fill:#12339e }
-.fx-date { font-size:12.5px; font-weight:600; fill:#56637c }
-.fx-date.end { font-weight:700; fill:#131f38 }
-.fx-track { stroke:#d5dbe7; stroke-width:1; fill:none }
-.fx-rate { stroke:#1b2947; stroke-opacity:.6; stroke-width:1.5; fill:none; stroke-linejoin:round }
-.fx-leg { stroke-width:3.5; fill:none; stroke-linejoin:round; stroke-linecap:round }
-.fx-leg.gain { stroke:#2f8f72 }
-.fx-leg.loss { stroke:#9c3f30 }
-.fx-clamp { stroke:#131f38; stroke-width:2; fill:none; stroke-linejoin:round; stroke-linecap:round }
+.fx-col.now { stroke:#131f38; stroke-width:1.25 }
+.fx-deck { fill:#fff; stroke:#9aa5bb; stroke-width:1 }
+.fx-sheet-line { stroke:#e7805c; stroke-width:2.5; fill:none; stroke-linecap:round }
+.fx-level { font-size:12px; font-weight:620; fill:#3a4763; font-variant-numeric:tabular-nums }
+.fx-level.zero { fill:#131f38; font-weight:700 }
+.fx-date { font-size:12px; font-weight:600; fill:#3a4763 }
+.fx-lane { fill:#dfe6fb }
+.fx-clamp { stroke:#2348d0; stroke-width:2; fill:none; stroke-linejoin:round; stroke-linecap:round }
 
-.fx-result { position:absolute; z-index:3; left:clamp(20px,3.2vw,48px); top:clamp(62px,8.4svh,92px); pointer-events:none }
-.fx-result p { margin:0 }
-.fx-figure { display:flex; align-items:baseline; gap:14px }
-.fx-figure strong { font:640 clamp(68px,9.4vw,144px)/.96 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; letter-spacing:-.058em; color:var(--ink); margin-left:-.04em; font-variant-numeric:tabular-nums }
+/* The FX heading is empty in the staged shell; its base margin would push
+   the stage 16 to 24px below the first screen. */
+body.staged[data-view=market] #heading { margin:0 }
+
+/* FX is the landing view: until the first view renders, the empty content
+   holds a full screen so the footer does not show and then jump away. */
+body:not([data-view]) #content:empty { min-height:100svh }
+
+/* Headline: the shown window's change, its period and dates, the position
+   that made it, and how often the period lost the limit or more. */
+.fx-head { position:absolute; z-index:3; left:calc(var(--gut) + 4px); top:calc(var(--top-h,64px) + 2px); display:grid; justify-items:start; pointer-events:none; max-width:min(620px,calc(100% - 2 * var(--gut))) }
+.fx-head button { pointer-events:auto }
+.fx-result p,.fx-head p { margin:0 }
+.fx-figure { display:flex; align-items:baseline; gap:12px }
+.fx-figure strong { font:640 clamp(64px,6.2vw,96px)/.98 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; letter-spacing:-.05em; color:var(--text,#131f38); margin-left:-.04em; font-variant-numeric:tabular-nums }
 .fx-result.loss .fx-figure strong { color:#a83d27 }
 .fx-result.gain .fx-figure strong { color:#1c7559 }
-.fx-figure b { font-size:clamp(15px,1.35vw,20px); font-weight:600; color:#64718b; letter-spacing:.01em }
-.fx-line { display:flex; align-items:center; margin-top:12px; font-size:17px; color:#56637c }
-.fx-line>b { color:var(--ink); font-weight:660; font-variant-numeric:tabular-nums }
-.fx-result.gain .fx-line>b { color:#1c7559 }
-.fx-result.loss .fx-line>b { color:#a83d27 }
-.fx-say { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-.fx-invalid .fx-result,.fx-invalid .fx-marks,.fx-invalid .fx-risk,.fx-invalid .fx-knob,.fx-invalid .fx-tag,.fx-invalid .fx-now,.fx-invalid .fx-rates,.fx-invalid .fx-ties { visibility:hidden!important }
+.fx-figure b { font-size:18px; font-weight:620; color:#56637c }
+.fx-line { display:flex; align-items:baseline; flex-wrap:wrap; margin-top:8px; font-size:16px; color:#3a4763; white-space:pre }
+.fx-line>b { font-weight:680; font-variant-numeric:tabular-nums }
+/* The key to the shown bar: the cobalt rod with its rim tab, as it stands in the frame. */
+.fx-dot { position:relative; align-self:center; width:3px; height:13px; margin:0 9px 0 10px; border-radius:1px; background:#2348d0 }
+.fx-dot::before { content:""; position:absolute; left:-2.5px; top:-1px; width:8px; height:3px; border-radius:1px; background:#2348d0 }
+#fx-when { font-weight:650; color:var(--text,#131f38); font-variant-numeric:tabular-nums }
+#fx-rates { font-variant-numeric:tabular-nums; margin-left:14px; color:#56637c }
+.fx-row { display:flex; align-items:center; gap:8px; min-width:0; margin-top:14px }
+.fx-count { margin-top:10px; font-size:16px; color:#3a4763; white-space:nowrap }
+.fx-count b { font-weight:700; font-variant-numeric:tabular-nums; color:var(--text,#131f38) }
+#fx-hit { color:#8f3526 }
+/* The two tones of a loss bar: the part past the limit is the dark one the count counts. */
+.fx-swatch { display:inline-block; vertical-align:-2px; width:7px; height:16px; margin-right:8px; border-radius:2px; background:linear-gradient(#c98466 0 45%,#9c3f30 45%) }
+.fx-invalid .fx-result,.fx-invalid .fx-count,.fx-invalid .fx-marks,.fx-invalid .fx-knob,.fx-invalid .fx-ties { visibility:hidden!important }
 
-.fx-pin { position:absolute; left:0; top:0; z-index:2; will-change:transform }
-.fx-marks button,.fx-tag,.fx-risk,.fx-rates,.fx-bar,.fx-source,.fx-sheet {
-  background:#ffffffde; border:1px solid #fff; -webkit-backdrop-filter:blur(16px) saturate(1.25); backdrop-filter:blur(16px) saturate(1.25); box-shadow:var(--clay-shadow)
+.fx-position,.fx-source,.fx-marks [data-fx=jump],.fx-bar,.fx-sheet {
+  background:#ffffffe6; border:1px solid #fff; -webkit-backdrop-filter:blur(16px) saturate(1.25); backdrop-filter:blur(16px) saturate(1.25); box-shadow:var(--clay-shadow,0 8px 24px #1b2a4a1f)
 }
-.fx-marks button,.fx-now,.fx-tag,.fx-rates,.fx-risk { display:flex; align-items:center; gap:7px; height:32px; padding:0 13px 1px; border-radius:999px; font-size:13px; color:#56637c; white-space:nowrap }
-.fx-marks button b,.fx-tag b,.fx-rates b { font-size:14px; color:var(--ink); font-variant-numeric:tabular-nums }
-.fx-marks button:before { content:""; position:absolute; inset:-7px -3px }
-.fx-marks button:hover { background:#fff }
-.fx-marks button[aria-pressed=true],.fx-now { background:var(--ink); border:1px solid var(--ink); color:#c3cbe0; box-shadow:0 8px 22px #131f3840 }
-.fx-marks button[aria-pressed=true] b,.fx-now { color:#fff }
-.fx-now { font-size:14px; font-weight:650; font-variant-numeric:tabular-nums; pointer-events:none }
-.fx-tag { pointer-events:none; z-index:5; border-radius:11px }
-.fx-tag:empty,.fx-now:empty { display:none }
-.fx-rates { height:30px; gap:6px; pointer-events:none; font-size:12.5px }
-.fx-rates b { font-size:13.5px; margin-right:1px }
-.fx-rates svg { color:#8a96ad; margin:0 1px }
-.fx-risk { height:38px; gap:8px; padding:0 15px 1px; cursor:ns-resize; touch-action:none; user-select:none; -webkit-user-select:none }
-.fx-risk b { font-size:16px; color:#a83d27; font-variant-numeric:tabular-nums }
-.fx-risk i { font-style:normal; font-weight:640; color:var(--ink) }
-.fx-knob { width:44px; height:44px; border-radius:50%; background:none; cursor:ns-resize; touch-action:none; z-index:3 }
-.fx-knob:focus-visible { outline:3px solid #2348d0; outline-offset:-5px }
+.fx-position { display:flex; align-items:center; gap:6px; min-height:44px; padding:0 14px 0 16px; border-radius:999px; font-size:14px; color:#3a4763; white-space:nowrap; min-width:0 }
+.fx-position b { color:var(--text,#131f38); font-size:15px }
+.fx-position>svg { margin-left:6px; color:#2348d0; flex:none }
+.fx-position:hover,.fx-position[aria-expanded=true],.fx-source:hover,.fx-source[aria-expanded=true] { background:#fff }
+.fx-source { display:flex; align-items:center; gap:8px; min-height:44px; min-width:44px; padding:0 14px 0 11px; border-radius:999px; font-size:14px; color:#3a4763; white-space:nowrap }
+.fx-source svg { color:#2348d0; flex:none }
+
+/* Chips on the frame: one style. */
+.fx-pin { position:absolute; left:0; top:0; z-index:2; will-change:transform }
+.fx-marks [data-fx=jump] { display:flex; align-items:center; gap:7px; height:30px; padding:0 12px 1px; border-radius:999px; font-size:14px; color:#3a4763; white-space:nowrap; font-variant-numeric:tabular-nums }
+.fx-marks [data-fx=jump] b { font-size:14px; font-weight:700 }
+.fx-marks [data-fx=jump]:before { content:""; position:absolute; inset:-7px -3px }
+.fx-marks [data-fx=jump]:hover { background:#fff }
+/* The limit handle: in the gutter right of the frame, on the limit itself. */
+.fx-knob { display:flex; align-items:center; gap:6px; height:44px; padding:0 14px 0 12px; border-radius:22px; background:#2348d0; color:#fff; font-size:14px; font-weight:600; white-space:nowrap; cursor:ns-resize; touch-action:none; user-select:none; -webkit-user-select:none; box-shadow:0 6px 18px #2348d04d,inset 0 1px 0 #ffffff40; z-index:3 }
+.fx-knob b { font-weight:720; font-variant-numeric:tabular-nums }
+/* Two small arrows say the handle moves up and down; a notch points at the line. */
+.fx-knob::before,.fx-knob::after { content:""; position:absolute; left:50%; translate:-50% 0; border:5px solid transparent; pointer-events:none }
+.fx-knob::before { top:-11px; border-bottom-color:#2348d0 }
+.fx-knob::after { bottom:-11px; border-top-color:#2348d0 }
+.fx-holding .fx-knob::before { border-bottom-color:#12339e }
+.fx-holding .fx-knob::after { border-top-color:#12339e }
+.fx-knob:hover { background:#1d3cb4 }
+.fx-holding .fx-knob { background:#12339e }
 .fx-holding,.fx-holding .fx-scene { cursor:ns-resize }
+.fx-stage .fx-knob:focus-visible { outline:3px solid #131f38; outline-offset:2px }
 
-.fx-bar { position:absolute; z-index:4; left:50%; bottom:var(--rest); translate:-50% 0; display:flex; align-items:center; gap:8px; padding:7px; border-radius:999px }
-.fx-summary { display:flex; align-items:center; gap:10px; min-height:44px; padding:0 14px 0 17px; border-radius:999px; font-size:14px; color:#56637c; white-space:nowrap }
-.fx-summary:hover,.fx-summary[aria-expanded=true] { background:#e9edf5 }
-.fx-summary b { color:var(--ink); font-size:15px; letter-spacing:-.01em }
-.fx-summary>span { padding-left:10px; border-left:1px solid #c9d1df; line-height:1.1 }
-#fx-sum-units { display:inline-flex; gap:5px }
-.fx-summary svg { color:#8a96ad; margin-left:2px }
-.fx-switch { display:flex; gap:2px; padding:3px; border-radius:999px; background:#e6eaf2 }
-.fx-switch button { min-width:46px; min-height:38px; padding:0 12px; border-radius:999px; font-size:14px; font-weight:580; color:#56637c }
-.fx-switch button:hover { color:var(--ink) }
-.fx-switch button[aria-pressed=true] { background:#fff; color:var(--ink); box-shadow:0 1px 3px #1b2a4a2e }
-.fx-scrub { display:flex; align-items:center; gap:2px; width:clamp(200px,21vw,300px) }
-.fx-scrub button { display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:50%; color:#56637c }
-.fx-scrub button:enabled:hover { background:#e9edf5; color:var(--ink) }
-.fx-scrub input { flex:1; min-width:0; height:44px; margin:0; appearance:none; -webkit-appearance:none; background:none }
-.fx-scrub input::-webkit-slider-runnable-track { height:4px; border-radius:2px; background:linear-gradient(to right,var(--jade) var(--pct,100%),#c9d1df var(--pct,100%)) }
-.fx-scrub input::-webkit-slider-thumb { -webkit-appearance:none; width:22px; height:22px; margin-top:-9px; border-radius:50%; background:#fff; border:6px solid var(--jade); box-shadow:0 2px 6px #1b2a4a40 }
-.fx-scrub input::-moz-range-track { height:4px; border-radius:2px; background:#c9d1df }
-.fx-scrub input::-moz-range-progress { height:4px; border-radius:2px; background:var(--jade) }
-.fx-scrub input::-moz-range-thumb { width:10px; height:10px; border-radius:50%; background:#fff; border:6px solid var(--jade) }
-.fx-source { position:absolute; z-index:4; left:clamp(20px,3.2vw,48px); bottom:var(--rest); display:flex; align-items:center; gap:8px; min-height:40px; margin-bottom:9px; padding:0 15px 0 11px; border-radius:999px; font-size:13px; color:#56637c; white-space:nowrap }
-.fx-source:hover,.fx-source[aria-expanded=true] { background:#fff; color:var(--ink) }
-.fx-source svg { color:var(--jade) }
+/* Holding periods: legend, selector and each period's change at the shown end date. */
+.fx-bar { position:absolute; z-index:4; right:var(--gut); top:calc(var(--top-h,64px) + 14px); padding:5px; border-radius:22px }
+.fx-periods { display:flex; gap:4px }
+.fx-periods button { display:grid; justify-items:start; align-items:center; min-width:96px; min-height:52px; padding:4px 14px; border-radius:17px; text-align:left; color:#3a4763 }
+.fx-periods span { font-size:13px; font-weight:600; line-height:1.15 }
+.fx-periods b { font-size:16px; font-weight:700; line-height:1.25; font-variant-numeric:tabular-nums; white-space:nowrap }
+.fx-periods b[data-tone=flat] { color:#56637c; font-weight:600 }
+.fx-periods b[data-tone=flat]::before { display:none }
+.fx-periods button:hover { background:#eef1f6 }
+.fx-periods button[aria-pressed=true] { background:#131f38; color:#c3cbe0 }
+.fx-periods button[aria-pressed=true] b,.fx-periods button[aria-pressed=true] b.tone { color:#fff }
 
-.fx-sheet { position:absolute; z-index:7; left:50%; bottom:calc(var(--rest) + 70px); translate:-50% 0; width:min(372px,calc(100vw - 24px)); max-height:calc(100svh - 170px); overflow:auto; padding:18px; border-radius:22px; background:#fffffff2; box-shadow:0 28px 80px #1b2a4a38,0 2px 6px #1b2a4a1a }
-#fx-more { left:clamp(20px,3.2vw,48px); translate:none; width:min(390px,calc(100vw - 24px)) }
+.fx-sheet { position:absolute; z-index:7; left:calc(var(--gut) + 4px); top:calc(var(--top-h,64px) + 230px); width:min(372px,calc(100vw - 24px)); max-height:calc(100svh - 320px); overflow:auto; padding:18px; border-radius:22px; background:#fffffff5; box-shadow:0 28px 80px #1b2a4a38,0 2px 6px #1b2a4a1a }
 .fx-field { display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px 12px }
 .fx-field+.fx-field { margin-top:16px }
 .fx-field label { grid-column:1/-1; font-size:13px; color:#56637c }
-.fx-sheet select { appearance:auto; min-height:44px; font-size:17px; font-weight:620; border:1px solid #c9d1df; border-radius:12px; padding:0 10px; background:#fff }
+.fx-sheet select { appearance:auto; min-height:44px; font-size:16px; font-weight:620; border:1px solid #c9d1df; border-radius:12px; padding:0 10px; background:#fff }
 .fx-note { font-size:13px; color:#56637c; justify-self:end }
+.fx-switch { display:flex; gap:2px; padding:3px; border-radius:999px; background:#e6eaf2 }
+.fx-switch button { min-width:56px; min-height:38px; padding:0 12px; border-radius:999px; font-size:14px; font-weight:580; color:#56637c }
+.fx-switch button[aria-pressed=true] { background:#fff; color:var(--text,#131f38); box-shadow:0 1px 3px #1b2a4a2e }
 .fx-amount>div { grid-column:1/-1; display:flex; align-items:center; gap:6px; padding:5px 6px 5px 14px; border:1px solid #c9d1df; border-radius:14px; background:#fff }
-.fx-amount>div:focus-within { border-color:var(--jade) }
+.fx-amount>div:focus-within { border-color:#2348d0 }
 .fx-amount input { flex:1; min-width:0; min-height:40px; padding:0; border:0; background:none; font-size:22px; font-weight:630; appearance:textfield; outline:0 }
 .fx-amount input::-webkit-inner-spin-button { appearance:none }
-.fx-amount button { min-width:44px; min-height:44px; border-radius:10px; background:#eef1f6; font-size:15px; font-weight:600; color:var(--ink) }
-.fx-amount button:enabled:hover { background:#e1e6ef }
-.fx-amount small { grid-column:1/-1; color:#a53a2b; font-size:12.5px }
+.fx-amount button { min-width:44px; min-height:44px; border-radius:10px; background:#eef1f6; font-size:15px; font-weight:600; color:var(--text,#131f38) }
+.fx-amount small { grid-column:1/-1; color:#a53a2b; font-size:13px }
+.fx-done { display:block; width:100%; min-height:44px; margin-top:18px; border-radius:14px; background:#131f38; color:#fff; font-size:15px; font-weight:620 }
+#fx-more { width:min(390px,calc(100vw - 24px)) }
+.fx-honest { margin:0 12px 12px; font-size:14px; font-weight:600; color:var(--text,#131f38) }
 .fx-next { display:grid; gap:4px }
-.fx-next button { display:flex; align-items:center; gap:13px; min-height:48px; padding:0 12px; border-radius:13px; text-align:left; font-size:14.5px; font-weight:590; color:var(--ink) }
+.fx-next button { display:flex; align-items:center; gap:13px; min-height:48px; padding:0 12px; border-radius:13px; text-align:left; font-size:14.5px; font-weight:590; color:var(--text,#131f38) }
 .fx-next button:enabled:hover { background:#eef1f6 }
-.fx-next button>svg:first-child { color:var(--jade) }
-.fx-next button>svg:last-child { margin-left:auto; color:#8a96ad }
+.fx-next button>svg:first-child { color:#2348d0 }
+.fx-next button>svg:last-child { margin-left:auto; color:#56637c }
 .fx-next button span { display:grid }
-.fx-next small { font-size:12.5px; font-weight:450; color:#69768f }
+.fx-next small { font-size:13px; font-weight:450; color:#56637c }
 .fx-attribution { margin:14px 12px 4px; padding-top:14px; border-top:1px solid #e1e6ef; font-size:13px; line-height:1.5; color:#56637c }
 .fx-attribution a { display:inline-flex; align-items:center; gap:2px }
-.fx-attribution span { display:block; color:#69768f }
+.fx-attribution span { display:block }
 .fx-sheet details { margin:0 12px; font-size:13px; line-height:1.55; color:#56637c }
-.fx-sheet summary { color:var(--jade); min-height:44px; display:flex; align-items:center }
+.fx-sheet summary { color:#2348d0; min-height:44px; display:flex; align-items:center }
 .fx-sheet details p { margin:0 0 10px }
-.fx-stage :focus-visible { outline:3px solid #2348d0; outline-offset:2px }
-.fx-stage .fx-amount input:focus-visible,.fx-stage .fx-scrub input:focus-visible { outline:0 }
-.fx-scrub input:focus-visible::-webkit-slider-thumb { box-shadow:0 0 0 3px #fff,0 0 0 6px #2348d0 }
-.fx-scrub input:focus-visible::-moz-range-thumb { box-shadow:0 0 0 3px #fff,0 0 0 6px #2348d0 }
+.fx-stage :focus-visible,.fx-below :focus-visible { outline:3px solid #2348d0; outline-offset:2px }
+.fx-stage .fx-amount input:focus-visible { outline:0 }
 
-@media screen and (max-width:1100px) {
-  .fx-source span+span { display:none }
-  .fx-scrub { width:clamp(160px,22vw,260px) }
+/* Numbered levels: a step larger on a desktop, and lit for a moment when a
+   new period brings its own scale. */
+.fx-scene .stage-axis span { transition:color .7s,background-color .7s }
+.fx-rescaled .fx-scene .stage-axis span:not(.zero) { color:#fff; background:#2348d0; transition:none }
+.fx-rescaled .fx-level:not(.zero) { fill:#2348d0 }
+
+/* Every window, under the first screen. */
+.fx-below { box-sizing:border-box; width:100%; min-width:0; max-width:760px; margin:0 auto; padding:40px var(--gut) 12px; color:#3a4763; font-size:14px }
+.fx-below h2 { margin:0 0 4px; font-size:17px; color:var(--text,#131f38) }
+.fx-below p { margin:0 0 12px; font-size:13px; color:#56637c }
+.fx-scroll { max-height:420px; overflow:auto; border-radius:14px; background:#fff; box-shadow:0 1px 3px #1b2a4a1a }
+.fx-below table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums }
+.fx-below th,.fx-below td { padding:9px 14px; text-align:right; border-bottom:1px solid #eef1f6; white-space:nowrap }
+.fx-below th[scope=row],.fx-below thead th:first-child { text-align:left }
+.fx-below thead th { position:sticky; top:0; background:#f7f8fb; font-size:13px; font-weight:620; color:#56637c }
+@media screen and (max-width:480px) {
+  .fx-below th,.fx-below td { padding:9px 8px }
+  .fx-below thead th { white-space:normal; vertical-align:bottom }
 }
+
+/* Kit: Explore sits in the bottom right corner; in explore the bar and
+   headline step aside and the strip chooses. */
+.fx-stage { --stage-explore-bottom:var(--rest); --stage-explore-right:var(--gut) }
+.fx-stage.stage-exploring .fx-bar,.fx-stage.stage-exploring .fx-sheet,.fx-stage.stage-exploring .fx-head { display:none }
+
+@media screen and (min-width:960px) {
+  .fx-scene .stage-axis span { font-size:14px; line-height:19px }
+  .fx-periods span { font-size:14px }
+}
+@media screen and (max-width:1180px) {
+  .fx-periods button { min-width:84px; padding:4px 11px }
+}
+/* Touch screens: a vertical drag that starts on the frame belongs to the
+   page, and a short one springs back to the first screen. */
 @media screen and (max-width:959px) {
-  body[data-view=market] #heading { left:62px; top:20px }
-  body[data-view=market] #topbar { height:64px; padding-inline:10px 12px }
-  body[data-view=market] footer { position:static; width:auto; padding:18px 20px calc(var(--dock) + 14px); white-space:normal; pointer-events:auto }
-  .fx-bar,.fx-source { bottom:calc(var(--dock) + 4px) }
-  .fx-sheet { bottom:calc(var(--dock) + 74px) }
+  html:has(body[data-view=market]) { scroll-snap-type:y mandatory; scroll-padding:0 }
+  .fx-stage,.fx-below { scroll-snap-align:start }
+  .fx-stage { --rest:calc(var(--dock-h,0px) + 10px) }
+  .fx-bar { top:auto; right:auto; left:var(--gut); bottom:var(--rest) }
 }
+/* Portrait phone: headline, frame, periods and Explore in the thumb zone. */
 @media screen and (max-width:699px) {
-  body[data-view=market] #topbar .primary { width:44px; min-width:44px; padding:0; box-shadow:0 4px 12px #2348d033 }
-  body[data-view=market] #topbar .primary span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-  body[data-view=market] #topbar .primary svg { display:block }
-  .fx-stage { min-height:640px }
-  .fx-result { left:20px; top:62px; right:14px }
-  .fx-figure strong { font-size:clamp(54px,17.5vw,76px) }
-  .fx-figure { gap:9px }
-  .fx-line { margin-top:6px; font-size:16px }
-  .fx-bar { left:10px; right:10px; translate:none; flex-wrap:wrap; gap:6px; padding:8px; border-radius:26px }
-  .fx-scrub { order:1; width:100%; flex:none }
-  .fx-switch { order:2; flex:1 1 100% }
-  .fx-switch button { flex:1; min-width:0; min-height:44px; padding:0 4px }
-  .fx-summary { order:3; flex:1 1 100%; justify-content:flex-start; padding-right:52px; background:#eef1f6; min-height:46px }
-  .fx-summary svg { margin-left:auto; display:none }
-  .fx-source { left:auto; right:18px; bottom:calc(var(--dock) + 13px); margin:0; width:44px; height:44px; min-height:0; padding:0; justify-content:center; background:none; border:0; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; z-index:5 }
+  .fx-stage { min-height:540px }
+  .fx-head { left:var(--gut); right:var(--gut); top:calc(var(--top-h,64px) - 4px); max-width:none; justify-items:stretch }
+  .fx-figure { gap:8px }
+  .fx-figure strong { font-size:clamp(44px,14.6vw,60px) }
+  .fx-figure b { font-size:15px }
+  .fx-line { margin-top:3px; font-size:15px }
+  .fx-dot { margin:0 8px 0 7px }
+  /* The shown period's percentage sits in its chip just below the frame. */
+  #fx-pct { display:none }
+  #fx-rates { display:none }
+  .fx-row { margin-top:9px }
+  .fx-position { flex:1 1 auto; justify-content:flex-start; gap:8px; padding:0 12px 0 14px; font-size:14px }
+  .fx-position b { font-size:15px }
+  .fx-position>svg { margin-left:auto }
+  .fx-source { flex:none; width:44px; padding:0; justify-content:center }
   .fx-source span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-  /* Settings rise as a bottom sheet over a dimmed scene. */
-  .fx-sheet,#fx-more { left:0; right:0; width:auto; translate:none; bottom:0; max-height:calc(100svh - 120px); z-index:8; padding:26px 18px calc(var(--dock) + 16px); border-radius:28px 28px 0 0; background:#fff; box-shadow:0 -18px 60px #131f3833 }
+  .fx-count { margin-top:9px; font-size:14px; padding-left:2px }
+  .fx-swatch { height:14px; margin-right:7px }
+  .fx-bar { right:calc(var(--gut) + 66px); padding:4px; border-radius:20px }
+  .fx-periods { gap:2px }
+  .fx-periods button { flex:1; min-width:0; justify-items:center; row-gap:1px; padding:5px 2px; min-height:52px; border-radius:16px; text-align:center }
+  .fx-periods b { font-size:14px }
+  .fx-stage { --stage-explore-right:var(--gut); --stage-explore-bottom:var(--rest) }
+  .fx-stage .stage-explore { flex-direction:column; justify-content:center; gap:1px; padding:0; width:60px; min-height:60px; border-radius:20px; font-size:12px; font-weight:650 }
+  .fx-marks [data-fx=jump] { height:28px; padding:0 10px 1px; gap:5px; font-size:13px }
+  .fx-marks [data-fx=jump] b { font-size:13px }
+  .fx-knob { flex-direction:column; justify-content:center; gap:0; height:50px; width:54px; padding:0; border-radius:16px; font-size:12px; line-height:1.15 }
+  .fx-knob b { font-size:15px }
+  /* Sheets rise above the dock; the headline stays in view. */
+  .fx-sheet,#fx-more { left:8px; right:8px; top:auto; width:auto; bottom:calc(var(--dock-h,0px) + 8px); max-height:calc(100svh - var(--dock-h,0px) - 190px); z-index:8; padding:24px 18px 18px; border-radius:24px; background:#fff; box-shadow:0 -18px 60px #131f3833 }
   .fx-sheet:before { content:""; position:absolute; left:50%; top:9px; width:40px; height:5px; margin-left:-20px; border-radius:3px; background:#c9d1df }
-  .fx-open:after { content:""; position:absolute; inset:0; z-index:6; background:#131f3838; pointer-events:none }
-  .fx-marks button,.fx-now,.fx-tag { height:30px; padding:0 11px 1px; gap:6px }
-  .fx-risk { display:grid; height:auto; gap:0; padding:6px 13px 7px; border-radius:16px; font-size:12.5px; line-height:1.25 }
-  .fx-risk b { font-size:15px }
-  .fx-rates { padding:0 10px 1px; gap:5px }
 }
-/* Kit: the explore button sits above the bar. In explore the strip replaces the bar
-   and the model takes the headline's place; the chips still state every value. */
-.fx-stage { --stage-explore-bottom:calc(var(--rest) + 70px) }
-.fx-stage.stage-exploring .fx-bar,.fx-stage.stage-exploring .fx-source,.fx-stage.stage-exploring .fx-sheet,.fx-stage.stage-exploring .fx-result,.fx-stage.stage-exploring .fx-ties path:last-child { display:none }
-@media screen and (max-width:959px) { .fx-stage { --stage-explore-bottom:calc(var(--dock-h) + 74px) } }
-@media screen and (max-width:699px) { .fx-stage { --stage-explore-bottom:calc(var(--dock-h) + 184px) } }
+@media screen and (max-width:360px) {
+  .fx-count { font-size:13px }
+  /* The sign carries gain and loss here; the arrow would not fit. */
+  .fx-periods b { font-size:13px }
+  .fx-periods b::before { display:none }
+  .fx-bar { right:calc(var(--gut) + 60px) }
+  .fx-stage .stage-explore { width:54px }
+}
+/* A short portrait phone gives the frame the height a smaller headline frees. */
+@media screen and (max-width:699px) and (max-height:700px) {
+  .fx-figure strong { font-size:clamp(38px,12vw,46px) }
+  .fx-line { font-size:14px; margin-top:1px }
+  .fx-row { margin-top:6px }
+  .fx-count { margin-top:5px }
+  .fx-periods button { min-height:48px; padding:3px 2px }
+  .fx-stage .stage-explore { min-height:56px }
+}
+/* Landscape phone: headline and periods in a column, the frame beside them. */
+@media screen and (max-height:610px) and (max-width:959px) and (orientation:landscape) {
+  .fx-stage { height:100svh; min-height:0; --rest:10px }
+  .fx-head { left:var(--gut); right:auto; width:min(280px,36vw); max-width:none; justify-items:stretch; top:calc(var(--top-h,64px) - 6px) }
+  .fx-figure strong { font-size:clamp(36px,5.6vw,48px) }
+  .fx-figure b { font-size:14px }
+  .fx-line { margin-top:2px; font-size:14px }
+  .fx-dot { margin:0 7px 0 6px }
+  #fx-rates { display:none }
+  .fx-row { margin-top:8px }
+  .fx-position { flex:1 1 auto; font-size:13px; padding:0 10px 0 12px; gap:7px }
+  .fx-position>svg { margin-left:auto }
+  .fx-source { width:44px; padding:0; justify-content:center }
+  .fx-source span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .fx-count { margin-top:6px; font-size:13px }
+  .fx-swatch { height:13px; margin-right:6px }
+  .fx-bar { left:var(--gut); width:min(280px,36vw); padding:3px; border-radius:18px }
+  .fx-periods { gap:2px }
+  .fx-periods button { flex:1; min-width:0; justify-items:center; padding:3px 2px; min-height:46px; border-radius:15px; text-align:center }
+  .fx-periods b { font-size:13px }
+  .fx-marks [data-fx=jump] { height:28px; padding:0 10px 1px; gap:5px; font-size:13px }
+  .fx-marks [data-fx=jump] b { font-size:13px }
+  .fx-knob { flex-direction:column; justify-content:center; gap:0; height:46px; width:52px; padding:0; border-radius:15px; font-size:12px; line-height:1.1 }
+  .fx-sheet,#fx-more { left:var(--gut); top:12px; bottom:12px; max-height:none; width:min(360px,60vw) }
+  /* Explore waits in the column, above the periods, clear of the frame. */
+  .fx-stage { --stage-explore-bottom:calc(var(--rest) + 60px); --stage-explore-right:calc(100% - var(--gut) - min(280px,36vw)) }
+  .fx-stage .stage-explore { padding:0 14px 0 10px; min-height:44px }
+}
 @media (prefers-reduced-motion:no-preference) {
-  .fx-marks button { transition:background-color .16s,color .16s }
+  .fx-marks [data-fx=jump],.fx-periods button,.fx-position,.fx-source { transition:background-color .16s,color .16s }
+}
+@media (prefers-reduced-motion:reduce) {
+  .fx-stage *,.fx-stage *::before { transition:none!important; animation:none!important }
 }

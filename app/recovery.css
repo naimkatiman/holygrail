@@ -12,7 +12,7 @@
 .phase-bar.unresolved { background:#aeb7c8 }
 .duration span { font-size:13px; color:#56637c }
 .duration span+span { text-align:right }
-.duration b { display:block; margin-top:2px; font-size:21px; letter-spacing:-.03em; color:#1f7a5e }
+.duration b { display:block; margin-top:2px; font-size:19px; letter-spacing:-.03em; color:#1f7a5e }
 .duration span:first-of-type b { color:#a53a2b }
 .vault-episode small { display:block; margin-top:12px; font-size:12.5px; line-height:1.5; color:#69768f }
 .episode-none { margin:0; font-size:13.5px; line-height:1.5; color:#56637c }

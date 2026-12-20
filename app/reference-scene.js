@@ -1,245 +1,299 @@
 import { createStage, ease } from './stage-kit.js'
-import { paint, ink, phone, daylight, materials, corners, blocks, block, shade, backdrop } from './clay-world.js'
+import { paint, daylight, materials, corners, blocks, block, ground } from './clay-world.js'
 import { labelLayer } from './reference-labels.js'
-import { flatChart, frameOf, lens, scrubbing } from './reference-flat.js'
-import { plinth, ribbon, engrave, clay, sizes } from './reference-parts.js'
-import { BoxGeometry, PlaneGeometry, CapsuleGeometry, CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, MeshPhysicalMaterial, SpotLight, BackSide, Color } from '../lib/three.js'
+import { flatChart, frameOf, scrubbing, pct, AIR } from './reference-flat.js'
+import { sizes, field, modeOf, frame, calendar, clay, ranked } from './reference-parts.js'
+import { levels } from '../lib/levels.js'
+import { BoxGeometry, Mesh, MeshStandardMaterial, SpotLight, Color, FrontSide } from '../lib/three.js'
 
-// The exposure history as a clay model. One slot per ECB publication day runs
-// left to right. A window stands in the slot of its last day: a gain rises
-// from the top of the plinth, a loss hangs into the niche, both on one linear
-// scale. The loss limit is a sheet across the niche that deeper losses pierce.
-// The lip under the niche carries the dates and the reference rate itself,
-// with a bracket from the entry day to the exit day of the selected window.
-// Text states every value. This places it.
-const look={...daylight,near:6,sunFrom:[-.4,.78,.48],sunPower:3,fillPower:.42,softness:2.6,shadowDepth:.86,studio:'day',studioPower:.26,studioTurn:3.04,drift:0,haze:[1.25,3.4],orbit:{azimuth:.5,elevation:.16,rest:.8}}
+// The exposure history in a shallow porcelain slab, seen straight on through
+// a very long lens, so the face is flat and equal values look equal. On the
+// left one slot per ECB publication day: a window stands in the slot of its
+// last day on the zero deck, a gain rises from it, a loss hangs below it. On
+// the right the same windows stand ranked from best to worst on the same
+// scale, so the limit sheet cuts the ranked row exactly where the losses
+// that count begin. The lip carries the reference rate, with a bracket from
+// the entry day to the exit day of the shown window. Text states every
+// value. This places it.
+const look={...daylight,fov:8,shadowDepth:.6,near:20,far:3000,sunFrom:[-.5,.72,.5],haze:[1.6,4],drift:0,orbit:{azimuth:.5,elevation:.16,rest:.8}}
 const none={hx:0}
 let rough=null,fine=null
 function model(host,targets,handlers){
-  const {glaze,porcelain,line}=materials()
+  const {porcelain,line}=materials()
   rough||=corners(4)
   fine||=corners(8)
   const labels=labelLayer(host,targets)
   const capacity=96,band={value:.03},dip={value:-1e3},wet={value:new Color(paint.deep.r/paint.loss.r,paint.deep.g/paint.loss.g,paint.deep.b/paint.loss.b)},edge={value:0}
-  const body=clay(new MeshStandardMaterial({vertexColors:true,metalness:0,envMapIntensity:1.1}),dip,wet,edge,band,[.5,.86])
-  const chosen=clay(new MeshPhysicalMaterial({vertexColors:true,metalness:0,clearcoat:.7,clearcoatRoughness:.22,envMapIntensity:1.5}),dip,wet,edge,band,[.32,.46])
-  const rim=new MeshBasicMaterial({color:ink.cord,side:BackSide})
-  const glass=new MeshPhysicalMaterial({color:'#ee9a7c',roughness:.1,metalness:0,transparent:true,opacity:.5,depthWrite:false,envMapIntensity:1.6})
+  const body=clay(new MeshStandardMaterial({vertexColors:true,metalness:0,envMapIntensity:1.1}),dip,wet,edge,band,[.48,.84])
+  const chosen=clay(new MeshStandardMaterial({vertexColors:true,metalness:0,envMapIntensity:1}),dip,wet,edge,band,[.3,.46])
+  const glass=materials().sheet.clone()
+  // One-sided and only as deep as the bars: seen from a little above, a glass
+  // the full depth of the case shows its top as a band that reads as a range.
+  glass.color.set('#ee9a7c');glass.opacity=.2;glass.rimStrength=.5;glass.side=FrontSide
   const lit=new MeshStandardMaterial({color:'#e7805c',emissive:'#ff7a4d',emissiveIntensity:.55,roughness:.35})
-  const wash=new MeshBasicMaterial({color:'#d9694a',transparent:true,opacity:.1,depthWrite:false})
-  const accent=new MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:0})
-  const biscuit=new MeshStandardMaterial({color:'#e9e5e2',roughness:.92,metalness:0})
-  const inlay=new MeshStandardMaterial({color:'#c6ccd9',roughness:.95,metalness:0})
-  const steel=new MeshStandardMaterial({color:'#b4bccb',roughness:.3,metalness:.85,envMapIntensity:2.2})
-  const row=blocks(rough,capacity),hero=blocks(fine,1),hull=blocks(fine,1),bits=blocks(rough,40)
-  const rowMesh=new Mesh(row,body),heroMesh=new Mesh(hero,chosen),hullMesh=new Mesh(hull,rim),bitMesh=new Mesh(bits,line)
-  const path=ribbon(96),leg=ribbon(24)
-  const pathMesh=new Mesh(path.geometry,line),legMesh=new Mesh(leg.geometry,accent)
-  const beam=new SpotLight('#fff1dc',0,0,.07,1,0)
-  const centre=new Float32Array(120),pitch=new Float32Array(120),spot=[0,0]
-  let stage=null,d=null,compact=false,built=[],sheet=null,sheetEdge=null,tide=null,knob=null,arm=null,dates=null,inset=null
-  let data=null,now=[],slots=0,selected=-1,hovered=-1,born=0,flat=false,chart=null
-  let focus=0,level=0,levelGoal=0,held=false,grab=0,press=1,crest=.3
+  const back=new MeshStandardMaterial({color:'#eef0f5',roughness:.92,metalness:0})
+  // The case in porcelain that glows a little from within, so the inner wall
+  // turned from the sun reads as a lit edge rather than a grey bar.
+  const shell=porcelain.clone();shell.emissive.set('#efe9e1');shell.emissiveIntensity=.3
+  const groove=new MeshStandardMaterial({color:'#d3d9e4',roughness:.9,metalness:0})
+  const cobalt=new MeshStandardMaterial({color:'#2348d0',roughness:.4,metalness:0,emissive:'#2348d0',emissiveIntensity:.2})
+  const halo=new MeshStandardMaterial({color:'#dfe6fb',roughness:.9,metalness:0,emissive:'#cdd9ff',emissiveIntensity:.32})
+  const row=blocks(rough,capacity),hero=blocks(fine,2),rank=blocks(rough,capacity),bits=blocks(rough,24),marks=blocks(fine,5),inked=blocks(fine,2)
+  const rowMesh=new Mesh(row,body),heroMesh=new Mesh(hero,chosen),rankMesh=new Mesh(rank,body),bitMesh=new Mesh(bits,groove),markMesh=new Mesh(marks,cobalt),inkMesh=new Mesh(inked,line)
+  const unit=new BoxGeometry(1,1,1)
+  const deck=new Mesh(unit,porcelain),deckEdge=new Mesh(unit,line),rod=new Mesh(unit,cobalt),sheet=new Mesh(unit,glass),sheetEdge=new Mesh(unit,lit),column=new Mesh(unit,halo),rankColumn=new Mesh(unit,halo)
+  const beam=new SpotLight('#fff1dc',0,0,.05,1,0)
+  const spot=[0,0]
+  let stage=null,d=null,built=[],set=null,axes=null,inset=null,pad=0
+  let data=null,now=[],line_=[],order=[],rankOf=[],slots=0,selected=-1,hovered=-1,born=0,flat=false,chart=null,held=false
+  let lo=-.01,hi=.01,level=0,levelGoal=0,grabbed=false,press=1
+  const shown=()=>hovered>=0?hovered:selected
+  const at=f=>field(d,slots,lo,hi,pad)
 
-  // Static set: rebuilt only when the layout changes between wide and phone.
+  // Static set: rebuilt only when the frame's proportions change.
   function build(){
-    for(const item of built){stage.scene.remove(item);item.geometry.dispose();item.release?.()}
-    d=sizes(compact)
-    const [frame,fill,...beads]=plinth(d),back=d.back-7.5
-    const floor=backdrop({level:d.floor,back,radius:6,pool:[1,d.drop*.3,compact?15:13],depth:.42})
-    const shadow=shade({boxes:[[d.x0,d.floor,d.back,d.x1,0,d.front]],sunFrom:look.sunFrom,level:d.floor,lift:.012,back,radius:6,front:d.front+9,top:d.floor+19,span:[d.x0-16,d.x1+18],sun:.42,sky:.5,tint:'#39425c'})
-    // The limit rides a rod on the post.
-    const rod=new CylinderGeometry(d.line*1.1,d.line*1.1,d.rise+d.knob*2,12)
-    rod.translate(d.rodX,-d.plate-d.rise/2,d.front+d.out)
-    const mounts=[d.knob*.7,-d.rise-d.knob*.7].map(y=>{
-      const mount=new BoxGeometry(d.line*3,d.line*3,d.out)
-      mount.translate(d.rodX,-d.plate+y,d.front+d.out/2)
-      return mount
-    })
-    const pill=new CapsuleGeometry(d.knob,d.post*.34,6,16)
-    pill.rotateZ(Math.PI/2)
-    knob=new Mesh(pill,glaze)
-    const span=d.L+d.margin*2-.04
-    const slab=new BoxGeometry(span,d.sheet,d.front+d.out-d.wall-.02)
-    slab.translate(0,0,(d.front+d.out+d.wall+.02)/2)
-    sheet=new Mesh(slab,glass)
-    const lip=new BoxGeometry(span,d.sheet*.3,.02)
-    lip.translate(0,d.sheet*.36,d.front+d.out)
-    sheetEdge=new Mesh(lip,lit)
-    const bar=new BoxGeometry(-span/2-d.rodX,d.sheet*.5,d.sheet*.5)
-    bar.translate((d.rodX-span/2)/2,0,d.front+d.out)
-    arm=new Mesh(bar,steel)
-    const film=new PlaneGeometry(span,1)
-    film.translate(0,-.5,d.wall+.004)
-    tide=new Mesh(film,wash)
-    dates=engrave(d,data?data.dates:[])
-    const track=new BoxGeometry(span,d.beadTop-d.beadLow,.012)
-    track.translate(0,(d.beadTop+d.beadLow)/2,d.front)
-    const solid=[new Mesh(frame,porcelain),new Mesh(fill,biscuit),...beads.map(bead=>new Mesh(bead,porcelain)),new Mesh(track,inlay),new Mesh(rod,steel),...mounts.map(mount=>new Mesh(mount,steel)),arm,knob]
-    for(const mesh of solid)mesh.castShadow=mesh.receiveShadow=true
-    sheet.renderOrder=3
-    tide.renderOrder=2
-    built=[...solid,floor,shadow,sheet,sheetEdge,tide,dates.mesh]
+    for(const item of built){stage.scene.remove(item);item.geometry.dispose()}
+    set?.release()
+    const f=frame(d)
+    const solid=[new Mesh(f.case,shell),new Mesh(f.panel,back),new Mesh(f.rib,porcelain)]
+    // The case casts its shadow on the floor but takes none: a bar's shadow on
+    // its inner floor would read as a dash of data.
+    solid[0].castShadow=true;solid[0].receiveShadow=false
+    // The back panel takes no cast shadows: a shadow of a bar there would
+    // read as a second set of bars.
+    solid[1].receiveShadow=false
+    solid[2].castShadow=false;solid[2].receiveShadow=false
+
+    built=solid
     for(const mesh of built)mesh.frustumCulled=false
     stage.add(...built)
-    stage.cover([0,-d.drop/2,0],Math.hypot(d.x1-d.x0,d.drop+d.lip+d.rise)/2+1.2)
-  }
-  function redate(){
-    const old=dates.mesh
-    stage.scene.remove(old)
-    old.geometry.dispose()
-    old.release()
-    dates=engrave(d,data.dates)
-    dates.mesh.frustumCulled=false
-    built[built.indexOf(old)]=dates.mesh
-    stage.add(dates.mesh)
+    set=ground(stage,{boxes:[f.box],level:d.yb,pool:[0,d.H*.4,d.compact?9:15],depth:.34})
   }
   const home=size=>{
-    compact=phone(size)
-    if(stage&&d.compact!==compact)build()
-    const s=sizes(compact)
-    inset=frameOf(host,targets,size,compact,stage?.exploring)
-    return {azimuth:compact?.06:.08,elevation:compact?.25:.27,box:[[s.x0,s.floor,s.back],[s.x1,crest*s.rise+.1,s.front]],inset}
+    const next=modeOf(size,{width:innerWidth,height:innerHeight})
+    inset=frameOf(host,targets,size,next,stage?.exploring)
+    if(!stage?.exploring||!d){
+      const fresh=sizes(next,(size.width-inset.left-inset.right)/Math.max(40,size.height-inset.top-inset.bottom))
+      if(!d||fresh.mode!==d.mode||fresh.H!==d.H){d=fresh;if(stage)build();if(data)rescale()}
+    }
+    return {azimuth:0,elevation:d.tilt,box:[[d.x0,d.yb,d.zb-.1],[d.x1,d.yt,d.zf]],inset}
   }
-  const tone=t=>.93+.14*((Math.sin(t*12.9898)*43758.5453)%1+1)%1
-  function aim(target,i){
-    const value=data.values[i],base=value>=0?paint.gain:paint.loss,vary=tone(i+data.steps)*(i===hovered?1.14:1)
-    target.h=value/data.level*d.rise
-    target.r=base.r*vary;target.g=base.g*vary;target.b=base.b*vary
-    target.lift=i===hovered?.04:0
+  // Numbered levels on the left of the frame; month names and the ranked
+  // field's name under it.
+  function rescale(){
+    if(!axes||!data)return
+    const f=()=>at()
+    axes.set({
+      value:{min:data.lo,max:data.hi,most:d.mode==='wide'?6:5,side:'left',format:pct,
+        at:v=>[d.x0,f().y(v),d.zf],stop:v=>[d.in0,f().y(v),d.zf]},
+      along:{side:'below',ticks:[{at:[(d.r0+d.r1)/2,d.yb,d.zf],text:'Ranked'},
+        ...calendar(data.dates,d.compact).map(m=>({at:[f().x(m.slot),d.yb,d.zf],text:m.text}))]}
+    })
   }
+  const tone=t=>.95+.1*((Math.sin(t*12.9898)*43758.5453)%1+1)%1
+  function aim(b,i){
+    const value=data.values[i],base=value>=0?paint.gain:paint.loss,vary=tone(i+data.steps)
+    b.goal=value
+    b.tr=base.r*vary;b.tg=base.g*vary;b.tb=base.b*vary
+  }
+  const lift=(i,y)=>.88+.12*Math.min(1,Math.abs(y)/.3)
   function draw(){
-    lens(slots,focus,d.swell,d.reach,-d.L/2,d.L,centre,pitch)
-    const steps=data.steps,deep=Math.min(d.depth,d.L/slots*1.3)
+    pad=AIR*stage.pixels(0,d.H/2,d.zf)
+    const f=at(),steps=data.steps,shownAt=shown(),y0=f.y0,front=d.barZ,deep=d.depth/2
+    // On a phone the dated bars all but touch, so the row reads as one
+    // relief rather than a comb of hairlines; wider screens keep gaps.
+    const half=stage.atLeast(f.u*(d.compact?.46:.35),0,y0,front,1.5)
+    // A bar drawn forward of the row is raised by what the camera's height
+    // would lower it, so its tip still reads at its value.
+    const rise=z=>(z-front)*Math.tan(d.tilt)
+    const bar=(g,tpl,slot,x,b,hx,z,glow)=>{
+      const tall=Math.max(Math.abs(b.v)*f.K,.012)*b.grow,up=b.v>=0
+      block(g,tpl,slot,{x,y:(up?y0+d.deck/2+tall/2:y0-d.deck/2-tall/2)+rise(z),z,hx,hy:tall/2,hz:deep,r:b.r*glow,g:b.g*glow,b:b.b*glow},Math.min(d.line*.9,hx*.24),(k,y)=>lift(k,y-y0))
+    }
+    // The ink edge: a dark block a pixel larger, just behind the shown bar.
+    const inkFor=(slot,x,b,hx,z,px)=>{
+      const tall=Math.max(Math.abs(b.v)*f.K,.012)*b.grow+px*1.5,up=b.v>=0
+      block(inked,fine,slot,{x,y:(up?y0+d.deck/2+tall/2:y0-d.deck/2-tall/2)+rise(z),z:z-px*.6,hx:hx+px*1.1,hy:tall/2,hz:deep*.96,r:1,g:1,b:1},Math.min(d.line*.9,hx*.24))
+    }
     for(let i=0;i<capacity;i++){
       const b=now[i]
-      if(!b||i===selected||b.grow<.01){block(row,rough,i,none,0);continue}
-      const t=i+steps,tall=Math.max(Math.abs(b.h),.012)
-      block(row,rough,i,{x:centre[t],y:b.h<0?-d.plate-tall/2+.01:tall/2,z:d.face+b.lift-deep/2,hx:pitch[t]*.39*b.grow,hy:tall/2,hz:deep/2,r:b.r,g:b.g,b:b.b},d.fillet,(k,y)=>.82+.18*Math.min(1,Math.abs(y)/Math.max(.3,tall*.5)))
+      if(!b||i===shownAt||b.grow<.01){block(row,rough,i,none,0);continue}
+      bar(row,rough,i,f.x(i+steps),b,half,front,1)
     }
-    const s=now[selected]
+    // The ranked field: the same windows from best to worst, touching, so
+    // the row reads as one profile that the limit cuts.
+    const m=line_.length,ph=f.pitch(m)/2,picked=shownAt>=0?rankOf[shownAt]:-1
+    for(let k=0;k<capacity;k++){
+      const b=line_[k]
+      if(!b||k===picked||b.grow<.01){block(rank,rough,k,none,0);continue}
+      bar(rank,rough,k,f.rank(k,m),b,ph,front,1)
+    }
+    const s=now[shownAt]
     if(s){
-      const t=selected+steps,tall=Math.max(Math.abs(s.h),.012),out=d.outline
-      const box={x:centre[t],y:s.h<0?-d.plate-tall/2+.01:tall/2,z:d.face+d.lift*press-deep/2,hx:pitch[t]*(.4+.03*press),hy:tall/2,hz:deep/2+.02,r:s.r*1.06,g:s.g*1.06,b:s.b*1.06}
-      block(hero,fine,0,box,d.fillet*1.5)
-      block(hull,fine,0,{...box,hx:box.hx+out,hy:box.hy+out,hz:box.hz+out},d.fillet*1.5+out)
-      beam.position.set(centre[t]-2.5,d.rise*.9,d.front+16)
-      beam.target.position.set(centre[t],s.h<0?s.h*.5-d.plate:s.h*.5,d.face)
-      beam.intensity=1.5*press
-    }else{block(hero,fine,0,none,0);block(hull,fine,0,none,0);beam.intensity=0}
-    for(const g of [row,hero,hull]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
-    // Limit sheet, its wash on the back wall and the knob that drags it.
-    const on=data.limit<=data.level+1e-12,y=-d.plate-level
-    sheet.visible=sheetEdge.visible=tide.visible=on
-    sheet.position.y=sheetEdge.position.y=tide.position.y=arm.position.y=y
-    arm.visible=on
-    tide.scale.y=Math.max(.001,d.drop-d.plate-level)
-    knob.position.set(d.rodX,on?y:-d.plate-d.rise,d.front+d.out+grab*d.knob*.5)
-    knob.scale.setScalar(1+grab*.12)
-    dip.value=on?y:-1e3
+      const x=f.x(shownAt+steps),tall=Math.abs(s.v)*f.K,up=s.v>=0
+      // The shown window steps out of the row toward the light, at least
+      // 7 px wide, in an ink edge, so it reads on a phone's thin bars.
+      const z=front+d.lift*press,hx=Math.max(half,stage.atLeast(half,x,y0,z,3.5)),px=stage.pixels(x,y0,z)
+      bar(hero,fine,0,x,s,hx,z,1)
+      inkFor(0,x,s,hx,z,px)
+      const r=line_[picked]
+      if(r){
+        const rx=Math.max(ph,stage.atLeast(ph,0,y0,z,2.5))
+        bar(hero,fine,1,f.rank(picked,m),r,rx,z,1)
+        inkFor(1,f.rank(picked,m),r,rx,z,px)
+      }else{block(hero,fine,1,none,0);block(inked,fine,1,none,0)}
+      // A lit column on the back panel behind the shown window and behind its
+      // rank, so the selection reads at a glance on a field of thin bars.
+      const lane=(mesh,cx,w)=>{mesh.visible=true;mesh.position.set(cx,d.H/2,d.zb+.002);mesh.scale.set(w,d.H,.004)}
+      lane(column,x,Math.max(f.u,stage.atLeast(f.u/2,x,y0,d.zb,7)*2))
+      if(r)lane(rankColumn,f.rank(picked,m),Math.max(f.pitch(m),stage.atLeast(ph,0,y0,d.zb,5)*2));else rankColumn.visible=false
+      beam.position.set(x-3,y0+d.H*.9,d.zf+40)
+      beam.target.position.set(x,up?y0+tall*.5:y0-tall*.5,front)
+      beam.intensity=.3*press
+      // The cursor: from the top of the field down to the bar, never over it.
+      const end=up?y0+d.deck/2+tall:y0+d.deck/2
+      rod.visible=end<d.top-.02
+      rod.position.set(x,(d.top+end)/2,d.rodZ)
+      rod.scale.set(stage.atLeast(d.rod,x,y0,d.rodZ,1.4)*2,Math.max(.01,d.top-end),d.rod*2)
+      // A cobalt mark on the top rim over the shown slot and over its rank.
+      const my=d.top+d.bw*.5,mz=d.zf+.005
+      block(marks,fine,0,{x,y:my,z:mz,hx:d.caret,hy:d.bw*.3,hz:.03,r:1,g:1,b:1},d.bw*.15)
+      if(picked>=0)block(marks,fine,1,{x:f.rank(picked,m),y:my,z:mz,hx:d.caret,hy:d.bw*.3,hz:.03,r:1,g:1,b:1},d.bw*.15);else block(marks,fine,1,none,0)
+    }else{for(const k of [0,1]){block(hero,fine,k,none,0);block(inked,fine,k,none,0);block(marks,fine,k,none,0)}beam.intensity=0;rod.visible=false;column.visible=rankColumn.visible=false}
+    for(const g of [row,hero,rank,inked]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
+    marks.getAttribute('position').needsUpdate=true
+    // The zero deck and its inked front edge across both fields, the limit sheet below it.
+    // Deck and glass are only as deep as the bars, so their tops stay thin ledges.
+    const span=d.in1-d.in0-.02,back=d.barZ-d.depth/2-d.rod*3,mid=(back+d.zf-.04)/2,thick=d.zf-.04-back
+    deck.position.set(0,y0,mid)
+    deck.scale.set(span,d.deck,thick)
+    deckEdge.position.set(0,y0,d.zf-.035)
+    deckEdge.scale.set(span,d.deck*.42,.012)
+    const y=y0-level*f.K
+    sheet.position.set(0,y,mid)
+    sheet.scale.set(span,d.sheet,thick)
+    sheetEdge.position.set(0,y+d.sheet*.36,d.zf-.035)
+    sheetEdge.scale.set(span,d.sheet*.3,.02)
+    dip.value=y
     band.value=d.sheet*.55
-    edge.value=on?1:0
-    // Rate path, bracket, date notches and the half-percent marks by the rod.
-    const z=d.front+.012,low=data.low,high=data.high
-    const yOf=rate=>d.pathLow+(d.pathHigh-d.pathLow)*(high>low?(rate-low)/(high-low):.5)
-    path.set(slots,t=>centre[t],t=>yOf(data.rates[t]),z+.006,d.line*2.1)
+    edge.value=1
+    // Gridlines grooved into the back panel at every numbered level.
     let slot=0
-    const bar=(x,y,hx,hy,hz)=>block(bits,rough,slot++,{x,y,z:d.front+hz,hx,hy,hz,r:1,g:1,b:1},Math.min(hx,hy)*.9)
-    for(const mark of dates.marks)bar(centre[mark.slot],-d.drop-d.notch/2-.015,d.line*.7,d.notch/2,.008)
-    for(let k=1;k*data.tick<=data.level+1e-9&&slot<24;k++)bar(d.rodX+d.post*.27,-d.plate-k*data.tick/data.level*d.rise,d.post*.06,d.line*.5,.006)
-    dates.place(centre)
+    const bit=(x,y,hx,hy,hz,z)=>block(bits,rough,slot++,{x,y,z,hx,hy,hz,r:1,g:1,b:1},Math.min(hx,hy)*.9)
+    for(const v of levels(data.lo,data.hi,d.mode==='wide'?6:5))if(v&&slot<10)bit(0,f.y(v)-(d.barZ+deep-d.wireZ)*Math.tan(d.tilt),span/2,d.grid,d.grid,d.wireZ)
+    // A bracket in the lip from the first to the last day of the shown
+    // window: the bar stands on the last day and measures the whole span.
+    while(slot<10)block(bits,rough,slot++,none,0)
     if(s){
-      const a=selected,b=selected+steps,mid=(d.beadTop+d.beadLow)/2,half=(d.beadTop-d.beadLow)/2+d.line
-      bar(centre[a],mid,d.line*1.3,half,.03)
-      bar(centre[b],mid,d.line*1.3,half,.03)
-      bar((centre[a]+centre[b])/2,d.beadLow,(centre[b]-centre[a])/2,d.line*1.3,.03)
-      leg.set(steps+1,k=>centre[a+k],k=>yOf(data.rates[a+k]),z+.03,d.line*2.8,data.values[selected]>=0?paint.gain:paint.deep)
-    }else leg.set(0)
-    while(slot<40)block(bits,rough,slot++,none,0)
+      const a=f.x(shownAt),b=f.x(shownAt+steps),mid2=-d.mb-d.lip*.5,reach=d.lip*.26,thick=Math.max(d.line*1.2,stage.pixels(a,mid2,d.zf)*1.2)
+      block(marks,fine,2,{x:a,y:mid2,z:d.zf+.02,hx:thick,hy:reach,hz:.02,r:1,g:1,b:1},thick*.9)
+      block(marks,fine,3,{x:b,y:mid2,z:d.zf+.02,hx:thick,hy:reach,hz:.02,r:1,g:1,b:1},thick*.9)
+      block(marks,fine,4,{x:(a+b)/2,y:mid2-reach+thick,z:d.zf+.02,hx:Math.max(thick,(b-a)/2),hy:thick,hz:.02,r:1,g:1,b:1},thick*.9)
+    }else for(const k of [2,3,4])block(marks,fine,k,none,0)
+    marks.getAttribute('position').needsUpdate=true
+    while(slot<24)block(bits,rough,slot++,none,0)
     bits.getAttribute('position').needsUpdate=true
   }
   function step(dt,time){
     let moving=false
     const snap=stage.still
-    const reach=(value,target,speed)=>{
-      const next=snap?target:ease(value,target,dt,speed)
+    const reach=(value,target,speed,small=1e-4)=>{
+      const next=snap?target:ease(value,target,dt,speed,small)
       if(next!==target)moving=true
       return next
     }
-    for(let i=0;i<now.length;i++){
-      const b=now[i],t=b.goal
-      if(!snap&&time<born+i/now.length*460){moving=true;continue}
-      b.h=reach(b.h,t.h,7.5);b.grow=reach(b.grow,1,9);b.lift=reach(b.lift,t.lift,18)
-      b.r=reach(b.r,t.r,12);b.g=reach(b.g,t.g,12);b.b=reach(b.b,t.b,12)
+    // Arrival: the dated bars rise left to right, the ranked row after them;
+    // everything stands by about 1.2 s.
+    const n=now.length
+    for(let i=0;i<n;i++){
+      const b=now[i]
+      if(!snap&&time<born+i/n*480){moving=true;continue}
+      b.grow=reach(b.grow,1,10,1e-3);b.v=reach(b.v,b.goal,9,1e-6)
+      b.r=reach(b.r,b.tr,12,1e-3);b.g=reach(b.g,b.tg,12,1e-3);b.b=reach(b.b,b.tb,12,1e-3)
     }
-    focus=reach(focus,Math.max(0,selected)+data.steps,13)
-    level=held?levelGoal:reach(level,levelGoal,10)
-    grab=reach(grab,held?1:0,16)
-    press=reach(press,1,12)
+    for(const b of line_){
+      if(!snap&&time<born+380){moving=true;continue}
+      b.grow=reach(b.grow,1,10,1e-3);b.v=reach(b.v,b.goal,9,1e-6)
+      const base=b.v>=0?paint.gain:paint.loss
+      b.r=base.r;b.g=base.g;b.b=base.b
+    }
+    lo=reach(lo,data.lo,8,1e-6);hi=reach(hi,data.hi,8,1e-6)
+    level=grabbed?levelGoal:reach(level,levelGoal,10,1e-6)
+    press=reach(press,1,12,1e-3)
     draw()
     return moving
   }
-  // True when a ray meets the front of the model, so a hover names a window
-  // only over the model itself.
+  // True when a ray meets the face of the dated field, so a hover names a
+  // window only over the bars themselves.
   function over(ray){
     const o=ray.origin,v=ray.direction
     if(!data||Math.abs(v.z)<1e-9)return false
-    const t=(d.face-o.z)/v.z,x=o.x+v.x*t,y=o.y+v.y*t
-    return y>=d.floor&&y<=crest*d.rise+.3&&Math.abs(x)<=d.L/2
+    const t=(d.barZ-o.z)/v.z,x=o.x+v.x*t,y=o.y+v.y*t
+    return y>=-d.mb&&y<=d.top&&x>=d.in0&&x<=d.t1+d.gap*.2
   }
   function hover(i){
     const next=i??-1
     host.style.cursor=next<0?'':'pointer'
     if(next===hovered)return
     hovered=next
-    if(data){now.forEach((b,k)=>aim(b.goal,k));stage?.invalidate()}
     handlers.preview(next<0?null:next)
+    stage?.invalidate(false)
   }
-  // Where things are on screen, for the chips.
+  // Where things are on screen, for the chips. Projections only, no layout.
   function where(){
-    const steps=data.steps,on=data.limit<=data.level+1e-12
+    const f=at(),steps=data.steps,shownAt=shown()
+    const to=(x,y,z)=>{const p=stage.project(x,y,z,spot);return p?[p[0],p[1]]:null}
     const bar=i=>{
       const b=now[i]
       if(!b)return null
-      const x=centre[i+steps],tip=stage.project(x,b.h<0?b.h-d.plate:b.h,d.face,spot)
-      if(!tip)return null
-      const px=tip[0],py=tip[1],root=stage.project(x,0,d.front,spot)
-      return {x:px,tip:py,root:root?root[1]:py,gain:b.h>=0}
+      const x=f.x(i+steps),lift=i===shownAt?d.lift*press:0,z=d.barZ+lift,tall=Math.abs(b.v)*f.K*b.grow
+      const tip=to(x,(b.v>=0?f.y0+d.deck/2+tall:f.y0-d.deck/2-tall)+lift*Math.tan(d.tilt),z+d.depth/2),root=to(x,f.y0,d.zf)
+      return tip&&root?{x:tip[0],tip:tip[1],root:root[1],gain:b.v>=0}:null
     }
-    const at=(x,y,z)=>{const p=stage.project(x,y,z,spot);return p?[p[0],p[1]]:null}
-    return {width:stage.width,height:stage.height,compact,bar,
-      knob:at(d.rodX,-d.plate-(on?level:d.rise),d.front+d.out),post:at(d.rodX,0,d.front)?.[1]??0,gutter:at(0,-d.plate-d.rise-d.gut*(compact?.03:.22),d.face)?.[1]??0,
-      bracket:selected>=0?at((centre[selected]+centre[selected+steps])/2,d.floor+.02,d.front):null,
-      selected,hovered,indices:data.indices,top:compact?inset.top-58:74,bottom:stage.height-inset.bottom+52}
+    const tl=to(d.in0,d.top,d.zf),br=to(d.in1,-d.mb,d.zf),edge=to(d.x1,0,d.zf),p0=to(d.t0,0,d.zf),p1=to(d.t1,0,d.zf)
+    const high=to(0,f.y(data.top)+d.deck/2,d.zf),low=to(0,f.y(data.bottom)-d.deck/2,d.zf),limit=to(d.in1,f.y0-level*f.K,d.zf)
+    return {width:stage.width,height:stage.height,compact:d.compact,bar,shown:shownAt,held,indices:data.indices,limit:limit?limit[1]:null,
+      field:{left:tl?.[0]??0,right:br?.[0]??0,top:tl?.[1]??0,bottom:br?.[1]??0},plot:{left:p0?.[0]??0,right:p1?.[0]??0},frame:{right:edge?.[0]??0},
+      lanes:{top:high?.[1]??0,bottom:low?.[1]??0}}
   }
+  const own={...handlers,hold:on=>{held=on;stage?.invalidate(false)}}
   function start(){
     stage=createStage(host,{
       look,home,
       // Sideways selects, vertical scrolls, the camera moves only in explore.
-      // The axis runs along the face over the slots of the windows as they
-      // stand without the lens.
-      scrub:{...scrubbing(handlers,()=>now.length,(i,event)=>hover(i!==null&&over(stage.ray(event))?i:null),()=>{
-        const bar=selected>=0?where().bar(selected):null
+      // The axis runs along the face over the slots of the windows.
+      scrub:{...scrubbing(own,()=>now.length,(i,event)=>hover(i!==null&&over(stage.ray(event))?i:null),()=>{
+        const bar=shown()>=0?where().bar(shown()):null
         return bar?[bar.x,Math.min(bar.tip,bar.root)]:null
       }),axis:()=>{
-        const u=d.L/slots
-        return [[-d.L/2+(data.steps+.5)*u,0,d.face],[d.L/2-u/2,0,d.face]]
+        const f=at()
+        return [[f.x(data.steps),f.y0,d.barZ],[f.x(slots-1),f.y0,d.barZ]]
       },relay:targets.marks},
-      explore:{before:targets.bar},
+      explore:{before:targets.after},
       drawn(){if(data&&now.length)labels.place(where())},
       lost(){fallback()},
       restored(){if(flat)revive()}
     })
     if(!stage)return false
+    axes=stage.axes()
     build()
-    for(const mesh of [rowMesh,heroMesh,bitMesh,pathMesh,legMesh])mesh.castShadow=mesh.receiveShadow=true
-    for(const mesh of [rowMesh,heroMesh,hullMesh,bitMesh,pathMesh,legMesh])mesh.frustumCulled=false
-    stage.add(rowMesh,heroMesh,hullMesh,bitMesh,pathMesh,legMesh,beam,beam.target)
+    // Only the lifted bar casts: a row bar's shadow on its neighbour darkens a
+    // stripe of it, which reads as a second tone of value, and costs a pass.
+    for(const mesh of [rowMesh,heroMesh,rankMesh])mesh.receiveShadow=true
+    heroMesh.castShadow=true
+    // The deck and the limit glass take no shadows: a bar's shadow on a flat
+    // shelf reads as a second, shorter bar.
+    deck.castShadow=true
+    const parts=[rowMesh,heroMesh,inkMesh,rankMesh,bitMesh,markMesh,deck,deckEdge,rod,sheet,sheetEdge,column,rankColumn]
+    for(const mesh of parts)mesh.frustumCulled=false
+    sheet.renderOrder=3
+    stage.add(...parts,beam,beam.target)
     host.classList.add('fx-live')
     return true
   }
   function fallback(){
     flat=true
+    axes=null
     host.classList.remove('fx-live')
     chart=flatChart(host,targets,handlers)
     if(data){chart.set(data);chart.point(selected)}
@@ -247,7 +301,10 @@ function model(host,targets,handlers){
   function scrap(){
     stage?.dispose()
     stage=null
-    for(const item of built){item.geometry.dispose();item.release?.()}
+    axes=null
+    set?.release()
+    set=null
+    for(const item of built)item.geometry.dispose()
     built=[]
   }
   // The context came back. The slider stays focused across the swap.
@@ -257,68 +314,89 @@ function model(host,targets,handlers){
     chart=null
     scrap()
     flat=false
+    d=null
     if(!start())fallback()
-    else if(data){const keep=data,was=selected;data=null;now=[];selected=-1;api.set(keep);api.point(was)}
+    else if(data){const keep=data,was=selected;data=null;now=[];line_=[];selected=-1;api.set(keep);api.point(was)}
     if(had&&host.hasAttribute('tabindex'))host.focus({preventScroll:true})
   }
   const api={
     set(next){
       if(flat){data=next;chart.set(next);return}
-      const first=!data,old=now,was=first?next.steps:data.steps,fresh=first||data.dates!==next.dates
+      const first=!data,old=now,oldLine=line_,was=first?next.steps:data.steps
       data=next
-      slots=next.values.length+next.steps
-      crest=Math.max(.06,Math.max(...next.values)/next.level)
+      slots=next.dates.length
+      // A bar keeps its slot (its end date) across a change of period, so it
+      // grows or shrinks to the new value instead of jumping.
       now=next.values.map((value,i)=>{
-        const b=old[i+next.steps-was],goal={h:0,lift:0,r:0,g:0,b:0}
-        return b?{...b,goal}:{h:0,lift:0,r:0,g:0,b:0,grow:first?1:0,goal,raw:true}
+        const b=old[i+next.steps-was]
+        return b?{...b}:{v:0,grow:first?0:1,r:0,g:0,b:0,raw:true}
       })
-      stage.refit(!first)
       for(const [i,b] of now.entries()){
-        aim(b.goal,i)
-        if(b.raw){b.r=b.goal.r;b.g=b.goal.g;b.b=b.goal.b;b.raw=false}
+        aim(b,i)
+        if(b.raw){b.r=b.tr;b.g=b.tg;b.b=b.tb;b.raw=false}
       }
-      if(fresh)redate()
-      levelGoal=Math.min(next.limit,next.level)/next.level*d.rise
+      // The ranked row keeps its shape: rank k starts from the old row's
+      // value at the same fraction and eases to its new value.
+      ;({order,rank:rankOf}=ranked(next.values))
+      const m=order.length
+      line_=order.map((i,k)=>{
+        const o=oldLine[Math.round(k/Math.max(1,m-1)*Math.max(0,oldLine.length-1))]
+        return {v:o?o.v:0,grow:first||!o?0:1,goal:next.values[i],r:0,g:0,b:0}
+      })
+      if(hovered>=now.length)hovered=-1
+      levelGoal=next.limit
       if(first){
         born=performance.now()
+        lo=next.lo;hi=next.hi
         level=levelGoal
-        focus=slots-1
         stage.animate(step)
       }
+      rescale()
       stage.invalidate()
     },
     point(i){
       if(flat){selected=i;chart.point(i);return}
       if(i===selected)return
-      if(selected>=0)stage.settle()
       selected=i
       press=stage.still?1:0
-      stage.invalidate()
+      stage.invalidate(false)
       stage.synced()
     },
     limit(value){
       if(flat){chart.limit(value);return}
       data.limit=value
-      levelGoal=Math.min(value,data.level)/data.level*d.rise
+      levelGoal=value
+      stage.invalidate()
+    },
+    // A new range (a limit set past the drawn one, by keys or the sheet).
+    range(lo_,hi_){
+      if(flat){chart.range(lo_,hi_);return}
+      data.lo=lo_;data.hi=hi_
+      rescale()
       stage.invalidate()
     },
     grip(on){
       if(flat){chart.grip(on);return}
-      held=on
-      stage.settle()
+      grabbed=on
       stage.invalidate()
     },
-    // The loss, as a share of the scale, at a pointer height on the rod.
+    // The loss, in percent, at a pointer height on the limit; and the
+    // deepest loss the drawn field can show.
     reach(clientY){
       if(flat)return chart.reach(clientY)
-      const top=stage.project(d.rodX,-d.plate,d.front+d.out,spot)?.[1]??0,low=stage.project(d.rodX,-d.plate-d.rise,d.front+d.out,spot)?.[1]??1
-      return (clientY-host.getBoundingClientRect().top-top)/(low-top)
+      const f=at(),zero=stage.project(d.in1,f.y0,d.zf,spot)?.[1]??0,one=stage.project(d.in1,f.y0-.01*f.K,d.zf,spot)?.[1]??1
+      return (clientY-host.getBoundingClientRect().top-zero)/(one-zero)
+    },
+    floor(){
+      if(flat)return chart.floor()
+      const f=at()
+      return f.y0/f.K*100
     },
     clear(){if(flat)chart.clear();else hover(null)},
     destroy(){
       chart?.destroy()
       scrap()
-      for(const item of [row,hero,hull,bits,path.geometry,leg.geometry,body,chosen,rim,glass,lit,wash,accent,biscuit,inlay,steel])item.dispose()
+      for(const item of [row,hero,inked,rank,bits,marks,unit,body,chosen,glass,lit,back,shell,groove,cobalt,halo])item.dispose()
       beam.dispose()
       host.classList.remove('fx-live')
       host.style.cursor=''
@@ -329,7 +407,7 @@ function model(host,targets,handlers){
   return api
 }
 
-// data: {values, level, limit, indices:[worst,best,latest], units, steps, rates, dates, low, high, tick}
+// data: {values, steps, dates, rates, low, high, lo, hi, top, bottom, limit, indices:[worst,best,latest]}
 export function referenceScene(host,lite,targets,handlers){
   if(!lite)return model(host,targets,handlers)
   return flatChart(host,targets,handlers)

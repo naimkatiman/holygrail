@@ -137,9 +137,6 @@
  .workbench .net-note { font-size:11px }
 }
 
-body[data-view=signals] #topbar .primary { min-height:49px; line-height:1.14 }
-body[data-view=signals] #topbar .primary span { text-align:left; font-size:14px }
-body[data-view=signals] #topbar .primary small { display:block; font-size:11px; font-weight:510; color:#d7fff0; margin-top:2px }
 .rate-hint { display:none }
 .workbench .rate-hint { display:inline; font-size:12px; color:#335a4b; margin-left:6px; font-weight:500 }
 .stage.workbench .has-knob label[for=ctrl-spread]:after { display:none }
@@ -165,8 +162,6 @@ body[data-view=signals] #topbar .primary small { display:block; font-size:11px; 
  .workbench .segmented button { min-height:36px }
 }
 @media(max-width:899px){
- body[data-view=signals] #topbar .primary { min-height:46px }
- body[data-view=signals] #topbar .primary span { font-size:13px }
  .workbench .plot-panel .terms,.workbench .plot-panel .terms b { font-size:13px; line-height:1.42 }
  .workbench .plot-panel .terms small { margin-top:4px; font-size:12px; color:#ffda92 }
  .workbench .plot-panel .card-head { padding-top:5px }
@@ -197,9 +192,6 @@ body[data-view=signals] #topbar .primary small { display:block; font-size:11px; 
 }
 
 @media screen and (min-width:900px) and (max-height:780px) {
- body[data-view=signals] #page { padding-top:10px }
- body[data-view=signals] #topbar { height:63px }
- body[data-view=signals] #heading { margin-bottom:10px }
  body:not(.lite) .workbench .plot-panel { grid-template-rows:auto minmax(180px,auto) auto auto }
  body:not(.lite) .workbench .plot-panel .plot { height:clamp(178px,27svh,213px) }
  body:not(.lite) .workbench .equation { padding-block:13px; gap:10px }
@@ -210,8 +202,6 @@ body[data-view=signals] #topbar .primary small { display:block; font-size:11px; 
  body:not(.lite) .workbench .model>.card-head { min-height:38px; padding-block:0 }
 }
 @media screen and (max-width:430px) and (max-height:829px) {
- body[data-view=signals] #page { padding-top:8px }
- body[data-view=signals] #heading { margin-bottom:5px }
  .workbench .plot-panel .equation { padding-block:0 }
  .workbench .plot-panel .plot { height:clamp(170px,21svh,190px) }
  .workbench .model .card-head { min-height:38px; padding-block:0 }
@@ -229,8 +219,6 @@ body[data-view=signals] #topbar .primary small { display:block; font-size:11px; 
  .workbench .model .cost-total { grid-column:1/-1 }
 }
 
-body[data-view=signals] #topbar .primary { box-shadow:0 2px 4px #033b2d26; background:#00674e }
-body[data-view=signals] #topbar .primary:hover { background:#00503c }
 .workbench #stress-costs:not([aria-pressed=true]) { color:#ffdc9a; border:1px solid #d5b471; background:#51422257; box-shadow:inset 0 1px #fff0c825 }
 .workbench #stress-costs:not([aria-pressed=true]):hover { background:#634f2c; color:white }
 .lite .workbench #stress-costs:not([aria-pressed=true]) { color:#5f3906; background:#fff1ce; border-color:#d0aa5c }
@@ -247,11 +235,6 @@ body[data-view=signals] #topbar .primary:hover { background:#00503c }
 }
 @media(max-width:370px) and (max-height:780px) {
  .workbench .plot-panel .cost-lab #stress-costs { min-height:36px }
- body[data-view=signals] #heading>div:first-child { display:flex; align-items:center; gap:10px }
- body[data-view=signals] #heading .sub { margin:0; font-size:11px; gap:1px 5px }
- body[data-view=signals] #heading .sub span:nth-child(2):before { display:none }
- body[data-view=signals] #tools a { min-height:44px }
- body[data-view=signals] .pair.stage { gap:6px }
 }
 
 .workbench .model .compare-net:not(.idle) { margin-block:0 12px }
