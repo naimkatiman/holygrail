@@ -363,9 +363,10 @@ function model(host,targets,handlers){
     const below=Math.min(...[bar,button].filter(r=>r&&r.y>size.height*.5).map(r=>r.y),size.height)
     const top=result?result.y+result.h:80
     if(result&&bar&&bar.x+bar.w<size.width*.5&&size.width>size.height*1.5)return {top:72,bottom:28,left:Math.max(result.x+result.w,bar.x+bar.w)+24,right:92}
-    // A short phone keeps room over the map's back edge for the break-even tag and the delay name.
-    if(phone(size))return {top:top-(size.height<720?2:52),bottom:size.height-below+50,left:14,right:46}
-    return {top:top-50,bottom:size.height-below+60,left:Math.max(40,size.width*.04),right:Math.max(110,size.width*.08)}
+    // The fitted box reaches the pin's height over the back row, so the box's top
+    // stays under the headline and a pin at the longest delay never covers words.
+    if(phone(size))return {top:top-6,bottom:size.height-below+50,left:14,right:46}
+    return {top:top-24,bottom:size.height-below+60,left:Math.max(40,size.width*.04),right:Math.max(110,size.width*.08)}
   }
   // Host px of a map point. 'top' is on the ground, or on the water where the
   // ground is under it; 'right' sits at that height just past the right edge,

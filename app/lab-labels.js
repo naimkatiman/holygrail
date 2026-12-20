@@ -205,7 +205,7 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   let marks=''
   const mark=(p,dx,dy)=>{if(p)marks+='M'+p[0].toFixed(1)+' '+p[1].toFixed(1)+'l'+dx+' '+dy}
   for(let i=0;i<d.cols;i++)mark(at(i,0,'front'),0,i%every?3:6)
-  for(const i of order(d.cols,every))tick('c'+i,d.columns[i],nudge(at(i,0,'front'),0,9),'center','top')
+  for(const i of order(d.cols,every))tick('c'+i,d.columns[i],nudge(at(i,0,'front'),0,compact?9:11),'center','top')
   const low=at(0,0,'right'),high=at(0,d.rows-1,'right')
   const tall=low&&high?Math.abs(low[1]-high[1]):200
   const step=tickEvery(d.rows,tall+20,compact?Math.max(52,(tall+20)/3.5):22)
