@@ -274,7 +274,8 @@ function model(host,targets,handlers){
         const list=slots(state.n||1,state.form)
         return [[list[0].x,0,FACE],[list[list.length-1].x,0,FACE]]
       },relay:targets.names},
-      explore:{before:targets.bar,frame:host.parentElement},
+      // Explore comes after the bar in the tab order, as it sits to its right.
+      explore:{before:host.parentElement.querySelector('.dna-sheet'),frame:host.parentElement},
       drawn(){if(state.data)layer.place(stage.project,stage.width,stage.height)},
       lost(){fallback()},
       restored(){if(flat)revive()}

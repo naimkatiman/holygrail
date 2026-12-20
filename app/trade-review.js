@@ -238,7 +238,10 @@ export function connectReview(ctx,r,save){
     preview(null)
     names.forEach((b,k)=>{b.classList.toggle('now',k===i);b.setAttribute('aria-pressed',String(k===i))})
     const value=group.value
-    get('.dna-figure strong').textContent=money(value)
+    const figure=money(value)
+    get('.dna-figure strong').textContent=figure
+    // A long amount shrinks to fit the screen instead of running off it.
+    get('.dna-figure').style.setProperty('--chars',String(Math.max(6,figure.length)))
     get('.dna-figure small').textContent=value===null?'':unit
     get('.dna-figure').className='dna-figure '+shade(value)
     root.dataset.sign=shade(value)

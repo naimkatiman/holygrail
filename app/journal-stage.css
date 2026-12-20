@@ -39,7 +39,7 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 .dna-readout { position:absolute; z-index:3; left:var(--gutter); top:calc(var(--top-h) + 66px + var(--lead)); width:max-content; max-width:min(560px,calc(100% - 2 * var(--gutter))); pointer-events:none }
 .dna-readout p { margin:0 }
 .dna-figure { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:12px }
-.dna-figure strong { display:block; min-width:0; font:640 clamp(60px,7.6vw,118px)/.98 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; letter-spacing:-.055em; color:var(--ink); margin-left:-.04em; font-variant-numeric:tabular-nums }
+.dna-figure strong { display:block; min-width:0; max-width:100%; font:640 min(clamp(60px,7.6vw,118px),calc(560px / var(--chars,6) / .56))/.98 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; letter-spacing:-.055em; color:var(--ink); margin-left:-.04em; font-variant-numeric:tabular-nums }
 .dna-figure small { font-size:var(--fs-secondary,13px); font-weight:560; color:var(--text-3) }
 .dna-figure.negative strong { color:#b4472c }
 .dna-figure.positive strong { color:#1f7a5e }
@@ -118,12 +118,12 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
   .dna-stage .stage-explore span { display:none }
   body.staged[data-view=journal] #heading { left:var(--gutter); top:calc(var(--top-h) + 2px) }
   body.staged[data-view=journal] #heading .view-tools { display:none }
-  .dna-stage.dna-hosted { --lead:48px }
+  .dna-stage.dna-hosted { --lead:56px }
   .dna-stage .journal-modes { top:calc(var(--top-h) + 2px + var(--lead)); right:calc(var(--gutter) + 54px); display:flex }
   .dna-stage .journal-modes button { flex:1; min-width:0; min-height:40px; padding:0 4px; justify-content:center }
   .dna-stage .journal-modes button svg { display:none }
   .dna-readout { top:calc(var(--top-h) + 56px + var(--lead)) }
-  .dna-figure strong { font-size:clamp(44px,14.4vw,60px) }
+  .dna-figure strong { font-size:min(clamp(44px,14.4vw,60px),calc((100vw - 2 * var(--gutter)) / var(--chars,6) / .58)) }
   .dna-line { margin-top:6px; font-size:15px }
   .dna-value,.dna-caption { font-size:12px; line-height:16px }
   .dna-caption { padding:1px 5px }
@@ -150,7 +150,7 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
   .dna-stage { min-height:0; --bar-bottom:10px; --stage-explore-bottom:10px }
   .dna-stage .journal-modes { top:calc(var(--top-h) + 2px + var(--lead)) }
   .dna-readout { top:calc(var(--top-h) + 50px + var(--lead)); max-width:34% }
-  .dna-figure strong { font-size:40px }
+  .dna-figure strong { font-size:min(40px,calc(34vw / var(--chars,6) / .58)) }
   .dna-value .tone::before { display:none }
   .dna-line { font-size:14px }
   .dna-bar { padding:4px }
