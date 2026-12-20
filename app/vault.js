@@ -96,7 +96,7 @@ export function vaultPanel(ctx,r) {
     <span class="vault-pin vault-name vault-balance" data-tag="balance" aria-hidden="true">Balance</span>
     <span class="vault-pin vault-name" data-tag="equity" aria-hidden="true">Equity</span>
     <span class="vault-pin vault-cursor-tag" aria-hidden="true"></span>
-    <p class="vault-caveat">Losses between snapshots go unseen.</p>
+    <p class="vault-caveat">Seen at snapshots only.</p>
     <div class="vault-bar">
       <div class="vault-switch" role="group" aria-label="Measure">${modes}</div>
       <div class="vault-step">
