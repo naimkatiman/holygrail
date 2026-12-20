@@ -36,14 +36,14 @@ A JSON report includes aggregate results, a fingerprint of normalized inputs and
 Formats
 -------
 
-Use UTF-8 or BOM-marked UTF-16 with a header row. A comma, semicolon or tab separates fields. Use decimal points without thousands separators. Each input is limited to 24 MiB. The browser can generate complete artificial examples from Import data. Timestamps accept ISO 8601, Unix seconds or milliseconds, or YYYY.MM.DD HH:mm:ss with optional milliseconds. All calculations and displays use UTC. For dates without zones, use the broker's offset in minutes east of UTC. Split exports when the offset changes.
+Use UTF-8 or BOM-marked UTF-16 with a header row. A comma, semicolon or tab separates fields. Use decimal points without thousands separators. Each input is limited to 24 MiB. The browser can generate complete artificial examples from Import data. Timestamps accept ISO 8601, Unix seconds or milliseconds, YYYY.MM.DD HH:mm:ss, or day-first DD.MM.YYYY HH:mm:ss with an optional GMT+hhmm suffix, each with optional milliseconds. All calculations and displays use UTC. For dates without zones, use the broker's offset in minutes east of UTC. Split exports when the offset changes.
 
 Prices, either one of these headers
 
     time,symbol,open,high,low,close
     time,symbol,bid,ask
 
-Supply at least two distinct times in increasing order and at most 200,000 observations. One instrument per file. MT5 DATE and TIME can be separate columns with angle brackets. Specify the symbol in the import panel if the file omits it. Both bid and ask must be present for every tick. Do not silently fill missing quotes or drop duplicate times. Use exact market names. XAUUSD and XAUUSD.m are distinct. A slash in a currency pair is normalized away.
+Supply at least two distinct times in increasing order and at most 200,000 observations. One instrument per file. A historical export with a `Gmt time` or `Local time` column and no symbol column also works: `Gmt time` is read as UTC, and the symbol comes from the import panel. Such exports are usually bid-only or ask-only bars, so the midpoint caution below applies. MT5 DATE and TIME can be separate columns with angle brackets. Specify the symbol in the import panel if the file omits it. Both bid and ask must be present for every tick. Do not silently fill missing quotes or drop duplicate times. Use exact market names. XAUUSD and XAUUSD.m are distinct. A slash in a currency pair is normalized away.
 
 A bar's timestamp is its opening time. The default interval is the most frequent positive difference, choosing the shorter interval on a tie. Specify the actual duration if a file is sparse. Bars are interpreted as midpoint OHLC. MT5 often supplies bid-only or last-trade bars. Use paired ticks where possible. A midpoint bar cannot be reconstructed exactly from a bid-only bar without information about the ask.
 

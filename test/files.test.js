@@ -31,6 +31,22 @@ test('MT5 bid/ask input and exact ordering', () => {
   assert.throws(() => readMarket(raw.replace('12:00:00.000','11:59:59.010'),{symbol:'AAA'}),/duplicate/)
 })
 
+// Invented numbers in the layout of a historical export a trader downloads themselves.
+test('day-first exports with a Gmt time or Local time column', () => {
+  const utc = Date.UTC(2026,9,18)
+  assert.equal(timestamp('18.10.2026 00:00:00.000'),utc)
+  assert.equal(timestamp('18.10.2026 08:00:00',480),utc)
+  assert.equal(timestamp('18.10.2026 02:00:00.000 GMT+0200',480),utc)
+  assert.equal(timestamp('17.10.2026 19:30:00.000 GMT-0430'),utc)
+  for (const s of ['31.02.2026 00:00:00','18.13.2026 00:00:00','18.10.2026 00:00:00 GMT+0260','18.10.26 00:00:00']) assert.throws(() => timestamp(s))
+  const gmt = 'Gmt time,Open,High,Low,Close,Volume\n18.10.2026 00:00:00.000,1.085,1.0856,1.0848,1.0853,1200.5\n18.10.2026 01:00:00.000,1.0853,1.0859,1.0851,1.0857,980.1'
+  const m = readMarket(gmt,{symbol:'EUR/USD',offset:480})
+  assert.deepEqual([m.symbol,m.step,m.bars.length,m.bars[0].t],['EURUSD',3600000,2,utc])
+  const local = gmt.replace('Gmt time','Local time').replaceAll('.000,','.000 GMT+0200,')
+  assert.equal(readMarket(local,{symbol:'EURUSD'}).bars[0].t,utc - 7200000)
+  assert.equal(readMarket(gmt.replace('Gmt time','Local time'),{symbol:'EURUSD',offset:480}).bars[0].t,utc - 28800000)
+})
+
 test('bars infer the most frequent interval and reject impossible candles', () => {
   const csv = 'time,symbol,open,high,low,close\n1700000000,BTCUSD,3,4,1,2\n1700000060,BTCUSD,4,5,3,5'
   assert.equal(readMarket(csv).step,60000)
