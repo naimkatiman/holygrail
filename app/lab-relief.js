@@ -1,7 +1,10 @@
 // Shape of the cost map between its measured scenarios. Every scenario keeps
 // its own average. Between neighbours the form is a smooth Catmull-Rom patch
 // through the same nodes, used to place and shade things, never to state a
-// value: a stated value is always an exact replay (lab-reading.js).
+// value: a stated value is always an exact replay (lab-reading.js). The patch
+// may bend to between half and double the straight blend of a cell's four
+// results, never across zero, so the ground is above water only where that
+// blend is and break-even runs only where the results themselves change sign.
 export function relief(cells,cols,rows){
   const known=cells.map(cell=>cell.n>0&&Number.isFinite(cell.avg))
   const value=cells.map((cell,k)=>known[k]?cell.avg:0)
@@ -16,16 +19,21 @@ export function relief(cells,cols,rows){
   }
   const node=(i,j)=>value[clamp(j,rows-1)*cols+clamp(i,cols-1)]
   const spline=(p0,p1,p2,p3,t)=>.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t*t*t)
+  // The last column and row are read at t=0, so every node is met exactly.
   function soft(u,v){
-    const i=Math.min(cols-2,Math.floor(clamp(u,cols-1))),j=Math.min(rows-2,Math.floor(clamp(v,rows-1)))
+    const i=Math.floor(clamp(u,cols-1)),j=Math.floor(clamp(v,rows-1))
     const a=clamp(u,cols-1)-i,b=clamp(v,rows-1)-j
     const row=n=>spline(node(i-1,j+n),node(i,j+n),node(i+1,j+n),node(i+2,j+n),a)
     return spline(row(-1),row(0),row(1),row(2),b)
   }
+  function at(u,v){
+    const s=soft(u,v),line=blend(value,u,v)
+    return Math.min(Math.max(s,Math.min(line/2,line*2)),Math.max(line/2,line*2))
+  }
   return {
     cols,rows,value,known,low,high,
     scored:scored.length,
-    at:soft,
+    at,
     trust:(u,v)=>blend(weight,u,v)
   }
 }

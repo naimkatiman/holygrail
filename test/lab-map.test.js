@@ -115,6 +115,46 @@ test('the break-even line is named where it leaves the back edge, with the gain 
   assert.equal(exit.gain,'before')
 })
 
+// The defect: a curve through the results dipped below zero between two
+// gains next to a steep drop, so the map drew break-even and a losing side
+// where every computed result made money.
+const gridOf=list=>{const cells=list.flatMap(row=>row.map(avg=>({n:20,avg})));return relief(cells,list[0].length,list.length)}
+const everyPoint=(field,steps=12)=>{const out=[];for(let b=0;b<=(field.rows-1)*steps;b++)for(let a=0;a<=(field.cols-1)*steps;a++)out.push(field.at(a/steps,b/steps));return out}
+
+test('a map whose every result is a gain has no break-even line and no losing side',()=>{
+  const field=gridOf(Array.from({length:7},()=>[1,.02,.02,.02,.02,.02,.02]))
+  const segs=shore(field,4)
+  assert.equal(segs.length,0)
+  assert.equal(exitOf(field,segs),null)
+  assert.ok(everyPoint(field).every(r=>r>0),'lowest '+Math.min(...everyPoint(field)))
+})
+
+test('a map whose every result is a loss has no break-even line and no gaining side',()=>{
+  for(const list of [
+    Array.from({length:7},()=>[-1,-.02,-.02,-.02,-.02,-.02,-.02]),
+    Array.from({length:7},(_,j)=>Array.from({length:7},(_,i)=>i===0&&j===0?-1:-.02))
+  ]){
+    const field=gridOf(list),segs=shore(field,4)
+    assert.equal(segs.length,0)
+    assert.equal(exitOf(field,segs),null)
+    assert.ok(everyPoint(field).every(r=>r<0),'highest '+Math.max(...everyPoint(field)))
+  }
+})
+
+test('a real crossing keeps its line between the last gain and the first loss',()=>{
+  const field=gridOf(Array.from({length:7},()=>[1,.02,.02,.02,-.02,-.02,-1]))
+  const segs=shore(field,4)
+  assert.ok(segs.length>0)
+  for(const s of segs)assert.ok(s[0]>=3&&s[0]<=4&&s[2]>=3&&s[2]<=4,'segment outside cell 3 to 4: '+s)
+  assert.deepEqual([exitOf(field,segs).edge,exitOf(field,segs).gain],['back','before'])
+})
+
+test('the surface passes through every computed result exactly',()=>{
+  const list=Array.from({length:5},(_,j)=>Array.from({length:6},(_,i)=>[1,.02,-.3,.6,-1,.05][(i+j)%6]*(1+j/7)))
+  const field=gridOf(list)
+  for(let j=0;j<5;j++)for(let i=0;i<6;i++)assert.equal(field.at(i,j),list[j][i],'at '+i+','+j)
+})
+
 test('a phone keeps every other tick on a 0 to 12 bps axis, a wide map all of them',()=>{
   assert.equal(tickEvery(7,280,56),2)
   assert.equal(tickEvery(7,900,34),1)
