@@ -1,10 +1,12 @@
 import { chartData } from './charts.js'
 import { halfSpread, result } from '../lib/proof.js'
-import { price, time, day } from './ui.js'
+import { time, day } from './ui.js'
 
 export const STOP={min:5,max:150,step:1},REWARD={min:.5,max:5,step:.1}
-// Candles on the desk unless the reader chooses a window.
-export const SHOWN={wide:40,narrow:24}
+// Candles on the desk unless the reader chooses a window. A phone shows
+// fewer, wider candles across its width.
+export const SHOWN={wide:40,narrow:18}
+export const WINDOWS=[12,18,24,40,55]
 
 // Planned levels use the engine's own rule: distances are measured from the
 // last revealed close, the fill happens at the next open.
@@ -24,19 +26,31 @@ export function fromTarget(close,side,bps,level) {
   return Math.max(REWARD.min,Math.min(REWARD.max,Math.round(raw*10)/10))
 }
 
-// Levels are shown at the precision of the revealed quotes.
-function precision(points) {
-  let digits=0
+// The window options on offer, and the one in use. A stored choice that is
+// no longer on offer resolves to the nearest larger window, so the control
+// always names what the desk draws.
+export function windows(cursor,candles,narrow=false) {
+  const shown=Math.min(cursor,55)
+  const counts=WINDOWS.filter(n=>n===55||n<shown)
+  const want=candles??(narrow?SHOWN.narrow:SHOWN.wide)
+  return {shown,counts,chosen:counts.find(n=>n>=want)??counts.at(-1),want}
+}
+
+// Quotes are written with the decimals of the revealed quotes, never fewer
+// than two, so a price reads the same in every place it appears.
+export function precision(points) {
+  let digits=2
   for(const p of points)for(const key of ['o','h','l','c']){
     const text=String(p[key]),dot=text.indexOf('.')
     if(dot>=0&&!text.includes('e'))digits=Math.max(digits,text.length-dot-1)
   }
   return Math.min(8,digits)
 }
+export const formatter=digits=>value=>Number.isFinite(value)?value.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits}):'–'
 
 // One linear scale. A level near the candles is on it. One further away than
 // six tenths of their range is named at the edge instead of squeezing them.
-function scale(low,high,levels) {
+export function scale(low,high,levels) {
   if(low===high){
     const pad=Math.abs(low)*.0005||.01
     low-=pad;high+=pad
@@ -44,19 +58,27 @@ function scale(low,high,levels) {
   const reach=(high-low)*.6
   let bottom=low,top=high
   for(const level of levels)if(Number.isFinite(level)&&level>=low-reach&&level<=high+reach){bottom=Math.min(bottom,level);top=Math.max(top,level)}
-  const pad=(top-bottom)*.045,min=bottom-pad,max=top+pad
+  const pad=(top-bottom)*.06,min=bottom-pad,max=top+pad
   const rough=(max-min)/5
   const magnitude=10**Math.floor(Math.log10(rough))
   const stride=[1,1.5,2,2.5,3,4,5,6,8,10].find(n=>n*magnitude>=rough)*magnitude
   const ticks=[]
-  for(let v=Math.ceil(min/stride)*stride;v<=max;v+=stride)ticks.push({v,label:price(v)})
+  for(let v=Math.ceil(min/stride)*stride;v<=max+stride*1e-9;v+=stride)ticks.push({v:Number(v.toPrecision(12))})
   return {min,max,ticks}
+}
+
+// The candle a time falls in: the one that opens at it, else the last that
+// opened before it.
+function candleAt(points,t) {
+  let at=-1
+  for(let i=0;i<points.length;i++){if(points[i].t<=t)at=i;else break}
+  return at
 }
 
 // Everything the desk draws, from revealed observations only.
 export function deskModel(ctx,r,narrow=false) {
   const {market}=ctx.data,data=chartData(ctx,r)
-  const points=data.points.slice(-(ctx.candles??(narrow?SHOWN.narrow:SHOWN.wide)))
+  const points=data.points.slice(-windows(r.cursor,ctx.candles,narrow).chosen)
   const last=points.at(-1),before=points.at(-2)
   const position=r.position,signal=position?.signal
   const done=r.cursor===market.bars.length
@@ -68,6 +90,17 @@ export function deskModel(ctx,r,narrow=false) {
     halfSpread(last,position.opts),Math.abs(signal.entry-signal.stop),position.opts)
   // The candle the position was filled on, while it is still on the desk.
   const filled=entry==null?-1:points.findIndex(p=>p.t===market.bars[position.start].t)
+  // The last closed practice trade, while its fill is on the desk and no
+  // other position is open. fresh: it closed on the latest step.
+  const row=position?null:r.history.at(-1)
+  let closed=null
+  if(row&&row.entry!=null&&row.exit!=null){
+    // The step that closed it revealed exactly one candle: the exit's. A time
+    // exit uses the close of the candle before its limit.
+    const seen=market.bars[row.observedCount-1].t
+    const from=points.findIndex(p=>p.t===row.entryAt),to=row.state==='time'?candleAt(points,row.at-1):points.findIndex(p=>p.t===seen)
+    if(from>=0&&to>=from)closed={dir:row.dir,entry:row.entry,exit:row.exit,stop:row.stop,target:row.target,state:row.state,net:row.net,from,to,fresh:row.observedCount===r.cursor}
+  }
   let low=Infinity,high=-Infinity
   for(const p of points){low=Math.min(low,p.l);high=Math.max(high,p.h)}
   const oneDay=last.t-points[0].t<86400000
@@ -76,8 +109,9 @@ export function deskModel(ctx,r,narrow=false) {
     const i=Math.round(k*(points.length-1)/(marks-1||1))
     return {i,label:oneDay?time(points[i].t):day(points[i].t)}
   })
-  const digits=precision(points)
-  const show=value=>Number.isFinite(value)?value.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits}):'–'
-  return {symbol:market.symbol,step:data.step,points,last,change:before?last.c-before.c:0,done,plan,entry,filled,open,
-    ...scale(low,high,[plan?.stop,plan?.target,entry]),times,narrow,show}
+  const show=formatter(precision(data.points))
+  const range=scale(low,high,[plan?.stop,plan?.target,entry,closed?.stop,closed?.target])
+  for(const tick of range.ticks)tick.label=show(tick.v)
+  return {symbol:market.symbol,step:data.step,points,last,change:before?last.c-before.c:0,done,plan,entry,filled,open,closed,
+    ...range,times,narrow,show}
 }

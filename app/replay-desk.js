@@ -1,11 +1,14 @@
-import { replay } from './desk.js'
-import { deskModel, fromStop, fromTarget, STOP, REWARD, SHOWN } from './replay-model.js'
+import { replay, ending } from './desk.js'
+import { deskModel, fromStop, fromTarget, STOP, REWARD } from './replay-model.js'
 import { candleScene } from './candle-scene.js'
+import { readout } from './readout.js'
 import { states } from './proof-view.js'
-import { price, multiple, exact, tone } from './ui.js'
+import { exact, multiple } from './ui.js'
 
-// Attributes the running desk owns. Everything else follows the markup.
+// Attributes the running desk owns. Everything else follows the markup. The
+// stage itself also carries the explore mode's class and dialog attributes.
 const OWN=new Set(['style','aria-expanded','data-drag'])
+const ROOT=new Set(['style','aria-expanded','data-drag','data-sheet','class','role','aria-modal','aria-label','tabindex','inert'])
 // Swap the tagged parts of the desk in place. The stage, the open sheet and
 // the focused control stay mounted.
 function sync(root,html){
@@ -16,65 +19,100 @@ function sync(root,html){
     const pick='['+name+'="'+next.getAttribute(name)+'"]'
     const live=root.matches(pick)?root:root.querySelector(pick)
     if(!live)continue
-    for(const {name:key,value} of next.attributes)if(!OWN.has(key)&&live.getAttribute(key)!==value)live.setAttribute(key,value)
-    for(const {name:key} of Array.from(live.attributes))if(!OWN.has(key)&&!next.hasAttribute(key))live.removeAttribute(key)
+    const owned=live===root?ROOT:OWN
+    for(const {name:key,value} of next.attributes)if(!owned.has(key)&&live.getAttribute(key)!==value)live.setAttribute(key,value)
+    for(const {name:key} of Array.from(live.attributes))if(!owned.has(key)&&!next.hasAttribute(key))live.removeAttribute(key)
     if(whole&&live.innerHTML!==next.innerHTML)live.innerHTML=next.innerHTML
   }
 }
+const signed=(show,n)=>(n>0?'+':n<0?'-':'')+show(Math.abs(n))
+const polar=n=>n>0?'gain':n<0?'loss':'flat'
 
 export function mountDesk(el,ctx,first){
   const board=el.querySelector('.rp-stage')
   const q=s=>board.querySelector(s)
-  const host=q('.rp-scene'),tag=q('.rp-tag'),say=q('.rp-say')
-  const pills={stop:q('.rp-stop'),target:q('.rp-target'),entry:q('.rp-entry'),last:q('.rp-last')}
+  const host=q('.rp-scene'),say=q('.rp-say')
+  const targets={
+    ticks:Array.from(board.querySelectorAll('.rp-tick')),times:Array.from(board.querySelectorAll('.rp-time')),
+    tag:q('.rp-tag'),now:q('.rp-now'),entry:q('.rp-entry'),exit:q('.rp-exit'),reward:q('.rp-reward'),risk:q('.rp-risk'),hidden:q('.rp-hidden'),
+    stop:q('.rp-stop'),target:q('.rp-target'),result:q('.rp-result'),bar:q('.rp-bar'),corner:q('.rp-corner')
+  }
   const narrow=matchMedia('(max-width:699px)')
   const clock=t=>exact(t).replace('.000','').slice(11,-4).replace(/:00$/,'')
-  const beyond=value=>value>model.max?'up':value<model.min?'down':''
-  const ticks=Array.from(board.querySelectorAll('.rp-tick')),times=Array.from(board.querySelectorAll('.rp-time'))
-  let r=first,model=null,hold=null,pinned=null,seen={count:first.history.length,open:Boolean(first.position)}
-  const scene=candleScene(host,ctx.lite,{ticks,times,tag,...pills},
-    {tag:inspect,grab,level,drop})
+  const chip=readout()
+  let r=first,model=null,hold=null,pinned=null,hovered=-1,quiet=false,seen={count:first.history.length,open:Boolean(first.position)}
+  const current=()=>pinned==null?-1:model.points.findIndex(p=>p.t===pinned)
+  const handlers={
+    // The scrub, the keys and a tap all select a candle. Selecting from them
+    // drops any mouse hover, so the tag never names one candle over another.
+    select(i){
+      const p=model.points[i]
+      pinned=p?p.t:null
+      hovered=-1
+      scene.pick(p?i:-1)
+      tag()
+    },
+    current,
+    hover(i){hovered=i;tag()},
+    quiet(on){quiet=on;if(on)say.textContent=''},
+    read(){
+      const p=model?.points[current()]
+      if(!p)return null
+      const move=p.c-p.o
+      return {what:clock(p.t)+(model.step?' candle':''),value:'Close '+model.show(p.c),money:'O '+model.show(p.o)+' · H '+model.show(p.h)+' · L '+model.show(p.l),sign:move}
+    }
+  }
+  const scene=candleScene(host,ctx.lite,targets,handlers)
 
+  // The tag over the inspected candle: hover first, else the selection.
+  function tag(){
+    const i=hovered>=0?hovered:current(),p=model?.points[i]
+    const node=targets.tag
+    if(!p){if(node.dataset.on){delete node.dataset.on;node.textContent=''}return}
+    const text='<span>'+clock(p.t)+'</span><b class="tone" data-tone="'+polar(p.c-p.o)+'">'+model.show(p.c)+'</b>'
+    if(node.innerHTML!==text){node.innerHTML=text;node.dataset.on='1';scene.measure()}
+  }
+  // The words on the board: the levels, the latest price or the running
+  // result, the zones and the last closed trade.
   function label(){
-    const {plan,open,last}=model,free=Boolean(plan)&&!plan.locked
+    const {plan,open,last,show,closed}=model,free=Boolean(plan)&&!plan.locked
+    const base=model.entry??last.c
     for(const [kind,value,detail] of [['stop',ctx.practiceStop,ctx.practiceStop+' bps'],['target',ctx.practiceReward,ctx.practiceReward+'R']]){
-      const node=pills[kind]
+      const node=targets[kind]
       node.hidden=!plan
       if(!plan)continue
-      node.querySelector('b').textContent=model.show(plan[kind])
-      node.dataset.off=beyond(plan[kind])
+      node.querySelector('b').textContent=show(plan[kind])
+      node.dataset.off=plan[kind]>model.max?'up':plan[kind]<model.min?'down':''
       node.setAttribute('aria-valuenow',String(value))
-      node.setAttribute('aria-valuetext',model.show(plan[kind])+(free?', '+detail:', fixed for this position'))
+      node.setAttribute('aria-valuetext',show(plan[kind])+(free?', '+detail:', fixed for this position'))
       node.setAttribute('aria-disabled',String(!free))
       node.tabIndex=free?0:-1
     }
-    pills.entry.hidden=model.entry==null
-    pills.entry.dataset.off=model.entry==null?'':beyond(model.entry)
-    pills.entry.querySelector('b').textContent=model.show(model.entry)
-    pills.last.querySelector('b').textContent=open?multiple(open.net):model.show(last.c)
-    pills.last.dataset.tone=tone(open?open.net:model.change)
-    ticks.forEach((node,k)=>{node.textContent=model.ticks[k]?.label??''})
-    times.forEach((node,k)=>{node.textContent=model.times[k]?.label??''})
+    const now=targets.now
+    now.querySelector('b').textContent=open?multiple(open.net):show(last.c)
+    now.querySelector('small').textContent=open?show(last.c):''
+    now.dataset.tone=open?polar(open.net):polar(model.change)
+    targets.entry.hidden=model.entry==null
+    targets.entry.querySelector('b').textContent=show(model.entry)
+    const risk=plan?Math.abs(base-plan.stop):NaN,reward=plan?Math.abs(plan.target-base):NaN
+    targets.reward.hidden=targets.risk.hidden=!plan
+    targets.reward.querySelector('b').textContent=plan?(reward/(risk||1)).toFixed(1).replace(/\.0$/,'')+'R':''
+    targets.risk.querySelector('b').textContent='1R'
+    targets.exit.hidden=!closed
+    targets.exit.innerHTML=closed?ending(closed)+' <b class="tone" data-tone="'+polar(closed.net)+'">'+(closed.net==null?'unscored':multiple(closed.net))+'</b>':''
+    targets.ticks.forEach((node,k)=>{node.textContent=model.ticks[k]?.label??''})
+    targets.times.forEach((node,k)=>{node.textContent=model.times[k]?.label??''})
   }
   function draw(live=false){
     model=deskModel(ctx,r,narrow.matches)
     if(hold)Object.assign(model,hold)
     model.live=live
     label()
-    scene.set(model)
-    const at=pinned==null?-1:model.points.findIndex(p=>p.t===pinned)
+    const at=current()
     if(at<0)pinned=null
+    scene.set(model)
     scene.pick(at)
-    inspect(at,false)
-  }
-  // The inspected candle. A pin follows its candle while the desk moves on.
-  function inspect(i,pin){
-    const p=model?.points[i]
-    if(pin)pinned=p?p.t:null
-    if(!p){tag.classList.remove('on');if(pin)say.textContent='';return}
-    tag.innerHTML='<span>'+clock(p.t)+'</span><b>'+price(p.c)+'</b><small>O '+price(p.o)+' · H '+price(p.h)+' · L '+price(p.l)+'</small>'
-    tag.classList.add('on')
-    if(pin)say.textContent=(model.step?'Open ':'')+exact(p.t).replace('.000','')+', open '+price(p.o)+', high '+price(p.h)+', low '+price(p.l)+', close '+price(p.c)
+    tag()
   }
   function dial(id,value,unit){
     const input=q('#ctrl-'+id)
@@ -86,12 +124,20 @@ export function mountDesk(el,ctx,first){
   function plan(){
     dial('practiceStop',ctx.practiceStop,' bps')
     dial('practiceReward',ctx.practiceReward,'R')
-    sync(board,replay(ctx,r))
+    sync(board,replay(ctx,r,narrow.matches))
     draw(true)
+  }
+  // The reading under the finger while a level is dragged: its price, the
+  // risk and reward it makes, and the reward in R.
+  function lines(kind){
+    const {plan,show,last}=model,base=model.entry??last.c
+    const risk=Math.abs(base-plan.stop),reward=Math.abs(plan.target-base)
+    return {what:(kind==='stop'?'Stop ':'Target ')+show(plan[kind]),value:'Reward +'+show(reward)+' · '+(reward/(risk||1)).toFixed(1)+'R',money:'Risk -'+show(risk),sign:kind==='stop'?-1:1}
   }
   function grab(kind){
     hold={min:model.min,max:model.max,ticks:model.ticks}
     board.dataset.drag=kind
+    scene.hold(kind)
   }
   function level(kind,value){
     if(!model.plan||model.plan.locked)return
@@ -111,7 +157,9 @@ export function mountDesk(el,ctx,first){
   function drop(){
     hold=null
     board.removeAttribute('data-drag')
+    scene.hold(null)
     draw()
+    scene.measure()
   }
   // Arrow keys move a level one setting at a time. The stop steps across the
   // price to plan the other side.
@@ -128,9 +176,12 @@ export function mountDesk(el,ctx,first){
       ctx.practiceReward=Math.max(REWARD.min,Math.min(REWARD.max,Math.round((ctx.practiceReward+side*steps*REWARD.step)*10)/10))
     }
     plan()
+    scene.measure()
   }
+  // A level moves only when its own tag is dragged up or down. The rest of
+  // the board keeps the page's vertical scroll.
   for(const kind of ['stop','target']){
-    const node=pills[kind]
+    const node=targets[kind]
     let from=null
     node.onpointerdown=event=>{
       if(!event.isPrimary||event.button>0||!model.plan||model.plan.locked)return
@@ -139,52 +190,37 @@ export function mountDesk(el,ctx,first){
       try{node.setPointerCapture(event.pointerId)}catch{}
       from={y:event.clientY,level:model.plan[kind],span:scene.span()}
       grab(kind)
+      chip.hold(lines(kind),event.clientX,event.clientY)
     }
-    node.onpointermove=event=>{if(from)level(kind,from.level-(event.clientY-from.y)/from.span)}
-    node.onpointerup=node.onpointercancel=()=>{if(from){from=null;drop()}}
+    node.onpointermove=event=>{
+      if(!from)return
+      level(kind,from.level-(event.clientY-from.y)/from.span)
+      chip.move(lines(kind),event.clientX,event.clientY)
+    }
+    node.onpointerup=node.onpointercancel=()=>{
+      if(!from)return
+      from=null
+      drop()
+      chip.settle(lines(kind))
+    }
     node.onkeydown=event=>{
       const steps={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:10,PageDown:-10}[event.key]
       if(!steps)return
       event.preventDefault()
       nudge(kind,steps)
+      chip.say(lines(kind))
     }
   }
-  host.onkeydown=event=>{
-    const n=model.points.length,at=pinned==null?-1:model.points.findIndex(p=>p.t===pinned)
-    const next={ArrowLeft:at<0?n-1:at-1,ArrowRight:at<0?n-1:at+1,Home:0,End:n-1}[event.key]
-    if(event.key==='Escape'&&at>=0){scene.pick(-1);inspect(-1,true);return}
-    if(next==null)return
-    event.preventDefault()
-    const i=Math.max(0,Math.min(n-1,next))
-    scene.pick(i)
-    inspect(i,true)
-  }
-  // Keyboard focus lands on the newest candle, so the ring has a subject.
-  host.onfocus=()=>{
-    if(pinned!=null||!host.matches(':focus-visible')||!model.points.length)return
-    scene.pick(model.points.length-1)
-    inspect(model.points.length-1,true)
-  }
+  // Escape lets go of the inspected candle.
+  host.addEventListener('keydown',event=>{if(event.key==='Escape'&&current()>=0){event.stopPropagation();handlers.select(-1)}})
   const sliders=event=>{
     const input=event.target
     if(!(input instanceof HTMLInputElement)||!input.dataset.field?.startsWith('practice'))return
     ctx[input.dataset.field]=+input.value
-    sync(board,replay(ctx,r))
+    sync(board,replay(ctx,r,narrow.matches))
     draw(true)
   }
   board.addEventListener('input',sliders)
-  // Hovering the other order shows the plan it would open.
-  const preview=event=>{
-    const button=event.target instanceof Element&&event.target.closest('#desk-buy,#desk-sell')
-    if(!button||hold)return
-    const side=button.id==='desk-sell'?-1:1
-    if((ctx.practiceSide===-1?-1:1)===side)return
-    ctx.practiceSide=side
-    for(const other of board.querySelectorAll('#desk-buy,#desk-sell'))other.classList.toggle('armed',other===button)
-    draw()
-  }
-  board.addEventListener('pointerover',preview)
-  board.addEventListener('focusin',preview)
 
   // Sheets: one open at a time, Escape or an outside press closes, focus returns.
   const sheets=[[q('#desk-plan'),q('#rp-ticket')],[q('#desk-info'),q('#rp-more')],[q('#desk-history'),q('#rp-log')]]
@@ -195,6 +231,7 @@ export function mountDesk(el,ctx,first){
       panel.hidden=!open
       button.setAttribute('aria-expanded',String(open))
     })
+    board.dataset.sheet=index<0?'':String(index)
     if(index<0||!focus)return
     const panel=sheets[index][1]
     const target=Array.from(panel.querySelectorAll('input,select,button')).find(node=>node.offsetParent!==null&&!node.disabled)||panel
@@ -213,27 +250,27 @@ export function mountDesk(el,ctx,first){
   }
   document.addEventListener('pointerdown',outside,true)
   board.addEventListener('keydown',keys)
-  const resize=()=>draw()
+  // Crossing the phone width changes the default window: the markup and the
+  // board follow together.
+  const resize=()=>{sync(board,replay(ctx,r,narrow.matches));draw();scene.measure()}
   narrow.addEventListener('change',resize)
   const paper=event=>scene.paper(event.type==='beforeprint')
   window.addEventListener('beforeprint',paper)
   window.addEventListener('afterprint',paper)
 
-  function settle(){
-    const shown=q('#desk-window')
-    if(ctx.candles==null&&shown.options.length)shown.value=String(Array.from(shown.options).map(o=>+o.value).find(n=>n>=(narrow.matches?SHOWN.narrow:SHOWN.wide))??shown.options[shown.options.length-1].value)
-  }
+  sync(board,replay(ctx,r,narrow.matches))
   draw()
-  settle()
   return {
     update(next){
       r=next
-      sync(board,replay(ctx,r))
-      settle()
+      sync(board,replay(ctx,r,narrow.matches))
       draw()
       const row=r.history.at(-1)
-      if(r.history.length>seen.count&&row)say.textContent=states[row.state]+(row.net==null?', unscored':', '+multiple(row.net))
-      else if(r.position&&!seen.open)say.textContent=(r.position.signal.dir===1?'Long':'Short')+' filled at '+price(r.position.entry)
+      if(quiet)say.textContent=''
+      else if(r.history.length>seen.count&&row)say.textContent=(row.net==null?states[row.state]+', unscored':ending(row)+', '+multiple(row.net))
+      else if(r.position&&!seen.open)say.textContent=(r.position.signal.dir===1?'Long':'Short')+' filled at '+model.show(r.position.entry)
+      else if(r.position)say.textContent='Open result '+multiple(model.open?.net)+', price '+model.show(model.last.c)
+      else say.textContent='Revealed '+model.show(model.last.c)+', '+signed(model.show,model.change)
       if(!r.history.length&&!q('#rp-log').hidden)sheet(-1,false)
       seen={count:r.history.length,open:Boolean(r.position)}
     },
@@ -242,6 +279,7 @@ export function mountDesk(el,ctx,first){
       narrow.removeEventListener('change',resize)
       window.removeEventListener('beforeprint',paper)
       window.removeEventListener('afterprint',paper)
+      chip.hide()
       scene.destroy()
     }
   }

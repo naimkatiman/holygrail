@@ -1,0 +1,144 @@
+// Labels for the practice desk, placed from screen geometry the 3D stage or
+// the flat chart hands over. Every label lives outside the candles: prices
+// on the left margin, times under the well, and the trade's tags in one
+// column over the hidden part on the right, so nothing a trader is reading
+// is ever covered. Sizes are measured when a text changes, never per frame.
+
+// Column stacking: items {y,h,keep} in any order; returns tops, or null for
+// an item dropped to make room. keep:true items are never dropped; others
+// are dropped when they would have to leave their level by more than slack
+// or leave the band [top,bottom]. Pure, tested.
+export function stack(items,top,bottom,gap=6,slack=18){
+  const order=items.map((item,i)=>({...item,i})).filter(item=>Number.isFinite(item.y)&&item.h>0).sort((a,b)=>a.y-b.y)
+  let live=order.slice()
+  for(let pass=0;pass<4;pass++){
+    const out=place(live,top,bottom,gap)
+    const drop=live.findIndex((item,k)=>!item.keep&&Math.abs(out[k]+item.h/2-item.y)>slack)
+    if(drop<0)return finish(items.length,live,out)
+    live=live.filter((_,k)=>k!==drop)
+  }
+  const out=place(live.filter(item=>item.keep),top,bottom,gap)
+  return finish(items.length,live.filter(item=>item.keep),out)
+}
+function finish(n,live,out){
+  const tops=new Array(n).fill(null)
+  live.forEach((item,k)=>{tops[item.i]=out[k]})
+  return tops
+}
+// Each item wants its centre on y. Overlapping neighbours form a group that
+// centres on the mean of its wishes; groups are kept inside the band.
+function place(items,top,bottom,gap){
+  const groups=[]
+  for(const item of items){
+    let group={rows:[item],start:item.y-item.h/2,size:item.h}
+    while(groups.length){
+      const prev=groups.at(-1)
+      if(prev.start+prev.size+gap<=group.start)break
+      groups.pop()
+      const rows=[...prev.rows,...group.rows],size=prev.size+gap+group.size
+      let run=0,sum=0
+      for(const row of rows){sum+=row.y-row.h/2-run;run+=row.h+gap}
+      group={rows,start:sum/rows.length,size}
+    }
+    groups.push(group)
+  }
+  // Keep inside the band, pushing neighbours along.
+  let floor=top
+  for(const group of groups){group.start=Math.max(group.start,floor);floor=group.start+group.size+gap}
+  let ceiling=bottom
+  for(let k=groups.length-1;k>=0;k--){const group=groups[k];group.start=Math.min(group.start,ceiling-group.size);ceiling=group.start-gap}
+  const out=[]
+  for(const group of groups){let run=group.start;for(const row of group.rows){out.push(run);run+=row.h+gap}}
+  return out
+}
+
+// The DOM side. targets: {ticks,times,tag,now,entry,exit,reward,risk,hidden,stop,target}.
+export function tagLayer(targets){
+  const size=new Map(),seen=new Map()
+  const all=()=>[...targets.ticks,...targets.times,targets.tag,targets.now,targets.entry,targets.exit,targets.reward,targets.risk,targets.hidden,targets.stop,targets.target]
+  function measure(){
+    for(const node of all())if(!node.hidden)size.set(node,[node.offsetWidth,node.offsetHeight])
+  }
+  function put(node,x,y,show=true){
+    const text=show?'translate('+Math.round(x)+'px,'+Math.round(y)+'px)':'hidden'
+    if(seen.get(node)===text)return
+    seen.set(node,text)
+    if(!show){node.style.visibility='hidden';return}
+    node.style.visibility='visible'
+    node.style.transform=text
+  }
+  const dims=node=>size.get(node)||[0,0]
+  // g: {left,now,right,top,bottom,y(price),x(i),high(i),n,small,width,height}
+  // m: the desk model; chosen: the inspected candle or -1; held: the dragged level.
+  function place(g,m,chosen,held){
+    if(!g||!m)return
+    const inside=y=>y>=g.top-1&&y<=g.bottom+1
+    targets.ticks.forEach((node,k)=>{
+      const tick=m.ticks[k],[w,h]=dims(node)
+      const y=tick?g.y(tick.v):0
+      put(node,g.left-8-w,y-h/2,Boolean(tick)&&inside(y))
+    })
+    let right=-1e9
+    targets.times.forEach((node,k)=>{
+      const mark=m.times[k],[w]=dims(node)
+      const x=mark?Math.max(g.left+w/2,Math.min(g.now-w/2-4,g.x(mark.i))):0
+      const ok=Boolean(mark)&&x-w/2>right+8
+      if(ok)right=x+w/2
+      put(node,x-w/2,g.bottom+8,ok)
+    })
+    // The inspected candle: its tag stands over it and stays left of now.
+    {
+      const node=targets.tag,[w,h]=dims(node),on=chosen>=0&&chosen<g.n
+      const x=on?Math.max(g.left+2+w/2,Math.min(g.now-6-w/2,g.x(chosen))):0
+      const y=on?Math.max(g.top-h+8,g.high(chosen)-h-12):0
+      put(node,x-w/2,y,on)
+    }
+    // The trade column over the hidden part.
+    const plan=m.plan,entry=m.entry
+    const keyed=[
+      [targets.target,plan?.target,true,'right'],
+      [targets.stop,plan?.stop,true,'right'],
+      [targets.now,m.last.c,true,'left'],
+      [targets.entry,entry,false,'left'],
+      [targets.reward,plan?(plan.target+(entry??m.last.c))/2:NaN,false,'mid'],
+      [targets.risk,plan?(plan.stop+(entry??m.last.c))/2:NaN,false,'mid']
+    ]
+    const items=keyed.map(([node,value,keep])=>{
+      const [,h]=dims(node)
+      const on=Number.isFinite(value)&&!node.hidden
+      const y=on?Math.max(g.top,Math.min(g.bottom,g.y(value))):NaN
+      return {y,h:on?h:0,keep:keep&&on}
+    })
+    const tops=stack(items,g.top+2,g.bottom-2,5,held?1e9:16)
+    keyed.forEach(([node,,,side],k)=>{
+      const [w]=dims(node),t=tops[k]
+      if(t==null){put(node,0,0,false);return}
+      const x=side==='left'?g.now+6:side==='right'?g.right-6-w:(g.now+g.right)/2-w/2
+      put(node,Math.max(g.now+4,x),t)
+      // A leader from the tag back to its level when stacking moved it.
+      const lead=Math.round(items[k].y-(t+items[k].h/2)),text=String(lead)
+      if(node.dataset.lead!==text){
+        node.dataset.lead=text
+        node.style.setProperty('--lead-top',Math.min(0,lead)+'px')
+        node.style.setProperty('--lead-h',Math.abs(lead)+'px')
+      }
+    })
+    // The closed trade's result stands over its exit candle.
+    {
+      const node=targets.exit,c=m.closed,[w,h]=dims(node),on=Boolean(c)&&!node.hidden&&c.to<g.n
+      const x=on?Math.max(g.left+2+w/2,Math.min(g.now-6-w/2,g.x(c.to))):0
+      const y=on?g.y(c.exit)+(c.net<0?14:-h-14):0
+      put(node,x-w/2,Math.max(g.top-h,Math.min(g.bottom-h,y)),on&&chosen!==c.to)
+    }
+    // The word on the curtain, in the larger free band above or below the trade.
+    {
+      const node=targets.hidden,[w,h]=dims(node)
+      const used=tops.map((t,k)=>t==null?null:[t,t+items[k].h]).filter(Boolean)
+      const high=used.length?Math.min(...used.map(u=>u[0])):g.bottom,low=used.length?Math.max(...used.map(u=>u[1])):g.top
+      const above=high-g.top,below=g.bottom-low
+      const room=Math.max(above,below)>=h+16&&g.right-g.now>=w+8
+      put(node,(g.now+g.right)/2-w/2,above>=below?g.top+8:g.bottom-8-h,room)
+    }
+  }
+  return {measure,place,forget(){seen.clear()}}
+}
