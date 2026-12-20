@@ -110,7 +110,7 @@ export function flatBoard(host,targets,handlers){
   }
   const later=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;moving()})}
   function spot(u,v,where){
-    if(!area)return null
+    if(!area||where==='level')return null
     if(where==='front')return [px(u),area.bottom+RIM]
     if(where==='back')return [px(u),area.top-RIM]
     if(where==='left')return [area.left-RIM,py(v)]

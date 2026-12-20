@@ -67,9 +67,9 @@ export const costText=n=>(Math.round(n*10)/10).toFixed(1)+' bps'
 
 // One short plain sentence that answers: how much cost and delay can this
 // strategy absorb before it stops making money? It speaks of the marked
-// point: the cost limit at its delay and the delay limit at its cost.
-// delay may be {state:'pending'} while a drag is under way: the sentence then
-// names only the cost limit, which is known at once.
+// point: the cost limit at its delay and the delay limit at its cost. It is
+// a pure function of those two limits, so one point always reads the same,
+// held, dragged or released.
 export function answer(value,cost,delay,{noun='spread'}={}){
   if(value==null)return 'No scored signals at these costs.'
   if(value>0){
@@ -78,11 +78,40 @@ export function answer(value,cost,delay,{noun='spread'}={}){
     if(cost.state==='gain'&&delay.state==='gain')return 'Profitable at every '+noun+' and delay tested.'
     if(c&&d)return 'Profitable '+c+', or '+d+'.'
     if(c||d)return 'Profitable '+(c||d)+'.'
-    if(delay.state==='pending')return 'Profitable here.'
     return cost.state==='many'?'Crosses break-even more than once at this delay.':'Some tested costs have no scored signals.'
   }
   if(cost.state==='cross'&&!cost.rising)return 'Loses money here. Needs under '+costText(cost.first)+' '+noun+'.'
   if(cost.state==='cross')return 'Loses money here. Needs over '+costText(cost.first)+' '+noun+'.'
   if(cost.state==='loss')return 'Loses money at every '+noun+' with this delay.'
   return 'Loses money at these costs.'
+}
+
+// How far the marker sits from break-even, measured along each axis through
+// it: the room left before the result stops being positive, or how far past
+// it the marker is. Spans are in the axes' own units (bps, seconds) and are
+// drawn on the map as dimension lines, so their texts match the sentence.
+//   cost:  {from, to, text, tone:'gain'|'loss'} or null
+//   delay: {from, to, text, tone:'gain'} or null (only room is drawn)
+export function spare(mark,cost,delay){
+  let c=null,d=null
+  if(cost.state==='cross'&&!cost.rising){
+    const room=quantize(cost.last-mark.cost),over=quantize(mark.cost-cost.first)
+    if(mark.cost<=cost.last&&room>0)c={from:mark.cost,to:cost.last,text:costText(room)+' to spare',tone:'gain'}
+    else if(mark.cost>=cost.first&&over>0)c={from:mark.cost,to:cost.first,text:costText(over)+' past break-even',tone:'loss'}
+  }
+  if(delay.state==='cross'&&delay.last>mark.delay)d={from:mark.delay,to:delay.last,text:delayText(delay.last-mark.delay)+' to spare',tone:'gain'}
+  return {cost:c,delay:d}
+}
+
+// Everything the headline, the sentence and the map's dimension lines say
+// about one marked point: one function of the marker, so a point never reads
+// two ways. read is a reader(), use the costs in use {cost, delay}.
+export function verdict(read,grid,mark,use,{noun='spread'}={}){
+  const p=read.at(mark.cost,mark.delay),base=read.at(use.cost,use.delay)
+  const cost=costLimit(read,grid.columns,mark.delay),delay=delayLimit(read,grid.rows,mark.cost)
+  const here=Math.abs(mark.cost-use.cost)<1e-9&&mark.delay===use.delay
+  const tone=p.avg==null?'flat':p.avg>0?'gain':'loss'
+  return {avg:p.avg,n:p.n,tone,here,cost,delay,
+    base:base.avg,diff:p.avg!=null&&base.avg!=null&&!here?p.avg-base.avg:null,
+    say:answer(p.avg,cost,delay,{noun}),spans:p.avg==null?{cost:null,delay:null}:spare(mark,cost,delay)}
 }

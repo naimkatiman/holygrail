@@ -1,7 +1,8 @@
 import { landscape } from '../lib/landscape.js'
 import { terrainScene } from './terrain.js'
 import { relief, shore, exitOf, bandStep, delayUnit } from './lab-relief.js'
-import { reader, costLimit, delayLimit, answer, costText, delayText, quantize } from './lab-reading.js'
+import { reader, verdict, costText, delayText, quantize } from './lab-reading.js'
+import { levelsOf } from './lab-labels.js'
 import { strategyControls } from './proof-view.js'
 import { multiple, escape, icon, date } from './ui.js'
 
@@ -62,6 +63,7 @@ export function mountLandscape(ctx,r,apply){
     <div class="lab-scene" id="lab-probe" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter"><svg class="lab-board" width="100%" height="100%" aria-hidden="true"></svg></div>
     <div class="lab-result" role="status" aria-live="polite" aria-atomic="true">
       <p class="lab-figure"><strong id="lab-avg" class="tone"></strong><b>R <span>per signal</span></b></p>
+      <p class="lab-what" id="lab-what" hidden><span>what if</span><b id="lab-base"></b></p>
       <p class="lab-say" id="lab-say"></p>
       <p class="lab-note" id="lab-note" hidden></p>
     </div>
@@ -95,8 +97,7 @@ export function mountLandscape(ctx,r,apply){
   const commit=q('#lab-apply'),down=q('#lab-wait-down'),up=q('#lab-wait-up'),rules=q('#lab-rules')
   const u=cost=>Math.min(cols-1,Math.max(0,cost/colStep)),v=delay=>Math.min(rows-1,Math.max(0,delay/rowStep))
   const row=()=>{const k=grid.rows.indexOf(mark.delay);return k>=0?k:Math.round(v(mark.delay))}
-  const same=()=>Math.abs(mark.cost-use.cost)<1e-9&&mark.delay===use.delay
-  const base=read.at(use.cost,use.delay)
+  const levels=levelsOf(field.low,field.high,multiple)
   let scrubbing=false,hover=null,scene=null,limit=null
   const names=[(axis==='spread'?'spread cost':'slippage')+' (bps)','entry delay ('+wait+')']
   const delays=grid.rows.map(n=>wait==='min'?n/60:n)
@@ -104,36 +105,45 @@ export function mountLandscape(ctx,r,apply){
 
   // The headline is the exact result at the marker, the sentence the limits
   // through it: the cost at which its delay stops making money, and the
-  // delay at which its cost does. The limits are replays too, so during a
-  // drag the sentence waits for the finger to lift.
+  // delay at which its cost does. Both come from verdict(), one function of
+  // the marker, so a point reads the same held, dragged or released. The map
+  // draws the room left on each axis as a dimension line with the same numbers.
+  let said=null
   function refresh(full){
-    const p=read.at(mark.cost,mark.delay)
-    const avg=q('#lab-avg'),scored=p.avg!=null
-    avg.textContent=scored?multiple(p.avg).slice(0,-1):'No result'
-    avg.dataset.tone=!scored?'flat':p.avg>0?'gain':'loss'
-    result.dataset.tone=avg.dataset.tone
-    limit=costLimit(read,grid.columns,mark.delay)
-    q('#lab-say').textContent=answer(p.avg,limit,full?delayLimit(read,grid.rows,mark.cost):{state:'pending'},{noun})
-    const note=q('#lab-note'),few=p.n>0&&p.n<30
+    const s=verdict(read,grid,mark,use,{noun})
+    said=s
+    const avg=q('#lab-avg'),scored=s.avg!=null
+    avg.textContent=scored?multiple(s.avg).slice(0,-1):'No result'
+    avg.dataset.tone=s.tone
+    result.dataset.tone=s.tone
+    limit=s.cost
+    q('#lab-say').textContent=s.say
+    // A marker away from the costs in use is a what-if, and says so beside the result in use.
+    const what=q('#lab-what')
+    what.hidden=s.here||s.base==null
+    q('#lab-base').textContent=s.base==null?'':'in use '+multiple(s.base)
+    const note=q('#lab-note'),few=s.n>0&&s.n<30
     note.hidden=!few
-    note.textContent=few?'Small sample: '+p.n+' scored signals':''
+    note.textContent=few?'Small sample: '+s.n+' scored signals':''
     q('#lab-wait').textContent=delayText(mark.delay)
     const j=row()
     down.setAttribute('aria-disabled',String(j<=0&&mark.delay<=grid.rows[0]))
     up.setAttribute('aria-disabled',String(j>=rows-1))
-    const here=same()
+    const here=s.here
     commit.setAttribute('aria-disabled',String(here||!scored))
     commit.classList.toggle('held',here)
     commit.innerHTML=here?glyph.check+'<span>In use</span>':'<span>Use</span>'+icon('arrow',17)
     commit.setAttribute('aria-label',here?'These costs are in use':'Use '+costText(mark.cost)+' '+noun+' and '+delayText(mark.delay)+' delay in the results below')
     ctx.scenarioIndex={key,cost:mark.cost,delay:mark.delay}
     const bead=limit.state==='cross'?u((limit.last+limit.first)/2):null
+    const c=s.spans.cost,d=s.spans.delay
+    const spans={cost:c&&{a:u(c.from),b:u(c.to),text:c.text,tone:c.tone},delay:d&&{a:v(d.from),b:v(d.to),text:d.text,tone:d.tone}}
     scene?.mark({u:u(mark.cost),v:v(mark.delay)})
-    scene?.show({bead,ghost:here?null:{u:u(use.cost),v:v(use.delay)},text:words()})
+    scene?.show({bead,spans,ghost:here?null:{u:u(use.cost),v:v(use.delay)},text:words()})
     if(full&&!scrubbing)scene?.sync?.()
   }
   function words(){
-    return {cols,rows,columns:grid.columns,delays,names,mark:markText(),exit,everywhere,
+    return {cols,rows,columns:grid.columns,delays,names,mark:markText(),exit,everywhere,levels,
       hover:hover?{text:hover.text,tone:hover.tone}:null}
   }
   function pick(cost,delay,full){
@@ -153,11 +163,11 @@ export function mountLandscape(ctx,r,apply){
     quiet(on){result.setAttribute('aria-live',on?'off':'polite')},
     grip(on){scrubbing=on;scene?.grip(on);if(on)preview(null)},
     settle(){refresh(true)},
+    // The finger-held chip reads the same verdict as the headline.
     read(){
-      const p=read.at(mark.cost,mark.delay),here=same()
-      const diff=p.avg!=null&&base.avg!=null&&!here?p.avg-base.avg:null
-      return {what:costText(mark.cost)+' '+noun+' · '+delayText(mark.delay)+' delay',value:p.avg==null?'No scored signals':multiple(p.avg)+' per signal',
-        money:here?'in use':diff==null?'':multiple(diff)+' vs in use',sign:p.avg==null?0:p.avg}
+      const s=said||verdict(read,grid,mark,use,{noun})
+      return {what:costText(mark.cost)+' '+noun+' · '+delayText(mark.delay)+' delay',value:s.avg==null?'No scored signals':multiple(s.avg)+' per signal',
+        money:s.here?'in use':s.diff==null?'':multiple(s.diff)+' vs in use',sign:s.avg==null?0:s.avg}
     },
     preview
   }
@@ -169,7 +179,7 @@ export function mountLandscape(ctx,r,apply){
     scene?.show({hover:{u:hover.u,v:hover.v},text:words()})
   }
   scene=terrainScene(host,ctx.lite,{result,bar:q('.lab-bar')},handlers)
-  scene.set({field,step:bandStep(Math.max(0,field.high)-Math.min(0,field.low))})
+  scene.set({field,levels,step:bandStep(Math.max(0,field.high)-Math.min(0,field.low))})
   refresh(true)
 
   // Delay steps through the measured rows; the marker keeps its cost.

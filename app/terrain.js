@@ -1,21 +1,23 @@
 import { createStage, ease } from './stage-kit.js'
 import { phone, daylight, materials, ground, ClayMaterial } from './clay-world.js'
-import { BufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, MeshStandardMaterial, SphereGeometry, CylinderGeometry, BoxGeometry, InstancedMesh, Matrix4, Color, Vector2, Raycaster } from '../lib/three.js'
+import { BufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, MeshStandardMaterial, SphereGeometry, CylinderGeometry, PlaneGeometry, Color, Vector2, Raycaster } from '../lib/three.js'
 import { slab } from './lab-ticks.js'
 import { flatBoard } from './lab-flat.js'
 import { mapLabels, mapSpec } from './lab-labels.js'
 import { markScrub } from './lab-gesture.js'
 
-// The cost map as a clay relief on a porcelain plinth. Spread cost runs left
-// to right, entry delay from the front (none) to the back, and height is the
-// average result per signal in R on one linear scale. The surface carries
-// its own reading: colour deepens with the result, thin contours mark equal
-// steps of R, and one bold white line with an ink casing is where the result
-// crosses zero, the break-even line. The marker is the costs being tested:
-// a cobalt pin whose row and column are drawn on the surface and down the
-// walls to the numbered ticks. Text states every value; this places it.
-const S=10,SPAN=2.2,SINK=.3,THICK=.34,PIN=.62
-const frame=small=>small?{W:7.2,D:9.2,rim:.3}:{W:13,D:7.2,rim:.36}
+// The cost map as a clay relief in a porcelain tray, filled with still water
+// up to break-even. Spread cost runs left to right, entry delay from the
+// front (none) to the back, and height is the average result per signal in R
+// on one linear scale. Ground that rises out of the water makes money; ground
+// under it loses money, and the shore is the break-even line. The front wall
+// is the cut through the map at no delay, with its result levels engraved
+// and numbered. The marker is the costs being tested: a cobalt pin whose row
+// and column are drawn on the surface and down the walls to the numbered
+// ticks. Text states every value; this places it.
+const S=10,SINK=.16,THICK=.3,PIN=.62
+// Footprint, height of the whole result span and camera tilt per screen.
+const frame=small=>small?{W:7.2,D:11,rim:.3,span:2.8,tilt:.8,turn:0}:{W:13,D:7.2,rim:.36,span:3,tilt:.54,turn:0}
 const hex=value=>new Color(value)
 
 // Matte clay whose colour is the result: pale near zero, deeper with size,
@@ -26,8 +28,8 @@ class ReliefMaterial extends ClayMaterial{
   constructor(parameters){
     super(parameters)
     this.relief={reliefHigh:{value:1},reliefLow:{value:-1},levelStep:{value:.1},markAt:{value:new Vector2(-9,-9)},reliefGrow:{value:0},
-      gainPale:{value:hex('#e4f0ea')},gainMid:{value:hex('#5fa98d')},gainDeep:{value:hex('#2b6e58')},
-      lossPale:{value:hex('#f6e7df')},lossMid:{value:hex('#cf8b6c')},lossDeep:{value:hex('#963b2c')},
+      gainPale:{value:hex('#cfe6da')},gainMid:{value:hex('#58a688')},gainDeep:{value:hex('#2a6c56')},
+      lossPale:{value:hex('#ecc3ae')},lossMid:{value:hex('#cd8565')},lossDeep:{value:hex('#963b2c')},
       inkColor:{value:hex('#1b2947')},glazeColor:{value:hex('#1a45cc')},noneColor:{value:hex('#c9ced8')}}
   }
   onBeforeCompile(shader){
@@ -42,13 +44,18 @@ uniform vec3 gainPale,gainMid,gainDeep,lossPale,lossMid,lossDeep,inkColor,glazeC
 `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 float rv=vRelief.x,known=step(.999,vRelief.w);
 float rg=clamp(rv/max(reliefHigh,1e-4),0.,1.),rl=clamp(rv/min(reliefLow,-1e-4),0.,1.);
-vec3 rUp=mix(mix(gainPale,gainMid,smoothstep(0.,.6,rg)),gainDeep,smoothstep(.55,1.,rg));
-vec3 rDown=mix(mix(lossPale,lossMid,smoothstep(0.,.6,rl)),lossDeep,smoothstep(.55,1.,rl));
+vec3 rUp=mix(mix(gainPale,gainMid,smoothstep(0.,.32,rg)),gainDeep,smoothstep(.5,1.,rg));
+vec3 rDown=mix(mix(lossPale,lossMid,smoothstep(0.,.3,rl)),lossDeep,smoothstep(.5,1.,rl));
 vec3 rTone=rv>=0.?rUp:rDown;
 float rq=rv/levelStep,rw=max(fwidth(rq),1e-4);
-rTone*=1.-.18*known*(1.-smoothstep(.35,1.1,abs(fract(rq+.5)-.5)/rw));
-float rd=abs(rv)/max(fwidth(rv),1e-6);
-float rCase=known*(1.-smoothstep(2.3,3.1,rd)),rCore=known*(1.-smoothstep(1.,1.7,rd));
+rTone*=1.-.16*known*(1.-smoothstep(.35,1.1,abs(fract(rq+.5)-.5)/rw));
+// Faint lines on the measured columns and rows tie the ground to its ticks.
+vec2 gq=vRelief.yz,gw=max(fwidth(gq),vec2(1e-4));
+vec2 gl=1.-smoothstep(.5,1.3,abs(fract(gq+.5)-.5)/gw);
+rTone*=1.-.08*known*max(gl.x,gl.y);
+// The shore line sits on the dry side of zero, so the water never veils half of it.
+float rd=abs(rv/max(fwidth(rv),1e-6)-2.2);
+float rCase=known*(1.-smoothstep(2.2,3.,rd)),rCore=known*(1.-smoothstep(.9,1.6,rd));
 rTone=mix(rTone,inkColor,rCase);
 rTone=mix(rTone,vec3(1.),rCore);
 float rdu=abs(vRelief.y-markAt.x)/max(fwidth(vRelief.y),1e-5),rdv=abs(vRelief.z-markAt.y)/max(fwidth(vRelief.z),1e-5);
@@ -65,16 +72,20 @@ diffuseColor.rgb=rTone*mix(1.,vShade,reliefGrow);`).replace('#include <emissivem
 class WallMaterial extends MeshStandardMaterial{
   constructor(parameters){
     super(parameters)
-    this.wall={wallScale:{value:1},wallHigh:{value:1},gainTint:{value:hex("#5fa98d")},markX:{value:-99},markZ:{value:-99},inkColor:{value:hex('#1b2947')},glazeColor:{value:hex('#1a45cc')}}
+    this.wall={wallScale:{value:1},wallHigh:{value:1},wallLevel:{value:1},gainTint:{value:hex("#58a688")},markX:{value:-99},markZ:{value:-99},inkColor:{value:hex('#1b2947')},glazeColor:{value:hex('#1a45cc')}}
   }
   onBeforeCompile(shader){
     Object.assign(shader.uniforms,this.wall)
     shader.vertexShader='attribute float side,top;\nvarying vec3 vWall;\nvarying float vSide,vTop;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvWall=(modelMatrix*vec4(transformed,1.)).xyz;vSide=side;vTop=top;')
-    shader.fragmentShader='varying vec3 vWall;\nvarying float vSide,vTop;\nuniform float markX,markZ,wallScale,wallHigh;\nuniform vec3 inkColor,glazeColor,gainTint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    shader.fragmentShader='varying vec3 vWall;\nvarying float vSide,vTop;\nuniform float markX,markZ,wallScale,wallHigh,wallLevel;\nuniform vec3 inkColor,glazeColor,gainTint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 float wy=vWall.y;
 float wr=wy/wallScale;
-vec3 wTone=mix(diffuseColor.rgb,gainTint,step(0.,wy)*step(wy,vTop)*(.18+.3*clamp(wr/max(wallHigh,1e-4),0.,1.)));
-wTone=mix(wTone,inkColor,.55*(1.-smoothstep(.6,1.4,abs(wy)/max(fwidth(wy),1e-6))));
+// The cut through dry ground is tinted like the ground it belongs to, deeper with height.
+vec3 wTone=mix(diffuseColor.rgb,gainTint,step(0.,wy)*step(wy,vTop)*(.32+.42*clamp(wr/max(wallHigh,1e-4),0.,1.)));
+// Engraved result levels, numbered beside the wall, and the waterline at zero.
+float wq=wy/wallLevel,ww=max(fwidth(wq),1e-4);
+wTone=mix(wTone,inkColor,.16*step(wy,vTop+.001)*(1.-smoothstep(.4,1.2,abs(fract(wq+.5)-.5)/ww)));
+wTone=mix(wTone,inkColor,.6*(1.-smoothstep(.6,1.4,abs(wy)/max(fwidth(wy),1e-6))));
 float wa=vSide<.5?vWall.x:vWall.z,wm=vSide<.5?markX:markZ;
 wTone=mix(wTone,glazeColor,.88*(1.-smoothstep(.55,1.35,abs(wa-wm)/max(fwidth(wa),1e-6))));
 diffuseColor.rgb=wTone;`)
@@ -83,18 +94,24 @@ diffuseColor.rgb=wTone;`)
 }
 
 function model(host,targets,handlers){
-  const {glaze,porcelain,line}=materials()
-  const surface=new ReliefMaterial({roughness:.66,metalness:0})
+  const {glaze,porcelain,line,sheet}=materials()
+  const surface=new ReliefMaterial({roughness:.48,metalness:0})
   const walls=new WallMaterial({color:'#eceef3',roughness:.74,metalness:0})
   const veil=new MeshStandardMaterial({color:'#ffffff',roughness:.4,metalness:0,transparent:true,opacity:.86})
+  // Still water up to break-even: a pale film that veils the ground losing
+  // money, lit at its edge where it meets the tray and the shore.
+  const water=sheet.clone()
+  water.color.set('#dbe7f0');water.opacity=.3;water.roughness=.1;water.envMapIntensity=.8
+  water.rimColor='#f4f8fb';water.rimStrength=.5
   const labels=mapLabels(host)
-  const body=new BufferGeometry(),sides=new BufferGeometry()
-  const stem=new CylinderGeometry(.034,.034,1,12),head=new SphereGeometry(.16,32,20),bead=new SphereGeometry(.1,20,14),knob=new SphereGeometry(.13,24,16),dot=new SphereGeometry(.06,16,12),notch=new BoxGeometry(1,1,1)
+  const body=new BufferGeometry(),sides=new BufferGeometry(),banks=new BufferGeometry(),lake=new PlaneGeometry(1,1).rotateX(-Math.PI/2)
+  const stem=new CylinderGeometry(.034,.034,1,12),head=new SphereGeometry(.16,32,20),bead=new SphereGeometry(.1,20,14),cap=new CylinderGeometry(.15,.15,.07,32),dot=new SphereGeometry(.06,16,12)
   stem.translate(0,.5,0)
   const meshes={
     body:new Mesh(body,surface),sides:new Mesh(sides,walls),
     stem:new Mesh(stem,glaze),head:new Mesh(head,glaze),bead:new Mesh(bead,line),
-    ghostStem:new Mesh(stem,porcelain),ghost:new Mesh(knob,porcelain),hover:new Mesh(dot,veil)
+    ghostStem:new Mesh(stem,line),ghost:new Mesh(cap,porcelain),hover:new Mesh(dot,veil),
+    lake:new Mesh(lake,water),banks:new Mesh(banks,water)
   }
   // No shadow falls on the relief or the pins: a cast shadow across the surface
   // would read as a region of the data, and the pin's lay beside it as a dark
@@ -102,28 +119,26 @@ function model(host,targets,handlers){
   // receiver into the map as a caster too, so nothing here receives either.
   for(const mesh of Object.values(meshes))mesh.frustumCulled=false
   meshes.sides.castShadow=true
-  let stage=null,data=null,dims=frame(false),small=false,flat=false,chart=null,set=null,plinth=null,notches=null
+  meshes.lake.renderOrder=meshes.banks.renderOrder=2
+  let stage=null,data=null,dims=frame(false),small=false,flat=false,chart=null,set=null,plinth=null
   let field=null,scale=1,floor=-1,nu=0,nv=0
-  let from=null,goal=null,now=null,grow=1,gripped=0,held=false,wall=null
+  let from=null,goal=null,now=null,grow=1,gripped=0,held=false,wall=null,finger=null
   const mark={u:0,v:0,tu:0,tv:0,placed:false},view={ghost:null,bead:null,hover:null,text:null}
   let box=null,avoid=[]
   const x=u=>(u/(field.cols-1)-.5)*dims.W
   const z=v=>(.5-v/(field.rows-1))*dims.D
-  // The static set for this data and layout: plinth, tick notches, floor and shadow.
+  // The static set for this data and layout: plinth, water, floor and shadow.
   function dress(){
     set?.release()
     if(plinth){stage.scene.remove(plinth);plinth.geometry.dispose()}
-    if(notches){stage.scene.remove(notches);notches.dispose()}
-    const f=dims,{cols,rows}=field,x0=-f.W/2-f.rim,x1=f.W/2+f.rim,z0=-f.D/2-f.rim,z1=f.D/2+f.rim
+    const f=dims,x0=-f.W/2-f.rim,x1=f.W/2+f.rim,z0=-f.D/2-f.rim,z1=f.D/2+f.rim
     plinth=new Mesh(slab(x0,x1,z0,z1,floor,THICK,.2,.045),porcelain)
     plinth.castShadow=plinth.receiveShadow=true
-    notches=new InstancedMesh(notch,line,cols+rows)
-    notches.frustumCulled=false
-    const put=new Matrix4()
-    for(let i=0;i<cols;i++)notches.setMatrixAt(i,put.makeScale(.03,.012,f.rim*.55).setPosition(x(i),floor+.006,f.D/2+f.rim*.5))
-    for(let j=0;j<rows;j++)notches.setMatrixAt(cols+j,put.makeScale(f.rim*.55,.012,.03).setPosition(f.W/2+f.rim*.5,floor+.006,z(j)))
-    notches.instanceMatrix.needsUpdate=true
-    stage.add(plinth,notches)
+    stage.add(plinth)
+    // The water fills the map up to zero and never above it.
+    meshes.lake.scale.set(f.W,1,f.D)
+    meshes.lake.position.set(0,0,0)
+    meshes.lake.visible=field.low<0
     const top=Math.max(floor+.2,field.value.reduce((a,b)=>a+b,0)/field.value.length*scale)
     set=ground(stage,{boxes:[[x0,floor-THICK,z0,x1,floor,z1],[-f.W/2,floor,-f.D/2,f.W/2,top,f.D/2]]})
   }
@@ -168,6 +183,11 @@ function model(host,targets,handlers){
     sides.setAttribute('normal',new BufferAttribute(n,3))
     sides.setAttribute('side',new BufferAttribute(s,1))
     sides.setAttribute('top',new BufferAttribute(new Float32Array(total),1).setUsage(DynamicDrawUsage))
+    // The water's own sides: from the ground up to zero wherever the ground is under it.
+    banks.dispose()
+    banks.setIndex(wi.slice())
+    banks.setAttribute('position',new BufferAttribute(new Float32Array(total*3),3).setUsage(DynamicDrawUsage))
+    banks.setAttribute('normal',new BufferAttribute(n.slice(),3))
   }
   // Fixed per data: the result each vertex shows, how trusted it is and how
   // much sky the fold around it sees.
@@ -181,9 +201,16 @@ function model(host,targets,handlers){
     }
     // A fold (a point below the mean of its neighbours) sees less sky.
     const reach=3,at=(a,b)=>goal[Math.min(nv,Math.max(0,b))*(nu+1)+Math.min(nu,Math.max(0,a))]
+    // Hillshade from the key's side: a slope that turns away from the light is
+    // darker, so the steps where a little more cost or delay costs a lot read
+    // as drops in the ground, not only as a change of colour.
+    const f=dims,dx=f.W/nu,dz=f.D/nv,L=[-.6,.66,.45],ll=Math.hypot(...L)
     for(let b=0;b<=nv;b++)for(let a=0;a<=nu;a++){
       const k=b*(nu+1)+a,around=(at(a-reach,b)+at(a+reach,b)+at(a,b-reach)+at(a,b+reach))/4
-      shade[k]=1-Math.min(.22,Math.max(0,around-goal[k])*.9)
+      const sx=(at(a+1,b)-at(a-1,b))/(2*dx),sz=-(at(a,b+1)-at(a,b-1))/(2*dz)
+      const lit=(-sx*L[0]+L[1]-sz*L[2])/(Math.hypot(sx,1,sz)*ll)-L[1]/ll
+      const hill=Math.min(1.1,Math.max(.7,1+lit*1.5))
+      shade[k]=(1-Math.min(.22,Math.max(0,around-goal[k])*.9))*hill
     }
     body.getAttribute('relief').needsUpdate=true
     body.getAttribute('shade').needsUpdate=true
@@ -193,6 +220,8 @@ function model(host,targets,handlers){
     u.levelStep.value=data.step
     walls.wall.wallScale.value=scale
     walls.wall.wallHigh.value=Math.max(1e-4,field.high)
+    const lv=data.levels||[]
+    walls.wall.wallLevel.value=lv.length>1?(lv[1].value-lv[0].value)*scale:1e3
   }
   // Positions and normals of the shape on show.
   function sculpt(){
@@ -209,17 +238,22 @@ function model(host,targets,handlers){
       const l=1/Math.hypot(sx,1,sz)
       nor[k*3]=-sx*l;nor[k*3+1]=l;nor[k*3+2]=-sz*l
     }
-    const wp=sides.getAttribute('position').array,wt=sides.getAttribute('top').array
+    const wp=sides.getAttribute('position').array,wt=sides.getAttribute('top').array,bp=banks.getAttribute('position').array
     for(const [a,b,o] of wall){
       const k=b*row+a,px=-f.W/2+a*dx,pz=f.D/2-b*dz
       wp[o*3]=px;wp[o*3+1]=now[k];wp[o*3+2]=pz
       wp[o*3+3]=px;wp[o*3+4]=floor;wp[o*3+5]=pz
       wt[o]=wt[o+1]=now[k]
+      // The bank's top vertex sits at zero, its bottom on the ground below it.
+      const wet=Math.min(0,now[k])
+      bp[o*3]=px;bp[o*3+1]=0;bp[o*3+2]=pz
+      bp[o*3+3]=px;bp[o*3+4]=wet;bp[o*3+5]=pz
     }
     body.getAttribute('position').needsUpdate=true
     body.getAttribute('normal').needsUpdate=true
     sides.getAttribute('position').needsUpdate=true
     sides.getAttribute('top').needsUpdate=true
+    banks.getAttribute('position').needsUpdate=true
     surface.relief.reliefGrow.value=grow
   }
   // Height on show at any grid point, bilinear between the sampled vertices.
@@ -234,8 +268,10 @@ function model(host,targets,handlers){
     // The pin grows with the map so it reads at the same size on any screen.
     const lift=gripped*.22,k=small?1:1.4
     const px=x(mark.u),pz=z(mark.v),py=at(mark.u,mark.v)
+    // The stem never thins under two pixels, so the pin reads as one object on a phone.
+    const thick=stage.atLeast(.034*k,px,py+PIN*.5,pz,2)/.034
     meshes.stem.position.set(px,py,pz)
-    meshes.stem.scale.set(k,PIN*k+lift,k)
+    meshes.stem.scale.set(thick,PIN*k+lift,thick)
     meshes.head.position.set(px,py+PIN*k+lift,pz)
     meshes.head.scale.setScalar(k*(1+gripped*.14))
     surface.relief.markAt.value.set(mark.u,mark.v)
@@ -244,10 +280,12 @@ function model(host,targets,handlers){
     const g=view.ghost
     meshes.ghost.visible=meshes.ghostStem.visible=Boolean(g)
     if(g){
-      const gy=at(g.u,g.v)
-      meshes.ghostStem.position.set(x(g.u),gy,z(g.v))
-      meshes.ghostStem.scale.set(.8*k,PIN*.62*k,.8*k)
-      meshes.ghost.position.set(x(g.u),gy+PIN*.62*k,z(g.v))
+      // The costs in use: a white cap on an ink stem, lower than the cobalt pin.
+      const gy=at(g.u,g.v),gt=Math.max(gy,0)+PIN*.5*k,gx=x(g.u),gz=z(g.v)
+      const gs=stage.atLeast(.034*.8*k,gx,gt,gz,1.6)/.034
+      meshes.ghostStem.position.set(gx,gy,gz)
+      meshes.ghostStem.scale.set(gs,gt-gy,gs)
+      meshes.ghost.position.set(gx,gt,gz)
       meshes.ghost.scale.setScalar(k)
     }
     meshes.bead.visible=view.bead!=null
@@ -278,6 +316,7 @@ function model(host,targets,handlers){
     if(!field||!stage)return null
     const fresh=strict||!box
     if(fresh)box=host.getBoundingClientRect()
+    if(held)finger=[event.clientX-box.left,event.clientY-box.top]
     const ray=cast(event,box)
     if(!ray)return null
     const o=ray.origin,d=ray.direction,{cols,rows}=field
@@ -303,8 +342,8 @@ function model(host,targets,handlers){
     const rect=host.getBoundingClientRect(),inset=room(rect,size)
     const f=frame(next),peak=Math.max(.3,field?field.high*scale:1)+PIN+.2,bottom=floor-THICK
     const b=[[-f.W/2-f.rim,bottom,-f.D/2-f.rim],[f.W/2+f.rim,peak,f.D/2+f.rim]]
-    if(stage?.exploring)return {azimuth:next?0:.1,elevation:next?.9:.7,box:b,inset:next?{top:120,bottom:120,left:16,right:48}:{top:90,bottom:110,left:60,right:110}}
-    return {azimuth:next?0:.06,elevation:next?.9:.74,box:b,inset}
+    if(stage?.exploring)return {azimuth:next?0:.1,elevation:next?.86:.64,box:b,inset:next?{top:120,bottom:120,left:16,right:48}:{top:90,bottom:110,left:60,right:110}}
+    return {azimuth:f.turn,elevation:f.tilt,box:b,inset}
   }
   // What the page lays over the stage, measured on resize only: the headline,
   // the bar, the explore button. The model is fitted into what is left, and
@@ -322,27 +361,41 @@ function model(host,targets,handlers){
     const below=Math.min(...[bar,button].filter(r=>r&&r.y>size.height*.5).map(r=>r.y),size.height)
     const top=result?result.y+result.h:80
     if(result&&bar&&bar.x+bar.w<size.width*.5&&size.width>size.height*1.5)return {top:72,bottom:28,left:Math.max(result.x+result.w,bar.x+bar.w)+24,right:92}
-    if(phone(size))return {top:top+28,bottom:size.height-below+50,left:14,right:46}
-    return {top:top+40,bottom:size.height-below+70,left:Math.max(40,size.width*.04),right:Math.max(110,size.width*.08)}
+    if(phone(size))return {top:top-4,bottom:size.height-below+50,left:14,right:46}
+    return {top:top+10,bottom:size.height-below+70,left:Math.max(40,size.width*.04),right:Math.max(110,size.width*.08)}
   }
+  // Host px of a map point. 'top' is on the ground, or on the water where the
+  // ground is under it; 'right' sits at that height just past the right edge,
+  // so each delay tick lines up with its row's end; 'front' is the foot of the
+  // front wall, the cost axis under the cut; 'level' is height u (in R) at the
+  // front wall's left edge.
   function spot(u,v,where){
     const f=dims
     let p=null
-    if(where==='top')p=stage.project(x(u),at(u,v),z(v))
+    if(where==='top')p=stage.project(x(u),Math.max(at(u,v),field.low<0?0:-1e9),z(v))
     else if(where==='front')p=stage.project(x(u),floor,f.D/2+f.rim)
-    else if(where==='back')p=stage.project(x(u),Math.max(floor,at(u,field.rows-1)),-f.D/2-f.rim)
-    else if(where==='left')p=stage.project(-f.W/2-f.rim,Math.max(floor,at(0,v)),z(v))
-    else if(where==='right')p=stage.project(f.W/2+f.rim,floor,z(v))
+    else if(where==='back')p=stage.project(x(u),Math.max(0,at(u,field.rows-1)),-f.D/2-f.rim)
+    else if(where==='left')p=stage.project(-f.W/2-f.rim,Math.max(0,at(0,v)),z(v))
+    else if(where==='right')p=stage.project(f.W/2+f.rim*.6,Math.max(0,at(field.cols-1,v)),z(v))
+    else if(where==='level'){
+      // Numbered on the face of the cut, only where the wall reaches that high.
+      const y=u*scale*grow
+      if(y>at(0,0)-.08||y<floor+.08)return null
+      p=stage.project(-f.W/2,y,f.D/2)
+    }
     return p?[p[0],p[1]]:null
   }
   // The pin's head is kept clear too, so a tag never sits on the marker.
-  const headAt=[0,0],pinBox={x:0,y:0,w:0,h:0,soft:true}
+  // While a finger is down the kit's reading chip floats above it: the tags
+  // that may move step out of that box instead of hiding under the chip.
+  const headAt=[0,0],pinBox={x:0,y:0,w:0,h:0,soft:true},chipBox={x:0,y:0,w:0,h:0,soft:true}
   function drawn(){
     if(!field||!view.text)return
     const p=meshes.head.position,r=small?16:22
     const near=stage.project(p.x,p.y,p.z,headAt)
-    const keep=near?[...avoid,Object.assign(pinBox,{x:near[0]-r,y:near[1]-r,w:r*2,h:r*2})]:avoid
-    labels.place(mapSpec({...view.text,mark:{...view.text.mark,u:mark.u,v:mark.v},hover:view.hover&&view.text.hover?{...view.text.hover,u:view.hover.u,v:view.hover.v}:null,ghost:view.ghost},spot,{width:stage.width,height:stage.height,avoid:keep}))
+    const keep=near?[...avoid,Object.assign(pinBox,{x:near[0]-r,y:near[1]-r,w:r*2,h:r*2})]:[...avoid]
+    if(held&&finger)keep.push(Object.assign(chipBox,{x:finger[0]-120,y:finger[1]-150,w:240,h:180}))
+    labels.place(mapSpec({...view.text,mark:{...view.text.mark,u:mark.u,v:mark.v},hover:view.hover&&view.text.hover?{...view.text.hover,u:view.hover.u,v:view.hover.v}:null,ghost:view.ghost,spans:view.spans},spot,{width:stage.width,height:stage.height,avoid:keep}))
   }
   function start(){
     stage=createStage(host,{
@@ -376,7 +429,6 @@ function model(host,targets,handlers){
   function scrap(){
     set?.release();set=null
     if(plinth){plinth.geometry.dispose();plinth=null}
-    notches?.dispose();notches=null
     stage?.dispose()
     stage=null
   }
@@ -402,7 +454,7 @@ function model(host,targets,handlers){
       small=phone(stage)
       dims=frame(small)
       const span=Math.max(0,field.high)-Math.min(0,field.low)
-      scale=span>0?SPAN/span:1
+      scale=span>0?dims.span/span:1
       floor=Math.min(0,field.low)*scale-SINK
       mould()
       now=new Float32Array((nu+1)*(nv+1))
@@ -434,7 +486,7 @@ function model(host,targets,handlers){
     grip(on){
       if(flat){chart.grip(on);return}
       held=on
-      if(on){mark.u=mark.tu;mark.v=mark.tv}
+      if(on){mark.u=mark.tu;mark.v=mark.tv}else finger=null
       stage?.invalidate()
     },
     destroy(){
@@ -442,7 +494,7 @@ function model(host,targets,handlers){
       chart?.destroy()
       labels.release()
       scrap()
-      for(const item of [body,sides,stem,head,bead,knob,dot,notch,surface,walls,veil])item.dispose()
+      for(const item of [body,sides,banks,lake,stem,head,bead,cap,dot,surface,walls,veil,water])item.dispose()
       host.classList.remove('lab-live')
 
     }

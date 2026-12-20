@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { reader, costLimit, delayLimit, answer, quantize } from '../app/lab-reading.js'
+import { reader, costLimit, delayLimit, answer, quantize, verdict } from '../app/lab-reading.js'
 import { relief, shore, exitOf } from '../app/lab-relief.js'
 import { tickEvery } from '../app/lab-labels.js'
 import { connectPaths } from '../app/paths.js'
@@ -43,19 +43,50 @@ test('the delay limit names the last measured delay that still makes money',()=>
   assert.deepEqual(delayLimit(read,rows,10),{state:'loss'})
 })
 
-test('the sentence states both limits, waits for the delay during a drag and never contradicts the sign',()=>{
+test('the sentence states both limits and never contradicts the sign',()=>{
   const cross={state:'cross',last:5.5,first:5.6,rising:false}
   assert.equal(answer(.3,cross,{state:'cross',last:900,first:1800}),'Profitable up to 5.5 bps spread, or up to 15 min delay.')
   assert.equal(answer(.3,cross,{state:'gain'}),'Profitable up to 5.5 bps spread, or at any delay tested.')
-  assert.equal(answer(.3,cross,{state:'pending'}),'Profitable up to 5.5 bps spread.')
   assert.equal(answer(.3,{state:'gain'},{state:'gain'}),'Profitable at every spread and delay tested.')
-  assert.equal(answer(-.2,cross,{state:'pending'}),'Loses money here. Needs under 5.6 bps spread.')
+  assert.equal(answer(-.2,cross,{state:'loss'}),'Loses money here. Needs under 5.6 bps spread.')
   assert.equal(answer(-.2,{state:'loss'},{state:'loss'}),'Loses money at every spread with this delay.')
-  assert.equal(answer(null,cross,{state:'pending'}),'No scored signals at these costs.')
-  for(const v of [.3,-.2])for(const d of [{state:'pending'},{state:'gain'},{state:'loss'}]){
+  assert.equal(answer(null,cross,{state:'gain'}),'No scored signals at these costs.')
+  for(const v of [.3,-.2])for(const d of [{state:'gain'},{state:'loss'},{state:'cross',last:0,first:900}]){
     const s=answer(v,cross,d)
     assert.equal(s.startsWith('Loses'),v<0,s)
   }
+})
+
+// The defect: a held finger read 'Profitable up to 8.2 bps spread.' and the
+// same point after release '...or up to 45 min delay.', because the delay
+// clause waited for the release. One function of the marker now says both.
+test('one marked point always reads the same, whatever led to it',()=>{
+  const use={cost:1.2,delay:0}
+  const first=fakeReader().read,second=fakeReader().read
+  // A drag through many costs on one reader, a single jump on the other.
+  for(let c=0;c<=40;c++)verdict(first,grid,{cost:c/10,delay:0},use)
+  const a=verdict(first,grid,{cost:0,delay:0},use),b=verdict(second,grid,{cost:0,delay:0},use)
+  assert.equal(a.say,b.say)
+  assert.equal(a.say,'Profitable up to 5.5 bps spread, or up to 15 min delay.')
+  assert.equal(a.avg,b.avg)
+  assert.deepEqual(a.spans,b.spans)
+})
+
+test('the room left is measured from the marker to break-even on each axis',()=>{
+  const {read}=fakeReader(),use={cost:1.2,delay:0}
+  const v=verdict(read,grid,{cost:1.2,delay:0},use)
+  assert.equal(v.here,true)
+  assert.equal(v.diff,null)
+  assert.deepEqual(v.spans.cost,{from:1.2,to:5.5,text:'4.3 bps to spare',tone:'gain'})
+  assert.equal(v.spans.delay,null,'no delay is left at 1.2 bps: 15 min already loses')
+  assert.deepEqual(verdict(read,grid,{cost:0,delay:0},use).spans.delay,{from:0,to:900,text:'15 min to spare',tone:'gain'})
+  const past=verdict(read,grid,{cost:8,delay:0},use)
+  assert.equal(past.tone,'loss')
+  assert.deepEqual(past.spans.cost,{from:8,to:5.6,text:'2.4 bps past break-even',tone:'loss'})
+  assert.equal(past.spans.delay,null)
+  assert.ok(Math.abs(past.diff-(value(8,0)-.5))<1e-9,'the difference is from the costs in use')
+  // At the limit itself there is no room left to draw.
+  assert.equal(verdict(read,grid,{cost:5.5,delay:0},use).spans.cost,null)
 })
 
 test('no break-even segment runs through a cell with an unscored corner',()=>{
