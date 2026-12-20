@@ -13,17 +13,25 @@ export const WINDOWS=[12,14,18,24,40,55]
 // first screen shows the whole loop: a Buy on a revealed close, its stop and
 // target, and how it ended. The practice engine plays it with the desk's
 // default plan from SAMPLE candles before the usual start, whatever the
-// result, and the row is marked so every place that shows it says sample.
+// result. The sample is kept apart from the practice history, so no count,
+// total, card or report can include it; only the views draw it.
 export const SAMPLE=8
 export function opening(market,costs={}) {
-  const start=begin(market),from=start.cursor-SAMPLE
-  if(from<2)return start
+  const start=begin(market),from=start.cursor-SAMPLE,plain={practice:start,sample:null}
+  if(from<2)return plain
   const control={...costs,stopBps:30,reward:1.5}
   let state=advance(begin(market,from),market,'buy',control)
   for(let k=0;state.position&&k<200;k++)state=advance(state,market,'next',control)
-  if(state.position||state.cursor>=market.bars.length)return start
-  return {...state,history:state.history.map(row=>({...row,sample:true}))}
+  if(state.position||state.cursor>=market.bars.length)return plain
+  return {practice:{...state,history:[]},sample:{...state.history.at(-1),sample:true}}
 }
+// The desk a dataset opens on. Only the bundled example has a sample.
+export const startDesk=(data,costs)=>!data.market?{practice:null,sample:null}:
+  data.demo?opening(data.market,costs):{practice:begin(data.market),sample:null}
+// The sample, once its close is revealed. The last closed trade is your
+// newest, else the sample before you have one.
+export const sampleOf=(ctx,r)=>ctx.practiceSample?.observedCount<=r.cursor?ctx.practiceSample:null
+export const lastClosed=(ctx,r)=>r.history.at(-1)??sampleOf(ctx,r)
 
 // Planned levels use the engine's own rule: distances are measured from the
 // last revealed close, the fill happens at the next open.
@@ -154,7 +162,7 @@ export function deskModel(ctx,r,narrow=false) {
   const since=entry==null?-1:filled>=0?filled:0
   // The last closed practice trade, while its fill is on the desk and no
   // other position is open. fresh: it closed on the latest step.
-  const row=position?null:r.history.at(-1)
+  const row=position?null:lastClosed(ctx,r)
   let closed=null
   if(row&&row.entry!=null&&row.exit!=null){
     // The step that closed it revealed exactly one candle: the exit's. A time

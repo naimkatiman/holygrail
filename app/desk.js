@@ -1,6 +1,6 @@
 import { exact, escape, icon, multiple, tone, statsTable, tr, stamp } from './ui.js'
 import { pager, resultBadge, direction, slider, states } from './proof-view.js'
-import { deskModel, windows, STOP, REWARD } from './replay-model.js'
+import { deskModel, lastClosed, sampleOf, windows, STOP, REWARD } from './replay-model.js'
 
 const TICKS=10,TIMES=5
 const shape=n=>n>0?'gain':n<0?'loss':'flat'
@@ -25,7 +25,7 @@ export function replay(ctx,r,narrow=false) {
   const when=`<time datetime="${new Date(last.t+(market.step||0)).toISOString()}" title="${market.step?'Close ':'Tick '}${clock}">${interval}</time>`
   const opts=ctx.controls.costs
   // A trade that closed on this step leads, even when its fill has left the desk.
-  const latest=r.history.at(-1),closed=!signal&&latest&&latest.entry!=null&&latest.exit!=null&&Number.isFinite(latest.net)&&latest.observedCount===r.cursor?latest:null
+  const latest=lastClosed(ctx,r),closed=!signal&&latest&&latest.entry!=null&&latest.exit!=null&&Number.isFinite(latest.net)&&latest.observedCount===r.cursor?latest:null
   const state=done?'done':signal?'open':closed?'closed':'flat'
   // The headline is what is being practised: the open result, a trade that
   // just closed, or else the price coloured by the last move.
@@ -41,8 +41,11 @@ export function replay(ctx,r,narrow=false) {
       <button type="button" class="rp-sell" id="desk-sell" data-action="sell">${icon('drop')}Sell</button>`
   const {shown,counts,chosen}=windows(r.cursor,ctx.candles,narrow)
   const review=i=>`<button type="button" class="review-link" data-action="review-attempt" data-index="${i}">Review ${icon('right',14)}</button>`
-  const rows=[...r.history].reverse().slice(10*ctx.page,10*ctx.page+10).map((x,i)=>tr([
-    stamp(x.t)+(x.sample?' · sample':''),direction(x.dir),show(x.entry),show(x.exit),resultBadge(x),multiple(x.net),review(r.history.length-1-10*ctx.page-i)
+  // Your trades, newest first, then the sample under them at review index -1.
+  const sample=sampleOf(ctx,r)
+  const list=[...r.history.map((x,i)=>[x,i]).reverse(),...sample?[[sample,-1]]:[]]
+  const rows=list.slice(10*ctx.page,10*ctx.page+10).map(([x,i])=>tr([
+    stamp(x.t)+(i<0?' · sample':''),direction(x.dir),show(x.entry),show(x.exit),resultBadge(x),multiple(x.net),review(i)
   ])).join('')
   const net=r.summary.n?multiple(r.summary.net):'Unscored'
   const pin=(name,inner='')=>`<span class="rp-pin ${name}">${inner}</span>`
@@ -93,7 +96,7 @@ export function replay(ctx,r,narrow=false) {
     </div>
     <div class="rp-sheet practice-history" id="rp-log" role="group" aria-label="Practice history" tabindex="-1" hidden><div data-rp="log">
       <div class="rp-head"><h2>Practice history</h2><b class="${tone(r.summary.net)}">${r.summary.n?'Net '+net:net}</b></div>
-      ${statsTable(['Time · UTC','Side','Mid entry','Mid exit','Outcome','Net','Review'],rows)}${pager(ctx,r.history.length)}
+      ${statsTable(['Time · UTC','Side','Mid entry','Mid exit','Outcome','Net','Review'],rows)}${pager(ctx,list.length)}
     </div></div>
     <p class="rp-when">${when}</p>
   </section>`

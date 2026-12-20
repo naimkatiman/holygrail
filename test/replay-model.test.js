@@ -227,9 +227,8 @@ test('a candle or exit tag never covers a candle and stays left of now',()=>{
 })
 
 test('the example opens on a finished sample trade the engine played, drawn from revealed candles only',()=>{
-  const state=opening(data.market,defaults)
-  const row=state.history.at(-1)
-  assert.equal(state.history.length,1)
+  const {practice:state,sample:row}=opening(data.market,defaults)
+  assert.equal(state.history.length,0,'the sample is not your practice')
   assert.equal(state.position,null)
   assert.equal(row.sample,true)
   assert.equal(row.dir,1)
@@ -241,7 +240,7 @@ test('the example opens on a finished sample trade the engine played, drawn from
   while(hand.position)hand=advance(hand,data.market,'next',control)
   assert.deepEqual({...row,sample:undefined},{...hand.history.at(-1),sample:undefined})
   for(const narrow of [false,true]){
-    const ctx={...base,practice:state}
+    const ctx={...base,practice:state,practiceSample:row}
     const r=analyze('replay',data,ctx.controls,state)
     const html=replay(ctx,r,narrow)
     assert.match(html,/Sample buy<\/span>/)
@@ -252,5 +251,5 @@ test('the example opens on a finished sample trade the engine played, drawn from
     assert.equal(replay(ctx2,other,narrow),html,'nothing on the first screen comes from later candles')
   }
   // A market too short to play the sample starts plainly.
-  assert.equal(opening({...data.market,bars:data.market.bars.slice(0,9)},defaults).history.length,0)
+  assert.equal(opening({...data.market,bars:data.market.bars.slice(0,9)},defaults).sample,null)
 })

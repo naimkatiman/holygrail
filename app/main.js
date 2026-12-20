@@ -28,7 +28,7 @@ import { chartData, plot } from './charts.js'
 import { ledger, research, resultPanel, strategyControls } from './proof-view.js'
 import { risk, trader } from './portfolio-view.js'
 import { replay } from './desk.js'
-import { opening } from './replay-model.js'
+import { startDesk } from './replay-model.js'
 import { openDialog, fields, requirements, syncImport } from './dialogs.js'
 import { checkFiles, verificationResult } from './record-view.js'
 import { cardInfo } from './card-data.js'
@@ -46,7 +46,7 @@ const hashView = () => location.hash==='#market' ? 'market' : views.includes(loc
 const ctx = {
   lite:new URLSearchParams(location.search).get('lite')==='1',
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
-  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'review',review:null, pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'periods', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, practiceSide:1, advanced:false
+  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'review',review:null, pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'periods', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, practiceSample:null, playing:false, speed:1,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, practiceSide:1, advanced:false
 }
 let closeMarket, closeReview, desk, current, timer, notice, generation=0
 
@@ -263,7 +263,9 @@ function replace(data) {
   ctx.rank=499
   ctx.limit=15
   ctx.controls={costs:{...defaults},rule:data.signals.length?'import':'breakout',length:12,reward:1.5,stopBps:30,riskPct:1,fraction:0.3}
-  ctx.practice=data.market?(data.demo?opening(data.market,ctx.controls.costs):begin(data.market)):null
+  const first=startDesk(data,ctx.controls.costs)
+  ctx.practice=first.practice
+  ctx.practiceSample=first.sample
   ctx.advanced=false
   ctx.practiceStop=30
   ctx.practiceReward=1.5
@@ -606,6 +608,7 @@ async function action(btn) {
     if (!(start instanceof HTMLSelectElement)) throw Error('Select a starting point.')
     const i=Math.max(1,Math.floor(ctx.data.market.bars.length*Number(start.value)/100))
     ctx.practice=begin(ctx.data.market,i)
+    ctx.practiceSample=null
     ctx.page=0;dialog.close();return redraw('desk-step')
   }
   openDialog(dialog,a==='restart'?'reset-session':a,ctx,current,Number(index))
