@@ -17,7 +17,7 @@ export function frameOf(host,targets,size,compact,exploring=false){
 // What both the board and the flat chart hand to the kit's scrubber: p runs
 // from the oldest candle on the desk (0) to the newest (1), one stop per
 // candle. The axis ends at "now": a scrub inspects history, it never reveals.
-export function scrubbing(handlers,count,hover,anchor){
+export function scrubbing(handlers,count,hover){
   const last=()=>Math.max(1,count()-1)
   const pick=p=>{const i=Math.round(p*last());if(i!==handlers.current())handlers.select(i)}
   return {
@@ -25,7 +25,7 @@ export function scrubbing(handlers,count,hover,anchor){
     steps:count,position:()=>Math.max(0,handlers.current())/last(),
     start(p){handlers.quiet(true);pick(p)},move:pick,end(p){pick(p);handlers.quiet(false)},tap:pick,
     hover:(p,event)=>hover(p===null?null:Math.round(p*last()),event),
-    read:handlers.read,anchor
+    read:handlers.read
   }
 }
 
@@ -93,11 +93,7 @@ export function flatDesk(host,targets,handlers,live=true){
     handlers.hover(next)
   }
   const count=()=>model?model.points.length:1
-  const scrub=live?scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:null),()=>{
-    if(!area||!model?.points[picked])return null
-    const p=model.points[picked]
-    return [area.end-(area.n-picked-.5)*area.pitch,area.bottom-10-(p.h-model.min)/(model.max-model.min||1)*Math.max(0,area.bottom-area.top-20)]
-  }),claim:inside,relay:[targets.tag],span:()=>{
+  const scrub=live?scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:null)),claim:inside,relay:[targets.tag],span:()=>{
     if(!area)return [0,0,host.clientWidth,0]
     const a=area.end-(area.n-.5)*area.pitch,b=area.end-.5*area.pitch
     return [a,area.bottom,b,area.bottom]

@@ -214,10 +214,7 @@ function model(host,targets,handlers){
       look:{...daylight,sunFrom:[-.32,.55,.9],softness:5,shadowDepth:.55},
       home:fit,
       // Sideways scrubs back through the revealed candles; it never reveals.
-      scrub:{...scrubbing(handlers,()=>now.length,(i,event)=>hover(i!==null&&inWell(event)?i:null),()=>{
-        const c=now[picked]
-        return c?stage.project(c.x,Y(c.h),BODY,[0,0]):null
-      }),axis:()=>{
+      scrub:{...scrubbing(handlers,()=>now.length,(i,event)=>hover(i!==null&&inWell(event)?i:null)),axis:()=>{
         const a=now[0]?.x??-1,b=now.at(-1)?.x??1
         return [[a,TOP/2,BODY],[b,TOP/2,BODY]]
       },claim:event=>inWell(event),relay:[targets.tag]},

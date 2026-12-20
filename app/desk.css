@@ -103,7 +103,7 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 
 /* Controls: transport and the two orders in one bar, the thumb's reach. */
 .rp-bar,.rp-corner button,.rp-sheet { background:#ffffffe6; border:1px solid #fff; -webkit-backdrop-filter:blur(16px) saturate(1.25); backdrop-filter:blur(16px) saturate(1.25); box-shadow:var(--clay-shadow) }
-.rp-bar { position:absolute; z-index:4; left:50%; bottom:22px; translate:-50% 0; display:flex; flex-direction:row-reverse; align-items:center; gap:10px; padding:7px; border-radius:999px }
+.rp-bar { position:absolute; z-index:4; left:50%; bottom:22px; translate:-50% 0; display:flex; flex-direction:row; align-items:center; gap:10px; padding:7px; border-radius:999px }
 .rp-transport { display:flex; align-items:center; gap:4px }
 .rp-transport button,.rp-transport select { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-width:44px; min-height:46px; padding:0 16px; border-radius:999px; font-size:14px; font-weight:620; color:var(--text-2) }
 .rp-transport button:enabled:hover { background:#eef1f6; color:var(--text) }
@@ -125,7 +125,7 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-sell.armed { box-shadow:0 0 0 2px #fff,0 0 0 4px #b0442b }
 .rp-go { background:var(--text) !important; color:#fff }
 .rp-go:hover { background:#24345a !important }
-.rp-corner { position:absolute; z-index:4; right:calc(var(--gutter) + 4px); top:calc(var(--top-h) + 10px); display:flex; flex-direction:row-reverse; gap:8px }
+.rp-corner { position:absolute; z-index:4; right:calc(var(--gutter) + 4px); top:calc(var(--top-h) + 10px); display:flex; flex-direction:row; gap:8px }
 .rp-corner button { display:flex; align-items:center; gap:9px; min-height:44px; padding:0 16px 0 12px; border-radius:999px; font-size:13px; color:var(--text-3); white-space:nowrap }
 .rp-corner button:hover,.rp-corner button[aria-expanded=true] { background:#fff; color:var(--text) }
 .rp-corner svg { color:#2348d0; flex:none }
@@ -225,7 +225,7 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
   .rp-result { top:calc(var(--top-h) - 4px); right:300px; left:16px }
   .rp-figure strong { font-size:32px }
   .rp-line { display:none }
-  .rp-bar { left:10px; right:10px; bottom:6px; translate:none; flex-direction:row-reverse; justify-content:space-between; padding:4px; gap:6px }
+  .rp-bar { left:10px; right:10px; bottom:6px; translate:none; flex-direction:row; justify-content:space-between; padding:4px; gap:6px }
   .rp-transport button,.rp-transport select { min-height:44px }
   .rp-orders button { min-height:44px; min-width:96px }
   .rp-corner { top:calc(var(--top-h) + 4px); right:140px; bottom:auto; left:auto }
