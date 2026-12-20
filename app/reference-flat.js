@@ -10,12 +10,13 @@ import { levels } from '../lib/levels.js'
 // frame under the headline. Value labels sit on the right of the frame and
 // the limit handle straddles its left edge. In explore mode the headline and
 // the bar step aside: the frame fills the screen between Close and the strip.
-const LANE=42
+const LANE=42,NARROW=34
 export function frameOf(host,targets,size,mode,exploring=false){
   const base=host.getBoundingClientRect(),head=targets.head.getBoundingClientRect(),bar=targets.bar.getBoundingClientRect()
   if(exploring)return {top:(mode==='compact'?134:100)+LANE,bottom:112+LANE,left:mode==='wide'?Math.max(120,size.width*.08):30,right:mode==='wide'?Math.max(90,size.width*.06):46}
-  if(mode==='short')return {top:Math.max(64,head.top-base.top)+LANE-6,bottom:LANE+6,left:Math.max(head.right,bar.right)-base.left+34,right:48}
-  const top=head.bottom-base.top+LANE+(mode==='compact'?2:14),bottom=Math.max(0,base.top+size.height-bar.top)+LANE+(mode==='compact'?2:10)
+  if(mode==='short')return {top:Math.max(64,head.top-base.top)+NARROW-6,bottom:NARROW+4,left:Math.max(head.right,bar.right)-base.left+36,right:48}
+  const lane=mode==='compact'?NARROW:LANE
+  const top=head.bottom-base.top+lane+(mode==='compact'?2:14),bottom=Math.max(0,base.top+size.height-bar.top)+lane+(mode==='compact'?2:10)
   return mode==='compact'?{top,bottom,left:34,right:46}:{top,bottom,left:Math.max(96,size.width*.07),right:Math.max(84,size.width*.055)}
 }
 
@@ -45,7 +46,7 @@ export function flatChart(host,targets,handlers){
   function layout(){
     const w=host.clientWidth,h=host.clientHeight
     if(w<2||h<2||!data)return
-    const mode=modeOf({width:w,height:h}),inset=frameOf(host,targets,{width:w,height:h},mode)
+    const mode=modeOf({width:w,height:h},{width:innerWidth,height:innerHeight}),inset=frameOf(host,targets,{width:w,height:h},mode)
     const roomW=Math.max(40,w-inset.left-inset.right),roomH=Math.max(40,h-inset.top-inset.bottom)
     const d=sizes(mode,roomW/roomH),slots=data.dates.length,f=field(d,slots,data.lo,data.hi)
     const s=Math.min(roomW/(d.x1-d.x0),roomH/(d.yt-d.yb))

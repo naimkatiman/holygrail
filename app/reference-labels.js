@@ -68,8 +68,10 @@ export function labelLayer(host,targets){
   function place(geo){
     placed.length=dots.length=0
     const lines=[],[worst,best,latest]=geo.indices,at=geo.shown
-    // The tag names the shown window and travels with it.
-    const tag=chip(targets.when,geo,at,'top',null)
+    // The tag names the shown window and travels with it. While a finger is
+    // down the kit's reading chip names it, so the tag steps aside.
+    if(geo.held)show(targets.when,false)
+    const tag=geo.held?null:chip(targets.when,geo,at,'top',null)
     const bar=at>=0?geo.bar(at):null
     let cue=''
     if(tag&&bar)cue='M'+bar.x+' '+(tag.y+tag.h)+'V'+geo.field.top

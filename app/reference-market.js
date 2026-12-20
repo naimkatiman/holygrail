@@ -8,7 +8,7 @@ const pairs=['EUR/USD','USD/MYR','USD/JPY','GBP/USD','EUR/MYR']
 const periods=[1,5,10,20]
 // One quiet ink per holding period, the same wherever it appears: a cord in
 // the frame, a pin on the cursor, a swatch on its chip.
-const tones={1:'#b4bdcd',5:'#929db3',10:'#717e98',20:'#56627d'}
+const tones={1:'#bcc4d3',5:'#a1abbf',10:'#8591a9',20:'#6b7893'}
 const options={pair:pairs[0],units:10000,side:1,steps:5,limit:1,end:''}
 const date=d=>new Date(d+'T00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})
 const day=d=>date(d)+' '+d.slice(0,4)
@@ -69,8 +69,7 @@ export function mountMarket(el,lite,save){
     <div class="fx-scene"><svg width="100%" height="100%" aria-hidden="true"></svg></div>
     <svg class="fx-ties" aria-hidden="true" width="100%" height="100%"><path/><path/><path/></svg>
     <span class="fx-when fx-pin" aria-hidden="true"></span>
-    <div class="fx-marks">${marks.map((title,k)=>`<button type="button" class="fx-pin" data-fx="jump" value="${k}"></button>`).join('')}</div>
-    <button type="button" class="fx-knob fx-pin" role="slider" aria-orientation="vertical" aria-label="Loss limit" aria-valuemin="0.1"><i aria-hidden="true"></i><span>Limit</span><b id="fx-knob-value"></b></button>
+    <div class="fx-marks">${[1,0,2].map(k=>`<button type="button" class="fx-pin" data-fx="jump" value="${k}"></button>${k===1?'<button type="button" class="fx-knob fx-pin" role="slider" aria-orientation="vertical" aria-label="Loss limit" aria-valuemin="0.1"><i aria-hidden="true"></i><span>Limit</span><b id="fx-knob-value"></b></button>':''}`).join('')}</div>
     <div class="fx-bar">
       <div class="fx-periods" role="group" aria-label="Holding period, with each period's change for the shown end date">${periods.map(n=>`<button type="button" data-fx="steps" value="${n}"><i style="--tone:${tones[n]}"></i><span>${n}d</span><b class="tone"></b></button>`).join('')}</div>
     </div>
@@ -107,14 +106,16 @@ export function mountMarket(el,lite,save){
   const q=s=>el.querySelector(s)
   const write=(id,value)=>{q('#fx-'+id).textContent=value}
   const board=q('.fx-stage'),units=q('#fx-units'),when=q('.fx-when'),knob=q('.fx-knob'),result=q('.fx-result')
-  const jump=Array.from(el.querySelectorAll('[data-fx="jump"]'))
+  // Tab order runs top to bottom (Best, the limit, Worst, Latest); the
+  // array keeps the order of indices: worst, best, latest.
+  const jump=Array.from(el.querySelectorAll('[data-fx="jump"]')).sort((a,b)=>+a.value-+b.value)
   const sizes=Array.from(el.querySelectorAll('[data-size]'))
   const chips=Array.from(el.querySelectorAll('[data-fx="steps"]'))
   const limit=q('#fx-limit'),custom=limit.lastElementChild
   const pair=q('#fx-pair')
   const table=windowTable(q('.fx-below'))
   pair.value=fx.pair
-  const targets={when,marks:jump,knob,head:q('.fx-head'),ties:Array.from(el.querySelectorAll('.fx-ties path')),bar:q('.fx-bar'),stamp:0}
+  const targets={when,marks:jump,knob,head:q('.fx-head'),after:q('#fx-setup'),ties:Array.from(el.querySelectorAll('.fx-ties path')),bar:q('.fx-bar'),stamp:0}
   let span_=null,windows=[],indices=[],current=-1,ceiling=1
   // The headline, the tag and every period chip state the shown window:
   // the selection, or the window under a resting pointer.

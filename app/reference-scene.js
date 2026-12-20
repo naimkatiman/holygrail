@@ -64,13 +64,13 @@ function model(host,targets,handlers){
     set=ground(stage,{boxes:[f.box],level:d.yb,pool:[0,d.H*.4,d.compact?16:14],depth:.4})
   }
   const home=size=>{
-    const next=modeOf(size)
+    const next=modeOf(size,{width:innerWidth,height:innerHeight})
     inset=frameOf(host,targets,size,next,stage?.exploring)
     if(!stage?.exploring||!d){
       const fresh=sizes(next,(size.width-inset.left-inset.right)/Math.max(40,size.height-inset.top-inset.bottom))
       if(!d||fresh.mode!==d.mode||fresh.H!==d.H){d=fresh;mode=next;if(stage)build();if(data)rescale()}
     }
-    return {azimuth:d.compact?.035:.05,elevation:d.compact?.085:.1,box:[[d.x0,d.yb,d.zb-.12],[d.x1,d.yt,d.zf]],inset}
+    return {azimuth:d.compact?.012:.018,elevation:d.compact?.07:.085,box:[[d.x0,d.yb,d.zb-.12],[d.x1,d.yt,d.zf]],inset}
   }
   // Numbered levels on the right of the frame and month names in the lip.
   function rescale(){
@@ -217,7 +217,7 @@ function model(host,targets,handlers){
         const f=field(d,slots,lo,hi)
         return [[f.x(data.steps),f.y0,d.barZ],[f.x(slots-1),f.y0,d.barZ]]
       },relay:targets.marks},
-      explore:{before:targets.bar},
+      explore:{before:targets.after},
       drawn(){if(data&&now.length)labels.place(where())},
       lost(){fallback()},
       restored(){if(flat)revive()}

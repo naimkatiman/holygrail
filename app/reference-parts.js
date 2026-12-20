@@ -9,12 +9,15 @@ import { BoxGeometry, BufferGeometry, BufferAttribute, DynamicDrawUsage, Extrude
 export function sizes(mode,aspect=0){
   const compact=mode==='compact'
   const s=compact
-    ?{mode,compact,L:16,H:12,mx:.24,mt:.5,mb:.42,bw:.36,lip:2.2,zb:-.78,zf:.42,bevel:.1,deck:.12,depth:.42,cord:.08,rod:.05,line:.05,sheet:.12,grid:.03,dot:.16,lift:.3}
-    :{mode,compact,L:16,H:6,mx:.32,mt:.4,mb:.34,bw:.34,lip:1.1,zb:-.7,zf:.34,bevel:.075,deck:.06,depth:.3,cord:.034,rod:.022,line:.022,sheet:.07,grid:.014,dot:.08,lift:.16}
+    ?{mode,compact,L:16,H:12,mx:.22,mt:.5,mb:.4,bw:.3,lip:2.2,zb:-.78,zf:.42,bevel:.1,deck:.12,depth:.42,cord:.08,rod:.05,line:.05,sheet:.12,grid:.03,dot:.16,lift:.3}
+    :{mode,compact,L:16,H:6,mx:.3,mt:.4,mb:.3,bw:.26,lip:.95,zb:-.7,zf:.34,bevel:.075,deck:.06,depth:.3,cord:.034,rod:.022,line:.022,sheet:.07,grid:.014,dot:.08,lift:.16}
+  // A landscape phone's lip is taller in world units, so the months and the
+  // rate keep their own rows at its small scale.
+  if(mode==='short')s.lip=1.5
   // The field takes the height the screen offers: tall on a portrait phone,
   // low on a landscape one, in quarter steps so a small resize keeps the set.
   if(aspect>0){
-    const [low,high]=compact?[9,24]:mode==='short'?[3.6,5.6]:[4.4,7.4]
+    const [low,high]=compact?[9,24]:mode==='short'?[3.6,9]:[4.4,7.4]
     const want=(s.L+2*(s.mx+s.bw))/aspect-(s.mt+s.bw+s.mb+s.lip)
     s.H=Math.round(Math.max(low,Math.min(high,want))*4)/4
   }
@@ -41,8 +44,9 @@ export function field(d,slots,lo,hi){
 }
 
 // Which frame a screen gets: a landscape phone, a portrait phone or wider.
-export function modeOf(size){
-  if(size.height<=520&&size.width>size.height)return 'short'
+// The landscape phone matches the shell's: at most 959 by 610, wider than tall.
+export function modeOf(size,screen=size){
+  if(screen.height<=610&&screen.width<=959&&screen.width>screen.height)return 'short'
   return size.width<700?'compact':'wide'
 }
 
