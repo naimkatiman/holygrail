@@ -8,6 +8,9 @@ import { wide, slim, slots, measure, level, tray, tileAt, rows, pockets, tall, S
 import { labelLayer } from '../app/journal-labels.js'
 import { money, shade, bucketTable, reviewPanel, finding, leak, chipFor, unnamed, inCurrency } from '../app/trade-review.js'
 import { trader } from '../app/portfolio-view.js'
+import { weekPanel } from '../app/week.js'
+import { patternPanel } from '../app/position-review.js'
+import { journal } from '../lib/portfolio.js'
 import { defaults } from '../lib/proof.js'
 
 const close=(a,b,eps=1e-9)=>assert.ok(Math.abs(a-b)<eps,a+' != '+b)
@@ -154,6 +157,40 @@ test('the table gives the average result per trade of each bucket, for every len
   }
   // An empty window has no average.
   assert.match(bucketTable('timing',[{label:'00:00 – 04:00 UTC',short:'00',indices:[],value:null,positive:0,negative:0}]),/<td>0<\/td><td>–<\/td><td>–<\/td><td>–<\/td>/)
+})
+
+test('a result reads the same in every pane, and a value that prints as zero is never red or green',()=>{
+  for(const n of [Infinity,-Infinity,NaN]){assert.equal(money(n),'–');assert.equal(shade(n),'')}
+  const tinted=/class="[^"]*\b(?:up|down|negative|positive)\b[^"]*">(?:<strong>)?[+-]?0\.00</
+  const data=exampleWithCharges(),base=analyze('journal',data),last=base.rows.length-1
+  for(const n of [-.004,.003]){
+    const r={...base,net:n,rows:base.rows.map((x,i)=>i===last?{...x,net:n}:x)}
+    for(const journalMode of ['review','week']){
+      const html=trader({data,view:'journal',journalMode,controls:{costs:defaults},page:0,review:null},r)
+      assert.match(html,/<div class="metric-number "><strong>0\.00<\/strong>/,n+' metric')
+      assert.doesNotMatch(html,tinted,n+' '+journalMode)
+    }
+  }
+  const pos=(i,net)=>({id:String(i),symbol:'XAUUSD',open:i*3600000,t:i*3600000+2000,net,lots:1,hasStop:true,charges:{commission:-1,fee:null,swap:.5}})
+  // The week pane: a win is signed as in the table, a rounded zero is neutral on the face too.
+  const won=weekPanel({},journal([pos(1,12)]).rows)
+  assert.match(won,/<b class="up">\+12\.00<\/b>/)
+  assert.match(won,/P&L \+12\.00/)
+  const flat=weekPanel({},journal([pos(1,-.004)]).rows)
+  assert.doesNotMatch(flat,tinted)
+  assert.match(flat,/P&L 0\.00<\/title>/)
+  assert.match(flat,/fill="#b6c8bb"/)
+  assert.match(flat,/class="week-sign"[^>]*>(?:\d\d )?0</)
+  // The position dialog: the same signs for the last close, the result and its charges.
+  const items=Array.from({length:12},(_,i)=>pos(i,-1))
+  items[10].net=-.004
+  items[11].net=12
+  const dialog=patternPanel({pattern:'all',record:11},journal(items))
+  assert.match(dialog,/<strong class="up">\+12\.00<\/strong>/)
+  assert.match(dialog,/<strong class="">0\.00<\/strong>/)
+  assert.match(dialog,/commission -1\.00 · swap \+0\.50/)
+  assert.match(dialog,/lots · \+12\.00"/)
+  assert.doesNotMatch(dialog,tinted)
 })
 
 test('the journal page signs every amount the same way as the Checkup',()=>{

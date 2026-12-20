@@ -8,8 +8,10 @@ import { level } from './journal-layout.js'
 const lenses=[['timing','Time','clock'],['size','Oversize','stack'],['costs','Charges','file']]
 // One sign and one rounding for every amount on this screen: the model, the
 // headline, the reading under the finger and the table below.
-export const money=n=>n==null?'–':(n>=.005?'+':'')+amount(Math.abs(n)<.005?0:n)
-export const shade=n=>n==null?'':n<=-.005?'negative':n>=.005?'positive':''
+export const money=n=>!Number.isFinite(n)?'–':(n>=.005?'+':'')+amount(Math.abs(n)<.005?0:n)
+export const shade=n=>!Number.isFinite(n)?'':n<=-.005?'negative':n>=.005?'positive':''
+// The rest of the page colours by the same rounding: a value that prints 0.00 is neither.
+export const trend=n=>({negative:'down',positive:'up'})[shade(n)]||''
 // One wording wherever an imported file's amounts would name a currency.
 export const unnamed='No currency in the file'
 export const inCurrency=broker=>broker?'All amounts in '+broker.currency+'.':unnamed+'.'

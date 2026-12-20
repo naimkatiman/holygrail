@@ -1,4 +1,4 @@
-import { reviewPanel, bucketTable, money, unnamed } from './trade-review.js'
+import { reviewPanel, bucketTable, money, trend, unnamed } from './trade-review.js'
 import { tradeReview } from '../lib/trade-review.js'
 import { vaultPanel } from './vault.js'
 import { patternPanel } from './position-review.js'
@@ -24,7 +24,7 @@ export function trader(ctx,r) {
   // The Checkup is a full stage that carries the mode switch. The other panes sit under it.
   const visual=pane==='review'?reviewPanel(switches):switches+(pane==='pattern'?patternPanel(ctx,r):weekPanel(ctx,r.rows))
   // Signed like the Checkup above, so one amount never reads two ways.
-  const m = metric(broker?'Settled P&L':'Reported net',money(r.net),broker?.currency??unnamed,tone(r.net))+
+  const m = metric(broker?'Settled P&L':'Reported net',money(r.net),broker?.currency??unnamed,trend(r.net))+
     metric('Win rate',percent(r.rate),r.wins+' of '+r.rows.length+(broker?' deals':' positions'))+
     metric(broker?'Flagged deals':'Flagged positions',r.flagged,'Each counted once')+
     metric('Max drawdown',amount(-r.drawdown),broker?'Settled deals only':'Closed positions only','down')
@@ -41,7 +41,7 @@ export function trader(ctx,r) {
   const filter=label?`<div class="subset">${label}<button data-action="all-positions" type="button">All positions</button></div>`:''
   const rows=[...chosen].reverse().slice(ctx.page*10,ctx.page*10+10).map(x=>tr([
     stamp(x.open),stamp(x.t),escape(x.symbol),direction(x.dir),x.lots,
-    '<b class="'+tone(x.net)+'">'+money(x.net)+'</b>',x.flags.map(key=>badge(flagLabels[key],'neutral')).join(' ')||'–',
+    '<b class="'+trend(x.net)+'">'+money(x.net)+'</b>',x.flags.map(key=>badge(flagLabels[key],'neutral')).join(' ')||'–',
     `<button class="review-position" type="button" data-action="inspect-position" data-index="${r.rows.indexOf(x)}" aria-label="Review position ${escape(x.id)}">Review</button>`
   ])).join('')
   const table=card(broker?'Settled deals':'Position journal',filter+(rows?statsTable(['Opened','Closed','Market','Side',broker?'Units':'Lots',broker?'P&L':'Net','Flags','Review'],rows):'<p class="empty">No matching positions.</p>')+pager(ctx,chosen.length),
