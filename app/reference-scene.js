@@ -32,6 +32,9 @@ function model(host,targets,handlers){
   glass.color.set('#ee9a7c');glass.opacity=.2;glass.rimStrength=.5;glass.side=FrontSide
   const lit=new MeshStandardMaterial({color:'#e7805c',emissive:'#ff7a4d',emissiveIntensity:.55,roughness:.35})
   const back=new MeshStandardMaterial({color:'#eef0f5',roughness:.92,metalness:0})
+  // The case in porcelain that glows a little from within, so the inner wall
+  // turned from the sun reads as a lit edge rather than a grey bar.
+  const shell=porcelain.clone();shell.emissive.set('#efe9e1');shell.emissiveIntensity=.3
   const groove=new MeshStandardMaterial({color:'#d3d9e4',roughness:.9,metalness:0})
   const cobalt=new MeshStandardMaterial({color:'#2348d0',roughness:.4,metalness:0,emissive:'#2348d0',emissiveIntensity:.2})
   const halo=new MeshStandardMaterial({color:'#dfe6fb',roughness:.9,metalness:0,emissive:'#cdd9ff',emissiveIntensity:.32})
@@ -52,7 +55,7 @@ function model(host,targets,handlers){
     for(const item of built){stage.scene.remove(item);item.geometry.dispose()}
     set?.release()
     const f=frame(d)
-    const solid=[new Mesh(f.case,porcelain),new Mesh(f.panel,back),new Mesh(f.rib,porcelain)]
+    const solid=[new Mesh(f.case,shell),new Mesh(f.panel,back),new Mesh(f.rib,porcelain)]
     // The case casts its shadow on the floor but takes none: a bar's shadow on
     // its inner floor would read as a dash of data.
     solid[0].castShadow=true;solid[0].receiveShadow=false
@@ -393,7 +396,7 @@ function model(host,targets,handlers){
     destroy(){
       chart?.destroy()
       scrap()
-      for(const item of [row,hero,inked,rank,bits,marks,unit,body,chosen,glass,lit,back,groove,cobalt,halo])item.dispose()
+      for(const item of [row,hero,inked,rank,bits,marks,unit,body,chosen,glass,lit,back,shell,groove,cobalt,halo])item.dispose()
       beam.dispose()
       host.classList.remove('fx-live')
       host.style.cursor=''
