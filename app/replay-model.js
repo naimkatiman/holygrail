@@ -46,6 +46,14 @@ export function precision(points) {
   }
   return Math.min(8,digits)
 }
+// The reading under the finger while a level is dragged: its price, the
+// reward it makes (a gain, so it reads in the gain treatment whichever level
+// moves), the risk, and the reward in R.
+export function levelLines(model,kind){
+  const {plan,show,last}=model,base=model.entry??last.c
+  const risk=Math.abs(base-plan.stop),reward=Math.abs(plan.target-base)
+  return {what:(kind==='stop'?'Stop ':'Target ')+show(plan[kind]),value:'Reward +'+show(reward)+' · '+(reward/(risk||1)).toFixed(1)+'R',money:'Risk -'+show(risk),sign:1}
+}
 export const formatter=digits=>value=>Number.isFinite(value)?value.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits}):'–'
 
 // One linear scale. The trade's own levels stay on it so its risk and reward

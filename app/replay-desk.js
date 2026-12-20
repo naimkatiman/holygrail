@@ -1,5 +1,5 @@
 import { replay, ending } from './desk.js'
-import { deskModel, fromStop, fromTarget, STOP, REWARD } from './replay-model.js'
+import { deskModel, fromStop, fromTarget, levelLines, STOP, REWARD } from './replay-model.js'
 import { candleScene } from './candle-scene.js'
 import { readout } from './readout.js'
 import { states } from './proof-view.js'
@@ -127,13 +127,7 @@ export function mountDesk(el,ctx,first){
     sync(board,replay(ctx,r,narrow.matches))
     draw(true)
   }
-  // The reading under the finger while a level is dragged: its price, the
-  // risk and reward it makes, and the reward in R.
-  function lines(kind){
-    const {plan,show,last}=model,base=model.entry??last.c
-    const risk=Math.abs(base-plan.stop),reward=Math.abs(plan.target-base)
-    return {what:(kind==='stop'?'Stop ':'Target ')+show(plan[kind]),value:'Reward +'+show(reward)+' · '+(reward/(risk||1)).toFixed(1)+'R',money:'Risk -'+show(risk),sign:kind==='stop'?-1:1}
-  }
+  const lines=kind=>levelLines(model,kind)
   function grab(kind){
     hold={min:model.min,max:model.max,ticks:model.ticks}
     board.dataset.drag=kind

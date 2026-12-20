@@ -136,7 +136,8 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-corner [data-rp=progress] { display:grid; text-align:left }
 /* While a finger holds a reading, the chip carries it: the candle tag and
    the corner step aside so no number shows twice or under the chip. */
-.rp-stage[data-scrub] .rp-tag,.rp-stage[data-drag] .rp-corner { opacity:0 }
+/* One reading at a time: while the kit chip shows a reading (scrub, tap, handle) the selection tag steps back. */
+.rp-stage[data-scrub] .rp-tag,.rp-stage[data-drag] .rp-tag,body:has(.stage-chip[data-state]) .rp-stage .rp-tag,.rp-stage[data-drag] .rp-corner { opacity:0 }
 
 .rp-sheet { position:absolute; z-index:7; left:50%; translate:-50% 0; bottom:96px; width:min(400px,calc(100vw - 24px)); max-height:calc(100svh - var(--top-h) - 130px); overflow:auto; padding:18px; border-radius:22px; background:#fffffff5; box-shadow:0 28px 80px #1b2a4a38,0 2px 6px #1b2a4a1a; outline:0 }
 #rp-more,#rp-log { left:auto; translate:none; right:calc(var(--gutter) + 4px); top:calc(var(--top-h) + 64px); bottom:auto }

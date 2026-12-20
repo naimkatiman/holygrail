@@ -4,11 +4,22 @@ import { example } from '../lib/examples.js'
 import { begin,advance } from '../lib/practice.js'
 import { analyze } from '../lib/workspace.js'
 import { defaults } from '../lib/proof.js'
-import { deskModel,windows,precision,formatter } from '../app/replay-model.js'
+import { deskModel,windows,precision,formatter,levelLines } from '../app/replay-model.js'
 import { stack, clear } from '../app/replay-tags.js'
 import { replay } from '../app/desk.js'
 import { attemptReview } from '../app/attempt.js'
 import { readFileSync } from 'node:fs'
+
+test('a held stop or target reads its reward as a gain, never in the loss treatment',()=>{
+  const model={plan:{stop:2643.01,target:2662.89},show:formatter(2),last:{c:2650.96},entry:null}
+  for(const kind of ['stop','target']){
+    const lines=levelLines(model,kind)
+    assert.equal(lines.sign,1,kind)
+    assert.match(lines.value,/^Reward \+11\.93 · 1\.5R$/)
+    assert.equal(lines.money,'Risk -7.95')
+  }
+  assert.equal(levelLines(model,'stop').what,'Stop 2,643.01')
+})
 
 test('the replay board leaves sideways touches to the scrubber, so a scrub is never a swipe back',()=>{
   // Without pan-y the browser keeps sideways panning and reads a finished
