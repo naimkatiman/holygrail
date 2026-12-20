@@ -7,7 +7,8 @@ import { summary } from '../lib/research.js'
 // measured cells states its own result instead of a blend. Costs are kept to
 // 0.1 bps, the step of the Spread and Slippage controls.
 export const STEP=.1
-export const quantize=cost=>Math.max(0,Math.round(cost/STEP))*STEP
+// Divided rather than multiplied back, so 5.6 stays 5.6 and not 5.6000000000000005.
+export const quantize=cost=>Math.max(0,Math.round(cost/STEP))/Math.round(1/STEP)
 
 export function reader({market,inputs,settings,grid,current=null,run=defaultRun}){
   const axis=grid.axis,cache=new Map()

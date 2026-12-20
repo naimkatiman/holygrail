@@ -39,6 +39,13 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-l-line { height:24px; line-height:24px; padding:0 9px; border-radius:12px; font-size:13px; font-weight:680; color:#fff; background:#1b2947 }
 .lab-l-ghost { height:20px; line-height:18px; padding:0 7px; border-radius:10px; font-size:12px; font-weight:640; color:#1b2947; background:#fff; border:1px solid #c3cbdb }
 .lab-l-hover { height:24px; line-height:22px; padding:0 9px; border-radius:8px; font-size:13px; font-weight:650; color:#131f38; background:#fff; border:1px solid #fff; box-shadow:0 6px 18px #1b2a4a2e }
+.lab-big .lab-l-tick { height:18px; line-height:18px; padding:0 4px; font-size:14px }
+.lab-big .lab-l-name { height:18px; line-height:18px; padding:0 5px; font-size:14px }
+.lab-big .lab-l-chip { height:26px; line-height:26px; padding:0 10px; border-radius:13px; font-size:15px }
+.lab-big .lab-l-side,.lab-big .lab-l-hover { height:28px; line-height:26px; padding:0 11px; border-radius:14px; font-size:15px }
+.lab-big .lab-l-hover { border-radius:9px }
+.lab-big .lab-l-line { height:28px; line-height:28px; padding:0 11px; border-radius:14px; font-size:15px }
+.lab-big .lab-l-ghost { height:22px; line-height:20px; padding:0 8px; border-radius:11px; font-size:13px }
 .lab-l-hover[data-tone=gain] { color:#1c7559 }
 .lab-l-hover[data-tone=loss] { color:#a83d27 }
 

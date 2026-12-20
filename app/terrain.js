@@ -59,24 +59,22 @@ diffuseColor.rgb=rTone*mix(1.,vShade,reliefGrow);`).replace('#include <emissivem
   customProgramCacheKey(){return 'lab-relief'}
 }
 
-// The walls of the relief: pale clay in bands of equal R, a dark groove at
-// zero all round, tinted a little toward gain above it and loss below it,
-// and the marker's row and column running down them to the ticks.
+// The walls of the relief: plain pale clay with a thin groove at zero all
+// round, tinted toward gain between zero and the surface, and the marker's
+// row and column running down them to the ticks.
 class WallMaterial extends MeshStandardMaterial{
   constructor(parameters){
     super(parameters)
-    this.wall={wallStep:{value:.2},wallScale:{value:1},wallHigh:{value:1},wallLow:{value:-1},gainTint:{value:hex("#5fa98d")},lossTint:{value:hex("#cf8b6c")},markX:{value:-99},markZ:{value:-99},inkColor:{value:hex('#1b2947')},glazeColor:{value:hex('#1a45cc')}}
+    this.wall={wallScale:{value:1},wallHigh:{value:1},gainTint:{value:hex("#5fa98d")},markX:{value:-99},markZ:{value:-99},inkColor:{value:hex('#1b2947')},glazeColor:{value:hex('#1a45cc')}}
   }
   onBeforeCompile(shader){
     Object.assign(shader.uniforms,this.wall)
     shader.vertexShader='attribute float side,top;\nvarying vec3 vWall;\nvarying float vSide,vTop;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvWall=(modelMatrix*vec4(transformed,1.)).xyz;vSide=side;vTop=top;')
-    shader.fragmentShader='varying vec3 vWall;\nvarying float vSide,vTop;\nuniform float wallStep,markX,markZ,wallScale,wallHigh,wallLow;\nuniform vec3 inkColor,glazeColor,gainTint,lossTint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    shader.fragmentShader='varying vec3 vWall;\nvarying float vSide,vTop;\nuniform float markX,markZ,wallScale,wallHigh;\nuniform vec3 inkColor,glazeColor,gainTint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 float wy=vWall.y;
 float wr=wy/wallScale;
 vec3 wTone=mix(diffuseColor.rgb,gainTint,step(0.,wy)*step(wy,vTop)*(.18+.3*clamp(wr/max(wallHigh,1e-4),0.,1.)));
-float wq=wy/wallStep;
-wTone*=1.-.09*(1.-smoothstep(.35,1.1,abs(fract(wq+.5)-.5)/max(fwidth(wq),1e-4)));
-wTone=mix(wTone,inkColor,.85*(1.-smoothstep(.9,1.7,abs(wy)/max(fwidth(wy),1e-6))));
+wTone=mix(wTone,inkColor,.55*(1.-smoothstep(.6,1.4,abs(wy)/max(fwidth(wy),1e-6))));
 float wa=vSide<.5?vWall.x:vWall.z,wm=vSide<.5?markX:markZ;
 wTone=mix(wTone,glazeColor,.88*(1.-smoothstep(.55,1.35,abs(wa-wm)/max(fwidth(wa),1e-6))));
 diffuseColor.rgb=wTone;`)
@@ -88,7 +86,6 @@ function model(host,targets,handlers){
   const {glaze,porcelain,line}=materials()
   const surface=new ReliefMaterial({roughness:.66,metalness:0})
   const walls=new WallMaterial({color:'#eceef3',roughness:.74,metalness:0})
-  const shine=new MeshStandardMaterial({color:'#ffffff',emissive:'#ffffff',emissiveIntensity:.3,roughness:.35,metalness:0})
   const veil=new MeshStandardMaterial({color:'#ffffff',roughness:.4,metalness:0,transparent:true,opacity:.86})
   const labels=mapLabels(host)
   const body=new BufferGeometry(),sides=new BufferGeometry()
@@ -99,10 +96,12 @@ function model(host,targets,handlers){
     stem:new Mesh(stem,glaze),head:new Mesh(head,glaze),bead:new Mesh(bead,line),
     ghostStem:new Mesh(stem,porcelain),ghost:new Mesh(knob,porcelain),hover:new Mesh(dot,veil)
   }
-  for(const mesh of Object.values(meshes)){mesh.frustumCulled=false;mesh.receiveShadow=true}
-  // The relief takes the pin's shadow but casts none on itself: a cast shadow
-  // across the surface would read as a region of the data.
-  for(const key of ['sides','stem','head','ghostStem','ghost'])meshes[key].castShadow=true
+  // No shadow falls on the relief or the pins: a cast shadow across the surface
+  // would read as a region of the data, and the pin's lay beside it as a dark
+  // blot like a second marker. The stage's VSM shadow map draws every
+  // receiver into the map as a caster too, so nothing here receives either.
+  for(const mesh of Object.values(meshes))mesh.frustumCulled=false
+  meshes.sides.castShadow=true
   let stage=null,data=null,dims=frame(false),small=false,flat=false,chart=null,set=null,plinth=null,notches=null
   let field=null,scale=1,floor=-1,nu=0,nv=0
   let from=null,goal=null,now=null,grow=1,gripped=0,held=false,wall=null
@@ -192,10 +191,8 @@ function model(host,targets,handlers){
     u.reliefHigh.value=Math.max(1e-4,field.high)
     u.reliefLow.value=Math.min(-1e-4,field.low)
     u.levelStep.value=data.step
-    walls.wall.wallStep.value=data.step*scale
     walls.wall.wallScale.value=scale
     walls.wall.wallHigh.value=Math.max(1e-4,field.high)
-    walls.wall.wallLow.value=Math.min(-1e-4,field.low)
   }
   // Positions and normals of the shape on show.
   function sculpt(){
@@ -234,12 +231,13 @@ function model(host,targets,handlers){
   }
   // Everything that follows the marker, the costs in use and the pointer.
   function place(){
-    const lift=gripped*.22
+    // The pin grows with the map so it reads at the same size on any screen.
+    const lift=gripped*.22,k=small?1:1.4
     const px=x(mark.u),pz=z(mark.v),py=at(mark.u,mark.v)
     meshes.stem.position.set(px,py,pz)
-    meshes.stem.scale.set(1,PIN+lift,1)
-    meshes.head.position.set(px,py+PIN+lift,pz)
-    meshes.head.scale.setScalar(1+gripped*.14)
+    meshes.stem.scale.set(k,PIN*k+lift,k)
+    meshes.head.position.set(px,py+PIN*k+lift,pz)
+    meshes.head.scale.setScalar(k*(1+gripped*.14))
     surface.relief.markAt.value.set(mark.u,mark.v)
     walls.wall.markX.value=px
     walls.wall.markZ.value=pz
@@ -248,16 +246,16 @@ function model(host,targets,handlers){
     if(g){
       const gy=at(g.u,g.v)
       meshes.ghostStem.position.set(x(g.u),gy,z(g.v))
-      meshes.ghostStem.scale.set(.8,PIN*.62,.8)
-      meshes.ghost.position.set(x(g.u),gy+PIN*.62,z(g.v))
+      meshes.ghostStem.scale.set(.8*k,PIN*.62*k,.8*k)
+      meshes.ghost.position.set(x(g.u),gy+PIN*.62*k,z(g.v))
+      meshes.ghost.scale.setScalar(k)
     }
     meshes.bead.visible=view.bead!=null
-    if(view.bead!=null)meshes.bead.position.set(x(view.bead),at(view.bead,mark.v)+.02,pz)
+    if(view.bead!=null){meshes.bead.position.set(x(view.bead),at(view.bead,mark.v)+.02,pz);meshes.bead.scale.setScalar(k)}
     const h=view.hover
     meshes.hover.visible=Boolean(h)
     if(h)meshes.hover.position.set(x(h.u),at(h.u,h.v)+.06,z(h.v))
     stage.focus([px,py,pz])
-
   }
   function step(dt){
     if(!field||!goal)return false
@@ -439,7 +437,7 @@ function model(host,targets,handlers){
       chart?.destroy()
       labels.release()
       scrap()
-      for(const item of [body,sides,stem,head,bead,knob,dot,notch,surface,walls,shine,veil])item.dispose()
+      for(const item of [body,sides,stem,head,bead,knob,dot,notch,surface,walls,veil])item.dispose()
       host.classList.remove('lab-live')
 
     }

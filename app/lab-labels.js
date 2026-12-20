@@ -21,7 +21,10 @@ export function mapLabels(host){
   const pen=doc.createElement('canvas').getContext('2d')
   const face=getComputedStyle(host).fontFamily||'system-ui,sans-serif'
   // Type per kind: [weight, size px, horizontal padding, height].
-  const kinds={tick:[600,12,3,16],name:[620,12,4,16],level:[620,12,4,16],chip:[680,13,8,22],side:[640,13,9,24],line:[680,13,9,24],ghost:[640,12,7,20],hover:[650,13,9,24]}
+  // A wide map takes a size up so its labels keep their weight beside it.
+  const small={tick:[600,12,3,16],name:[620,12,4,16],level:[620,12,4,16],chip:[680,13,8,22],side:[640,13,9,24],line:[680,13,9,24],ghost:[640,12,7,20],hover:[650,13,9,24]}
+  const large={tick:[600,14,4,18],name:[620,14,5,18],level:[620,14,5,18],chip:[680,15,10,26],side:[640,15,11,28],line:[680,15,11,28],ghost:[640,13,8,22],hover:[650,15,11,28]}
+  let kinds=small
   const items=new Map()
   let lastPath=''
   function item(key,kind){
@@ -60,6 +63,12 @@ export function mapLabels(host){
   // spec.avoid: [{x,y,w,h}] boxes no label may cover (the pin, the explore button).
   function place(spec){
     const width=spec.width,height=spec.height,placed=[...(spec.avoid||[])]
+    const want=width>=700?large:small
+    if(want!==kinds){
+      kinds=want
+      layer.classList.toggle('lab-big',want===large)
+      for(const it of items.values()){it.text=null;it.h=kinds[it.kind][3]}
+    }
     for(const it of items.values())it.used=false
     let path=''
     for(const l of spec.labels){
@@ -141,16 +150,20 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   // Axis names, then the numbered ticks: both ends first.
   const front=at((d.cols-1)/2,0,'front'),right=at(0,d.rows-1,'right')
   labels.push({key:'name-cost',kind:'name',text:d.names[0],at:nudge(front,0,30),valign:'top',keep:true})
-  labels.push({key:'name-delay',kind:'name',text:d.names[1],at:nudge(right,compact?6:10,-26),align:compact?'right':'left',valign:'bottom',tries:[[0,-12]]})
+  // The delay name sits over the right-hand ticks; on a phone it is pulled in
+  // from the screen edge rather than dropped.
+  labels.push(compact
+    ?{key:'name-delay',kind:'name',text:d.names[1],at:nudge(right,4,-12),align:'left',valign:'bottom',keep:true,tries:[[0,-10],[0,8]]}
+    :{key:'name-delay',kind:'name',text:d.names[1],at:nudge(right,10,-26),align:'left',valign:'bottom',tries:[[0,-12]]})
   const tick=(key,text,p,align,valign)=>labels.push({key,kind:'tick',text,at:p,align,valign})
   const left=at(0,0,'front'),last=at(d.cols-1,0,'front')
   const room=left&&last?Math.abs(last[0]-left[0]):width
-  const every=tickEvery(d.cols,room+30,compact?44:34)
+  const every=tickEvery(d.cols,room+30,compact?56:34)
   const order=(n,k)=>[0,n-1,...Array.from({length:n},(_,i)=>i).filter(i=>i>0&&i<n-1&&i%k===0)]
   for(const i of order(d.cols,every))tick('c'+i,d.columns[i],nudge(at(i,0,'front'),0,8),'center','top')
   const low=at(0,0,'right'),high=at(0,d.rows-1,'right')
   const tall=low&&high?Math.abs(low[1]-high[1]):200
-  const step=tickEvery(d.rows,tall+20,22)
+  const step=tickEvery(d.rows,tall+20,compact?52:22)
   for(const j of order(d.rows,step))tick('r'+j,d.delays[j],nudge(at(0,j,'right'),8,0),'left','middle')
   return {labels,width,height,avoid}
 }

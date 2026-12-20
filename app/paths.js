@@ -95,9 +95,13 @@ export function connectPaths(ctx,r) {
     bars.innerHTML=drawFlat(paths,limit,idx)
     // The limit is a line across the columns. Beyond the deepest path it rests on the bottom edge.
     const depth=Math.min(1,limit/100/reachOf(paths))
-    mark.style.top=depth*100+'%'
+    // The line keeps its 2px inside the box at the bottom edge, and the 30px
+    // pill on it stays whole inside the clipped box at either edge.
+    mark.style.top=depth>=1?'calc(100% - 2px)':depth*100+'%'
     mark.classList.toggle('beyond',limit/100>reachOf(paths))
-    mark.querySelector('b').textContent=limit+'%'
+    const pill=mark.querySelector('b'),tall=flat.clientHeight||0,line=Math.min(tall-2,depth*tall)
+    pill.textContent=limit+'%'
+    pill.style.top=(tall?Math.max(2-line,Math.min(-15,tall-line-32)):-15)+'px'
   }
   // Drag near the line to move the limit. Anywhere else picks the path under the pointer.
   let grip=null
@@ -107,19 +111,36 @@ export function connectPaths(ctx,r) {
     const next=Math.max(1,Math.min(100,Math.round(100*reachOf(paths)*(event.clientY-box().top)/box().height)))
     if(next!==ctx.limit){ctx.limit=next;update()}
   }
+  // A finger only picks once it is known not to be scrolling the page: on a
+  // sideways move or a lift without travel. A scroll the browser takes over
+  // (pointercancel) puts back the path that was selected before the press.
+  let press=null
   flat.onpointerdown=event=>{
     if(!event.isPrimary||event.button>0)return
     const line=box().top+box().height*Math.min(1,ctx.limit/100/reachOf(paths))
     grip=Math.abs(event.clientY-line)<=14&&event.pointerType!=='touch'||event.target.closest('.risk-line b')?'limit':'path'
+    press=event.pointerType==='touch'&&grip==='path'?{x:event.clientX,y:event.clientY,rank:ctx.rank,sure:false}:null
     try{flat.setPointerCapture(event.pointerId)}catch{}
-    if(grip==='path')pick(event)
+    if(grip==='path'&&!press)pick(event)
   }
   flat.onpointermove=event=>{
     if(!grip||!flat.hasPointerCapture(event.pointerId))return
-    if(grip==='limit')lift(event)
-    else pick(event)
+    if(grip==='limit')return lift(event)
+    if(press&&!press.sure){
+      const dx=Math.abs(event.clientX-press.x),dy=Math.abs(event.clientY-press.y)
+      if(dx<7||dx<=dy)return
+      press.sure=true
+    }
+    pick(event)
   }
-  flat.onpointerup=flat.onpointercancel=()=>{grip=null}
+  flat.onpointerup=event=>{
+    if(press&&!press.sure&&Math.hypot(event.clientX-press.x,event.clientY-press.y)<8)pick(event)
+    grip=press=null
+  }
+  flat.onpointercancel=()=>{
+    if(press&&ctx.rank!==press.rank)choose(press.rank)
+    grip=press=null
+  }
   rank.oninput=()=>choose(+rank.value-1)
   threshold.oninput=()=>{ctx.limit=+threshold.value;update()}
   size.oninput=()=>{
