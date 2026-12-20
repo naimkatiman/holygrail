@@ -74,6 +74,17 @@ export function signalModel(points,draw=false){
 // after costs) and has its own zero. Offsets run down from the lane's top in
 // R: top, zero and bottom of each row, with gap R between rows; span is the
 // whole lane in R.
+// Where each exit group's button stands beside the lane, as world heights.
+// Rows whose middles sit closer than one button (need) fan upward from the
+// lowest row, so the buttons never overlap and the lowest stays clear of the
+// dates under the lane; roomy rows keep their own middles.
+export function rowButtons(rows,need){
+  const mids=rows.map(r=>(r.top+r.bottom)/2)
+  if(mids.length<2)return mids
+  const pitch=Math.min(...mids.slice(1).map((m,j)=>mids[j]-m)),low=mids[mids.length-1]
+  return pitch>=need?mids:mids.map(m=>low+(m-low)*need/pitch)
+}
+
 export function laneRows(kinds,gap=.32){
   let at=0
   const rows=kinds.map(g=>{

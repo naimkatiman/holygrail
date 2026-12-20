@@ -36,7 +36,7 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
 .sp-line b { color:var(--text); font-weight:640; font-variant-numeric:tabular-nums }
 .sp-line small { font-size:13px; color:var(--text-3) }
 .sp-gross:before,.sp-cost:before { content:""; width:12px; height:12px; border-radius:3px; background:linear-gradient(#f5c063 0 50%,#e49a2e 50%); box-shadow:inset 0 2px #b55f08 }
-.sp-gross:before { background:none; box-shadow:inset 0 3px #b55f08; border-radius:1px; height:12px }
+.sp-gross:before { height:3px; background:#b55f08; box-shadow:none; border-radius:2px }
 .sp-unit { pointer-events:auto; display:inline-flex; align-items:center; min-height:44px; margin-block:-11px; padding:0; border:0; background:none; font-size:13px; font-weight:560; color:#2348d0; text-decoration:underline; text-decoration-color:#2348d055; text-underline-offset:3px }
 .sp-unit:hover { color:#12339e; text-decoration-color:currentColor }
 
@@ -149,6 +149,7 @@ body[data-view=signals] .stage-chip { position:fixed; top:calc(var(--top-h) + cl
 .sp-handle .rate-hint { display:none }
 /* How far that cost can grow before the history stops making money. */
 .sp-even { display:none }
+.sp-dock-slot .sp-even { display:inline-flex; align-items:center; padding:0 10px 0 4px; font-size:13px; font-weight:560; color:var(--text-3); white-space:nowrap }
 .sp-knob .sp-even { display:block; position:absolute; left:48px; top:calc(100% + 25px); font-size:13px; font-weight:560; color:var(--text-3); white-space:nowrap; pointer-events:none }
 .sp-handle output { padding:0; border:0; background:none; font-size:15px; font-weight:700; color:#7a4a00; font-variant-numeric:tabular-nums }
 .sp-handle .fine { display:flex; gap:2px; margin-left:2px }
@@ -315,7 +316,9 @@ body[data-view=signals] .stage-chip { position:fixed; top:calc(var(--top-h) + cl
   .sp-world .stage-explore { width:52px; height:52px; padding:0; justify-content:center }
   .sp-world .stage-explore span { display:none }
   /* The phone keeps to its word budget: the exit count reads in the chip ("exit 86 of 126"), the break-even in the Costs sheet. */
-  .sp-scope,.sp-knob .sp-even { display:none }
+  .sp-scope,.sp-even { display:none!important }
+  /* Lite has no Explore: the bar takes the whole row. */
+  .sp-flat .sp-bar { right:var(--gutter) }
   /* A phone reads the selected exit from the flag; the full reading is the
      kit's chip while the finger is down, laid over the headline's second
      lines, never over the run under the finger. */
@@ -323,7 +326,9 @@ body[data-view=signals] .stage-chip { position:fixed; top:calc(var(--top-h) + cl
   body[data-view=signals] .stage-chip { top:calc(var(--top-h) + 58px); left:var(--gutter); right:var(--gutter); justify-items:start; transform-origin:0 0 }
   /* The reading takes the place of the headline's second lines while it shows. */
   .sp-stage:has(.sp-reading) :is(.sp-verdict,.sp-line) { visibility:hidden }
-  .sp-kind { display:grid; grid-template-columns:auto auto; justify-items:start; align-content:center; column-gap:6px; min-height:44px; padding:2px 12px 3px 8px; line-height:1.2; text-align:left; translate:var(--dx,0px) 8px }
+  /* The chip carries the flag's value while it shows: one reading at a time. */
+  .sp-reading .sp-tag { visibility:hidden }
+  .sp-kind { display:grid; grid-template-columns:auto auto; justify-items:start; align-content:center; column-gap:6px; min-height:44px; padding:2px 12px 3px 8px; line-height:1.2; text-align:left; translate:calc(var(--dx,0px) + var(--kinds-shift,0px)) 8px }
   .sp-kind span { font-size:12px }
   .sp-kind-mark { grid-row:1/3; align-self:center }
   /* The knob rides the amber layer; the grip stands just right of the run with
@@ -341,12 +346,22 @@ body[data-view=signals] .stage-chip { position:fixed; top:calc(var(--top-h) + cl
   .sp-knob .sp-handle:has(input:focus-visible) { outline:0 }
   .sp-knob .sp-handle:has(input:focus-visible) .sp-grip { outline:3px solid #2348d0; outline-offset:2px }
 }
+/* A short phone's chip is slimmer, so it ends above the stand's top level. */
+@media screen and (max-width:699px) and (max-height:700px) {
+  body[data-view=signals] .stage-chip { top:calc(var(--top-h) + 52px); padding:6px 14px 7px }
+  body[data-view=signals] .stage-chip span { font-size:12px; line-height:16px }
+  body[data-view=signals] .stage-chip b { font-size:15px; line-height:19px }
+  body[data-view=signals] .stage-chip strong { font-size:13px; line-height:17px }
+}
 @media screen and (max-width:360px) {
   .sp-dock-slot .sp-handle .fine { display:none }
   .sp-kind { grid-template-columns:auto; padding:2px 10px 3px }
   .sp-kind-mark { display:none }
   .sp-switch button { padding:0 8px }
-  .sp-stage .sp-summary { padding:0 12px }
+  /* The bar keeps one row beside Explore, so the research line above it stays clear. */
+  .sp-stage .sp-summary { padding:0 12px; gap:0 }
+  .sp-summary .icon { display:none }
+  .sp-setup { flex:0 0 auto }
   /* The research line stays; it wraps to two short lines beside Explore. */
   .sp-honest { line-height:1.3 }
 }
@@ -358,6 +373,8 @@ body[data-view=signals] .stage-chip { position:fixed; top:calc(var(--top-h) + cl
   .sp-figure strong { font-size:clamp(38px,5.4vw,46px) }
   .sp-side { font-size:13px }
   .sp-scope { font-size:13px }
+  /* No room right of the grip: the break-even reads in the Costs sheet. */
+  .sp-knob .sp-even { display:none }
   .sp-kind { display:grid; grid-template-columns:auto auto; justify-items:start; align-content:center; column-gap:5px; padding:2px 10px 3px 7px; line-height:1.2; text-align:left; translate:var(--dx,0px) 24px }
   .sp-read { display:none }
   body[data-view=signals] .stage-chip { top:calc(var(--top-h) + 4px); right:var(--gutter); left:auto }

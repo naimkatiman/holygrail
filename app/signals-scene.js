@@ -1,7 +1,7 @@
 import { createStage, ease } from './stage-kit.js'
 import { paint, phone, daylight, materials, corners, blocks, block, ground } from './clay-world.js'
 import { signalChart, scrubbing } from './signals-flat.js'
-import { crossings, laneSlots, leanFor, dateTicks, LOSS, GAIN } from './signals-shape.js'
+import { crossings, laneSlots, leanFor, dateTicks, rowButtons, LOSS, GAIN } from './signals-shape.js'
 import { Mesh, MeshPhysicalMaterial, MeshStandardMaterial, BufferGeometry, BufferAttribute, DynamicDrawUsage, Color } from '../lib/three.js'
 
 // SignalProof as one porcelain stand. On its deck the running result after
@@ -64,7 +64,9 @@ function slopes(ys,x,n,out){
 }
 
 function model(host,targets,handlers){
-  const {porcelain,line}=materials()
+  const {porcelain}=materials()
+  // Row zero lines: a quiet slate, so three rows do not read as three heavy rules.
+  const line=new MeshStandardMaterial({color:'#56637c',roughness:.6,metalness:0})
   const rough=corners(3),fine=corners(6)
   // The data is glazed, not grained: a clay grain on the ridge's top edge read
   // as a lumpy, melted line where the exact value must be crisp.
@@ -185,12 +187,12 @@ function model(host,targets,handlers){
     part(set,fine,3,-L/2-.3,0,d.zb-.12,-L/2-.12,open?scale.plate:0,d.zf+.12,.02)
     part(set,fine,4,L/2+.12,0,d.zb-.12,L/2+.3,open?scale.plate:0,d.zf+.12,.02)
     // Lane: one recessed panel per row across the front, each with its zero line.
-    const zt=Math.max(.011,stage.pixels(0,-d.gap,d.front)*.75),pad=Math.max(.06,stage.pixels(0,-d.gap,d.front)*4)
+    const zt=Math.max(.008,stage.pixels(0,-d.gap,d.front)*.55),pad=Math.max(.06,stage.pixels(0,-d.gap,d.front)*4)
     for(let k=0;k<4;k++){
       const r=scale.rows[k]
       if(!r){block(panelGeo,rough,k,none,0);block(pieces,rough,k,none,0);continue}
       part(panelGeo,rough,k,-L/2-.2,r.bottom-pad,d.front,L/2+.2,r.top+pad,d.front+.012,.04)
-      part(pieces,rough,k,-L/2-.2,r.zero-zt,d.front+.012,L/2+.2,r.zero+zt,d.front+.024,.006)
+      part(pieces,rough,k,-L/2-.2,r.zero-zt,d.front+.012,L/2+.2,r.zero+zt,d.front+.018,.004)
     }
     // Level lines on the back wall, one per numbered level.
     let k=0
@@ -318,7 +320,7 @@ function model(host,targets,handlers){
     if(compact&&!stage?.exploring){
       const w=size.width-inset.left-inset.right,h=size.height-inset.top-inset.bottom
       const fit=w>40&&h>40?(next.L+.9)*h/w*.9-(next.gap+next.lane+next.below+.3):next.rise
-      const rise=Math.max(6.4,Math.min(12.8,fit))
+      const rise=Math.max(6.4,Math.min(15,fit))
       if(Math.abs(rise-next.rise)>.2)next={...next,rise}
     }
     if(next!==d){d=next;if(stage&&data){scale=measure(data);build();label(true)}}
@@ -369,8 +371,9 @@ function model(host,targets,handlers){
     kinds.forEach((node,k)=>stage.anchor(node,out=>{
       const r=scale.rows[k]
       if(!data?.n||!r)return false
-      if(handlers.small(phone(stage)))out.set(0,-(d.gap+d.lane+d.below),d.front)
-      else out.set(d.L/2+.2,(r.top+r.bottom)/2,d.front+.012)
+      if(handlers.small(phone(stage))){out.set(0,-(d.gap+d.lane+d.below),d.front);return true}
+      // Rows shorter than a button (a small window) fan the buttons apart.
+      out.set(d.L/2+.2,rowButtons(scale.rows,stage.pixels(d.L/2,scale.low,d.front)*46)[k],d.front+.012)
       return true
     },()=>{
       // A phone's row is clamped as one, so its buttons never part.
@@ -489,7 +492,7 @@ function model(host,targets,handlers){
     destroy(){
       chart?.destroy()
       scrap()
-      for(const item of [body.geometry,cost.geometry,edges.geometry,set,marks,hero,pieces,panelGeo,capGeo,grid,resin,glazed,inlay,capTone,edgeMesh.material])item.dispose()
+      for(const item of [body.geometry,cost.geometry,edges.geometry,set,marks,hero,pieces,panelGeo,capGeo,grid,resin,glazed,inlay,capTone,line,edgeMesh.material])item.dispose()
       host.classList.remove('sp-live')
     }
   }

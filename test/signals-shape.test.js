@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { example } from '../lib/examples.js'
 import { analyze } from '../lib/workspace.js'
 import { chartData } from '../app/charts.js'
-import { signalModel, exitKinds, leanFor, reach, exitAt, placeOf, laneSlots, crossings, verdict, exitMoney, laneRows, dateTicks } from '../app/signals-shape.js'
+import { signalModel, exitKinds, leanFor, reach, exitAt, placeOf, laneSlots, crossings, verdict, exitMoney, laneRows, dateTicks, rowButtons } from '../app/signals-shape.js'
 import { multiple } from '../app/ui.js'
 
 const data=example()
@@ -167,4 +167,16 @@ test('date ticks name the first and the last exit first, and never repeat a day'
   assert.deepEqual(dateTicks(t,0),[])
   // All on one day: one tick.
   assert.equal(dateTicks(Float64Array.from([0,1,2]),2).length,1)
+})
+
+test('exit group buttons keep their rows when roomy and fan apart, never overlapping, when rows are short', () => {
+  // World heights: the top row first, each row's top above its bottom.
+  const rows=[{top:0,bottom:-1},{top:-1.2,bottom:-2},{top:-2.2,bottom:-3}]
+  assert.deepEqual(rowButtons(rows,.5),[-.5,-1.6,-2.6])
+  const fanned=rowButtons(rows,2)
+  // The lowest stays at its own row, clear of the dates under the lane.
+  assert.equal(fanned[2],-2.6)
+  for(let k=1;k<fanned.length;k++)assert.ok(fanned[k-1]-fanned[k]>=2-1e-9)
+  assert.ok(fanned[0]>fanned[1]&&fanned[1]>fanned[2])
+  assert.deepEqual(rowButtons([rows[0]],5),[-.5])
 })

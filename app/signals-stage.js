@@ -179,15 +179,17 @@ const handlers={
     }
     // The exit groups hang under the lane, so the room below keeps them clear of the bar.
     // On a short phone the ridge's high end needs room above it for the tag.
-    const top=Math.max(90,head.bottom-base.top+(compact?(size.height<720?30:18):34))
+    const top=Math.max(90,head.bottom-base.top+(compact?(size.height<720?30:10):34))
     const above=Math.min(bar.top,board.querySelector('.sp-honest').getBoundingClientRect().top)
     // A phone adds the dates and the group row under the lane; a wide screen only the dates.
     const bottom=Math.max(60,base.top+size.height-above+(compact?62:30))
     // The phone's right margin holds the cost grip and its value, about 70 px.
     // The drawdown has no grip on the stand, so its wider levels (−10R) get the room.
     const fall=live.now.model.draw
-    const inset=compact?{top,bottom,left:fall?54:42,right:fall?36:size.width<360?64:72}:{top,bottom,left:Math.max(96,size.width*.07),right:Math.max(220,size.width*.17)}
+    const inset=compact?{top,bottom,left:fall?54:42,right:fall?36:size.width<360?64:72}:{top,bottom,left:Math.max(96,size.width*.07),right:Math.max(250,size.width*.17)}
     live.now.band=[top-40,size.height-bottom+40]
+    // A phone's group row centres on the screen, not on the stand (whose right margin holds the grip).
+    live.world.style.setProperty('--kinds-shift',compact?Math.round((inset.right-inset.left)/2)+'px':'0px')
     return inset
   },
   // The highest the flag's foot may sit for a flag from a to b: the flag

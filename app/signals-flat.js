@@ -43,6 +43,8 @@ export function signalChart(host,targets,handlers){
       const inset=handlers.inset({width:w,height:h},w<700,false)
       // A phone keeps 34 px: the last exit's tag leans left on a stem 24 px from its right end and stays off the screen edge.
       room={w,h,inset:{...inset,right:Math.min(inset.right,w<700?34:64)}}
+      // The flat drawing centres its group row itself.
+      host.parentElement.style.setProperty('--kinds-shift','0px')
     }
     const {w,h,inset}=room,compact=w<700,k=compact?TALL:SHARE,small=handlers.small(compact)
     const left=inset.left+(compact?34:48),right=w-inset.right-(small?0:150),top=inset.top,bottom=h-inset.bottom-22
@@ -89,7 +91,7 @@ export function signalChart(host,targets,handlers){
     }
     for(const r of rows)body+='<path class="sp-zero" d="M'+f(left-6)+' '+f(r.zero)+'H'+f(right+6)+'"/>'
     // When the run began and ended, under the lane.
-    const ticks=dateTicks(data.t,n,compact?2:4),placed=[]
+    const ticks=dateTicks(data.t,n,2),placed=[]
     for(const tick of ticks){
       const cx=x(tick.i),half=tick.text.length*3.4+4
       if(cx-half<2||cx+half>w-2||placed.some(([a,b])=>cx+half>a-6&&cx-half<b+6))continue
@@ -130,7 +132,7 @@ export function signalChart(host,targets,handlers){
     const half=handlers.half()+8,mid=Math.max(half,Math.min(w-half,(left+right)/2))
     targets.kinds.forEach((node,j)=>{
       const r=rows[j]
-      if(small)put(node,mid,laneLow+28,n>0&&!!r)
+      if(small)put(node,w/2,laneLow+28,n>0&&!!r)
       else put(node,right+12,r?(r.top+r.bottom)/2:0,n>0&&!!r)
     })
     put(targets.laneName,left-12,rows[0]?.zero??laneTop,false)
