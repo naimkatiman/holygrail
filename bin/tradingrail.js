@@ -1,0 +1,213 @@
+#!/usr/bin/env node
+import { readFile, stat } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
+import { decode, FILE_LIMIT, number, readMarket } from '../lib/files.js'
+import { example } from '../lib/examples.js'
+import { loadFiles, available } from '../lib/workspace.js'
+import { report, checkReport } from '../lib/reports.js'
+import { spreadStats } from '../lib/spreads.js'
+import { buildSpreadReceipt, verifySpreadReceipt, aggregateSpreadIndex } from '../lib/spread-index.js'
+import { startMcpServer } from '../mcp.js'
+
+const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+
+const usage = `TradingRail v${pkg.version} · local execution-cost verification, spread index & MCP server
+
+Usage:
+  tradingrail audit [options]           Replay signals, stress strategies, or check reports (+ CI gates)
+  tradingrail spreads [options]         Measure observed MT5/tick spreads by UTC hour or emit a signed receipt
+  tradingrail index verify <files...>   Verify tradingrail-spread/0.1 receipts
+  tradingrail index merge <files...>    Verify and aggregate receipts into the Open Broker Spread Index
+  tradingrail records <source> [...]    Verify Clasig or TradeClaw public research records
+  tradingrail mcp                       Start the zero-dependency stdio MCP server for AI agents
+
+CI gate options for "tradingrail audit":
+  --fail-if-net-lte <R>                 Exit code 3 if after-cost net result <= R
+  --fail-if-expectancy-lte <R>          Exit code 3 if net expectancy per signal <= R
+  --fail-if-cost-share-gte <pct>        Exit code 3 if modeled costs consume >= pct% of positive gross R
+  --quiet                               Suppress JSON report stdout
+
+Spread options for "tradingrail spreads":
+  --ticks <file>                        Bid/ask tick CSV/TSV export (up to 24 MiB)
+  --symbol <SYM>                        Market symbol if missing from file
+  --offset <minutes>                    Broker UTC offset in minutes east of UTC (default 0)
+  --units <n>                           Base units for linear quote-currency cost (default 1)
+  --receipt                             Emit a signed anonymized tradingrail-spread/0.1 JSON receipt
+  --broker <name>                       Broker label (required with --receipt)
+  --account <tier>                      standard|raw|ecn|pro|cent|other (default standard)`
+
+async function readLocalText(path) {
+  const info = await stat(path)
+  if (!info.isFile() || info.size > FILE_LIMIT) throw Error('Choose a regular file up to 24 MiB.')
+  const bytes = await readFile(path)
+  return decode(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
+}
+
+async function readLocalJson(path) {
+  return JSON.parse((await readLocalText(path)).replace(/^\uFEFF/, ''))
+}
+
+function evaluateGates(doc, gates) {
+  const failures = []
+  const net = doc.view === 'journal' ? doc.results.net : doc.results.summary?.net
+  const expectancy = doc.results.summary?.expectancy
+  const gross = doc.results.summary?.gross
+  const cost = doc.results.summary?.cost
+  if (gates.netLte !== undefined) {
+    if (!Number.isFinite(net)) failures.push('Gate --fail-if-net-lte requires a view with a numeric net result.')
+    else if (net <= gates.netLte) failures.push(`Net result ${net.toFixed(4)} <= threshold ${gates.netLte}`)
+  }
+  if (gates.expectancyLte !== undefined) {
+    if (!Number.isFinite(expectancy)) failures.push('Gate --fail-if-expectancy-lte requires signals or lab view.')
+    else if (expectancy <= gates.expectancyLte) failures.push(`Expectancy ${expectancy.toFixed(4)} <= threshold ${gates.expectancyLte}`)
+  }
+  if (gates.costShareGte !== undefined) {
+    if (!Number.isFinite(gross) || !Number.isFinite(cost)) failures.push('Gate --fail-if-cost-share-gte requires signals or lab view.')
+    else if (gross > 0) {
+      const share = (cost / gross) * 100
+      if (share >= gates.costShareGte) failures.push(`Modeled cost share ${share.toFixed(2)}% >= threshold ${gates.costShareGte}%`)
+    }
+  }
+  return failures
+}
+
+async function runAudit(args) {
+  const kinds = ['prices', 'signals', 'trades', 'equity']
+  const numeric = [
+    'offset', 'interval', 'gap', 'delay', 'minutes', 'spread', 'slip', 'fee',
+    'length', 'stopBps', 'reward', 'fraction', 'riskPct',
+    'fail-if-net-lte', 'fail-if-expectancy-lte', 'fail-if-cost-share-gte'
+  ]
+  const text = /** @type {const} */ ({ type: 'string', multiple: false })
+  const { values: v } = parseArgs({
+    args,
+    allowPositionals: false,
+    options: {
+      help: { type: 'boolean', short: 'h' },
+      quiet: { type: 'boolean', short: 'q' },
+      prices: text, signals: text, trades: text, equity: text, view: text, rule: text, symbol: text, demo: text, verify: text,
+      offset: text, interval: text, gap: text, delay: text, minutes: text, spread: text, slip: text, fee: text,
+      length: text, stopBps: text, reward: text, fraction: text, riskPct: text,
+      'fail-if-net-lte': text, 'fail-if-expectancy-lte': text, 'fail-if-cost-share-gte': text
+    }
+  })
+  if (v.help) return console.log(usage)
+  if (v.demo && kinds.some(k => v[k])) throw Error('Choose synthetic data or files.')
+  const params = {}
+  for (const key of numeric) if (v[key] !== undefined) params[key] = number(v[key], key)
+  const files = {}
+  for (const k of kinds) if (v[k]) files[k] = await readLocalText(v[k])
+  const data = v.demo ? example(v.demo) : loadFiles(files, { symbol: v.symbol, offset: params.offset, interval: (params.interval ?? 0) * 1000 })
+  const view = v.view || Object.keys(available(data)).find(k => available(data)[k])
+  if (!['signals', 'lab', 'journal', 'risk'].includes(view)) throw Error('Choose a supported report view. Practice requires the browser.')
+  if (v.rule && view !== 'lab') throw Error('Use --view lab for built-in strategies.')
+  const costs = {}
+  for (const key of ['spread', 'slip', 'fee', 'minutes', 'delay', 'gap']) if (key in params) costs[key] = params[key]
+  const controls = { ...params, costs, rule: v.rule ?? (data.signals.length ? 'import' : 'breakout') }
+  const doc = await report(view, data, controls)
+  if (v.verify) {
+    const check = await checkReport((await readLocalText(v.verify)).replace(/^\uFEFF/, ''), doc)
+    if (!v.quiet) console.log(check.reason)
+    if (!check.ok) process.exitCode = 2
+    return
+  }
+  const failures = evaluateGates(doc, {
+    netLte: params['fail-if-net-lte'],
+    expectancyLte: params['fail-if-expectancy-lte'],
+    costShareGte: params['fail-if-cost-share-gte']
+  })
+  if (!v.quiet) console.log(JSON.stringify(doc, null, 2))
+  if (failures.length) {
+    console.error('CI cost gate failed: ' + failures.join('; '))
+    process.exitCode = 3
+  }
+}
+
+async function runSpreads(args) {
+  const text = /** @type {const} */ ({ type: 'string', multiple: false })
+  const { values: v } = parseArgs({
+    args,
+    allowPositionals: false,
+    options: {
+      help: { type: 'boolean', short: 'h' },
+      receipt: { type: 'boolean' },
+      ticks: text,
+      symbol: text,
+      offset: text,
+      units: text,
+      broker: text,
+      account: text
+    }
+  })
+  if (v.help) return console.log(usage)
+  if (!v.ticks) throw Error('Supply --ticks <file> pointing to a bid/ask tick CSV or TSV export.')
+  const offset = v.offset !== undefined ? number(v.offset, 'offset') : 0
+  const units = v.units !== undefined ? number(v.units, 'units') : 1
+  const raw = await readLocalText(v.ticks)
+  const market = readMarket(raw, { symbol: v.symbol, offset })
+  if (v.symbol && market.symbol !== v.symbol.trim().toUpperCase()) {
+    throw Error('Entered symbol differs from the tick file.')
+  }
+  if (v.receipt) {
+    const receipt = await buildSpreadReceipt(market, {
+      broker: v.broker,
+      accountType: v.account || 'standard',
+      symbol: v.symbol || market.symbol
+    })
+    console.log(JSON.stringify(receipt, null, 2))
+    return
+  }
+  const stats = spreadStats(market, units)
+  console.log(JSON.stringify({
+    symbol: market.symbol,
+    fromDate: new Date(market.bars[0].t).toISOString().slice(0, 10),
+    toDate: new Date(market.bars.at(-1).t).toISOString().slice(0, 10),
+    units,
+    ...stats
+  }, null, 2))
+}
+
+async function runIndex(args) {
+  const [action, ...paths] = args
+  if (!action || action === '--help' || action === '-h') return console.log(usage)
+  if (!['verify', 'merge'].includes(action)) throw Error('Use "tradingrail index verify <files...>" or "tradingrail index merge <files...>".')
+  if (!paths.length) throw Error('Supply one or more tradingrail-spread/0.1 JSON receipt files.')
+  const docs = []
+  for (const path of paths) docs.push(await readLocalJson(path))
+  if (action === 'verify') {
+    const verified = []
+    for (let i = 0; i < docs.length; i++) {
+      verified.push({ file: paths[i], ...(await verifySpreadReceipt(docs[i])) })
+    }
+    console.log(JSON.stringify({ ok: true, count: verified.length, receipts: verified }, null, 2))
+    return
+  }
+  const index = await aggregateSpreadIndex(docs)
+  console.log(JSON.stringify(index, null, 2))
+}
+
+function runRecords(args) {
+  const script = fileURLToPath(new URL('../records.js', import.meta.url))
+  const res = spawnSync(process.execPath, [script, ...args], { stdio: 'inherit' })
+  if (res.error) throw res.error
+  process.exitCode = res.status ?? 1
+}
+
+async function main() {
+  const [command, ...rest] = process.argv.slice(2)
+  if (!command || command === '--help' || command === '-h') return console.log(usage)
+  if (command === '--version' || command === '-v') return console.log(pkg.version)
+  if (command === 'audit') return runAudit(rest)
+  if (command === 'spreads') return runSpreads(rest)
+  if (command === 'index') return runIndex(rest)
+  if (command === 'records') return runRecords(rest)
+  if (command === 'mcp') return startMcpServer()
+  throw Error(`Unknown command "${command}". Run "tradingrail --help" for usage.`)
+}
+
+main().catch(err => {
+  console.error(err.message)
+  process.exitCode = 1
+})

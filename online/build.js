@@ -1,17 +1,63 @@
 import '../offline.js'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { buildOgPng } from './og.js'
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8').replaceAll('\r\n','\n')
 const directory=new URL('../dist/public/',import.meta.url)
 const write=(name,body)=>writeFileSync(new URL(name,directory),body)
 const sha=text=>createHash('sha256').update(text).digest('base64')
 
+const robots = `User-agent: *
+Allow: /
+
+Sitemap: https://tradingrail.com/sitemap.xml
+`
+
+const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://tradingrail.com/</loc>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://tradingrail.com/quotes/</loc>
+    <changefreq>hourly</changefreq>
+    <priority>0.8</priority>
+  </url>
+</urlset>
+`
+
+const llms = `# TradingRail
+
+> Open-source, local-first execution-cost verification workbench, CLI, MCP server, and Open Broker Spread Index.
+
+## Live tools (browser, zero login, files stay on device)
+- Main workspace: https://tradingrail.com/ (SignalProof, Strategy Lab, TraderDNA Checkup, CopyRisk, MarketReplay, FX exposure, MT5 Spreads)
+- Opt-in indicative quotes: https://tradingrail.com/quotes/ (XAU/USD, EUR/USD, BTC/USD via BiQuote, no account required)
+
+## Developer & AI agent primitives (MIT, zero dependencies, Node >=22.13)
+- CLI & CI backtest gate: \`npx tradingrail audit --prices bars.csv --signals ideas.csv --fail-if-net-lte 0\` (exits 3 when execution costs erase edge)
+- Broker spread measurement & anonymized receipt export: \`npx tradingrail spreads --ticks mt5-ticks.csv --broker "Broker" --account raw --symbol XAUUSD --offset 120 --receipt\`
+- Open Broker Spread Index verification & aggregation: \`npx tradingrail index merge data/spread-index/*.json\`
+- Zero-dependency stdio MCP server: \`npx tradingrail mcp\` (tools: \`audit_signals\`, \`stress_test_strategy\`, \`measure_broker_spreads\`, \`audit_trade_journal\`, \`verify_public_record\`)
+
+## Boundaries
+- Research and verification only. TradingRail does not place orders, offer signals, or provide investment advice.
+- Main workspace enforces CSP \`connect-src 'none'\` after loading.
+- Source code: https://github.com/naimkatiman/holygrail
+`
+
 mkdirSync(directory,{recursive:true})
 const home=read('../dist/TradingRail.html')
   .replace('<html lang="en">','<html lang="en" data-online>')
   .replace("connect-src 'none';","connect-src 'none'; frame-src 'self';")
 write('index.html',home)
+write('og.png',buildOgPng())
+write('robots.txt',robots)
+write('sitemap.xml',sitemap)
+write('llms.txt',llms)
 for(const name of ['demo','quotes']){
   const demo=name==='demo'
   const markup=read(name+'.html')
@@ -38,5 +84,6 @@ function inventory(dir,prefix=''){
     return entry.isDirectory()?inventory(new URL(entry.name+'/',dir),path+'/'):[path]
   })
 }
-if(inventory(directory).sort().join(',')!=='demo/index.html,index.html,quotes/index.html')throw Error('Unexpected hosted asset')
-console.log('Online package ready · / · /demo/ · /quotes/')
+const expected='demo/index.html,index.html,llms.txt,og.png,quotes/index.html,robots.txt,sitemap.xml'
+if(inventory(directory).sort().join(',')!==expected)throw Error('Unexpected hosted asset')
+console.log('Online package ready · / · /demo/ · /quotes/ · /og.png · /robots.txt · /sitemap.xml · /llms.txt')

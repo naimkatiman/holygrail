@@ -31,3 +31,10 @@
 .tick-reading { display:flex; align-items:baseline; gap:4px 12px; flex-wrap:wrap; background:#ecf2ff; padding:12px; border-radius:10px; margin-bottom:10px }
 .tick-reading strong { font-size:13px; color:#2043a8 }
 .tick-reading span { width:100% }
+.tick-contribute { margin-top:12px; border-top:1px solid #d5e0f0; padding-top:10px }
+.tick-contribute summary { cursor:pointer; font-size:14px; font-weight:650; color:#2043a8; padding:4px 0 }
+.tick-contribute-grid { display:grid; grid-template-columns:1fr 140px; gap:10px; margin:10px 0 }
+.tick-contribute-grid label { display:grid; gap:4px; font-size:13px; font-weight:600 }
+.tick-contribute-grid input,.tick-contribute-grid select { width:100%; border:1px solid #bccbe4; border-radius:9px; padding:8px 9px; background:white; font:inherit }
+.tick-contribute-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:6px }
+@media(max-width:480px){ .tick-contribute-grid { grid-template-columns:1fr } }

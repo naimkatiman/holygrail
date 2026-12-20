@@ -1,12 +1,13 @@
 import { views, available } from '../lib/workspace.js'
 import { names, icon } from './ui.js'
 
-const labels={market:'FX',signals:'Signals',lab:'Lab',journal:'Trades',risk:'Risk',replay:'Replay'}
-const groups={market:'Research',journal:'Portfolio',replay:'Practice'}
+const labels={signals:'Signals',lab:'Lab',market:'FX',journal:'Trades',risk:'Risk',replay:'Replay'}
+const groups={signals:'Research',journal:'Portfolio',replay:'Practice'}
+const order=['signals','lab','market','journal','risk','replay']
 
 // Each tool carries its full name (drawer) and a one-word label (desktop rail and phone dock).
 export function navigation(compact=false) {
-  return ['market',...views].map(key=>{
+  return order.map(key=>{
     const group=!compact&&groups[key]?'<h2>'+groups[key]+'</h2>':''
     return group+`<a href="#${key}" data-tool="${key}" title="${names[key]}">
       <span class="tool-glyph">${icon(key,22)}</span>

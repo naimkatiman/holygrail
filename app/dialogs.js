@@ -124,6 +124,10 @@ export function dialogContent(action,ctx,r,index) {
         <div><button class="btn" type="button" data-action="save" aria-describedby="json-info">${icon('export')} Save JSON</button>
           <small id="json-info">Always full results${['journal','risk'].includes(ctx.view)?'':', symbol'} and fingerprint.</small></div>
       </div>
+      <div class="share-actions">
+        <button class="btn" type="button" data-action="copy-png">${icon('chart',15)} Copy PNG</button>
+        <button class="btn" type="button" data-action="copy-summary">${icon('code',15)} Copy verdict</button>
+      </div>
       <details><summary>Verify a JSON report ${icon('down',16)}</summary>
         <p>Compare results against the original files and settings. A match cannot authenticate a publisher or broker. ${ctx.view==='journal'?'The fingerprint covers the net ledger. It cannot verify a charge breakdown at the same net.':''}</p>
         <input id="check-report" type="file" accept=".json" aria-label="Select report to verify">

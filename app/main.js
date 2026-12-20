@@ -30,6 +30,8 @@ import { risk, trader } from './portfolio-view.js'
 import { replay } from './desk.js'
 import { openDialog, fields, requirements, syncImport } from './dialogs.js'
 import { checkFiles, verificationResult } from './record-view.js'
+import { cardInfo } from './card-data.js'
+import { shareSummary } from './scorecard.js'
 
 const el = id => document.getElementById(id)
 const dialog = document.querySelector('dialog')
@@ -39,7 +41,7 @@ function inputById(id) {
   return input
 }
 const titles = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA', risk:'CopyRisk', replay:'MarketReplay' }
-const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'market'
+const hashView = () => location.hash==='#market' ? 'market' : views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
 const ctx = {
   lite:new URLSearchParams(location.search).get('lite')==='1',
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
@@ -467,7 +469,7 @@ async function action(btn) {
     replace(data)
     el('page').focus({preventScroll:true})
   })
-  if(a==='spread-review')return openSpread(dialog)
+  if(a==='spread-review')return openSpread(dialog,download)
   if(a==='review-file')return openDialog(dialog,'import',{...ctx,view:'journal'},current,0)
   if(a==='dismiss') {dialog.close();return}
   if(a==='play') return play()
@@ -494,6 +496,28 @@ async function action(btn) {
       if(!image)throw Error('Could not encode this image. Save the JSON report instead.')
       download(file,image,'image/png')
     }finally{btn.disabled=false}
+    return
+  }
+  if(a==='copy-png') {
+    const canvas=el('evidence-image')
+    if(!(canvas instanceof HTMLCanvasElement))return
+    btn.disabled=true
+    try{
+      if(!navigator.clipboard?.write || typeof ClipboardItem==='undefined') throw Error('Image copy is unavailable in this browser. Use Save PNG instead.')
+      const image=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
+      if(!image)throw Error('Could not encode this image. Use Save PNG instead.')
+      await navigator.clipboard.write([new ClipboardItem({'image/png':image})])
+      toast('PNG copied to clipboard.')
+    }finally{btn.disabled=false}
+    return
+  }
+  if(a==='copy-summary') {
+    if(!current)return
+    const counts=dialog.querySelector('button[data-card-mode="counts"]')?.getAttribute('aria-pressed')==='true'
+    const text=shareSummary(cardInfo(ctx.view,ctx.data.demo,current,counts,!!ctx.data.broker))
+    if(!navigator.clipboard?.writeText) throw Error('Clipboard access is unavailable here. Use Save PNG or Save JSON instead.')
+    await navigator.clipboard.writeText(text)
+    toast('Summary copied to clipboard.')
     return
   }
   if(a==='save') return download('tradingrail-'+ctx.view+'.json',JSON.stringify(await activeReport(),null,2),'application/json')

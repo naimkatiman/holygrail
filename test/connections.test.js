@@ -57,11 +57,24 @@ test('the edge only serves local page assets and never forwards credentials or q
   assert.equal((await run('/demo/','POST')).status,405)
   assert.equal((await run('/demo/index.html')).status,404)
   assert.equal((await run('/api/v1/accounts')).status,404)
+  assert.equal((await run('/og.png?leak=1')).status,302)
   const demo=await run('/demo/'), quotes=await run('/quotes/')
+  const og=await run('/og.png'), robots=await run('/robots.txt'), sitemap=await run('/sitemap.xml'), llms=await run('/llms.txt')
   assert.equal(demo.headers.get('cache-control'),'no-store')
   assert.equal(demo.headers.get('content-security-policy'),"frame-ancestors 'self'; sandbox allow-scripts")
   assert.equal(quotes.headers.get('content-security-policy'),"frame-ancestors 'none'")
-  assert.deepEqual(seen,['https://tradingrail.com/demo/','https://tradingrail.com/quotes/'])
+  assert.equal(og.headers.get('content-type'),'image/png')
+  assert.equal(robots.headers.get('content-type'),'text/plain; charset=utf-8')
+  assert.equal(sitemap.headers.get('content-type'),'application/xml; charset=utf-8')
+  assert.equal(llms.headers.get('content-type'),'text/plain; charset=utf-8')
+  assert.deepEqual(seen,[
+    'https://tradingrail.com/demo/',
+    'https://tradingrail.com/quotes/',
+    'https://tradingrail.com/og.png',
+    'https://tradingrail.com/robots.txt',
+    'https://tradingrail.com/sitemap.xml',
+    'https://tradingrail.com/llms.txt'
+  ])
 })
 
 test('anonymous visitors reach the quote board without credentials or a query relay',async()=>{
@@ -86,6 +99,13 @@ test('public pages have separate hashed scripts and the download permits no conn
   assert.match(offline,/connect-src 'none'/)
   assert.doesNotMatch(offline,/frame-src|<html lang="en" data-online/)
   assert.match(hosted,/connect-src 'none'; frame-src 'self'/)
+  assert.match(hosted,/property="og:image" content="https:\/\/tradingrail\.com\/og\.png"/)
+  assert.match(hosted,/name="twitter:card" content="summary_large_image"/)
+  const ogBytes=await readFile(new URL('../dist/public/og.png',import.meta.url))
+  assert.deepEqual([...ogBytes.subarray(0,8)],[137,80,78,71,13,10,26,10])
+  assert.match(await read('public/robots.txt'),/Sitemap: https:\/\/tradingrail\.com\/sitemap\.xml/)
+  assert.match(await read('public/sitemap.xml'),/https:\/\/tradingrail\.com\/quotes\//)
+  assert.match(await read('public/llms.txt'),/npx tradingrail mcp/)
   for(const name of ['demo','quotes']){
     const page=await read('public/'+name+'/index.html')
     const blocks=[...page.matchAll(/<(script|style)>([\s\S]*?)<\/\1>/g)]
