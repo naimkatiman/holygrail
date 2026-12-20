@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { span, reached, horizons, ceilingOf, keepEnd, periods } from '../app/reference-windows.js'
+import { span, reached, horizons, ceilingOf, keepEnd, periods, lost, tally, countLine, limitValue } from '../app/reference-windows.js'
+import { windowTable } from '../app/reference-table.js'
 import { sizes, field, modeOf, extent, ranked } from '../app/reference-parts.js'
 import { labelLayer } from '../app/reference-labels.js'
 import { scrubbing, LINGER } from '../app/reference-flat.js'
@@ -41,7 +42,7 @@ test('the ranked row runs from the best change to the worst, and the windows pas
   for(let k=1;k<order.length;k++)assert.ok(v[order[k-1]]>=v[order[k]])
   order.forEach((i,k)=>assert.equal(rank[i],k))
   const hits=w.filter(p=>reached(p,1)).length
-  // the last `hits` ranks are exactly the windows that lost more than the limit
+  // the last `hits` ranks are exactly the windows that lost the limit or more
   assert.ok(order.slice(-hits).every(i=>reached(w[i],1)))
   assert.ok(order.slice(0,-hits).every(i=>!reached(w[i],1)))
 })
@@ -79,6 +80,29 @@ test('the frame keeps every bar and the air for its chips inside the field at an
   assert.equal(modeOf({width:390,height:844}),'compact')
   assert.equal(modeOf({width:1356,height:930},{width:1440,height:930}),'wide')
   assert.equal(modeOf({width:1100,height:600},{width:1184,height:600}),'wide')
+})
+
+test('a window that lost exactly the limit counts, and every place that states the count says "or more"',t=>{
+  const w=c=>({start:'2024-12-10',end:'2024-12-17',change:c,pnl:c*1e4})
+  assert.equal(reached(w(-.01),1),true)
+  assert.equal(reached(w(-.005),.5),true)
+  assert.equal(reached(w(-.0099),1),false)
+  const phrase='lost 1% or more',text=h=>h.replace(/<[^>]*>/g,'')
+  assert.equal(lost(1),phrase)
+  // the chip under the headline, the sheet's note and the limit handle's spoken value
+  assert.equal(text(countLine(15,59,1)),'15 of 59 '+phrase)
+  assert.equal(tally(15,59,1),'15 of 59 windows '+phrase)
+  assert.equal(limitValue(15,59,1),'1%, 15 of 59 windows '+phrase)
+  assert.equal(lost(.5),'lost 0.5% or more')
+  // the table under the frame: its caption, its column, and a Yes for the exact limit
+  t.mock.timers.enable({apis:['setTimeout']})
+  const section={innerHTML:''},table=windowTable(section)
+  table.set([w(-.01),w(-.0099)],{quote:'USD',limit:1,span})
+  const page=text(section.innerHTML)
+  assert.ok(page.includes('A window counts when it '+phrase),page)
+  assert.ok(page.includes('L'+phrase.slice(1)),page)
+  assert.deepEqual(section.innerHTML.match(/<td>(<b>Yes<\/b>|No)<\/td>/g),['<td>No</td>','<td><b>Yes</b></td>'])
+  for(const said of [text(countLine(15,59,1)),tally(15,59,1),limitValue(15,59,1),page])assert.doesNotMatch(said,/more than|lost over/i)
 })
 
 // A stand-in for the chip nodes: fixed sizes, a style and a transform.

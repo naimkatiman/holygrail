@@ -36,7 +36,7 @@ body.staged[data-view=market] #heading { margin:0 }
 body:not([data-view]) #content:empty { min-height:100svh }
 
 /* Headline: the shown window's change, its period and dates, the position
-   that made it, and how often the period lost more than the limit. */
+   that made it, and how often the period lost the limit or more. */
 .fx-head { position:absolute; z-index:3; left:calc(var(--gut) + 4px); top:calc(var(--top-h,64px) + 2px); display:grid; justify-items:start; pointer-events:none; max-width:min(620px,calc(100% - 2 * var(--gut))) }
 .fx-head button { pointer-events:auto }
 .fx-result p,.fx-head p { margin:0 }

@@ -14,6 +14,14 @@ export function span(start,end){
 
 // The loss count: a window counts when it lost the limit or more.
 export const reached=(p,limit)=>p.change*100<=-limit+1e-10
+export const percent=n=>Number(n.toFixed(1))+'%'
+// Every place that states the count words it the way reached counts it.
+export const lost=limit=>'lost '+percent(limit)+' or more'
+// The count as the chip under the headline, the sheet's note and the limit
+// handle's spoken value state it.
+export const countLine=(hits,size,limit)=>'<b id="fx-hit">'+hits+' of '+size+'</b> <span>lost</span> <b id="fx-level">'+percent(limit)+'</b> <span>or more</span>'
+export const tally=(hits,size,limit)=>hits+' of '+size+' windows '+lost(limit)
+export const limitValue=(hits,size,limit)=>percent(limit)+', '+tally(hits,size,limit)
 
 // All four holding periods and every chip's reading, computed once per
 // dataset. Values by slot (end date), NaN before a period's first window.

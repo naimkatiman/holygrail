@@ -2,7 +2,7 @@ import { polarity } from '../lib/levels.js'
 import { referenceScene } from './reference-scene.js'
 import { windowTable } from './reference-table.js'
 import { extent } from './reference-parts.js'
-import { periods, span, reached, horizons, ceilingOf, keepEnd } from './reference-windows.js'
+import { periods, span, reached, horizons, ceilingOf, keepEnd, percent, countLine, tally, limitValue } from './reference-windows.js'
 import { icon } from './ui.js'
 
 const pairs=['EUR/USD','USD/MYR','USD/JPY','GBP/USD','EUR/MYR']
@@ -10,7 +10,6 @@ const options={pair:pairs[0],units:10000,side:1,steps:5,limit:1,end:''}
 const date=d=>new Date(d+'T00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})
 const day=d=>date(d)+' '+d.slice(0,4)
 const signed=(n,dp=2)=>n.toLocaleString('en-US',{signDisplay:'exceptZero',minimumFractionDigits:dp,maximumFractionDigits:dp}).replace('-','−')
-const percent=n=>Number(n.toFixed(1))+'%'
 const source='https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html'
 const link=`<a href="${source}" target="_blank" rel="noopener noreferrer">European Central Bank ${icon('arrow',14)}</a>`
 const list=(items,name)=>items.map(([value,title])=>`<button type="button" data-fx="${name}" value="${value}">${title}</button>`).join('')
@@ -40,7 +39,7 @@ export function mountMarket(el,lite,save){
         </button>
         <button type="button" class="fx-source" aria-expanded="false" aria-controls="fx-more" aria-label="Data source, methods and downloads">${icon('info',18)}<span>${named}</span></button>
       </div>
-      <p class="fx-count"><i class="fx-swatch" aria-hidden="true"></i><b id="fx-hit"></b> <span>lost over</span> <b id="fx-level"></b></p>
+      <p class="fx-count"><i class="fx-swatch" aria-hidden="true"></i><span id="fx-tally"></span></p>
     </div>
     <div class="fx-scene"><svg width="100%" height="100%" aria-hidden="true"></svg></div>
     <svg class="fx-ties" aria-hidden="true" width="100%" height="100%"><path/><path/></svg>
@@ -59,7 +58,7 @@ export function mountMarket(el,lite,save){
         <small id="fx-error" hidden>Enter 1 to 100,000,000 whole units.</small>
       </div>
       <div class="fx-field"><label for="fx-limit">Loss limit</label>
-        <select id="fx-limit" aria-label="Loss of more than">${presets.map(p=>`<option value="${p}">${p}%</option>`).join('')}<option value="" hidden></option></select>
+        <select id="fx-limit">${presets.map(p=>`<option value="${p}">${p}%</option>`).join('')}<option value="" hidden></option></select>
         <span class="fx-note" id="fx-count"></span>
       </div>
       <button type="button" class="fx-done">Done</button>
@@ -141,11 +140,9 @@ export function mountMarket(el,lite,save){
   // The limit changes the count and the colours. No window is recalculated.
   function count(){
     const size=windows.length,hits=windows.filter(p=>reached(p,fx.limit)).length,text=percent(fx.limit)
-    const hit=q('#fx-hit')
-    hit.textContent=hits+' of '+size
-    write('level',text)
+    q('#fx-tally').innerHTML=countLine(hits,size,fx.limit)
     write('knob-value',text)
-    write('count',hits+' of '+size+' windows lost more')
+    write('count',tally(hits,size,fx.limit))
     const preset=presets.includes(fx.limit)
     custom.hidden=preset
     custom.value=preset?'':String(fx.limit)
@@ -153,7 +150,7 @@ export function mountMarket(el,lite,save){
     limit.value=String(fx.limit)
     knob.setAttribute('aria-valuemax',String(ceiling))
     knob.setAttribute('aria-valuenow',String(fx.limit))
-    knob.setAttribute('aria-valuetext',text+', '+hits+' of '+size+' windows lost more than '+text)
+    knob.setAttribute('aria-valuetext',limitValue(hits,size,fx.limit))
     table.limit(fx.limit)
   }
   // The scale of the shown period: its own windows and the limit.
