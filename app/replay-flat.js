@@ -1,156 +1,131 @@
-import { moved } from './stage-kit.js'
+import { scrubber } from './scrub.js'
 import { phone } from './clay-world.js'
+import { tagLayer } from './replay-tags.js'
 
-// Keeps the level tags apart. Each tag keeps a leader back to its own level.
-export function settle(pills,reach) {
-  const rows=[]
-  for(const node of pills){
-    if(node.hidden||node.style.visibility==='hidden')continue
-    const box=node.getBoundingClientRect()
-    if(!box.height)continue
-    const old=Number(node.dataset.stack||0)
-    rows.push({node,top:box.top-old,size:box.height,old})
-  }
-  rows.sort((a,b)=>a.top-b.top)
-  const groups=[]
-  for(const row of rows){
-    let group={rows:[row],top:row.top,size:row.size}
-    while(groups.length&&groups.at(-1).top+groups.at(-1).size+5>group.top){
-      const above=groups.pop(),all=[...above.rows,...group.rows],size=above.size+5+group.size
-      let run=0,sum=0
-      for(const item of all){sum+=item.top-run;run+=item.size+5}
-      group={rows:all,top:sum/all.length,size}
-    }
-    groups.push(group)
-  }
-  for(const group of groups){
-    let run=0
-    for(const row of group.rows){
-      const shift=Math.round(group.top+run-row.top)
-      run+=row.size+5
-      if(shift===row.old&&row.node.dataset.reach===String(reach))continue
-      row.node.dataset.stack=String(shift)
-      row.node.dataset.reach=String(reach)
-      row.node.style.setProperty('--stack',shift+'px')
-      row.node.style.setProperty('--lead',Math.hypot(reach,shift).toFixed(1)+'px')
-      row.node.style.setProperty('--tilt',Math.atan2(shift,reach).toFixed(3)+'rad')
-    }
+// Space the headline and the control bar claim, measured from the page, so
+// the board and the flat chart always clear them. Read on resize only.
+export function frameOf(host,targets,size,compact,exploring=false){
+  const base=host.getBoundingClientRect(),result=targets.result.getBoundingClientRect(),bar=targets.bar.getBoundingClientRect()
+  // On a phone the progress strip sits on the bar: the board ends above it.
+  const strip=targets.corner?.getBoundingClientRect(),low=strip&&strip.height&&strip.top>base.top+size.height/2?Math.min(bar.top,strip.top):bar.top
+  // Where the corner buttons sit at the top (landscape phone), the board starts under them.
+  const high=strip&&strip.height&&strip.bottom<base.top+size.height/2?strip.bottom-base.top+10:0
+  const top=Math.max(compact?96:120,result.bottom-base.top+(compact?8:18),high)
+  const bottom=exploring?112:Math.max(40,base.top+size.height-low+(compact?8:22))
+  const side=compact?6:Math.max(28,size.width*.035)
+  return {top,bottom,left:side,right:side}
+}
+
+// What both the board and the flat chart hand to the kit's scrubber: p runs
+// from the oldest candle on the desk (0) to the newest (1), one stop per
+// candle. The axis ends at "now": a scrub inspects history, it never reveals.
+export function scrubbing(handlers,count,hover){
+  const last=()=>Math.max(1,count()-1)
+  const pick=p=>{const i=Math.round(p*last());if(i!==handlers.current())handlers.select(i)}
+  return {
+    label:'Revealed candles. Drag sideways or use the arrow keys to inspect one.',
+    steps:count,position:()=>Math.max(0,handlers.current())/last(),
+    start(p){handlers.quiet(true);pick(p)},move:pick,end(p){pick(p);handlers.quiet(false)},tap:pick,
+    hover:(p,event)=>hover(p===null?null:Math.round(p*last()),event),
+    read:handlers.read
   }
 }
 
 // Flat desk for Lite, for browsers without WebGL, after a lost context and
-// for print. Same scale, same colours, same gestures.
-export function flatDesk(host,targets,handlers) {
-  const svg=host.querySelector('svg'),seen={x:NaN,y:NaN}
-  const levels=[targets.target,targets.last,targets.entry,targets.stop]
-  let model=null,area=null,hovered=-1,picked=-1,held=null,over=''
-  const put=(node,x,y,show=true)=>{
-    node.style.visibility=show?'':'hidden'
-    node.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px)'
-  }
+// for print. Same board, same hidden part, same trade, same labels, same
+// gestures.
+export function flatDesk(host,targets,handlers,live=true){
+  const svg=host.querySelector('svg'),labels=tagLayer(targets)
+  let model=null,area=null,hovered=-1,picked=-1,held=false,tried=null
+  const chosen=()=>hovered>=0?hovered:picked
+  const n0=v=>Math.max(0,v)
   function draw(){
     const w=host.clientWidth,h=host.clientHeight
-    if(!w||!h||!model)return
-    const small=phone({width:w}),{points,min,max,plan}=model,n=points.length
-    // Outer case, then the well the candles sit in. The left rim holds the scale.
-    const left=small?8:Math.max(30,w*.03),right=w-(small?8:Math.max(170,w*.125))
-    const top=small?Math.min(152,h*.182)+4:Math.max(186,h*.205),bottom=h-(small?Math.min(262,h*.312)+10:Math.max(112,h*.122)+14)
-    const wellLeft=left+(small?52:66),wellRight=right-10,wellTop=top+10,wellBottom=bottom-34,future=small?112:52
-    const pitch=Math.min(44,(wellRight-wellLeft-future-10)/Math.max(n,8)),edge=wellRight-future,half=Math.max(1.5,Math.min(14,pitch*.35))
-    const X=i=>edge-(n-i-.5)*pitch,span=(wellBottom-wellTop-40)/(max-min),Y=v=>wellBottom-20-(v-min)*span
-    const shelf=v=>Math.max(wellTop+7,Math.min(wellBottom-7,Y(v)))
-    area={left:wellLeft,right:wellRight,top:wellTop,bottom:wellBottom,pitch,edge,n,span,shelf}
-    let body='<defs><linearGradient id="rp-well" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#dfe4ed"/><stop offset=".16" stop-color="#eef1f6"/><stop offset="1" stop-color="#f4f6f9"/></linearGradient></defs>'+
-      '<rect class="rp-board" x="'+left+'" y="'+top+'" width="'+(right-left)+'" height="'+(bottom-top)+'" rx="14"/>'+
-      '<rect class="rp-well" x="'+wellLeft+'" y="'+wellTop+'" width="'+(wellRight-wellLeft)+'" height="'+(wellBottom-wellTop)+'" rx="8"/>'
-    if(points[hovered>=0?hovered:picked])body+='<rect class="rp-column" x="'+(X(hovered>=0?hovered:picked)-pitch/2)+'" y="'+(wellTop+4)+'" width="'+pitch+'" height="'+(wellBottom-wellTop-8)+'" rx="3"/>'
-    for(const tick of model.ticks)body+='<path class="rp-groove" d="M'+(wellLeft+6)+' '+Y(tick.v)+'H'+(wellRight-6)+'"/>'
+    if(w<2||h<2||!model)return
+    const small=phone({width:w}),inset=frameOf(host,targets,{width:w,height:h},small||h<=610&&w>h)
+    const {points,min,max,plan}=model,n=points.length
+    const x0=inset.left,x1=w-inset.right,y0=inset.top,y1=h-inset.bottom
+    const left=x0+labels.gutter(small),right=n0(x1-10),top=y0+10,bottom=Math.max(top+40,y1-34)
+    const future=Math.max((right-left)*(small?.3:.15),small?108:176),now=right-future
+    const start=left+8,end=now-8,pitch=n0(end-start)/Math.max(n,6),half=Math.max(1.25,Math.min(16,pitch*.34)),wick=Math.max(.75,pitch*.05)
+    const pad=10,X=i=>end-(n-i-.5)*pitch,Y=v=>bottom-pad-(v-min)/(max-min||1)*n0(bottom-top-pad*2)
+    const shelf=v=>Math.max(top+3,Math.min(bottom-3,Y(v)))
+    area={left,right,now,top,bottom,start,end,pitch,n}
+    const rect=(cls,x,y,width,height,r=0,extra='')=>'<rect class="'+cls+'" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+n0(width).toFixed(1)+'" height="'+n0(height).toFixed(1)+'" rx="'+n0(Math.min(r,width/2,height/2)).toFixed(1)+'"'+extra+'/>'
+    const line=(cls,a,b,y)=>b>a?'<path class="'+cls+'" d="M'+a.toFixed(1)+' '+y.toFixed(1)+'H'+b.toFixed(1)+'"/>':''
+    const band=(cls,a,b,p,q)=>Number.isFinite(p)&&Number.isFinite(q)&&b>a?rect(cls,a,Math.min(shelf(p),shelf(q)),b-a,Math.abs(shelf(p)-shelf(q)),2):''
+    let body=rect('rp-board',x0,y0,x1-x0,y1-y0,16)+rect('rp-well',left,top,right-left,bottom-top,6)
+    for(const tick of model.ticks){const y=Y(tick.v);if(y>top+2&&y<bottom-2)body+=line('rp-groove',left+4,right-4,y)}
+    const c=chosen()
+    if(points[c])body+='<path class="rp-column" d="M'+X(c).toFixed(1)+' '+(top+3).toFixed(1)+'V'+(bottom-3).toFixed(1)+'"/>'
+    const closed=model.closed&&points[model.closed.from]&&points[model.closed.to]?model.closed:null
+    // The plan tried on the inspected candle, else a trade closed this step.
+    const t=tried&&points[tried.from]&&points[tried.to]?tried:null
+    if(t){
+      const a=points[t.fill]?X(t.fill)-pitch/2:X(t.from)+pitch/2,b=Math.max(a+pitch/2,X(t.to)+pitch/2),base=t.entry??t.plan
+      body+=band('rp-zone was gain',a,b,base,t.target)+band('rp-zone was loss',a,b,base,t.stop)+(t.target>=min&&t.target<=max?line('rp-rail target thin',a,b,shelf(t.target)):'')+(t.stop>=min&&t.stop<=max?line('rp-rail stop thin',a,b,shelf(t.stop)):'')
+    }else if(closed?.fresh){
+      const a=X(closed.from)-pitch/2,b=X(closed.to)+pitch/2
+      body+=band('rp-zone gain',a,b,closed.entry,closed.target)+band('rp-zone loss',a,b,closed.entry,closed.stop)
+      for(const [kind,v] of [['target',closed.target],['stop',closed.stop]])if(v>=min&&v<=max)body+=line('rp-rail thin '+kind,a,b,shelf(v))
+    }
     points.forEach((p,i)=>{
-      const up=p.c>=p.o,kind=(up?'up':'down')+(i===hovered||i===picked?' on':''),high=Y(Math.max(p.o,p.c)),tall=Math.max(2,Math.abs(Y(p.o)-Y(p.c))),cap=Math.min(3,tall/2)
-      body+='<rect class="rp-wick '+kind+'" x="'+(X(i)-1)+'" width="2" y="'+Y(p.h)+'" height="'+Math.max(2,Y(p.l)-Y(p.h))+'" rx="1"/>'+
-        '<rect class="rp-body '+kind+'" x="'+(X(i)-half)+'" width="'+half*2+'" y="'+high+'" height="'+tall+'" rx="'+Math.min(3,half*.6)+'"/>'+
-        '<rect class="rp-band" x="'+(X(i)-half)+'" width="'+half*2+'" y="'+(up?high:high+tall-cap)+'" height="'+cap+'" rx="1"/>'
+      const up=p.c>=p.o,kind=(up?'up':'down')+(i===c?' on':''),high=Y(Math.max(p.o,p.c)),tall=Math.max(2.5,Math.abs(Y(p.o)-Y(p.c)))
+      body+=rect('rp-wick '+kind,X(i)-wick,Y(p.h),wick*2,Math.max(2,Y(p.l)-Y(p.h)),wick)+rect('rp-body '+kind,X(i)-half,high-(tall>Math.abs(Y(p.o)-Y(p.c))?(tall-Math.abs(Y(p.o)-Y(p.c)))/2:0),half*2,tall,Math.min(3,half*.4))
     })
-    const a=hovered>=0?hovered:picked
-    if(points[a])body+='<rect class="rp-inlay" x="'+(X(a)-Math.max(5,pitch*.42))+'" y="'+(wellBottom+3)+'" width="'+Math.max(10,pitch*.84)+'" height="5" rx="2.5"/>'
-    if(plan)for(const kind of ['target','stop'])body+='<rect class="rp-glass '+kind+(over===kind||held?.kind===kind?' on':'')+'" x="'+(wellLeft+2)+'" width="'+(wellRight-wellLeft-4)+'" y="'+(shelf(plan[kind])-6)+'" height="12" rx="6"/><path class="rp-rail '+kind+'" d="M'+(wellLeft+2)+' '+shelf(plan[kind])+'H'+(wellRight-2)+'"/>'
-    if(model.entry!=null){
-      body+='<path class="rp-cord" d="M'+(wellLeft+4)+' '+shelf(model.entry)+'H'+(wellRight-2)+'"/>'
-      if(points[model.filled])body+='<circle class="rp-stud" cx="'+X(model.filled)+'" cy="'+shelf(model.entry)+'" r="4.5"/>'
-      const a=shelf(model.entry),b=shelf(model.last.c)
-      if(model.open)body+='<rect class="rp-gauge'+(model.open.net<0?' down':'')+'" x="'+(wellRight-12)+'" width="8" y="'+Math.min(a,b)+'" height="'+Math.max(3,Math.abs(a-b))+'" rx="3"/>'
+    // The hidden part and its hard edge at now.
+    // Reeded glass, one flute per candle slot, as on the board.
+    body+='<defs><linearGradient id="rp-flute" x1="0" x2="1"><stop offset="0" stop-color="#c7cfdd"/><stop offset=".45" stop-color="#f4f6fa"/><stop offset="1" stop-color="#cfd6e3"/></linearGradient><pattern id="rp-flutes" patternUnits="userSpaceOnUse" x="'+now.toFixed(1)+'" y="0" width="'+Math.max(4,pitch).toFixed(2)+'" height="8"><rect width="'+Math.max(4,pitch).toFixed(2)+'" height="8" fill="url(#rp-flute)"/></pattern></defs>'
+    body+=rect('rp-veil',now,top,right-now,bottom-top,0)+rect('rp-reed',now,top,right-now,bottom-top,0)
+    const fill=model.filled>=0&&points[model.filled]?model.filled:-1,base=model.entry??model.last.c,since=model.since>=0&&points[model.since]?model.since:-1,from=since>=0?X(since)-pitch/2:now
+    if(plan){
+      // A plan not yet traded is a draft: faint zones and dashed rails.
+      const draft=plan.locked?'':' draft'
+      body+=band('rp-zone gain'+draft,from,right,base,plan.target)+band('rp-zone loss'+draft,from,right,base,plan.stop)
+      body+=line('rp-rail target'+draft+(held==='target'?' on':''),from,right,shelf(plan.target))+line('rp-rail stop'+draft+(held==='stop'?' on':''),from,right,shelf(plan.stop))
     }
-    body+='<path class="rp-now" d="M'+(X(n-1)+half)+' '+Y(model.last.c)+'H'+(wellRight-2)+'"/>'
+    if(since>=0)body+=line('rp-cord',fill>=0?X(fill):from,right,shelf(model.entry))
+    if(fill>=0)body+='<circle class="rp-stud" cx="'+X(fill).toFixed(1)+'" cy="'+shelf(model.entry).toFixed(1)+'" r="5"/>'
+    if(closed&&!t&&!closed.cut)body+='<circle class="rp-stud" cx="'+X(closed.from).toFixed(1)+'" cy="'+shelf(closed.entry).toFixed(1)+'" r="5"/>'
+    if(closed&&!t)body+='<circle class="rp-stud '+(closed.net<0?'loss':'gain')+'" cx="'+X(closed.to).toFixed(1)+'" cy="'+shelf(closed.exit).toFixed(1)+'" r="5"/>'
+    if(t&&t.entry!=null&&points[t.fill])body+='<circle class="rp-stud" cx="'+X(t.fill).toFixed(1)+'" cy="'+shelf(t.entry).toFixed(1)+'" r="4.5"/>'
+    if(t&&t.entry!=null&&!t.open)body+='<circle class="rp-stud '+(t.net<0?'loss':'gain')+'" cx="'+X(t.to).toFixed(1)+'" cy="'+shelf(t.exit).toFixed(1)+'" r="5"/>'
+    body+=line('rp-now',X(n-1)+half,now,Y(model.last.c))+'<path class="rp-edge" d="M'+now.toFixed(1)+' '+(top-2).toFixed(1)+'V'+(bottom+2).toFixed(1)+'"/>'
     svg.innerHTML=body
-    targets.ticks.forEach((node,k)=>{const tick=model.ticks[k];put(node,wellLeft-8,tick?Y(tick.v):0,Boolean(tick))})
-    targets.times.forEach((node,k)=>{const mark=model.times[k];put(node,mark?X(mark.i):0,bottom-16,Boolean(mark))})
-    const side=small?wellRight-2:right+2
-    put(targets.stop,side,plan?shelf(plan.stop):0,Boolean(plan))
-    put(targets.target,side,plan?shelf(plan.target):0,Boolean(plan))
-    put(targets.entry,side,model.entry==null?0:shelf(model.entry),model.entry!=null)
-    put(targets.last,side,Y(model.last.c))
-    put(targets.tag,points[a]?X(a):0,points[a]?Y(points[a].h)-2:0,Boolean(points[a]))
-    settle(levels,16)
+    labels.place({left,now,right,top,bottom,board:[x0,y0,x1,y1],under:()=>(bottom+y1)/2,n,small,width:w,height:h,y:shelf,x:X,high:i=>Y(points[i].h),low:i=>Y(points[i].l)},model,c,held)
   }
-  const spot=event=>{
-    const box=host.getBoundingClientRect()
-    return [event.clientX-box.left,event.clientY-box.top]
+  const inside=event=>{
+    if(!area)return false
+    const box=host.getBoundingClientRect(),x=event.clientX-box.left,y=event.clientY-box.top
+    return x>=area.left&&x<=area.now&&y>=area.top-6&&y<=area.bottom+6
   }
-  const column=x=>Math.max(0,Math.min(area.n-1,Math.floor((x-(area.edge-area.n*area.pitch))/area.pitch)))
-  // A level first, then the candle column under the pointer.
-  function find(event){
-    if(!area)return null
-    const [x,y]=spot(event)
-    if(x<area.left||x>area.right||y<area.top||y>area.bottom)return null
-    if(model.plan&&!model.plan.locked)for(const kind of ['stop','target'])if(Math.abs(y-area.shelf(model.plan[kind]))<=9)return kind
-    return column(x)
-  }
-  function hover(hit){
-    const next=typeof hit==='number'?hit:-1,name=typeof hit==='string'?hit:''
-    host.style.cursor=name?'ns-resize':''
-    if(next===hovered&&name===over)return
+  function hover(i){
+    const next=i??-1
+    host.style.cursor=next<0?'':'ew-resize'
+    if(next===hovered)return
     hovered=next
-    over=name
     draw()
-    handlers.tag(hovered>=0?hovered:picked,false)
+    handlers.hover(next)
   }
-  host.onpointerdown=event=>{
-    if(!event.isPrimary||event.button>0)return
-    const hit=find(event)
-    if(hit===null){if(picked>=0){picked=-1;draw();handlers.tag(-1,true)}return}
-    try{host.setPointerCapture(event.pointerId)}catch{}
-    hovered=-1
-    if(typeof hit==='string'){
-      held={kind:hit,y:spot(event)[1],from:model.plan[hit],span:area.span}
-      handlers.grab(hit)
-    }else{picked=hit===picked?-1:hit;handlers.tag(picked,true)}
-    draw()
-  }
-  host.onpointermove=event=>{
-    if(host.hasPointerCapture(event.pointerId)){
-      if(held)handlers.level(held.kind,held.from-(spot(event)[1]-held.y)/held.span)
-      else if(area){const i=column(spot(event)[0]);if(i!==picked){picked=i;draw();handlers.tag(i,true)}}
-      return
-    }
-    if(event.pointerType!=='mouse'||!moved(event,seen))return
-    hover(find(event))
-  }
-  host.onpointerup=host.onpointercancel=()=>{
-    if(!held)return
-    held=null
-    handlers.drop()
-    draw()
-  }
-  host.onpointerleave=()=>hover(null)
+  const count=()=>model?model.points.length:1
+  const scrub=live?scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:null)),claim:inside,relay:[targets.tag],span:()=>{
+    if(!area)return [0,0,host.clientWidth,0]
+    const a=area.end-(area.n-.5)*area.pitch,b=area.end-.5*area.pitch
+    return [a,area.bottom,b,area.bottom]
+  }}):null
   const watch=new ResizeObserver(draw)
   watch.observe(host)
   return {
-    set(next){model=next;if(!next.live)hovered=-1;draw()},
-    pick(i){picked=i;draw()},
-    span:()=>area?.span||1,
+    set(next){model=next;model.trial=tried;if(!next.live)hovered=-1;labels.measure();draw()},
+    pick(i){picked=i;hovered=-1;draw();scrub?.sync()},
+    hold(on){held=on;draw()},
+    trial(next){tried=next;if(model){model.trial=next;draw()}},
+    measure(){labels.measure();draw()},
+    span:()=>area&&model?Math.max(0,area.bottom-area.top-20)/(model.max-model.min||1):1,
     destroy(){
       watch.disconnect()
-      host.onpointerdown=host.onpointermove=host.onpointerup=host.onpointercancel=host.onpointerleave=null
+      labels.release()
+      scrub?.destroy()
       host.style.cursor=''
       svg.innerHTML=''
     }

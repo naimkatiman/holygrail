@@ -91,7 +91,7 @@ export function dialogContent(action,ctx,r,index) {
     case 'review-costs':return ['What changed?',impactPanel(ctx,r)]
     case 'records':return ['Public records',recordTour+recordsForm]
     case 'import':return ['Use my data',importForm(ctx.view==='market'?'all':ctx.view)]
-    case 'review-attempt':return ['Practice review',attemptReview(r.history,index,ctx.data.market)]
+    case 'review-attempt':return ['Practice review',index<0?attemptReview([ctx.practiceSample],0,ctx.data.market):attemptReview(r.history,index,ctx.data.market)]
     case 'detail':return ['Signal '+escape(r.rows[index].id),detail(r.rows[index],ctx.data.market)]
     case 'source':return ['Choose a dataset',`<p>Switching datasets clears the current files and practice session. Export a report first if you need a record.</p>
       <div class="choices">${['XAUUSD','BTCUSDT'].map((key,i)=>`<button data-action="sample" data-key="${key}">${icon(i?'btc':'gold',22)} <span>${key}<small>${i?'Bitcoin / Tether':'Gold / US dollar'} · Synthetic</small></span>${icon('right')}</button>`).join('')}
@@ -157,7 +157,7 @@ export function openDialog(el,action,ctx,r,index) {
   el.innerHTML='<header><h2 id="dialog-title">'+title+'</h2>'+small('dismiss','Close window','close')+'</header><div class="dialog-body">'+contents+'</div>'
   if(action==='import')syncImport(el.querySelector('form'))
   if(action==='detail')bindTimeline(el)
-  if(action==='review-attempt')bindAttempt(el,r.history[index],ctx.data.market)
+  if(action==='review-attempt')bindAttempt(el,index<0?ctx.practiceSample:r.history[index],ctx.data.market)
   if (!el.open) el.showModal()
   if(action==='review-costs')bindImpact(el,ctx,r)
   if(action==='records')connectTour(el,ctx.lite)

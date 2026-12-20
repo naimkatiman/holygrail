@@ -1,406 +1,417 @@
 import { createStage, ease } from './stage-kit.js'
-import { paint, phone, daylight, materials, bed, corners, blocks } from './clay-world.js'
-import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Mesh, InstancedMesh, Matrix4, Color, MeshStandardMaterial, MeshPhysicalMaterial, ExtrudeGeometry, Shape, CylinderGeometry, RoundedBoxGeometry, SphereGeometry, TubeGeometry, CatmullRomCurve3, Vector3 } from '../lib/three.js'
-import { ingot } from '../lib/ingot.js'
-import { flatVault, arrange } from './risk-flat.js'
+import { paint, phone, daylight, materials, corners, blocks, block, ground } from './clay-world.js'
+import { BufferGeometry, BufferAttribute, BoxGeometry, ExtrudeGeometry, Shape, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, Color, DoubleSide } from '../lib/three.js'
+import { levels } from '../lib/levels.js'
+import { flatVault, scrubbing, tagItems, bandRuns, edgeRuns, anchored } from './risk-flat.js'
+import { tagLayer } from './risk-labels.js'
+import { relief } from './risk-relief.js'
 
-// All observations use one common zero and one scale. The last physical
-// segment is fractional so the height matches the value, even near zero.
-export function layers(value,maximum) {
-  if(!Number.isFinite(value)||!Number.isFinite(maximum)||value<0||maximum<=0||value>maximum)throw Error('Invalid amount for positive scale.')
-  const height=value/maximum*3
-  const pieces=[]
-  for(let i=0;i<20;i++) {
-    const h=Math.min(.15,height-i*.15)
-    if(h<=1e-12)break
-    pieces.push({start:i*.15,h})
+// The account as one clay relief, seen front on so both axes stay true. A
+// porcelain panel carries two edges over one left-to-right time axis: the
+// balance as a navy cord on top and equity as the lower edge of a terracotta
+// band hanging from it. The band is the open loss, balance minus equity:
+// pale where it is a sliver, fired deep where it is wide, so the worst
+// moment is the darkest place on the panel. The chosen decline's climb back
+// is drawn on the equity edge in jade over a pale span of its days, the cash
+// flow is a bead on the balance cord, and the chosen snapshot is a full
+// height cursor. Text states every value; the model places them.
+// The panel is as tall as the room allows for its width (aspect is the free
+// height over the free width), within limits that keep the levels readable.
+export function sizes(compact,aspect=compact?1.3:.4){
+  const d=compact
+    ?{compact,L:5.9,post:1.46,end:.26,foot:.36,roof:.14,front:.34,back:-.46,wall:.02,face:.24,ink:.05,cord:.036,thin:.03,full:.29}
+    :{compact,L:11.8,post:1.02,end:.2,foot:.36,roof:.14,front:.34,back:-.46,wall:.02,face:.24,ink:.034,cord:.026,thin:.03,full:.29}
+  const room=(d.L+d.post+d.end)*aspect-d.foot-d.roof-.1
+  d.deep=Math.round(Math.max(compact?3:2.4,Math.min(compact?8.2:4.6,room))*20)/20
+  return d
+}
+// A long lens: at this field of view the relief is nearly orthographic, so
+// dates sit on one baseline and levels stay level.
+const look={...daylight,fov:9,drift:0,orbit:{azimuth:.3,elevation:.12,rest:.8}}
+const none={hx:0}
+let fine=null,rough=null
+
+// The open loss as a clay bead between the balance edge (top) and the equity
+// edge (bottom), one per run of a sign (app/risk-relief.js): pale at the
+// balance lip, fired deeper where the gap is wider, with an equity line
+// that inks in only where the gap is wide enough to read (jade along the
+// climb back). It grows from the balance against the wall in place.
+function band(runs,d,widest,colour,climb){
+  const r=relief(runs,widest,{wall:d.wall,thin:d.thin,full:d.full,ink:d.ink,relief:2.6})
+  const n=r.position.length/3,col=new Float32Array(n*3)
+  const shade=new Color(),edge=new Color(),c=new Color()
+  const warm=new Color('#fbe6da'),jade=new Color('#2f8a6e'),deepEdge=new Color('#6e2a1d'),gainEdge=new Color('#1d6b52')
+  for(let v=0;v<n;v++){
+    const [t,s,inked,sign,i]=r.tone.slice(v*5,v*5+5)
+    colour(t,sign,shade)
+    // The lip under the cord is a lighter tone of the same clay, never a grey.
+    colour(t*.35,sign,c).lerp(warm,.22).lerp(shade,Math.min(1,s/.34))
+    if(inked){
+      const back=climb&&i>=climb[0]-1e-9&&i<=climb[1]+1e-9
+      c.copy(shade).lerp(back?jade:sign>0?gainEdge:deepEdge,back?1:Math.min(1,Math.max(0,(t-.06)/.2))*.9)
+    }
+    col[v*3]=c.r;col[v*3+1]=c.g;col[v*3+2]=c.b
   }
-  return pieces
+  const g=new BufferGeometry()
+  g.setAttribute('position',new BufferAttribute(r.position.slice(),3))
+  g.setAttribute('normal',new BufferAttribute(r.normal,3))
+  g.setAttribute('color',new BufferAttribute(col,3))
+  g.setIndex(r.index)
+  g.userData={full:r.position,rest:r.rest}
+  return g
 }
 
-// The account as a clay model. Two stacks of cast bars stand on a plinth:
-// balance and equity at the chosen snapshot, one zero, one scale for every
-// date. Bars the equity stack lacks are glass. The plinth front carries the
-// whole history as a low relief hanging from its lip.
-const ROOF=.03,BASE=.4,FRONT=.6,BACK=-1.95,WALL=.34,MARGIN=.26,CAP=.34,ROW=-.9,FACE=FRONT-.09
-
-// Writes one relief column. y runs from the lip to the signed height.
-function shape(geometry,template,slot,b,fillet){
-  const position=geometry.getAttribute('position').array,color=geometry.getAttribute('color').array
-  const start=slot*template.count*3
-  if(b.w<.002||Math.abs(b.h)<.0015){position.fill(0,start,start+template.count*3);return}
-  const tall=Math.abs(b.h),sunk=b.h<0?Math.min(.02,tall/2):0
-  const hx=b.w/2,hy=Math.max(tall-sunk,.004)/2,hz=b.d/2
-  const r=Math.min(fillet,hx*.48,hy*.9,hz*.5)
-  const cy=b.h<0?-hy-sunk:hy,cz=FACE+b.lift-hz
-  for(let i=0;i<template.count;i++){
-    const k=i*3,o=start+k
-    const y=cy+template.sign[k+1]*(hy-r)+template.round[k+1]*r
-    position[o]=b.x+template.sign[k]*(hx-r)+template.round[k]*r
-    position[o+1]=y
-    position[o+2]=cz+template.sign[k+2]*(hz-r)+template.round[k+2]*r
-    // Contact shade: a column is darker where it meets the lip.
-    const shade=(.82+.18*Math.min(1,Math.abs(y)/Math.max(.2,tall)))*(Math.abs(template.round[k])>.7?.9:1)
-    color[o]=b.cr*shade;color[o+1]=b.cg*shade;color[o+2]=b.cb*shade
+// The balance cord: a rounded bar of one width following the balance, proud of the band.
+function cord(runs,d,w,colour,z1=d.face+.03,z0=d.face-.12){
+  const pos=[],nrm=[],col=[],idx=[]
+  const push=(x,y,z,nx,ny,nz)=>{pos.push(x,y,z);nrm.push(nx,ny,nz);col.push(colour.r,colour.g,colour.b);return pos.length/3-1}
+  for(const run of runs){
+    const m=run.length,rows=[]
+    // The upward normal of each segment.
+    const seg=k=>{const a=run[k],b=run[k+1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [-(b[1]-a[1])/l,(b[0]-a[0])/l]}
+    for(let k=0;k<m;k++){
+      const n1=k>0?seg(k-1):seg(k),n2=k<m-1?seg(k):seg(k-1)
+      let nx=n1[0]+n2[0],ny=n1[1]+n2[1]
+      const l=Math.hypot(nx,ny)||1
+      nx/=l;ny/=l
+      // A mitred offset, limited so a step (a deposit) keeps its width.
+      const s=w/Math.max(.4,nx*n1[0]+ny*n1[1]),ox=nx*s,oy=ny*s
+      const [x,y]=run[k]
+      rows.push([
+        push(x+ox,y+oy,z0,nx,ny,0),push(x+ox,y+oy,z1,nx*.7,ny*.7,.7),
+        push(x+ox,y+oy,z1,0,0,1),push(x-ox,y-oy,z1,0,0,1),
+        push(x-ox,y-oy,z1,-nx*.7,-ny*.7,.7),push(x-ox,y-oy,z0,-nx,-ny,0)
+      ])
+    }
+    for(let k=0;k+1<m;k++)for(const j of [0,2,4]){
+      const a=rows[k][j],b=rows[k+1][j],c=rows[k][j+1],e=rows[k+1][j+1]
+      idx.push(a,c,b,b,c,e)
+    }
   }
+  const g=new BufferGeometry()
+  g.setAttribute('position',new BufferAttribute(new Float32Array(pos),3))
+  g.setAttribute('normal',new BufferAttribute(new Float32Array(nrm),3))
+  g.setAttribute('color',new BufferAttribute(new Float32Array(col),3))
+  g.setIndex(idx)
+  return g
 }
-function plinth(side,span,DROP){
-  const FLOOR=-(DROP+BASE)
+
+// The set: a panel whose front holds the shallow plot well, with a post on the left for the levels.
+function plinth(d,top,bottom){
+  const x0=-d.L/2-d.post,x1=d.L/2+d.end,floor=bottom-d.foot
   const outline=new Shape(),hole=new Shape()
-  const round=(path,x0,y0,x1,y1,radius)=>{
-    path.moveTo(x0+radius,y0)
-    path.lineTo(x1-radius,y0);path.absarc(x1-radius,y0+radius,radius,-Math.PI/2,0,false)
-    path.lineTo(x1,y1-radius);path.absarc(x1-radius,y1-radius,radius,0,Math.PI/2,false)
-    path.lineTo(x0+radius,y1);path.absarc(x0+radius,y1-radius,radius,Math.PI/2,Math.PI,false)
-    path.lineTo(x0,y0+radius);path.absarc(x0+radius,y0+radius,radius,Math.PI,Math.PI*1.5,false)
+  const round=(path,a,b,c,e,r)=>{
+    path.moveTo(a+r,b)
+    path.lineTo(c-r,b);path.absarc(c-r,b+r,r,-Math.PI/2,0,false)
+    path.lineTo(c,e-r);path.absarc(c-r,e-r,r,0,Math.PI/2,false)
+    path.lineTo(a+r,e);path.absarc(a+r,e-r,r,Math.PI/2,Math.PI,false)
+    path.lineTo(a,b+r);path.absarc(a+r,b+r,r,Math.PI,Math.PI*1.5,false)
   }
-  round(outline,-side,FLOOR-.3,side,0,.1)
-  round(hole,-span,-DROP,span,-ROOF,.045)
+  round(outline,x0,floor,x1,0,.12)
+  round(hole,-d.L/2-.06,bottom,d.L/2+.06,top,.05)
   outline.holes.push(hole)
-  const bevel=.05
-  const frame=new ExtrudeGeometry(outline,{depth:FRONT-BACK-bevel*2,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelOffset:-bevel,bevelSegments:5,curveSegments:10})
-  frame.translate(0,0,BACK+bevel)
-  const fill=new BoxGeometry(span*2+.1,DROP-ROOF+.02,WALL-BACK-.1)
-  fill.translate(0,-(DROP+ROOF)/2,(WALL+BACK+.1)/2)
-  return [frame,fill]
+  const bevel=.04
+  const frame=new ExtrudeGeometry(outline,{depth:d.front-d.back-bevel*2,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelOffset:-bevel,bevelSegments:5,curveSegments:8})
+  frame.translate(0,0,d.back+bevel)
+  const wall=new BoxGeometry(d.L+.2,top-bottom+.04,d.wall-d.back)
+  wall.translate(0,(top+bottom)/2,(d.wall+d.back)/2-.001)
+  return {frame,wall,box:[x0,floor,d.back,x1,0,d.front]}
 }
-const noise=k=>((Math.sin(k*12.9898)*43758.5453)%1+1)%1
 
-let rough=null,fine=null
-function model(host,targets,handlers,small){
-  const L=small?{length:6.2,half:1,offset:0,spread:1.2,bins:66,rise:5,drop:1.5}:{length:11.6,half:1.2,offset:2.9,spread:1.52,bins:168,rise:4.4,drop:1.9}
-  const RISE=L.rise,GRID=RISE/3,DROP=L.drop,FLOOR=-(DROP+BASE),DEEP=DROP-.16
-  const SIDE=L.length/2+MARGIN+CAP,DEPTH=L.half*1.06,NOSE=ROW+.575*DEPTH,LEFT=L.offset-L.spread,RIGHT=L.offset+L.spread
+function model(host,targets,handlers){
   const {matte,glaze,porcelain,line}=materials()
-  rough||=corners(5)
-  fine||=corners(8)
-  const stone=paint.ground.clone().lerp(paint.cord,.3),ink=paint.cord.clone().lerp(paint.ground,.1),mute=paint.loss.clone().lerp(paint.clay,.6)
-  let stage,data=null,flat=null,now=[],goal=[],per=1,selected=-1,hovered=-1,gauge=null,jog=null,lead=-1,born=0,press=0,grow=0,slide=0,slideGoal=0
-  const have={balance:0,equity:0},want={balance:0,equity:0}
-
-  const bar=new BufferGeometry()
-  bar.setAttribute('position',new Float32BufferAttribute(ingot,3))
-  bar.computeVertexNormals()
-  const cast=new MeshStandardMaterial({color:'#fff',roughness:.8,metalness:0})
-  const glass=new MeshPhysicalMaterial({color:paint.loss,transparent:true,opacity:.56,roughness:.2,metalness:0,clearcoat:1,clearcoatRoughness:.12,envMapIntensity:1.6,depthWrite:false})
-  const piles=[new InstancedMesh(bar,cast,21),new InstancedMesh(bar,cast,42),new InstancedMesh(bar,glass,21)]
-  const row=blocks(rough,L.bins),hero=blocks(fine,1)
-  const [frame,fill]=plinth(SIDE,L.length/2+MARGIN,DROP)
-  const ground=bed(FLOOR)
-  // The balance level is a cord strung across both stacks.
-  const strand=new CylinderGeometry(.014,.014,1,8)
-  strand.rotateZ(Math.PI/2)
-  const cord=new Mesh(strand,line)
-  // The slider is a glazed clip that rides the lip, with a plumb line through the niche.
-  const knob=new RoundedBoxGeometry(.24,.4,.22,5,.08)
-  const rider=new Mesh(knob,glaze)
-  const plumb=new CylinderGeometry(.01,.01,DROP-ROOF-.1,6)
-  const drop=new Mesh(plumb,line)
-  const dot=new SphereGeometry(.058,16,12)
-  const pegs=[0,1,2].map(()=>new Mesh(dot,glaze))
-  // A ruler under the niche: one notch where a new day begins, longer for the coarser step.
-  const notch=new BoxGeometry(1,1,1)
-  const ruler=new InstancedMesh(notch,line,64)
-  let trail=null
-  const solid=[piles[0],piles[1],new Mesh(row,matte),new Mesh(hero,matte),new Mesh(frame,porcelain),new Mesh(fill,porcelain),cord,rider,drop,...pegs]
-  ruler.frustumCulled=false
-  for(const mesh of solid){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
-  piles[2].frustumCulled=false
-  piles[2].renderOrder=2
-
-  const at=i=>-L.length/2+(i+.5)/data.values.length*L.length
-  const home=size=>phone(size)
-    ?{azimuth:.16,elevation:.2,box:[[-SIDE,FLOOR,BACK],[SIDE,RISE*.9,FRONT]],inset:{top:Math.min(218,size.height*.26),bottom:Math.min(282,size.height*.335),left:4,right:4}}
-    :{azimuth:.17,elevation:.19,box:[[-SIDE,FLOOR,BACK],[SIDE,RISE*.92,FRONT]],inset:{top:104,bottom:Math.max(150,size.height*.17),left:size.width*.03,right:size.width*.03}}
-  function tint(target,i,glow){
-    const value=data.values[i]||0,e=data.episode
-    const base=e?(i<e.peak||i>e.end?mute:i<=e.trough?paint.deep:paint.loss):value>=0?paint.gain:paint.loss
-    const vary=(.92+.16*noise(i+data.values.length))*glow
-    target.cr=base.r*vary;target.cg=base.g*vary;target.cb=base.b*vary
-  }
-  function aims(){
-    const n=data.values.length,scale=DEEP/data.level
-    per=Math.max(1,Math.ceil(n/L.bins))
-    const count=Math.ceil(n/per),step=L.length/count
-    goal=[]
-    for(let b=0;b<count;b++){
-      let pick=b*per
-      for(let i=pick+1;i<Math.min(n,(b+1)*per);i++)if(Math.abs(data.values[i]||0)>Math.abs(data.values[pick]||0))pick=i
-      const target={x:-L.length/2+(b+.5)*step,w:Math.min(step*.78,.6),h:(data.values[pick]||0)*scale,d:FACE-WALL,lift:0,pick,cr:0,cg:0,cb:0}
-      const over=hovered>=0&&Math.floor(hovered/per)===b
-      if(over)target.lift=.04
-      tint(target,pick,over?1.14:1)
-      goal.push(target)
+  fine||=corners(6)
+  rough||=corners(3)
+  const tags=tagLayer(targets.ties)
+  const mass=matte
+  const rope=new MeshStandardMaterial({vertexColors:true,roughness:.46,metalness:0,side:DoubleSide})
+  const etch=new MeshStandardMaterial({color:'#d6dbe5',roughness:.9,metalness:0})
+  const bits=blocks(rough,96),rods=blocks(fine,2),grid=blocks(rough,12)
+  const bitMesh=new Mesh(bits,matte),rodMesh=new Mesh(rods,matte),gridMesh=new Mesh(grid,etch)
+  const bead=new SphereGeometry(.068,20,14),ring=new TorusGeometry(.085,.03,10,28)
+  const rider=new Mesh(bead,glaze),beads=[0,1,2,3].map(()=>new Mesh(bead,line)),halo=new Mesh(ring,glaze)
+  const spot=[0,0]
+  let stage=null,d=sizes(false),set=null,built=[],hung=null,rope3=null,climb=null,flat=null,chart=null,parked=[],later=0
+  let data=null,selected=-1,hovered=-1,grow=1,growGoal=1,shown=-1,slide=0,slideGoal=0,room=null,scale=1,live=false,widest=1
+  const top=()=>-d.roof,bottom=()=>-d.roof-d.deep
+  // The data keeps a hair of wall at either end, so no line runs into the frame.
+  const xAt=i=>-d.L/2+.1+(data.n>1?i/(data.n-1):.5)*(d.L-.2)
+  const yOf=v=>bottom()+(v-data.floor)*scale
+  const yAt=(list,i)=>yOf(Number.isFinite(list[i])?list[i]:data.floor)
+  // The static set for this layout: rebuilt only when phone and desktop swap.
+  function build(){
+    for(const item of built){stage.scene.remove(item);item.geometry.dispose()}
+    // The shell can settle just after the first fit, while the stage is still
+    // compiling the first set's shaders: take the old ground off the scene now
+    // and free it once that compile is over, never in the middle of it.
+    if(set){
+      const old=set
+      stage.scene.remove(old.floor,old.shadow)
+      clearTimeout(later)
+      parked.push(old)
+      later=setTimeout(unpark,2400)
     }
+    const p=plinth(d,top(),bottom())
+    built=[new Mesh(p.frame,porcelain),new Mesh(p.wall,porcelain)]
+    for(const mesh of built){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
+    // The back wall takes no shadow: a cast copy of the band would read as a second series.
+    built[1].receiveShadow=false
+    // Nor does it cast one: the bead lies a hair in front of it, and the wall's
+    // own shadow depth would grey the low slivers.
+    built[1].castShadow=false
+    stage.add(...built)
+    set=ground(stage,{boxes:[p.box],depth:.3})
   }
-  // The bars of one stack between two amounts, on the shared grid of twenty.
-  function bars(top,from,to){
-    const out=[],a=from/data.maximum*3,z=to/data.maximum*3
-    if(!(top>0))return out
-    for(const p of layers(Math.min(top,data.maximum),data.maximum)){
-      const start=Math.max(p.start,a),end=Math.min(p.start+p.h,z)
-      if(end-start>1e-9)out.push({start,h:end-start})
-    }
-    return out
+  function refresh(){
+    scale=d.deep/Math.max(1e-12,data.top-data.floor)
+    hang()
+    marks()
   }
-  const matrix=new Matrix4(),size=new Matrix4(),shade=new Color(),spot=new Vector3()
-  function pile(mesh,pieces,x,base,from=0){
-    const lit=gauge&&(gauge.pile===1)===(x>L.offset)?gauge.bar:-1
-    pieces.forEach((p,j)=>{
-      const k=Math.round(p.start/.15)+(x>L.offset?31:0)
-      matrix.makeRotationY((noise(k)-.5)*.034)
-      size.makeScale(L.half,p.h*GRID,DEPTH)
-      matrix.multiply(size)
-      matrix.setPosition(x+(noise(k+7)-.5)*.022,p.start*GRID,ROW+(noise(k+13)-.5)*.018)
-      mesh.setMatrixAt(from+j,matrix)
-      if(base)mesh.setColorAt(from+j,shade.copy(base).multiplyScalar((.93+.14*noise(k+3))*(Math.floor(p.start/.15+1e-6)===lit?1.5:1)))
-    })
-    mesh.count=from+pieces.length
-    mesh.visible=mesh.count>0
-    mesh.instanceMatrix.needsUpdate=true
-    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
-    return pieces.length
+  // Colour by width: a sliver is a pale wash, the widest gap is fired deep.
+  const lip=paint.loss.clone().lerp(new Color('#f7efe9'),.62)
+  const colour=(t,sign,out=new Color())=>{
+    if(sign>0)return out.copy(paint.gain).lerp(new Color('#e9f3ef'),Math.max(0,.5-t))
+    const k=Math.max(0,Math.min(1,t))
+    return k<.3?out.copy(lip).lerp(paint.loss,(k/.3)**1.4):out.copy(paint.loss).lerp(paint.deep,((k-.3)/.7)**.8)
   }
-  function rebuild(){
-    const balance=have.balance*grow,equity=have.equity*grow,low=Math.min(balance,equity)
-    pile(piles[0],bars(balance,0,balance),LEFT,stone)
-    const own=pile(piles[1],bars(equity,0,low),RIGHT,ink)
-    pile(piles[1],bars(equity,low,equity),RIGHT,paint.gain,own)
-    pile(piles[2],bars(balance,equity,balance),RIGHT,null)
-    const level=balance/data.maximum*RISE
-    cord.visible=balance>0
-    cord.scale.x=RIGHT-LEFT+L.half*2+.12
-    cord.position.set(L.offset,level-.012,NOSE+.03)
-    const bin=selected<0?-1:Math.floor(selected/per)
-    for(let i=0;i<L.bins;i++){
-      const b=now[i]
-      if(!b||i===bin)shape(row,rough,i,{x:0,w:0,h:0,d:0,lift:0,cr:0,cg:0,cb:0},.03)
-      else shape(row,rough,i,b,.03)
-    }
-    if(bin>=0){
-      const b=now[bin],own={x:slide,w:Math.min(Math.max(b.w*1.3,.09),L.length/goal.length),h:(data.values[selected]||0)*DEEP/data.level*grow,d:FACE-WALL+.04,lift:.04+.03*press,cr:0,cg:0,cb:0}
-      tint(own,selected,1.2)
-      shape(hero,fine,0,own,.04)
-    }
-    for(const g of [row,hero]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
-    rider.position.set(slide,-.03,FRONT+.03)
-    drop.position.set(slide,-(DROP+ROOF)/2-.04,FRONT-.03)
-    stage.focus([RIGHT,(balance+equity)/2/data.maximum*RISE,NOSE])
-  }
-  // The recovery episode is a cord laid along the column tips, peak to end.
-  function route(){
-    const n=data.values.length
-    data.ticks.slice(0,64).forEach(([i,major],k)=>{
-      const tall=major?.13:.07
-      matrix.makeScale(.014,tall,.012).setPosition(-L.length/2+i/n*L.length,-DROP-.05-tall/2,FRONT+.004)
-      ruler.setMatrixAt(k,matrix)
-    })
-    ruler.count=Math.min(64,data.ticks.length)
-    ruler.instanceMatrix.needsUpdate=true
-    if(trail){stage.scene.remove(trail);trail.geometry.dispose();trail=null}
+  function hang(){
+    for(const old of [hung,rope3,climb])if(old){stage.scene.remove(old);old.geometry.dispose()}
+    hung=rope3=climb=null
+    if(!data)return
+    const runs=bandRuns(data.hi,data.lo,xAt,v=>yOf(v))
+    widest=1e-9
+    for(const run of runs)for(const p of run)widest=Math.max(widest,Math.abs(p[2]-p[1]))
     const e=data.episode
-    for(const peg of pegs)peg.visible=Boolean(e)
-    if(!e)return
-    const first=Math.floor(e.peak/per),last=Math.floor(e.end/per),points=[]
-    for(let b=first;b<=last;b++)points.push(new Vector3(goal[b].x,Math.min(-.03,goal[b].h-.03),FACE+.04))
-    if(points.length<2)points.push(points[0].clone().setX(points[0].x+.01))
-    const y=i=>Math.min(-.03,(data.values[i]||0)*DEEP/data.level-.03)
-    points[0].y=y(e.peak)
-    const spine=new CatmullRomCurve3(points,false,'catmullrom',.08)
-    trail=new Mesh(new TubeGeometry(spine,Math.min(900,points.length*6),.02,6,false),line)
-    trail.castShadow=true
-    trail.frustumCulled=false
-    stage.scene.add(trail)
-    ;[e.peak,e.trough,e.end].forEach((i,k)=>pegs[k].position.set(at(i),y(i),FACE+.05))
+    hung=new Mesh(band(runs,d,widest,colour,e?[e.trough,e.recovered??e.end]:null),mass)
+    // The cord lies close on the wall, so no dark crevice opens under it.
+    rope3=new Mesh(cord(edgeRuns(data.hi,xAt,v=>yOf(v)),d,d.cord,paint.cord,d.wall+.15,d.wall),rope)
+    // The climb back, low to recovery, as a jade cord on the equity edge (grey while not recovered).
+    if(e){
+      const stop=e.recovered??e.end,path=data.lo.map((v,i)=>i>=e.trough&&i<=stop?v:NaN)
+      climb=new Mesh(cord(edgeRuns(path,xAt,v=>yOf(v)),d,d.cord*.9,new Color(e.recovered==null?'#8f9ab0':'#2f8a6e'),d.wall+.2,d.wall),rope)
+    }
+    for(const mesh of [hung,rope3,climb])if(mesh){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
+    // The cords cast no shadow: a dark copy of the balance under it would read as a second edge.
+    rope3.castShadow=false
+    // Nor does the relief: its tip would drop a dark mark on the sill under the worst moment.
+    hung.castShadow=false
+    if(climb)climb.castShadow=false
+    shown=-1
+    stage.add(hung,rope3,...(climb?[climb]:[]))
+    grown()
   }
-  function step(dt,time){
+  // The band grows down from the balance in place: no new geometry per frame.
+  function grown(){
+    if(!hung||shown===grow)return
+    shown=grow
+    if(climb)climb.visible=grow>.98
+    const g=hung.geometry,p=g.getAttribute('position').array,{full,rest}=g.userData
+    for(let k=0;k<rest.length;k++)p[k]=rest[k]+(full[k]-rest[k])*grow
+    g.getAttribute('position').needsUpdate=true
+  }
+  // Static marks: grid lines on the wall, level notches on the post, day
+  // notches on the foot and the pale span of the chosen decline's climb.
+  function marks(){
+    let slot=0
+    const put=(x,y,z,hx,hy,hz,c,f=.01)=>block(bits,rough,slot++,{x,y,z,hx,hy,hz,r:c.r,g:c.g,b:c.b},f)
+    const ink=paint.cord,half=d.L/2,most=d.compact?4:6
+    const ref=anchored(data.floor,data.top,most,data.anchor)
+    let g=0
+    for(const v of levels(data.floor-ref,data.top-ref,most)){
+      const y=yOf(v+ref)
+      if(y<bottom()+.02||y>top()-.02)continue
+      if(g<12)block(grid,rough,g++,{x:0,y,z:d.wall+.006,hx:half+.04,hy:.007,hz:.005,r:1,g:1,b:1},.004)
+      put(-half-.1,y,d.front+.006,.035,.01,.006,ink,.006)
+    }
+    while(g<12)block(grid,rough,g++,none,0)
+    const low=bottom()-d.foot
+    for(const tick of data.ticks.slice(0,60)){
+      const tall=tick.major?.1:.055
+      put(xAt(tick.i),low+.04+tall/2,d.front+.006,.01,tall/2,.006,ink,.006)
+    }
+    const e=data.episode
+    if(e){
+      const a=xAt(e.trough),b=xAt(e.end),tint=new Color(e.recovered==null?'#e4e7ee':'#d9ece3')
+      put((a+b)/2,(top()+bottom())/2,d.wall+.004,Math.max(.01,(b-a)/2),d.deep/2,.003,tint,.002)
+    }
+    while(slot<96)block(bits,rough,slot++,none,0)
+    for(const geometry of [bits,grid]){geometry.getAttribute('position').needsUpdate=true;geometry.getAttribute('color').needsUpdate=true;geometry.computeBoundingSphere()}
+    const at=(mesh,i,y,z)=>{mesh.visible=i!=null;if(i!=null)mesh.position.set(xAt(i),y,z)}
+    at(beads[0],data.worst,data.worst!=null?yAt(data.lo,data.worst):0,d.face+.05)
+    at(beads[1],e?.recovered??null,e?.recovered!=null?yAt(data.lo,e.recovered):0,d.face+.05)
+    at(beads[2],data.flow,data.flow!=null?yAt(data.hi,data.flow):0,d.face+.07)
+    // Now: the latest snapshot closes the balance cord.
+    at(beads[3],data.n>1?data.n-1:null,data.n>1?yAt(data.hi,data.n-1):0,d.face+.07)
+    axes?.set({
+      value:{min:data.floor-ref,max:data.top-ref,most,format:v=>data.format(v+ref),side:'left',
+        at:v=>[-half-.17,yOf(v+ref),d.front],stop:v=>[-half-.06,yOf(v+ref),d.front]},
+      along:{side:'below',ticks:(d.compact?data.labels.narrow:data.labels.wide).map(t=>({at:[xAt(t.i),low,d.front],text:t.text}))}
+    })
+  }
+  // The chosen snapshot is a full-height cursor with a glazed bead on equity;
+  // a hovered one is a fainter cursor.
+  const quiet=new Color('#8f9ab0')
+  function cursors(){
+    // In front of the relief and just proud of the frame, so it floats over nothing.
+    const z=d.front+.03,w=stage.atLeast(.007,slide,(top()+bottom())/2,z,2)
+    const rod=(slot,x,c)=>block(rods,fine,slot,{x,y:(top()+bottom())/2,z,hx:w,hy:d.deep/2-.012,hz:.012,r:c.r,g:c.g,b:c.b},w*.9)
+    if(selected>=0)rod(0,slide,paint.cord);else block(rods,fine,0,none,0)
+    if(hovered>=0&&hovered!==selected)rod(1,xAt(hovered),quiet);else block(rods,fine,1,none,0)
+    rods.getAttribute('position').needsUpdate=true
+    rods.getAttribute('color').needsUpdate=true
+    rider.visible=halo.visible=selected>=0
+    if(selected>=0){
+      const h=data.hi[selected],l=data.lo[selected]
+      const y=Number.isFinite(h)&&Number.isFinite(l)?yOf(h+(l-h)*grow):bottom()
+      rider.position.set(slide,y,z+.02)
+      halo.position.set(slide,y,z+.02)
+    }
+  }
+  function step(dt){
     let moving=false
     const snap=stage.still
-    const reach=(value,target,speed)=>{
-      const next=snap?target:ease(value,target,dt,speed)
+    const reach=(value,target,speed,eps)=>{
+      const next=snap?target:ease(value,target,dt,speed,eps)
       if(next!==target)moving=true
       return next
     }
-    for(let i=0;i<goal.length;i++){
-      const b=now[i],t=goal[i]
-      if(!snap&&time<born+i/goal.length*380){moving=true;continue}
-      b.h=reach(b.h,t.h,8);b.lift=reach(b.lift,t.lift,18)
-      b.cr=reach(b.cr,t.cr,12);b.cg=reach(b.cg,t.cg,12);b.cb=reach(b.cb,t.cb,12)
-    }
-    have.balance=reach(have.balance,want.balance,10)
-    have.equity=reach(have.equity,want.equity,10)
-    grow=reach(grow,1,4.2)
-    slide=reach(slide,slideGoal,22)
-    press=reach(press,1,13)
-    rebuild()
+    grow=reach(grow,growGoal,9,1e-3)
+    slide=live?slideGoal:reach(slide,slideGoal,24,.0005)
+    grown()
+    cursors()
     return moving
   }
-  // The relief answers along its whole face: a press or a drag picks the snapshot under it.
-  function hit(ray,exact){
-    const o=ray.origin,d=ray.direction
-    if(!data||Math.abs(d.z)<1e-9)return null
-    const t=(FACE-o.z)/d.z,x=o.x+d.x*t,y=o.y+d.y*t,n=data.values.length
-    if(exact&&(y<-DROP-.34||y>.42||Math.abs(x)>L.length/2+MARGIN))return null
-    return Math.max(0,Math.min(n-1,Math.floor((x+L.length/2)/L.length*n)))
+  // True when a ray meets the front of the set, so a hover names a snapshot only over the model.
+  function over(ray){
+    const o=ray.origin,v=ray.direction
+    if(!data||Math.abs(v.z)<1e-9)return false
+    const t=(d.face-o.z)/v.z,x=o.x+v.x*t,y=o.y+v.y*t
+    return y>=bottom()-d.foot&&y<=.2&&x>=-d.L/2-.1&&x<=d.L/2+.1
   }
-  // A press on a stack reads the level of the bar under it on the shared scale.
-  function probe(ray){
-    const o=ray.origin,d=ray.direction,t=(NOSE-o.z)/d.z,x=o.x+d.x*t,y=o.y+d.y*t
-    if(y<0||selected<0)return null
-    for(const [k,cx,value] of [[0,LEFT,have.balance],[1,RIGHT,Math.max(have.balance,have.equity)]]){
-      if(Math.abs(x-cx)<=L.half&&y<=value/data.maximum*RISE+.03)return {pile:k,bar:Math.min(19,Math.floor(y/(RISE/20)))}
-    }
-    // Between the stacks there is no bar to read, yet a sideways drag still scrubs.
-    return x>LEFT&&x<RIGHT&&y<=Math.max(have.balance,have.equity)/data.maximum*RISE?{pile:-1,bar:-1,at:hit(ray,false)}:null
-  }
-  // Above the plinth the pointer still reads the snapshot under it, like a hairline on a chart.
-  function air(ray){
-    const o=ray.origin,d=ray.direction
-    if(!data||Math.abs(d.z)<1e-9)return null
-    const t=(FACE-o.z)/d.z,x=o.x+d.x*t,y=o.y+d.y*t
-    return y>0&&y<RISE+1.2&&Math.abs(x)<=L.length/2?hit(ray,false):null
-  }
-  function read(next){
-    if(gauge?.pile===next?.pile&&gauge?.bar===next?.bar)return
-    gauge=next
-    stage?.invalidate()
-    if(!next||next.pile<0){gauge=null;handlers.gauge(null);return}
-    const top=next.pile?Math.max(data.balance[selected],data.equity[selected]):data.balance[selected]
-    handlers.gauge(Math.min((next.bar+1)*data.maximum/20,top),next.pile)
-  }
-  function hover(h){
-    const next=typeof h==='number'?h:h&&h.pile<0?h.at:-1
-    read(h!==null&&typeof h==='object'?h:null)
+  function hover(i){
+    const next=i??-1
     if(next===hovered)return
     hovered=next
-    if(data){aims();stage?.invalidate()}
     handlers.preview(next<0?null:next)
+    stage?.invalidate(false)
   }
-  // Screen pixels one snapshot spans along the relief, for dragging the stacks sideways.
-  function pace(){
-    const n=data.values.length,a=spot.set(at(0),0,FRONT).project(stage.camera).x
-    return Math.max(1.5,Math.abs(spot.set(at(n-1),0,FRONT).project(stage.camera).x-a)/2*stage.width/Math.max(1,n-1))
+  // Where the chips go, in host pixels.
+  function place(){
+    if(!data||!room)return
+    const p=(x,y,z)=>{const q=stage.project(x,y,z,spot);return q?[q[0],q[1]]:null}
+    const e=data.episode,cursor=hovered>=0?hovered:selected
+    if(cursor>=0)handlers.cursor(cursor)
+    tags.place(tagItems(targets,data,{
+      low:i=>p(xAt(i),yAt(data.lo,i),d.face),
+      post:()=>{const a=p(-d.L/2-.06,top(),d.front),b=p(-d.L/2-.06,bottom()-d.foot,d.front);return a&&b?[0,a[1]-10,a[0],b[1]-a[1]+10]:null},
+      high:i=>p(xAt(i),yAt(data.hi,i),d.face),
+      rim:i=>p(cursor===selected?slide:xAt(i),top()+.05,d.front),
+      climb:()=>{const k=Math.round(e.trough+((e.recovered??e.end)-e.trough)*.5);return p(xAt(k),yAt(data.lo,k),d.face)}
+    },cursor),room.frame,room.avoid)
   }
-  const tip=(i,out)=>{
-    const h=(data.values[i]||0)*DEEP/data.level
-    out.set(at(i),h<0?h-.05:h+.08,FACE)
+  let axes=null
+  const home=size=>{
+    room=targets.room(size,stage?.exploring)
+    const inset=room.inset,free=(size.height-inset.top-inset.bottom)/Math.max(1,size.width-inset.left-inset.right)
+    const next=sizes(phone(size),free)
+    // The set is rebuilt only for a real change of room, never during the first fit.
+    if(next.compact!==d.compact||next.deep!==d.deep){d=next;if(built.length){build();if(data)refresh()}}
+    return {azimuth:0,elevation:.11,box:[[-d.L/2-d.post,-d.roof-d.deep-d.foot,d.back],[d.L/2+d.end,0,d.front]],inset:room.inset}
   }
-  const rise=value=>value/data.maximum*RISE*grow
-  const edge=()=>phone(stage)?[Math.min(236,stage.height*.28)+20,56,stage.height*.3,56]:[110,70,120,70]
   function start(){
     stage=createStage(host,{
-      look:{...daylight,aperture:.00014,blur:.0035,drift:.028,orbit:{azimuth:.34,elevation:.12,rest:.8}},
-      home,
-      pointer:{
-        hit:(ray,event)=>hit(ray,true)??probe(ray)??(event?.type==='pointermove'&&event.buttons===0?air(ray):null),
-        hover,
-        press(h,event){
-          hover(null)
-          if(typeof h==='number'){jog=null;handlers.select(h);return}
-          jog={x:event.clientX,from:selected,pace:pace()}
-          if(event.pointerType!=='mouse')read(h)
-        },
-        drag(ray,event){
-          if(jog){
-            read(null)
-            const i=Math.max(0,Math.min(data.values.length-1,jog.from+Math.round((event.clientX-jog.x)/jog.pace)))
-            if(i!==selected)handlers.select(i)
-            return
-          }
-          const i=hit(ray,false)
-          if(i!==null&&i!==selected)handlers.select(i)
-        },
-        release(){jog=null},
-        miss(){read(null)}
-      },
-      drawn(){
-        const span=Math.round((spot.set(0,-DROP,FRONT).project(stage.camera).y-spot.set(0,FLOOR,FRONT).project(stage.camera).y)/2*stage.height)
-        if(span!==lead){lead=span;host.parentElement.style.setProperty('--lead',span+'px')}
-        arrange(targets.pins(),targets.limit())
-      },
+      look,home,
+      scrub:{...scrubbing(handlers,()=>data?data.n:1,(i,event)=>hover(i!==null&&over(stage.ray(event))?i:null),()=>{
+        if(!data||selected<0)return null
+        return p0(slide,yAt(data.lo,selected),d.face)
+      },()=>{
+        if(!data)return 0
+        const a=p0(xAt(0),bottom(),d.face),b=p0(xAt(data.n-1),bottom(),d.face)
+        return a&&b?Math.hypot(b[0]-a[0],b[1]-a[1]):0
+      }),axis:()=>[[xAt(0),bottom(),d.face],[xAt(data?data.n-1:1),bottom(),d.face]],relay:targets.marks},
+      explore:{before:targets.bar,label:'Explore the account in 3D'},
+      drawn(){place()},
       lost(){fallback()},
       restored(){if(flat)revive()}
     })
     if(!stage)return false
-    stage.add(...solid,ruler,piles[2],ground)
-    stage.cover([L.offset*.4,1,-.5],SIDE+2.6)
+    axes=stage.axes()
+    // Marks take no shadow: the band's shadow over the recovery span would read as data.
+    for(const mesh of [bitMesh,rodMesh,gridMesh,rider,halo,...beads]){mesh.castShadow=false;mesh.receiveShadow=mesh===rider||mesh===halo;mesh.frustumCulled=false}
+    stage.add(bitMesh,rodMesh,gridMesh,rider,halo,...beads)
     stage.animate(step)
-    stage.anchor(targets.balance,out=>{
-      if(!data)return false
-      const h=rise(have.balance),high=h>1.15
-      targets.balance.classList.toggle('above',!high)
-      out.set(LEFT,high?Math.min(h*.5,1.5):h+.12,NOSE)
-    })
-    stage.anchor(targets.equity,out=>{
-      if(!data)return false
-      const h=rise(Math.min(have.equity,have.balance)),high=h>1.15
-      targets.equity.classList.toggle('above',!high)
-      out.set(RIGHT,high?Math.min(h*.5,1.5):h+.12,NOSE)
-    })
-    stage.anchor(targets.gap,out=>{
-      if(!data)return false
-      const a=rise(have.balance),b=rise(have.equity)
-      out.set(RIGHT,Math.max(a,b)+(Math.min(a,b)>1.15?.06:.62),ROW)
-    })
-    stage.anchor(targets.tag,out=>{
-      if(!data)return false
-      if(gauge){out.set(gauge.pile?RIGHT+L.half:LEFT-L.half,(gauge.bar+.5)*RISE/20,NOSE);return}
-      if(hovered<0)return false
-      tip(hovered,out)
-    })
-    stage.anchor(targets.from,out=>{if(!data)return false;out.set(-L.length/2-MARGIN+.06,-DROP-.25,FRONT)})
-    stage.anchor(targets.to,out=>{if(!data)return false;out.set(L.length/2+MARGIN-.06,-DROP-.25,FRONT)})
-    for(const node of targets.marks)stage.anchor(node,out=>{
-      const i=data?.marks.get(node)
-      if(i==null)return false
-      out.set(at(i),FLOOR,FRONT+.03)
-    },edge)
     host.classList.add('vault-live')
     return true
   }
+  const p0=(x,y,z)=>{const q=stage?.project(x,y,z,[0,0]);return q?[q[0],q[1]]:null}
   function fallback(){
+    flat=true
     host.classList.remove('vault-live')
-    flat=flatVault(host,targets,handlers)
-    if(data){flat.set(data);flat.point(selected)}
+    scrap()
+    chart=flatVault(host,targets,handlers)
+    if(data){chart.set(data);chart.point(selected)}
   }
-  function revive(){
-    flat?.destroy()
-    flat=null
+  function unpark(){
+    clearTimeout(later)
+    for(const old of parked.splice(0))old.release()
+  }
+  function scrap(){
+    unpark()
+    for(const item of built)item.geometry.dispose()
+    built=[]
+    set?.release();set=null
+    for(const old of [hung,rope3,climb])old?.geometry.dispose()
+    hung=rope3=climb=null
+    axes=null
     stage?.dispose()
     stage=null
-    if(!start()){fallback();return}
-    if(data){const keep=data,i=selected;data=null;now=[];selected=-1;api.set(keep);api.point(i)}
+  }
+  // The context came back: the slider keeps focus across the swap.
+  function revive(){
+    const had=host.ownerDocument.activeElement===host
+    chart?.destroy()
+    chart=null
+    flat=false
+    if(!start())fallback()
+    else if(data){const keep=data,was=selected;data=null;selected=-1;api.set(keep);api.point(was)}
+    if(had&&host.hasAttribute('tabindex'))host.focus({preventScroll:true})
   }
   const api={
-    set(next){
-      if(flat){data=next;flat.set(next);return}
+    set(next,regrow=true){
+      if(flat){data=next;chart.set(next);return}
       const first=!data
       data=next
-      aims()
-      now=goal.map((t,i)=>now[i]&&now.length===goal.length?{...now[i],x:t.x,w:t.w,d:t.d,pick:t.pick}:{...t,h:0,lift:0})
-      if(first){born=performance.now();grow=stage.still?1:0}
-      route()
+      tags.measure(targets.chips)
+      hovered=-1
+      // The band grows down from the balance on arrival and on a new measure.
+      grow=stage.still?1:first?0:regrow?Math.min(grow,.02):grow
+      growGoal=1
+      // The first fit sizes the set to the room; the set is built once, then.
+      if(first){stage.refit(false);build()}
+      refresh()
       stage.invalidate()
     },
-    point(i){
-      if(flat){selected=i;flat.point(i);return}
-      if(i===selected||!data)return
-      if(selected>=0)stage.settle()
-      else{have.balance=data.balance[i];have.equity=data.equity[i];slide=at(i)}
-      selected=i
-      want.balance=data.balance[i]
-      want.equity=data.equity[i]
-      slideGoal=at(i)
-      press=stage.still?1:0
-      stage.invalidate()
+    // The text of a chip changed (pressed state or words): measure again.
+    remeasure(){if(flat)chart.remeasure();else{tags.measure(targets.chips);stage.invalidate(false)}},
+    point(i,held){
+      if(flat){selected=i;chart.point(i,held);return}
+      if(!data)return
+      live=Boolean(held)
+      if(i!==selected){
+        if(selected<0)slide=xAt(i)
+        selected=i
+        slideGoal=xAt(i)
+      }
+      stage.invalidate(false)
+      stage.synced()
     },
-    clear(){if(flat)flat.clear();else hover(null)},
+    held(on){if(flat){chart.held(on);return}live=on;stage?.invalidate(false)},
+    clear(){if(flat)chart.clear();else hover(null)},
     destroy(){
-      flat?.destroy()
-      if(trail){trail.geometry.dispose();trail=null}
-      stage?.dispose()
-      stage=null
-      for(const item of [bar,cast,glass,row,hero,frame,fill,ground.geometry,strand,knob,plumb,dot,notch,ruler,...piles])item.dispose()
+      chart?.destroy()
+      tags.release()
+      scrap()
+      for(const item of [rope,etch,bits,rods,grid,bead,ring])item.dispose()
       host.classList.remove('vault-live')
     }
   }
@@ -408,26 +419,9 @@ function model(host,targets,handlers,small){
   return api
 }
 
-// data: {balance, equity, maximum, minimum, values, level, episode, marks, ticks}
-// A flat drawing serves Lite, signed accounts, browsers without WebGL and a lost context.
-export function vaultScene(host,plain,targets,handlers){
-  if(plain)return flatVault(host,targets,handlers)
-  let small=phone({width:host.clientWidth}),data=null,selected=-1
-  let scene=model(host,targets,handlers,small)
-  // A phone gets a shorter plinth, so crossing that width builds the other model.
-  const watch=new ResizeObserver(()=>{
-    const next=phone({width:host.clientWidth})
-    if(next===small||!host.clientWidth)return
-    small=next
-    scene.destroy()
-    scene=model(host,targets,handlers,small)
-    if(data){scene.set(data);scene.point(selected)}
-  })
-  watch.observe(host)
-  return {
-    set(next){data=next;scene.set(next)},
-    point(i){selected=i;scene.point(i)},
-    clear(){scene.clear()},
-    destroy(){watch.disconnect();scene.destroy()}
-  }
+// data: {n, hi, lo, values, floor, top, anchor, format, ticks, labels, episode, worst, flow, named}
+// A flat drawing serves Lite, browsers without WebGL and a lost context.
+export function vaultScene(host,lite,targets,handlers){
+  if(lite)return flatVault(host,targets,handlers)
+  return model(host,targets,handlers)
 }

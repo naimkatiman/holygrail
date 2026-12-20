@@ -1,195 +1,225 @@
-import { moved } from './stage-kit.js'
-import { phone } from './clay-world.js'
+import { scrubber } from './scrub.js'
+import { axisLayer } from './stage-axes.js'
+import { levels } from '../lib/levels.js'
+import { tagLayer } from './risk-labels.js'
 
-// Keeps marker chips apart when two snapshots sit next to each other. Chips
-// first slide sideways, never past their own leader, then one that still
-// covers another moves down a row while there is room above the limit.
-export function arrange(nodes,limit){
-  const items=nodes.map(node=>{
-    node.style.setProperty('--stack','0px')
-    node.style.setProperty('--shift','0px')
-    const box=node.getBoundingClientRect()
-    return {node,left:box.left,right:box.right,top:box.top,bottom:box.bottom,dx:0,dy:0,cap:Math.max(0,(box.right-box.left)/2-14)}
-  })
-  const line=[...items].sort((a,b)=>a.left+a.right-b.left-b.right),wide=document.documentElement.clientWidth
-  for(let pass=0;pass<4;pass++)for(let k=1;k<line.length;k++){
-    const a=line[k-1],b=line[k],need=a.right+a.dx+6-b.left-b.dx
-    if(need<=0)continue
-    a.dx=Math.max(-a.cap,Math.min(0,6-a.left),a.dx-need/2)
-    b.dx=Math.min(b.cap,Math.max(0,wide-6-b.right),b.dx+need/2)
-  }
-  const placed=[]
-  for(const item of items){
-    for(const other of placed){
-      if(item.left+item.dx<other.right+other.dx+6&&item.right+item.dx>other.left+other.dx-6&&item.top+item.dy<other.bottom+other.dy+2&&item.bottom+item.dy>other.top+other.dy-2)item.dy=other.bottom+other.dy-item.top+5
-    }
-    if(item.dy&&item.bottom+item.dy>limit)item.dy=0
-    if(item.dy)item.node.style.setProperty('--stack',item.dy+'px')
-    if(item.dx)item.node.style.setProperty('--shift',Math.round(item.dx)+'px')
-    placed.push(item)
+// What both the model and the flat drawing hand to the kit's scrubber: p
+// runs from the first snapshot (0) to the latest (1), one stop per snapshot.
+// A press silences the headline so only the settled reading is spoken.
+// length() is the axis on screen in px. A hover previews the snapshot a press at the same place picks.
+export function scrubbing(handlers,count,hover,anchor,length=()=>0){
+  const last=()=>Math.max(1,count()-1)
+  // Keys step one snapshot at a time; only a finger or pointer is drawn to a named moment.
+  const at=(p,e,still)=>{const x=p*last();return e&&!String(e.type).startsWith('key')&&handlers.detent?handlers.detent(x,length()/last(),!still):Math.round(x)}
+  const pick=(p,live,e)=>{const i=at(p,e);if(i!==handlers.current())handlers.select(i,live);else handlers.held?.(live)}
+  return {
+    label:'Snapshot',steps:count,position:()=>Math.max(0,handlers.current())/last(),
+    start(p,e){handlers.quiet(true);handlers.clear();pick(p,true,e)},move:(p,e)=>pick(p,true,e),
+    // The settled reading is written with the headline speaking again.
+    end(p,e){handlers.quiet(false);handlers.select(at(p,e),false)},tap:(p,e)=>pick(p,false,e),
+    hover:(p,event)=>hover(p===null?null:at(p,event,true),event),
+    read:handlers.read,anchor
   }
 }
 
-// Flat drawing for Lite, for signed accounts, for browsers without WebGL and
-// after a lost context. Same zero, same scale rule, same colours, same selection.
-export function flatVault(host,targets,handlers){
-  const svg=host.querySelector('svg'),seen={x:NaN,y:NaN}
-  let data=null,selected=-1,hovered=-1,area=null,lit=null,jog=null
-  const put=(node,x,y,show=true)=>{
-    node.style.visibility=show?'':'hidden'
-    node.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px)'
+// The value the axis counts from, so the kit's levels (which always include
+// zero) number an account in money: a round level of the kit's own step,
+// nearest the anchor (the opening balance) and inside the plotted range.
+export function anchored(floor,top,most,anchor=0){
+  if(!(top>floor))return 0
+  const marks=levels(0,top-floor,most),step=marks[1]-marks[0]
+  if(!(step>0))return 0
+  const lo=Math.ceil(floor/step-1e-9)*step,hi=Math.floor(top/step+1e-9)*step
+  if(lo>hi)return 0
+  return Math.max(lo,Math.min(hi,Math.round(anchor/step)*step))
+}
+
+// Runs of the band between the upper edge (balance, or the peak) and the
+// lower edge (equity) along the time axis, one sign per run: -1 where equity
+// is below, +1 where it is above. A run ends where the edges cross (at the
+// crossing) or a value is unknown. Very long files keep the widest gap of
+// each of about 720 bins. Each point is [x, y upper, y lower, snapshot].
+export function bandRuns(hi,lo,x,y){
+  const n=lo.length,per=Math.max(1,Math.ceil(n/720)),points=[]
+  const ok=i=>Number.isFinite(hi[i])&&Number.isFinite(lo[i])
+  for(let b=0;b*per<n;b++){
+    let pick=-1
+    for(let i=b*per;i<Math.min(n,(b+1)*per);i++)if(ok(i)&&(pick<0||Math.abs(lo[i]-hi[i])>Math.abs(lo[pick]-hi[pick])))pick=i
+    points.push(pick<0?null:{i:pick,h:hi[pick],l:lo[pick],g:lo[pick]-hi[pick]})
   }
-  const rect=(kind,x,y,w,h,r=0)=>h<=0||w<=0?'':'<rect class="'+kind+'" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="'+r+'"/>'
+  const runs=[]
+  let run=null
+  const close=()=>{
+    if(run&&run.length>1&&run.sign){const out=run.map(p=>[x(p.i),y(p.h),y(p.l),p.i]);out.sign=run.sign;runs.push(out)}
+    run=null
+  }
+  for(const p of points){
+    if(!p){close();continue}
+    const s=Math.sign(p.g)
+    if(run&&s&&run.sign&&s!==run.sign){
+      const q=run.at(-1),t=q.g/(q.g-p.g),h=q.h+(p.h-q.h)*t
+      const cut={i:q.i+(p.i-q.i)*t,h,l:h,g:0}
+      run.push(cut)
+      close()
+      run=[cut]
+    }
+    if(!run)run=[]
+    run.sign||=s
+    run.push(p)
+  }
+  close()
+  return runs
+}
+
+// The balance line: one polyline per stretch of known values.
+export function edgeRuns(values,x,y){
+  const out=[]
+  let run=[]
+  for(let i=0;i<values.length;i++){
+    if(!Number.isFinite(values[i])){if(run.length>1)out.push(run);run=[];continue}
+    run.push([x(i),y(values[i])])
+  }
+  if(run.length>1)out.push(run)
+  return out
+}
+
+// The chips on the model, in the order they claim space. The cursor's date
+// comes first so a held reading always has its place on the rim.
+export function tagItems(t,data,spot,cursor){
+  return [
+    // The level labels' column: no chip covers a number.
+    {zone:spot.post?spot.post():null},
+    {node:t.cursor,at:cursor>=0?spot.rim(cursor):null,sides:['above','below'],gap:4},
+    {node:t.worst,at:data.worst!=null?spot.low(data.worst):null,sides:['below','left','right']},
+    {node:t.recover,at:data.episode?spot.climb():null,sides:['right','left','below']},
+    // Lifted on a leader, so the chip never lies on the balance that follows the step.
+    {node:t.flow,at:data.flow!=null?spot.high(data.flow):null,sides:['above','left','right'],gap:20,dot:true},
+    // Held well clear of the cord on a leader, so the name never covers the line it names.
+    {node:t.balance,at:data.n>1?spot.high(Math.min(data.n-1,Math.round((data.n-1)*.04))):null,sides:['above','below'],gap:26},
+    {node:t.equity,at:data.named!=null?spot.low(data.named):null,sides:['left','below','right']}
+  ]
+}
+
+const f=v=>Number.isFinite(v)?v.toFixed(1):'0'
+// The flat band's clay: pale lip, terracotta, then fired deep at the widest gap.
+const STOPS=[['0','#e2beac'],['.5','#c98466'],['1','#9c3f30']]
+const path=pts=>'M'+pts.map(p=>f(p[0])+' '+f(p[1])).join('L')
+// Flat drawing for Lite, for browsers without WebGL and after a lost
+// context: the same band, the same scale, the same chips, the same gestures.
+export function flatVault(host,targets,handlers){
+  const svg=host.querySelector('svg'),axes=axisLayer(host),tags=tagLayer(targets.ties)
+  const NS='http://www.w3.org/2000/svg'
+  let data=null,selected=-1,hovered=-1,held=false,area=null,room=null
+  const make=(name,cls)=>{const node=document.createElementNS(NS,name);node.setAttribute('class',cls);return node}
+  const base=make('g','vault-flat'),ghost=make('path','vault-cursor over'),line=make('path','vault-cursor'),bead=make('circle','vault-bead now')
+  bead.setAttribute('r','5')
+  svg.replaceChildren(base,ghost,line,bead)
+  const xAt=i=>area.left+5+(data.n>1?i/(data.n-1):.5)*(area.right-area.left-10)
+  const yOf=v=>area.bottom-(v-data.floor)*area.scale
+  const at=(list,i)=>[xAt(i),yOf(Number.isFinite(list[i])?list[i]:data.floor)]
   function layout(){
     const w=host.clientWidth,h=host.clientHeight
-    if(!w||!h||!data)return
-    const small=phone({width:w}),n=data.values.length
-    const niche=small?58:Math.max(70,Math.min(118,h*.115))
-    const left=small?20:w*.06,right=small?w-20:w*.94
-    const lip=small?h-Math.min(292,h*.345)-niche-70:h*.655
-    const top=small?Math.min(236,h*.28)+38:h*.2
-    const wide=small?Math.min(124,w*.28):Math.max(110,Math.min(190,w*.115))
-    const one=small?w/2-wide*.62:w*.665,two=one+wide*1.24
-    const reach=lip-top-(data.minimum<0?14:0),range=data.maximum-data.minimum
-    const scale=reach/range,zero=top+data.maximum*scale
-    const y=value=>zero-value*scale
-    let body=rect('vault-base',left-24,lip,right-left+48,niche+30,12)+rect('vault-niche',left-9,lip+5,right-left+18,niche-1,7)
-    // Relief: one column per snapshot, or the largest of each group when they would be thinner than three pixels.
-    const per=Math.max(1,Math.ceil(n*3/(right-left))),count=Math.ceil(n/per),step=(right-left)/count,deep=(niche-14)/data.level,e=data.episode
-    const kind=i=>e?(i<e.peak||i>e.end?'mute':i<=e.trough?'deep':'loss'):(data.values[i]||0)>=0?'gain':'loss'
-    const pillar=(i,x,width,extra)=>{
-      const v=data.values[i]||0,tall=Math.abs(v)*deep
-      return tall<.5?'':rect('vault-col '+kind(i)+extra,x,v<0?lip+5:lip-tall,width,tall,Math.min(2.5,width*.2))
+    if(w<2||h<2||!data)return
+    room=targets.room({width:w,height:h},false)
+    const small=w<700,inset=room.inset,most=small?4:6
+    const x0=inset.left,x1=Math.max(x0+40,w-inset.right),yTop=inset.top,yLow=Math.max(yTop+60,h-inset.bottom)
+    const post=small?62:70,foot=small?14:16
+    const left=x0+post,right=Math.max(left+20,x1-10),top=yTop+10,bottom=Math.max(top+20,yLow-foot)
+    const scale=(bottom-top)/Math.max(1e-12,data.top-data.floor)
+    area={left,right,top,bottom,scale,x0,x1,yTop,yLow}
+    const ref=anchored(data.floor,data.top,most,data.anchor)
+    const r=(x,y,wd,ht,rx,cls)=>'<rect class="'+cls+'" x="'+f(x)+'" y="'+f(y)+'" width="'+f(Math.max(0,wd))+'" height="'+f(Math.max(0,ht))+'" rx="'+Math.max(0,rx)+'"/>'
+    let body=r(x0,yTop,x1-x0,yLow-yTop,12,'vault-base')+r(left-4,top-6,right-left+8,bottom-top+12,5,'vault-niche')
+    const e=data.episode
+    if(e){const a=xAt(e.trough),b=xAt(e.end);body+=r(a,top-6,b-a,bottom-top+12,0,'vault-span'+(e.recovered==null?' open':''))}
+    for(const v of levels(data.floor-ref,data.top-ref,most)){
+      const y=yOf(v+ref)
+      if(y<top-5||y>bottom+5)continue
+      body+='<path class="vault-grid" d="M'+f(left-4)+' '+f(y)+'H'+f(right+4)+'"/><path class="vault-notch" d="M'+f(left-12)+' '+f(y)+'h7"/>'
     }
-    const picked=selected<0?-1:Math.floor(selected/per)
-    for(let b=0;b<count;b++){
-      if(b===picked)continue
-      let pick=b*per
-      for(let i=pick+1;i<Math.min(n,(b+1)*per);i++)if(Math.abs(data.values[i]||0)>Math.abs(data.values[pick]||0))pick=i
-      body+=pillar(pick,left+b*step+step*.11,Math.min(step*.78,40),hovered>=0&&Math.floor(hovered/per)===b?' over':'')
+    // The band is fired down its depth, from the pale lip at the upper edge of
+    // the widest gap to deep clay at its lower edge, so slivers stay a pale wash
+    // with no column steps. The equity edge is inked only where the gap reads.
+    const runs=bandRuns(data.hi,data.lo,xAt,v=>yOf(v))
+    let widest=1e-9,lip=top,deep=bottom
+    for(const run of runs)for(const p of run)if(run.sign<0&&Math.abs(p[2]-p[1])>widest){widest=Math.abs(p[2]-p[1]);lip=Math.min(p[1],p[2]);deep=Math.max(p[1],p[2])}
+    let mass=''
+    const edges=['',''],gains=['','']
+    for(const run of runs)for(let k=0;k+1<run.length;k++){
+      const a=run[k],b=run[k+1],t=Math.max(Math.abs(a[2]-a[1]),Math.abs(b[2]-b[1]))/widest
+      const quad='M'+f(a[0])+' '+f(a[1])+'L'+f(b[0])+' '+f(b[1])+'L'+f(b[0])+' '+f(b[2])+'L'+f(a[0])+' '+f(a[2])+'Z'
+      const line='M'+f(a[0])+' '+f(a[2])+'L'+f(b[0])+' '+f(b[2])
+      if(run.sign>0){gains[0]+=quad;if(t>.06)gains[1]+=line;continue}
+      mass+=quad
+      if(t>.06)edges[t>.25?1:0]+=line
     }
-    const x=i=>left+(i+.5)/n*(right-left)
+    if(mass)body+='<linearGradient id="vault-fired" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="'+f(lip)+'" y2="'+f(deep)+'">'+STOPS.map(s=>'<stop offset="'+s[0]+'" stop-color="'+s[1]+'"/>').join('')+'</linearGradient><path class="vault-mass" d="'+mass+'"/>'
+    if(gains[0])body+='<path class="vault-mass gain" d="'+gains[0]+'"/>'
+    edges.forEach((d,k)=>{if(d)body+='<path class="vault-edge'+(k?' deep':'')+'" d="'+d+'"/>'})
+    if(gains[1])body+='<path class="vault-edge gain" d="'+gains[1]+'"/>'
     if(e){
-      let path=''
-      for(let b=Math.floor(e.peak/per);b<=Math.floor(e.end/per);b++){
-        let pick=b*per
-        for(let i=pick+1;i<Math.min(n,(b+1)*per);i++)if(Math.abs(data.values[i]||0)>Math.abs(data.values[pick]||0))pick=i
-        path+=(path?'L':'M')+(left+(b+.5)*step).toFixed(1)+' '+(lip+7+Math.abs(data.values[pick]||0)*deep).toFixed(1)
-      }
-      body+='<path class="vault-trail" d="'+path+'"/>'
-      for(const i of [e.peak,e.trough,e.end])body+='<circle class="vault-peg" r="4.5" cx="'+x(i).toFixed(1)+'" cy="'+(lip+7+Math.abs(data.values[i]||0)*deep).toFixed(1)+'"/>'
+      const stop=e.recovered??e.end,climb=[]
+      for(let i=e.trough;i<=stop;i++)climb.push(at(data.lo,i))
+      if(climb.length>1)body+='<path class="vault-climb'+(e.recovered==null?' open':'')+'" d="'+path(climb)+'"/>'
+      if(e.recovered!=null)body+='<circle class="vault-bead" r="4" cx="'+f(xAt(e.recovered))+'" cy="'+f(at(data.lo,e.recovered)[1])+'"/>'
     }
-    body+='<path class="vault-rail" d="M'+(left-9)+' '+lip+'H'+(right+9)+'"/><path class="vault-notch" d="'+data.ticks.map(([at,major])=>'M'+(left+at/n*(right-left)).toFixed(1)+' '+(lip+niche+8)+'v'+(major?9:5)).join('')+'"/>'
-    const i=Math.max(0,selected),balance=data.balance[i],equity=data.equity[i]
-    // Stacks: balance and equity from one zero. The part equity lacks is drawn as an outline.
-    const column=(kindOf,cx,from,to)=>rect(kindOf,cx-wide/2,Math.min(y(from),y(to)),wide,Math.abs(y(from)-y(to)),5)
-    let lines=''
-    for(let k=1;k<20;k++){
-      const level=data.maximum*k/20
-      for(const [cx,value] of [[one,balance],[two,Math.max(balance,equity)]])if(level<value-range*.004)lines+='M'+(cx-wide/2)+' '+y(level).toFixed(1)+'h'+wide
-    }
-    body+=column('vault-pile stone',one,0,balance)+column('vault-pile ink',two,0,Math.min(equity,Math.max(balance,0)))
-    if(equity>balance)body+=column('vault-pile gain',two,Math.max(balance,0),equity)
-    if(equity<balance)body+=column('vault-ghost',two,Math.max(equity,0),balance)
-    body+='<path class="vault-seam" d="'+lines+'"/>'
-    area={left,right,lip,niche,n,one,two,wide,zero,scale,top:y(Math.max(balance,equity,0)),tops:[balance,Math.max(balance,equity)]}
-    // The bar under the pointer, lit, with its level on the shared scale.
-    if(lit&&lit.bar*data.maximum/20>=area.tops[lit.pile])lit=null
-    if(lit)body+=column('vault-lit',lit.pile?two:one,lit.bar*data.maximum/20,Math.min((lit.bar+1)*data.maximum/20,area.tops[lit.pile]))
-    if(data.minimum<0)body+='<path class="vault-zero" d="M'+(one-wide*.7)+' '+zero.toFixed(1)+'H'+(two+wide*.7)+'"/>'
-    body+='<path class="vault-cord" d="M'+(one-wide/2-12)+' '+y(balance).toFixed(1)+'H'+(two+wide/2+12)+'"/>'
-    if(selected>=0){
-      body+=pillar(selected,x(selected)-Math.max(step*.5,3),Math.max(step,6),' now')
-      body+='<path class="vault-plumb" d="M'+x(selected).toFixed(1)+' '+lip+'V'+(lip+niche+2)+'"/><circle class="vault-knob" r="8" cx="'+x(selected).toFixed(1)+'" cy="'+lip+'"/>'
-    }
-    svg.innerHTML=body
-    const name=(node,cx,from,to)=>{
-      const a=Math.min(y(from),y(to)),b=Math.max(y(from),y(to)),high=b-a>64
-      node.classList.toggle('above',!high)
-      put(node,cx,high?(a+b)/2:a-8)
-    }
-    name(targets.balance,one,0,balance)
-    name(targets.equity,two,0,Math.min(equity,Math.max(balance,0)))
-    put(targets.gap,two,Math.min(y(balance),y(equity))-(Math.abs(y(0)-y(Math.min(equity,balance)))>64?4:50))
-    for(const node of targets.marks){
-      const at=data.marks.get(node)
-      if(at==null)put(node,0,0,false)
-      else put(node,Math.max(64,Math.min(w-64,x(at))),lip+niche+30)
-    }
-    host.parentElement.style.setProperty('--lead','30px')
-    put(targets.from,left-8,lip+niche+19)
-    put(targets.to,right+8,lip+niche+19)
-    if(lit)put(targets.tag,lit.pile?two+wide/2:one-wide/2,y((lit.bar+.5)*data.maximum/20))
-    else if(hovered>=0)put(targets.tag,x(hovered),(data.values[hovered]||0)<0?lip+9+Math.abs(data.values[hovered])*deep:lip-4-Math.abs(data.values[hovered]||0)*deep)
-    else put(targets.tag,0,0,false)
-    arrange(targets.pins(),targets.limit())
+    for(const run of edgeRuns(data.hi,xAt,v=>yOf(v)))body+='<path class="vault-cord" d="'+path(run)+'"/>'
+    body+='<path class="vault-notch" d="'+data.ticks.slice(0,60).map(t=>'M'+f(xAt(t.i))+' '+f(bottom+6)+'v'+(t.major?7:4)).join('')+'"/>'
+    if(data.worst!=null)body+='<circle class="vault-bead" r="4" cx="'+f(xAt(data.worst))+'" cy="'+f(at(data.lo,data.worst)[1])+'"/>'
+    if(data.n>1)body+='<circle class="vault-bead" r="4" cx="'+f(xAt(data.n-1))+'" cy="'+f(at(data.hi,data.n-1)[1])+'"/>'
+    if(data.flow!=null)body+='<circle class="vault-bead flow" r="4" cx="'+f(xAt(data.flow))+'" cy="'+f(at(data.hi,data.flow)[1])+'"/>'
+    base.innerHTML=body
+    axes.set({value:{min:data.floor-ref,max:data.top-ref,most,format:v=>data.format(v+ref),side:'left',at:v=>[left-10,yOf(v+ref),0],stop:v=>[left-4,yOf(v+ref),0]},
+      along:{side:'below',ticks:(small?data.labels.narrow:data.labels.wide).map(t=>({at:[xAt(t.i),bottom+14,0],text:t.text}))}})
+    axes.place((x,y,z,out)=>{out[0]=x;out[1]=y;return out},w,h)
+    moving()
   }
-  const index=event=>{
-    const box=host.getBoundingClientRect()
-    return Math.max(0,Math.min(area.n-1,Math.floor((event.clientX-box.left-area.left)/(area.right-area.left)*area.n)))
-  }
-  const inside=event=>{
-    const box=host.getBoundingClientRect(),x=event.clientX-box.left,y=event.clientY-box.top
-    return area&&x>=area.left-12&&x<=area.right+12&&y>=area.lip-34&&y<=area.lip+area.niche+34
-  }
-  // A stack answers too: the bar under the pointer, or nothing to read between the stacks.
-  const probe=event=>{
-    const box=host.getBoundingClientRect(),x=event.clientX-box.left,y=event.clientY-box.top
-    if(!area||y>area.lip||y<area.top-4||x<area.one-area.wide/2||x>area.two+area.wide/2)return null
-    const pile=Math.abs(x-area.one)<=area.wide/2?0:Math.abs(x-area.two)<=area.wide/2?1:-1,value=(area.zero-y)/area.scale
-    if(pile<0||data.minimum<0||value<0||value>area.tops[pile])return {pile:-1,bar:-1}
-    return {pile,bar:Math.min(19,Math.floor(value/(data.maximum/20)))}
+  // The cursor, the hovered snapshot and the chips: no layout reads.
+  function moving(){
+    if(!area)return
+    const rod=(node,i)=>node.setAttribute('d',i<0?'':'M'+f(xAt(i))+' '+f(area.top-6)+'V'+f(area.bottom+6))
+    rod(line,selected)
+    rod(ghost,hovered>=0&&hovered!==selected?hovered:-1)
+    if(selected>=0){const [x,y]=at(data.lo,selected);bead.setAttribute('cx',f(x));bead.setAttribute('cy',f(y));bead.setAttribute('r','5')}
+    else bead.setAttribute('r','0')
+    const e=data.episode,cursor=hovered>=0?hovered:selected
+    if(cursor>=0)handlers.cursor(cursor)
+    tags.place(tagItems(targets,data,{
+      low:i=>at(data.lo,i),high:i=>at(data.hi,i),rim:i=>[xAt(i),area.top-6],post:()=>[0,area.top-10,area.left-6,area.yLow-area.top+10],
+      climb:()=>{const k=Math.round(e.trough+((e.recovered??e.end)-e.trough)*.5);return at(data.lo,k)}
+    },cursor),room.frame,room.avoid)
   }
   function hover(i){
-    if(i===hovered)return
-    hovered=i
-    layout()
-    handlers.preview(i<0?null:i)
+    const next=i??-1
+    if(next===hovered)return
+    hovered=next
+    handlers.preview(next<0?null:next)
+    moving()
   }
-  function read(next){
-    if(!next||next.pile<0)next=null
-    if(lit?.pile===next?.pile&&lit?.bar===next?.bar)return
-    lit=next
-    layout()
-    handlers.gauge(lit?Math.min((lit.bar+1)*data.maximum/20,area.tops[lit.pile]):null,lit?.pile)
+  const inside=event=>{
+    if(!area)return false
+    const box=host.getBoundingClientRect(),x=event.clientX-box.left,y=event.clientY-box.top
+    return x>=area.left-8&&x<=area.right+8&&y>=area.yTop-10&&y<=area.yLow+10
   }
-  host.onpointerdown=event=>{
-    if(!event.isPrimary||event.button>0||!area)return
-    const relief=inside(event),stack=relief?null:probe(event)
-    jog=null
-    if(!relief&&!stack){read(null);return}
-    try{host.setPointerCapture(event.pointerId)}catch{}
-    hover(-1)
-    if(relief){read(null);handlers.select(index(event));return}
-    // A sideways drag on the stacks steps through the snapshots at the pace of the relief.
-    jog={x:event.clientX,from:selected,pace:Math.max(1.5,(area.right-area.left)/area.n)}
-    if(event.pointerType!=='mouse')read(stack)
-  }
-  host.onpointermove=event=>{
-    if(host.hasPointerCapture(event.pointerId)){
-      if(!area)return
-      if(!jog){handlers.select(index(event));return}
-      const i=Math.max(0,Math.min(area.n-1,jog.from+Math.round((event.clientX-jog.x)/jog.pace)))
-      if(i!==selected){read(null);handlers.select(i)}
-      return
-    }
-    if(event.pointerType!=='mouse'||!moved(event,seen))return
-    const relief=inside(event)
-    hover(relief?index(event):-1)
-    read(relief?null:probe(event))
-  }
-  host.onpointerup=host.onpointercancel=()=>{jog=null}
-  host.onpointerleave=()=>{hover(-1);read(null)}
+  const count=()=>data?data.n:1
+  const scrub=scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:null),()=>{
+    if(!area||selected<0)return null
+    return at(data.lo,selected)
+  },()=>area?area.right-area.left:0),relay:targets.marks,span:()=>area?[area.left,area.bottom,area.right,area.bottom]:[0,0,host.clientWidth,0]})
   const watch=new ResizeObserver(layout)
   watch.observe(host)
   return {
-    set(next){data=next;layout()},
-    point(i){if(i!==selected){selected=i;layout()}},
-    clear(){hover(-1);read(null)},
+    set(next){data=next;hovered=-1;tags.measure(targets.chips);layout()},
+    remeasure(){tags.measure(targets.chips);moving()},
+    point(i,live){held=Boolean(live);selected=i;moving();scrub.sync()},
+    held(on){held=on;moving()},
+    clear(){hover(null)},
     destroy(){
       watch.disconnect()
-      host.onpointerdown=host.onpointermove=host.onpointerleave=host.onpointerup=host.onpointercancel=null
-      svg.innerHTML=''
+      scrub.destroy()
+      axes.release()
+      tags.release()
+      svg.replaceChildren()
     }
   }
 }

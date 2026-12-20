@@ -1,0 +1,321 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { reader, costLimit, delayLimit, answer, quantize, verdict } from '../app/lab-reading.js'
+import { relief, shore, exitOf } from '../app/lab-relief.js'
+import { tickEvery, mapSpec, mapLabels } from '../app/lab-labels.js'
+import { connectPaths } from '../app/paths.js'
+import { heldChip } from '../app/lab-gesture.js'
+
+// A grid like lib/landscape.js returns, with a result that falls with cost
+// and with delay: avg = 1 - cost/5.55 - delay/1000.
+const columns=[0,2,4,6,8,10,12],rows=[0,900,1800]
+const value=(cost,delay)=>1-cost/5.55-delay/1000
+const grid={axis:'spread',columns,rows,cells:rows.flatMap(delay=>columns.map(cost=>({cost,delay,n:40,avg:value(cost,delay)})))}
+function fakeReader(){
+  const runs=[]
+  const run=(inputs,market,o)=>{runs.push([o.spread,o.delay]);return {n:40,avg:value(o.spread,o.delay)}}
+  return {read:reader({market:{},inputs:[],settings:{spread:1.2,delay:0},grid,current:{n:40,avg:.5},run}),runs}
+}
+
+test('a reading between cells is its own replay at 0.1 bps, cached once',()=>{
+  const {read,runs}=fakeReader()
+  assert.equal(read.at(2,0).avg,value(2,0))
+  assert.equal(runs.length,0,'measured cells are not replayed again')
+  assert.equal(read.at(1.2,0).avg,.5,'the costs in use read the headline result')
+  const p=read.at(3.04,900)
+  assert.equal(p.cost,quantize(3.04))
+  assert.ok(Math.abs(p.avg-value(3,900))<1e-9)
+  read.at(3.01,900)
+  assert.equal(runs.length,1,'3.04 and 3.01 are the same 0.1 bps step')
+})
+
+test('the cost limit is narrowed to 0.1 bps by exact readings',()=>{
+  const {read}=fakeReader()
+  const at0=costLimit(read,columns,0)
+  assert.deepEqual([at0.state,at0.last,at0.first,at0.rising],['cross',5.5,5.6,false])
+  assert.ok(read.at(at0.last,0).avg>0&&read.at(at0.first,0).avg<=0)
+  const late=costLimit(read,columns,1800)
+  assert.equal(late.state,'loss')
+})
+
+test('the delay limit names the last measured delay that still makes money',()=>{
+  const {read}=fakeReader()
+  assert.deepEqual(delayLimit(read,rows,0),{state:'cross',last:900,first:1800})
+  assert.deepEqual(delayLimit(read,rows,10),{state:'loss'})
+})
+
+test('the sentence states both limits and never contradicts the sign',()=>{
+  const cross={state:'cross',last:5.5,first:5.6,rising:false}
+  assert.equal(answer(.3,cross,{state:'cross',last:900,first:1800}),'Profitable up to 5.5 bps spread, or up to 15 min delay.')
+  assert.equal(answer(.3,cross,{state:'gain'}),'Profitable up to 5.5 bps spread, or at any delay tested.')
+  assert.equal(answer(.3,{state:'gain'},{state:'gain'}),'Profitable at every spread and delay tested.')
+  assert.equal(answer(-.2,cross,{state:'loss'}),'Loses money here. Needs under 5.6 bps spread.')
+  assert.equal(answer(-.2,{state:'loss'},{state:'loss'}),'Loses money at every spread with this delay.')
+  assert.equal(answer(null,cross,{state:'gain'}),'No scored signals at these costs.')
+  for(const v of [.3,-.2])for(const d of [{state:'gain'},{state:'loss'},{state:'cross',last:0,first:900}]){
+    const s=answer(v,cross,d)
+    assert.equal(s.startsWith('Loses'),v<0,s)
+  }
+})
+
+// The defect: a held finger read 'Profitable up to 8.2 bps spread.' and the
+// same point after release '...or up to 45 min delay.', because the delay
+// clause waited for the release. One function of the marker now says both.
+test('one marked point always reads the same, whatever led to it',()=>{
+  const use={cost:1.2,delay:0}
+  const first=fakeReader().read,second=fakeReader().read
+  // A drag through many costs on one reader, a single jump on the other.
+  for(let c=0;c<=40;c++)verdict(first,grid,{cost:c/10,delay:0},use)
+  const a=verdict(first,grid,{cost:0,delay:0},use),b=verdict(second,grid,{cost:0,delay:0},use)
+  assert.equal(a.say,b.say)
+  assert.equal(a.say,'Profitable up to 5.5 bps spread, or up to 15 min delay.')
+  assert.equal(a.avg,b.avg)
+  assert.deepEqual(a.spans,b.spans)
+})
+
+test('the room left is measured from the marker to break-even on each axis',()=>{
+  const {read}=fakeReader(),use={cost:1.2,delay:0}
+  const v=verdict(read,grid,{cost:1.2,delay:0},use)
+  assert.equal(v.here,true)
+  assert.equal(v.diff,null)
+  assert.deepEqual(v.spans.cost,{from:1.2,to:5.5,text:'4.3 bps to spare',tone:'gain'})
+  assert.equal(v.spans.delay,null,'no delay is left at 1.2 bps: 15 min already loses')
+  assert.deepEqual(verdict(read,grid,{cost:0,delay:0},use).spans.delay,{from:0,to:900,text:'15 min to spare',tone:'gain'})
+  const past=verdict(read,grid,{cost:8,delay:0},use)
+  assert.equal(past.tone,'loss')
+  assert.deepEqual(past.spans.cost,{from:8,to:5.6,text:'2.4 bps past break-even',tone:'loss'})
+  assert.equal(past.spans.delay,null)
+  assert.ok(Math.abs(past.diff-(value(8,0)-.5))<1e-9,'the difference is from the costs in use')
+  // At the limit itself there is no room left to draw.
+  assert.equal(verdict(read,grid,{cost:5.5,delay:0},use).spans.cost,null)
+})
+
+test('no break-even segment runs through a cell with an unscored corner',()=>{
+  // Two columns of gain then loss, with the middle row's crossing cell unscored.
+  const cols=4,rowsN=4
+  const cells=[]
+  for(let j=0;j<rowsN;j++)for(let i=0;i<cols;i++)cells.push({n:j===1&&i===2?0:20,avg:1-i*.6})
+  const field=relief(cells,cols,rowsN)
+  const segs=shore(field,4)
+  assert.ok(segs.length>0)
+  for(const s of segs){
+    const i=Math.floor(Math.min(s[0],s[2])+1e-9),j=Math.floor(Math.min(s[1],s[3])+1e-9)
+    const corners=[[i,j],[i+1,j],[i,j+1],[i+1,j+1]]
+    assert.ok(corners.every(([a,b])=>field.known[Math.min(rowsN-1,b)*cols+Math.min(cols-1,a)]),'segment in an unscored cell: '+s)
+  }
+})
+
+test('the break-even line is named where it leaves the back edge, with the gain side known',()=>{
+  const cols=5,rowsN=3,cells=[]
+  for(let j=0;j<rowsN;j++)for(let i=0;i<cols;i++)cells.push({n:20,avg:1-i*.5})
+  const field=relief(cells,cols,rowsN)
+  const exit=exitOf(field,shore(field,4))
+  assert.equal(exit.edge,'back')
+  assert.ok(Math.abs(exit.u-2)<.05)
+  assert.equal(exit.gain,'before')
+})
+
+// The defect: a curve through the results dipped below zero between two
+// gains next to a steep drop, so the map drew break-even and a losing side
+// where every computed result made money.
+const gridOf=list=>{const cells=list.flatMap(row=>row.map(avg=>({n:20,avg})));return relief(cells,list[0].length,list.length)}
+const everyPoint=(field,steps=12)=>{const out=[];for(let b=0;b<=(field.rows-1)*steps;b++)for(let a=0;a<=(field.cols-1)*steps;a++)out.push(field.at(a/steps,b/steps));return out}
+
+test('a map whose every result is a gain has no break-even line and no losing side',()=>{
+  const field=gridOf(Array.from({length:7},()=>[1,.02,.02,.02,.02,.02,.02]))
+  const segs=shore(field,4)
+  assert.equal(segs.length,0)
+  assert.equal(exitOf(field,segs),null)
+  assert.ok(everyPoint(field).every(r=>r>0),'lowest '+Math.min(...everyPoint(field)))
+})
+
+test('a map whose every result is a loss has no break-even line and no gaining side',()=>{
+  for(const list of [
+    Array.from({length:7},()=>[-1,-.02,-.02,-.02,-.02,-.02,-.02]),
+    Array.from({length:7},(_,j)=>Array.from({length:7},(_,i)=>i===0&&j===0?-1:-.02))
+  ]){
+    const field=gridOf(list),segs=shore(field,4)
+    assert.equal(segs.length,0)
+    assert.equal(exitOf(field,segs),null)
+    assert.ok(everyPoint(field).every(r=>r<0),'highest '+Math.max(...everyPoint(field)))
+  }
+})
+
+test('a real crossing keeps its line between the last gain and the first loss',()=>{
+  const field=gridOf(Array.from({length:7},()=>[1,.02,.02,.02,-.02,-.02,-1]))
+  const segs=shore(field,4)
+  assert.ok(segs.length>0)
+  for(const s of segs)assert.ok(s[0]>=3&&s[0]<=4&&s[2]>=3&&s[2]<=4,'segment outside cell 3 to 4: '+s)
+  assert.deepEqual([exitOf(field,segs).edge,exitOf(field,segs).gain],['back','before'])
+})
+
+// Holding the patch to the straight blend everywhere made the break-even line
+// fray: next to zero the height jumped between half and double the blend, and
+// the line is found by interpolating those heights.
+test('where the results change sign the surface is the smooth patch itself, so break-even is one clean curve',()=>{
+  const row=[.9,.35,.08,-.06,-.2,-.5,-1],field=gridOf(Array.from({length:7},()=>row))
+  const spline=(p0,p1,p2,p3,t)=>.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t*t*t)
+  for(let t=.05;t<1;t+=.05)assert.ok(Math.abs(field.at(2+t,2.5)-spline(row[1],row[2],row[3],row[4],t))<1e-12,'at '+(2+t))
+  // One crossing per lattice row, and it moves by the same amount from row to row.
+  const us=shore(field,4).flatMap(s=>[s[0],s[2]])
+  assert.ok(Math.max(...us)-Math.min(...us)<1e-9,'crossings spread '+(Math.max(...us)-Math.min(...us)))
+})
+
+test('the surface passes through every computed result exactly',()=>{
+  const list=Array.from({length:5},(_,j)=>Array.from({length:6},(_,i)=>[1,.02,-.3,.6,-1,.05][(i+j)%6]*(1+j/7)))
+  const field=gridOf(list)
+  for(let j=0;j<5;j++)for(let i=0;i<6;i++)assert.equal(field.at(i,j),list[j][i],'at '+i+','+j)
+})
+
+// Enough DOM for mapLabels: elements that know their parent, and a pen that measures text.
+function labelDom(){
+  let host=null
+  const el=tag=>{
+    const e={tag,children:[],parent:null,style:{},dataset:{},className:'',textContent:'',classList:{toggle(){}},
+      setAttribute(){},getContext:()=>({font:'',measureText:t=>({width:t.length*7})}),
+      append(...kids){for(const k of kids){k.remove();k.parent=e;e.children.push(k)}},
+      remove(){if(e.parent){e.parent.children.splice(e.parent.children.indexOf(e),1);e.parent=null}},
+      get isConnected(){let p=e;while(p.parent)p=p.parent;return p===host}}
+    return e
+  }
+  host=Object.assign(el('div'),{ownerDocument:{createElement:el,createElementNS:(_,tag)=>el(tag)}})
+  globalThis.getComputedStyle=()=>({fontFamily:'sans-serif'})
+  return host
+}
+
+// The defect: a lost graphics context released the label layer and the
+// restored 3D map never put it back, so it showed no ticks, chips or levels.
+test('the map labels come back after the graphics are lost and restored',()=>{
+  const host=labelDom(),labels=mapLabels(host)
+  const spec=(key,text)=>({width:400,height:300,labels:[{key,kind:'tick',text,at:[150,100]}]})
+  labels.place(spec('a','0 bps'))
+  const layer=host.children[0]
+  labels.release()
+  assert.equal(layer.isConnected,false)
+  labels.attach()
+  assert.equal(layer.isConnected,true)
+  labels.place(spec('b','2 bps'))
+  const shown=layer.children.filter(n=>n.tag==='span')
+  assert.deepEqual(shown.map(n=>n.textContent),['2 bps'],'no label from before the loss is left behind')
+  assert.equal(shown[0].style.visibility,'visible')
+  delete globalThis.getComputedStyle
+})
+
+test('a phone keeps every other tick on a 0 to 12 bps axis, a wide map all of them',()=>{
+  assert.equal(tickEvery(7,280,56),2)
+  assert.equal(tickEvery(7,900,34),1)
+  assert.equal(tickEvery(7,60,56),6)
+})
+
+// A flat projection for mapSpec: u along x, v up the page, every edge a fixed offset.
+const flatAt=(u,v,where)=>where==='level'?[20,400-u*500]:[40+u*50,400-v*60]
+const specText={cols:7,rows:7,columns:[0,2,4,6,8,10,12],delays:[0,15,30,45,60,75,90],
+  names:['spread cost (bps)','entry delay (min)'],short:['spread (bps)','delay (min)'],
+  mark:{cost:'1.2 bps',tick:'1.2',delay:'0 min',u:.6,v:0},exit:null,everywhere:'gain',
+  levels:[{value:-.2,text:'-0.20R'},{value:0,text:'0.00R'},{value:.2,text:'+0.20R'}],hover:null,ghost:null}
+const textsOf=spec=>spec.labels.map(l=>String(l.text))
+
+test('a phone names each axis once, short, with the marker chip as a highlighted tick and two levels',()=>{
+  const phone=textsOf(mapSpec(specText,flatAt,{width:390,height:844}))
+  assert.ok(phone.includes('spread (bps)')&&phone.includes('delay (min)'))
+  assert.ok(!phone.includes('entry delay (min)')&&!phone.includes('0 min'))
+  assert.ok(phone.includes('1.2')&&!phone.includes('1.2 bps'))
+  assert.deepEqual(phone.filter(t=>t.endsWith('R')),['0.00R','+0.20R'])
+  assert.deepEqual(['0','45','90'].filter(t=>phone.includes(t)),['0','45','90'])
+  assert.ok(!phone.includes('30')&&!phone.includes('60'))
+  const wide=textsOf(mapSpec(specText,flatAt,{width:1440,height:960}))
+  assert.ok(wide.includes('spread cost (bps)')&&wide.includes('entry delay (min)')&&wide.includes('1.2 bps')&&wide.includes('0 min'))
+  assert.equal(wide.filter(t=>t.endsWith('R')).length,3)
+})
+
+test('the cost axis name sits below the marker chip at full height, wherever the marker is',()=>{
+  // Chip heights 22 (phone) and 26 (wide), a 4 px gap: the name never has to step away.
+  for(const [width,chip] of [[390,22],[1440,26]])for(const u of [0,3,6]){
+    const spec=mapSpec({...specText,mark:{...specText.mark,u}},flatAt,{width,height:900})
+    const name=spec.labels.find(l=>l.key==='name-cost'),mark=spec.labels.find(l=>l.key==='mark-cost')
+    assert.ok(name.at[1]-mark.at[1]>=chip+4,width+' '+u)
+  }
+})
+
+test('the tags step out of the reading chip where the kit really draws it, measured once per press',()=>{
+  let reads=0
+  const rect=r=>()=>{reads++;return r}
+  const chip={offsetWidth:200,offsetHeight:90,dataset:{state:'held'}},safe={getBoundingClientRect:rect({left:0,top:0,right:390,bottom:844})}
+  const host={getBoundingClientRect:rect({left:0,top:100}),ownerDocument:{querySelector:s=>s==='.stage-chip'?chip:s==='.stage-safe'?safe:null}}
+  const held=heldChip(host)
+  // A finger at host (195,400) is client (195,500): the chip sits 56 px above it, centred.
+  const a={...held.at(195,400)}
+  assert.ok(Math.abs(a.x-(195-108-6))<1e-9&&Math.abs(a.y-(500-56-97.2-100-6))<1e-9,JSON.stringify(a))
+  assert.ok(Math.abs(a.w-228)<1e-9&&a.soft)
+  // Near the top it moves beside the finger, as the kit does, and nothing is read again.
+  const before=reads,b=held.at(60,-60)
+  assert.ok(b.x>60,JSON.stringify(b))
+  assert.equal(reads,before)
+  // Settled after a release or a tap it still shows, and still claims its box.
+  chip.dataset.state='settled'
+  assert.ok(held.at(195,400))
+  assert.equal(reads,before)
+  // Faded: nothing to keep out of; the next time it shows it is measured again.
+  delete chip.dataset.state
+  assert.equal(held.at(195,400),null)
+  chip.dataset.state='held'
+  held.at(195,400)
+  assert.equal(reads,before+2)
+})
+
+// Enough DOM for connectPaths: one flat with pointer handlers, its readouts and sliders.
+function stressDom(){
+  const nodes=new Map()
+  const make=()=>{
+    const kids=new Map()
+    return {style:{setProperty(){}},classList:{toggle(){}},textContent:'',innerHTML:'',value:0,min:1,max:1000,clientHeight:200,
+      setAttribute(){},getAttribute(){return null},querySelector:s=>{if(!kids.has(s))kids.set(s,make());return kids.get(s)},setPointerCapture(){},hasPointerCapture:()=>true,
+      getBoundingClientRect:()=>({left:0,top:0,width:1000,height:200})}
+  }
+  const host={querySelector:s=>{if(!nodes.has(s))nodes.set(s,make());return nodes.get(s)},querySelectorAll:()=>[]}
+  globalThis.document={getElementById:()=>host}
+  return Object.assign(host.querySelector('.risk-flat'),{pill:host.querySelector('.risk-line').querySelector('b'),line:host.querySelector('.risk-line')})
+}
+const rowsForStress=Array.from({length:85},(_,i)=>({at:i*5000,net:[1.2,-1,-1,0.1,1.7,-2,1.8][i%7]}))
+const touch=(type,x,y)=>({type,isPrimary:true,button:0,pointerType:'touch',pointerId:1,clientX:x,clientY:y,target:{closest:()=>null}})
+
+test('a finger that starts a page scroll on the stress columns leaves the selected path alone',()=>{
+  const flat=stressDom()
+  const ctx={controls:{riskPct:1},rank:949,limit:15}
+  connectPaths(ctx,{stress:{horizon:100},rows:rowsForStress})
+  flat.onpointerdown(touch('pointerdown',100,150))
+  assert.equal(ctx.rank,949,'a press alone selects nothing')
+  flat.onpointermove(touch('pointermove',102,120))
+  assert.equal(ctx.rank,949,'a vertical move selects nothing')
+  flat.onpointercancel(touch('pointercancel',102,120))
+  assert.equal(ctx.rank,949)
+  flat.onpointerdown(touch('pointerdown',300,150))
+  flat.onpointerup(touch('pointerup',301,151))
+  assert.equal(ctx.rank,301,'a tap picks the column under it')
+  flat.onpointerdown(touch('pointerdown',300,150))
+  flat.onpointermove(touch('pointermove',500,152))
+  assert.equal(ctx.rank,500,'a sideways drag picks as it goes')
+  flat.onpointercancel(touch('pointercancel',500,152))
+  assert.equal(ctx.rank,301,'a cancelled press puts the earlier path back')
+  delete globalThis.document
+})
+
+test('the drawdown-limit pill stays whole inside the clipped columns at both edges',()=>{
+  const flat=stressDom()
+  const ctx={controls:{riskPct:.5},rank:500,limit:100}
+  connectPaths(ctx,{stress:{horizon:100},rows:rowsForStress})
+  // Beyond the deepest path: the line rests 2px inside the bottom and the pill sits above it.
+  assert.equal(flat.line.style.top,'calc(100% - 2px)')
+  const bottom=parseFloat(flat.pill.style.top)
+  assert.ok(198+bottom>=0&&198+bottom+30<=200,'pill top '+bottom)
+  delete globalThis.document
+})
+
+test('a hidden reading chip claims no room and its last size is never kept for the next press',()=>{
+  const chip={offsetWidth:30,offsetHeight:12,dataset:{}},safe={getBoundingClientRect:()=>({left:0,top:0,right:390,bottom:844})}
+  const host={getBoundingClientRect:()=>({left:0,top:0}),ownerDocument:{querySelector:s=>s==='.stage-chip'?chip:s==='.stage-safe'?safe:null}}
+  const held=heldChip(host)
+  assert.equal(held.at(195,400),null)
+  Object.assign(chip,{offsetWidth:200,offsetHeight:90,dataset:{state:'held'}})
+  assert.ok(Math.abs(held.at(195,400).w-228)<1e-9)
+})
