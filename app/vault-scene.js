@@ -19,8 +19,8 @@ import { relief } from './risk-relief.js'
 // height over the free width), within limits that keep the levels readable.
 export function sizes(compact,aspect=compact?1.3:.4){
   const d=compact
-    ?{compact,L:5.9,post:1.28,end:.26,foot:.36,roof:.14,front:.34,back:-.46,wall:.02,face:.24,ink:.05,cord:.036,thin:.03,full:.75}
-    :{compact,L:11.8,post:1.02,end:.2,foot:.36,roof:.14,front:.34,back:-.46,wall:.02,face:.24,ink:.034,cord:.026,thin:.03,full:.62}
+    ?{compact,L:5.9,post:1.46,end:.26,foot:.36,roof:.14,front:.34,back:-.46,wall:.02,face:.24,ink:.05,cord:.036,thin:.03,full:.29}
+    :{compact,L:11.8,post:1.02,end:.2,foot:.36,roof:.14,front:.34,back:-.46,wall:.02,face:.24,ink:.034,cord:.026,thin:.03,full:.29}
   const room=(d.L+d.post+d.end)*aspect-d.foot-d.roof-.1
   d.deep=Math.round(Math.max(compact?3:2.4,Math.min(compact?8.2:4.6,room))*20)/20
   return d
@@ -37,7 +37,7 @@ let fine=null,rough=null
 // that inks in only where the gap is wide enough to read (jade along the
 // climb back). It grows from the balance against the wall in place.
 function band(runs,d,widest,colour,climb){
-  const r=relief(runs,widest,{wall:d.wall,thin:d.thin,full:d.full,ink:d.ink})
+  const r=relief(runs,widest,{wall:d.wall,thin:d.thin,full:d.full,ink:d.ink,relief:2.6})
   const n=r.position.length/3,col=new Float32Array(n*3)
   const shade=new Color(),edge=new Color(),c=new Color()
   const warm=new Color('#fbe6da'),jade=new Color('#2f8a6e'),deepEdge=new Color('#6e2a1d'),gainEdge=new Color('#1d6b52')
@@ -193,6 +193,8 @@ function model(host,targets,handlers){
     for(const mesh of [hung,rope3,climb])if(mesh){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
     // The cords cast no shadow: a dark copy of the balance under it would read as a second edge.
     rope3.castShadow=false
+    // Nor does the relief: its tip would drop a dark mark on the sill under the worst moment.
+    hung.castShadow=false
     if(climb)climb.castShadow=false
     shown=-1
     stage.add(hung,rope3,...(climb?[climb]:[]))
@@ -248,8 +250,9 @@ function model(host,targets,handlers){
   // a hovered one is a fainter cursor.
   const quiet=new Color('#8f9ab0')
   function cursors(){
-    const z=d.wall+d.full+.06,w=stage.atLeast(.007,slide,(top()+bottom())/2,z,2)
-    const rod=(slot,x,c)=>block(rods,fine,slot,{x,y:(top()+bottom())/2,z,hx:w,hy:d.deep/2+.03,hz:.012,r:c.r,g:c.g,b:c.b},w*.9)
+    // In front of the relief and just proud of the frame, so it floats over nothing.
+    const z=d.front+.03,w=stage.atLeast(.007,slide,(top()+bottom())/2,z,2)
+    const rod=(slot,x,c)=>block(rods,fine,slot,{x,y:(top()+bottom())/2,z,hx:w,hy:d.deep/2-.012,hz:.012,r:c.r,g:c.g,b:c.b},w*.9)
     if(selected>=0)rod(0,slide,paint.cord);else block(rods,fine,0,none,0)
     if(hovered>=0&&hovered!==selected)rod(1,xAt(hovered),quiet);else block(rods,fine,1,none,0)
     rods.getAttribute('position').needsUpdate=true
@@ -258,8 +261,8 @@ function model(host,targets,handlers){
     if(selected>=0){
       const h=data.hi[selected],l=data.lo[selected]
       const y=Number.isFinite(h)&&Number.isFinite(l)?yOf(h+(l-h)*grow):bottom()
-      rider.position.set(slide,y,z+.04)
-      halo.position.set(slide,y,z+.04)
+      rider.position.set(slide,y,z+.02)
+      halo.position.set(slide,y,z+.02)
     }
   }
   function step(dt){

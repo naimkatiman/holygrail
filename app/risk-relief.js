@@ -61,7 +61,9 @@ export function relief(runs,widest,o){
       across.forEach((s,j)=>{
         const y=yh+(yl-yh)*s,z=o.wall+(j?lift*profile(s):0)
         pos.push(x,y,z)
-        soft.push(x,yh+(calm[k]-yh)*s,z)
+        // Light is figured on a deeper copy (o.relief times), as on a
+        // bas-relief: the form reads full while the bead stays inside the frame.
+        soft.push(x,yh+(calm[k]-yh)*s,o.wall+(z-o.wall)*(o.relief??1))
         rest.push(x,yh,o.wall+.001)
         tone.push(t,s,j===rows-1||j===rows-2&&e<.34?1:0,sign,i)
       })

@@ -5,6 +5,7 @@ import { bandRuns, edgeRuns, anchored, tagItems } from '../app/risk-flat.js'
 import { levels } from '../lib/levels.js'
 import { spoken, recoveryWords, episodeSheet } from '../app/recovery.js'
 import { tagLayer } from '../app/risk-labels.js'
+import { relief, profile } from '../app/risk-relief.js'
 import { copyRisk } from '../lib/portfolio.js'
 import { recoveryEpisodes } from '../lib/recovery.js'
 import { example } from '../lib/examples.js'
@@ -163,4 +164,20 @@ test('a chip above the rim slides past the level column instead of vanishing nea
    assert.ok(!overlaps,'never over a level label')
  }
  delete globalThis.document
+})
+
+test('the relief stands out in proportion to the gap, faces the viewer and keeps both edges true',()=>{
+ // Balance 10 throughout; equity dips to 9, 6 and back.
+ const runs=bandRuns([10,10,10,10,10],[10,9,6,9,10],i=>i,v=>v)
+ const r=relief(runs,4,{wall:0,thin:.03,full:.6,ink:.05})
+ const rows=r.rows,col=k=>Array.from({length:rows},(_,j)=>k*rows+j)
+ const z=v=>r.position[v*3+2],y=v=>r.position[v*3+1]
+ const most=k=>Math.max(...col(k).map(z))
+ assert.ok(most(2)>most(1)*2,'the deepest moment stands out most')
+ for(let v=0;v<r.position.length/3;v++)assert.ok(r.normal[v*3+2]>=-1e-9||Math.abs(r.normal[v*3+1])>.99,'faces the viewer or is the shelf')
+ // The first row is on the balance against the wall, the last on equity.
+ assert.equal(y(col(2)[0]),10);assert.equal(z(col(2)[0]),0)
+ assert.equal(y(col(2).at(-1)),6)
+ assert.equal(profile(1),0)
+ assert.ok(profile(0)>.5&&profile(.5)>profile(0))
 })
