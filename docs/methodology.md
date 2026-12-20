@@ -1,49 +1,26 @@
 Methodology
 ===========
 
-TradingRail measures historical changes. The original 0.1 report format is preserved. It does not place orders, offer signals or assess a person's suitability to trade. Quotes support a reconstruction of prices. A statement describes what the broker reported. Neither a reconstruction nor a matching checksum guarantees an actual fill.
-
-Public daily rates
-------------------
-
-The source is the European Central Bank, which provides free euro reference rates at https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html. TradingRail calculates same-date cross rates as the quote currency per euro divided by the base currency per euro. EUR is one. Long exposure change equals the ending rate less the starting rate, times base units. Short reverses the direction. Percentage change divides the signed rate difference by the starting rate. Display rounding follows calculation.
-
-The time selector counts ECB publications. Holidays, weekends and missing publications can lengthen an interval. Each bar ends on the selected date. The loss count uses overlapping windows, including matches exactly at the threshold. No intraday path, spread, margin, funding or actual fill is inferred. The server uses a one-hour feed cache. Failed validation, source outage or an older series uses the embedded snapshot. Check its date before use.
-
-Hosted connections
-------------------
-
-Opening the public Live quotes page connects directly to BiQuote. No account is required. Pause stops the connection and clears quotes. Shared links select one public symbol without including a price or account history. The browser sends public instrument names over one WebSocket. If the connection drops, a labeled HTTPS snapshot from the same provider can appear during retry. Bid and ask must be positive, ordered and recent. Quotes older than ten seconds and future timestamps over two seconds ahead are suppressed. A connected socket does not mean every symbol is fresh. The median uses the lower central spread for an even sample. This display is separate from the broker and file workspaces.
-
-Private sync in Checkup uses an isolated frame without access to the workspace document or storage. It makes only GET requests to the official StocksTrader account list and deals history, at least half a second apart per connection. The broker receives the access token in an authorization header. The connector requests no quotes, order changes or trading access. Its local timeout does not revoke a token at the broker.
-
-The account list must confirm an enabled demo. History uses a fixed UTC window and 500-record pages. The import rejects invalid or repeated deals, failed pages and histories over 50,000 records. Offset pagination cannot establish that the broker’s history stayed unchanged during all requests. The import uses only settled trade records in account currency. A recently closed deal awaits end-of-day conversion and appears only in the pending count. Open and closing deals are excluded.
-
-Checkup uses the original quantity in broker units and the broker’s reported settled profit once. No separate charges, broker stops, equity or execution prices are inferred. Netting and partial closes can produce several deals. The review therefore measures the selected deal history and does not reconstruct whole positions. No token or account ID is included in the journal. Exports can contain private trading information.
-
-Local spread review
--------------------
-
-Each paired quote contributes one ask minus bid. Hours group all records by UTC hour across dates. Percentiles use the nearest rank, with the lower central value for an even-sized median. The cost estimate scales one full spread by base units in quote currency for a linear contract. It excludes commission, price movement, financing, account currency conversion and slippage. One tick can have a different weight in elapsed time than another. This review cannot establish a realized cost.
+HolyGrail 0.1 measures the history in a file. It does not place orders, offer signals or assess a person's suitability to trade. Quotes support a reconstruction of prices. A statement describes what the broker reported. Neither a reconstruction nor a matching checksum guarantees an actual fill.
 
 Evidence and privacy
 --------------------
 
-The browser keeps files in memory. Reloading clears personal inputs. FX exposure uses the dated reference series. The other views show labelled examples until you import records. Importing a new dataset replaces all previous inputs. The main workspace and downloaded HTML make no browser price requests. The hosted page receives public ECB rates in its initial HTML. An optional, separate quotes page makes its own requests to BiQuote. The separate records command contacts public APIs when invoked with --live. No credentials are needed.
+The browser keeps files in memory. Reloading returns to the synthetic example. Importing a new dataset replaces all previous inputs. The app makes no price requests in the browser. Only the separate records command contacts public APIs when explicitly invoked with --live. No credentials are needed.
 
 A JSON report includes aggregate results, a fingerprint of normalized inputs and a digest of the report body. Open the same view with the same data and settings to compare. The digest covers JSON property order. A reformatted document with changed key order will fail. Keep the original. A person can fabricate an input or recompute a checksum. This is a reproducibility check, not an attestation. Trade totals, filenames in screenshots and detailed CSVs may be sensitive.
 
 Formats
 -------
 
-Use UTF-8 or BOM-marked UTF-16 with a header row. A comma, semicolon or tab separates fields. Use decimal points without thousands separators. Each input is limited to 24 MiB. The browser can generate complete artificial examples from Import data. Timestamps accept ISO 8601, Unix seconds or milliseconds, YYYY.MM.DD HH:mm:ss, or day-first DD.MM.YYYY HH:mm:ss with an optional GMT+hhmm suffix, each with optional milliseconds. All calculations and displays use UTC. For dates without zones, use the broker's offset in minutes east of UTC. Split exports when the offset changes.
+Use UTF-8 or BOM-marked UTF-16 with a header row. A comma, semicolon or tab separates fields. Use decimal points without thousands separators. Each input is limited to 24 MiB. The browser can generate complete artificial examples from Import data. Timestamps accept ISO 8601, Unix seconds or milliseconds, or YYYY.MM.DD HH:mm:ss with optional milliseconds. All calculations and displays use UTC. For dates without zones, use the broker's offset in minutes east of UTC. Split exports when the offset changes.
 
 Prices, either one of these headers
 
     time,symbol,open,high,low,close
     time,symbol,bid,ask
 
-Supply at least two distinct times in increasing order and at most 200,000 observations. One instrument per file. A historical export with a `Gmt time` or `Local time` column and no symbol column also works: `Gmt time` is read as UTC, and the symbol comes from the import panel. Such exports are usually bid-only or ask-only bars, so the midpoint caution below applies. MT5 DATE and TIME can be separate columns with angle brackets. Specify the symbol in the import panel if the file omits it. Both bid and ask must be present for every tick. Do not silently fill missing quotes or drop duplicate times. Use exact market names. XAUUSD and XAUUSD.m are distinct. A slash in a currency pair is normalized away.
+Supply at least two distinct times in increasing order and at most 200,000 observations. One instrument per file. MT5 DATE and TIME can be separate columns with angle brackets. Specify the symbol in the import panel if the file omits it. Both bid and ask must be present for every tick. Do not silently fill missing quotes or drop duplicate times. Use exact market names. XAUUSD and XAUUSD.m are distinct. A slash in a currency pair is normalized away.
 
 A bar's timestamp is its opening time. The default interval is the most frequent positive difference, choosing the shorter interval on a tie. Specify the actual duration if a file is sparse. Bars are interpreted as midpoint OHLC. MT5 often supplies bid-only or last-trade bars. Use paired ticks where possible. A midpoint bar cannot be reconstructed exactly from a bid-only bar without information about the ask.
 
@@ -64,22 +41,7 @@ Positions
 
     id,open_time,close_time,symbol,side,lots,net,sl
 
-Use closed positions in one account currency. The net column already includes costs. Alternatively supply profit plus signed commission, swap and fee columns. Charges are usually negative. Omitted charges contribute zero to the net calculation. Checkup marks them unavailable. An explicitly reported zero counts as an observation. Never use both representations together. For English MT5 HTML, use the Positions table with both Time columns, Position, Symbol, Type, Volume and Profit. The importer reads table text only. Raw order and deal tables, localized reports and Excel workbooks require conversion. Use at most 50,000 rows.
-
-For an itemized file use the following header.
-
-    id,open_time,close_time,symbol,side,lots,profit,commission,fee,swap,sl
-
-TraderDNA Checkup
------------------
-
-Entry time groups trades by their opening timestamp in four-hour UTC windows. The left boundary is inclusive. Selecting the lowest observed window uses hindsight. Its net includes winners as well as losers and cannot establish that trading at another time would have improved the result.
-
-Size cap uses the median lots of up to 20 same-symbol positions closed strictly before the new entry. Five prior closes are required. The modeled lots are the smaller of actual lots and the selected multiple of that median. Each affected position contributes its reported net multiplied by the modeled-to-actual lot ratio minus its original net. The calculation keeps the original entries, exits and historical medians. It assumes costs and profit scale linearly and ignores broker lot increments, minimum commissions, margin constraints and changes to later decisions. A smaller loss contributes positively. A smaller gain contributes negatively. Only resized positions appear in the selection.
-
-Charges sums each reported field separately with its original sign. Positive credits offset debits. Swap represents financing. The file does not establish actual spread, slippage or the cause of a loss. Entry, sizing and charge groups can overlap. Never add their results as potential savings.
-
-The selected Trade CSV includes the contributing trades and can contain private data. The entry-time selection key runs from 0 through 5 for the four-hour windows starting at 00, 04, 08, 12, 16 and 20 UTC. The size selection key is a median multiple. The original 0.1 JSON report verifies the net ledger and its aggregate metrics, excluding the diagnostic charge breakdown and size scenarios. Reclassifying charges without changing net leaves that fingerprint unchanged.
+Use closed positions in one account currency. The net column already includes costs. Alternatively supply profit plus signed commission, swap and fee columns. Charges are usually negative. Omitted charges are treated as zero. Never use both representations together. For English MT5 HTML, use the Positions table with both Time columns, Position, Symbol, Type, Volume and Profit. The importer reads table text only. Raw order and deal tables, localized reports and Excel workbooks require conversion. Use at most 50,000 rows.
 
 Account snapshots
 

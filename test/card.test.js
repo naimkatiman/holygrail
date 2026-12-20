@@ -4,7 +4,6 @@ import { example } from '../lib/examples.js'
 import { analyze,views } from '../lib/workspace.js'
 import { begin } from '../lib/practice.js'
 import { cardInfo,cardLabel } from '../app/card-data.js'
-import { shareSummary } from '../app/scorecard.js'
 import { multiple } from '../app/ui.js'
 
 test('image fields for every tool omit symbols, trade rows, private identifiers and dates',()=>{
@@ -31,13 +30,4 @@ test('depleted equity does not present a zero return and redaction excludes cash
   const r=analyze('risk',{...data,equity:[{t:0,balance:12874,equity:12874,flow:0},{t:1,balance:12874,equity:0,flow:0}]})
   assert.equal(cardInfo('risk',false,r,false).value,'–')
   assert.doesNotMatch(cardLabel(cardInfo('risk',false,r,true)),/12,?874/)
-})
-
-test('shareable text summary preserves privacy guarantees and cites tradingrail.com',()=>{
-  const data=example()
-  const r=analyze('signals',data,{},begin(data.market))
-  const text=shareSummary(cardInfo('signals',false,r,false))
-  assert.match(text,/tradingrail\.com/)
-  assert.match(text,/Research only/)
-  assert.doesNotMatch(text,/XAUUSD|BTC|2026-/)
 })

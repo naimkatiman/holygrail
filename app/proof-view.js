@@ -1,8 +1,6 @@
-import { railInspector } from './rail-inspector.js'
 import { comparisonControl, netNote } from './experiment.js'
 import { signalMap, bucket, lossRun } from './outcome-map.js'
 import { timeline } from './timeline.js'
-import { signalPanel } from './signals-view.js'
 import { icon, option, small, card, metric, tr, statsTable, badge, note, escape, price, tone, percent, stamp, exact, multiple } from './ui.js'
 import { frame } from './charts.js'
 import { explanations } from '../lib/proof.js'
@@ -54,9 +52,7 @@ export function slider(key,label,min,max,step,value,unit='') {
 
 function compareBar(ctx,s) {
   const ref=ctx.comparison
-  // Assumptions moved back to where they started: nothing to compare.
-  const same=ref&&Object.keys(ref.costs).every(key=>ref.costs[key]===ctx.controls.costs[key])
-  if(!ref||same) return `<div class="compare-net idle">${icon('settings',15)} <span>Adjust costs to compare</span></div>`
+  if(!ref) return `<div class="compare-net idle">${icon('settings',15)} <span>Adjust costs to compare</span></div>`
   const delta=s.net-ref.net
   const changed=ref.n!==s.n
   const comparison=!ref.n||!s.n?'Scored results changed':delta===0?'No change':(delta>0?'Up ':'Down ')+multiple(Math.abs(delta),false)
@@ -94,7 +90,6 @@ export function model(ctx,r) {
 
 export function resultPanel(ctx,r) {
   const s=r.summary
-  if(ctx.view==='signals')return signalPanel(ctx,r,{slider,compare:compareBar(ctx,s),metrics:metrics(s)})
   const active=ctx.lite&&ctx.chart==='3d'?'result':ctx.chart
   const modes=ctx.lite?[['result','Net result'],['drawdown','Drawdown']]:[['3d','3D'],['result','2D'],['drawdown','Drawdown']]
   const buttons=modes.map(([k,label])=>`<button data-action="chart" data-key="${k}" aria-pressed="${active===k}">${label}</button>`).join('')
@@ -114,12 +109,10 @@ export function resultPanel(ctx,r) {
     ${r.skipped ? `<span>${r.skipped} skipped messages</span>`:''}
     ${signal&&s.n&&!impact?'<button class="push" data-action="latest-exit">Inspect last exit '+icon('arrow',14)+'</button>':
       `<button class="push" data-action="${impact?'review-costs':'units'}">${impact?'Compare exits':'What is R?'}</button>`}</div>`
-  const inspector=ctx.lite||active==='drawdown'?'':s.n?
-    '<div class="track-host">'+railInspector+'</div>':'<div class="track-host" hidden></div>'
   const trial=signal?comparisonControl(ctx,s):''
   const plot = card(ctx.chart==='drawdown'?'Net drawdown':'Cumulative result',
-    outcomeLine(ctx,s)+frame+probe+inspector+(active==='3d'&&s.n?
-    '<div class="depth-tools"><span class="key-net">After costs</span><span class="key-cost">Costs</span><details class="tilt-options"><summary>'+icon('settings',16)+' Tilt</summary><label>Tilt <input aria-label="Chart tilt" type="range" min="0" max="45" value="30" data-tilt></label></details></div>':'')+trial+foot,`<div class="segmented">${buttons}</div>`,'plot-panel'+(active==='3d'?' cutaway':''))
+    outcomeLine(ctx,s)+frame+probe+(active==='3d'&&s.n?
+    '<div class="depth-tools"><span class="key-net">After costs</span><span class="key-cost">Costs</span><label>Tilt <input aria-label="Chart tilt" type="range" min="0" max="45" value="30" data-tilt></label></div>':'')+trial+foot,`<div class="segmented">${buttons}</div>`,'plot-panel'+(active==='3d'?' cutaway':''))
   return `<div class="pair stage${signal?' workbench':''}">${plot}${model(ctx,r)}</div>`+metrics(s)+
     (s.n<30 ? note('Fewer than 30 scored signals. Treat these results as a small sample.'):'')
 }

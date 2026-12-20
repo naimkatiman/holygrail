@@ -98,7 +98,7 @@
   :root { --nav:0px; --edge:0; --pad:12px; --gap:12px; --bg:white }
   #rail,#topbar button,#topbar>.small,.pages,.transport,.chart-foot button,.card-head .small,.table-controls,.model-more summary,footer button,#toast { display:none }
   #topbar { height:40px }
-  #topbar:before { content:"TradingRail"; font-weight:700; font-size:18px }
+  #topbar:before { content:"HolyGrail"; font-weight:700; font-size:18px }
   #topbar .asset { display:inline-flex }
   .pair,.grid-two { grid-template-columns:1fr }
   .model-body { display:grid; grid-template-columns:repeat(3,1fr) }

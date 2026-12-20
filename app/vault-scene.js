@@ -1,427 +1,111 @@
-import { createStage, ease } from './stage-kit.js'
-import { paint, phone, daylight, materials, corners, blocks, block, ground } from './clay-world.js'
-import { BufferGeometry, BufferAttribute, BoxGeometry, ExtrudeGeometry, Shape, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, Color, DoubleSide } from '../lib/three.js'
-import { levels } from '../lib/levels.js'
-import { flatVault, scrubbing, tagItems, bandRuns, edgeRuns, anchored } from './risk-flat.js'
-import { tagLayer } from './risk-labels.js'
-import { relief } from './risk-relief.js'
+import { BufferGeometry, DirectionalLight, Float32BufferAttribute, HemisphereLight, InstancedMesh, Matrix4, MeshStandardMaterial, OrthographicCamera, Scene, Vector3, WebGLRenderer } from '../lib/three.js'
+import { ingot } from '../lib/ingot.js'
+import { studio } from './studio.js'
 
-// The account as one clay relief, seen front on so both axes stay true. A
-// porcelain panel carries two edges over one left-to-right time axis: the
-// balance as a navy cord on top and equity as the lower edge of a terracotta
-// band hanging from it. The band is the open loss, balance minus equity:
-// pale where it is a sliver, fired deep where it is wide, so the worst
-// moment is the darkest place on the panel. The chosen decline's climb back
-// is drawn on the equity edge in jade over a pale span of its days, the cash
-// flow is a bead on the balance cord, and the chosen snapshot is a full
-// height cursor. Text states every value; the model places them.
-// The panel is as tall as the room allows for its width (aspect is the free
-// height over the free width), within limits that keep the levels readable.
-export function sizes(compact,aspect=compact?1.3:.4){
-  const d=compact
-    ?{compact,L:5.9,post:1.46,end:.26,foot:.36,roof:.14,front:.34,back:-.46,wall:.02,face:.24,ink:.05,cord:.036,thin:.03,full:.29}
-    :{compact,L:11.8,post:1.02,end:.2,foot:.36,roof:.14,front:.34,back:-.46,wall:.02,face:.24,ink:.034,cord:.026,thin:.03,full:.29}
-  const room=(d.L+d.post+d.end)*aspect-d.foot-d.roof-.1
-  d.deep=Math.round(Math.max(compact?3:2.4,Math.min(compact?8.2:4.6,room))*20)/20
-  return d
-}
-// A long lens: at this field of view the relief is nearly orthographic, so
-// dates sit on one baseline and levels stay level.
-const look={...daylight,fov:9,drift:0,orbit:{azimuth:.3,elevation:.12,rest:.8}}
-const none={hx:0}
-let fine=null,rough=null
+let gpu,hidden=false,release
 
-// The open loss as a clay bead between the balance edge (top) and the equity
-// edge (bottom), one per run of a sign (app/risk-relief.js): pale at the
-// balance lip, fired deeper where the gap is wider, with an equity line
-// that inks in only where the gap is wide enough to read (jade along the
-// climb back). It grows from the balance against the wall in place.
-function band(runs,d,widest,colour,climb){
-  const r=relief(runs,widest,{wall:d.wall,thin:d.thin,full:d.full,ink:d.ink,relief:2.6})
-  const n=r.position.length/3,col=new Float32Array(n*3)
-  const shade=new Color(),edge=new Color(),c=new Color()
-  const warm=new Color('#fbe6da'),jade=new Color('#2f8a6e'),deepEdge=new Color('#6e2a1d'),gainEdge=new Color('#1d6b52')
-  for(let v=0;v<n;v++){
-    const [t,s,inked,sign,i]=r.tone.slice(v*5,v*5+5)
-    colour(t,sign,shade)
-    // The lip under the cord is a lighter tone of the same clay, never a grey.
-    colour(t*.35,sign,c).lerp(warm,.22).lerp(shade,Math.min(1,s/.34))
-    if(inked){
-      const back=climb&&i>=climb[0]-1e-9&&i<=climb[1]+1e-9
-      c.copy(shade).lerp(back?jade:sign>0?gainEdge:deepEdge,back?1:Math.min(1,Math.max(0,(t-.06)/.2))*.9)
-    }
-    col[v*3]=c.r;col[v*3+1]=c.g;col[v*3+2]=c.b
-  }
-  const g=new BufferGeometry()
-  g.setAttribute('position',new BufferAttribute(r.position.slice(),3))
-  g.setAttribute('normal',new BufferAttribute(r.normal,3))
-  g.setAttribute('color',new BufferAttribute(col,3))
-  g.setIndex(r.index)
-  g.userData={full:r.position,rest:r.rest}
-  return g
+export function clearVault() {
+  release?.()
+  release=null
 }
 
-// The balance cord: a rounded bar of one width following the balance, proud of the band.
-function cord(runs,d,w,colour,z1=d.face+.03,z0=d.face-.12){
-  const pos=[],nrm=[],col=[],idx=[]
-  const push=(x,y,z,nx,ny,nz)=>{pos.push(x,y,z);nrm.push(nx,ny,nz);col.push(colour.r,colour.g,colour.b);return pos.length/3-1}
-  for(const run of runs){
-    const m=run.length,rows=[]
-    // The upward normal of each segment.
-    const seg=k=>{const a=run[k],b=run[k+1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [-(b[1]-a[1])/l,(b[0]-a[0])/l]}
-    for(let k=0;k<m;k++){
-      const n1=k>0?seg(k-1):seg(k),n2=k<m-1?seg(k):seg(k-1)
-      let nx=n1[0]+n2[0],ny=n1[1]+n2[1]
-      const l=Math.hypot(nx,ny)||1
-      nx/=l;ny/=l
-      // A mitred offset, limited so a step (a deposit) keeps its width.
-      const s=w/Math.max(.4,nx*n1[0]+ny*n1[1]),ox=nx*s,oy=ny*s
-      const [x,y]=run[k]
-      rows.push([
-        push(x+ox,y+oy,z0,nx,ny,0),push(x+ox,y+oy,z1,nx*.7,ny*.7,.7),
-        push(x+ox,y+oy,z1,0,0,1),push(x-ox,y-oy,z1,0,0,1),
-        push(x-ox,y-oy,z1,-nx*.7,-ny*.7,.7),push(x-ox,y-oy,z0,-nx,-ny,0)
-      ])
-    }
-    for(let k=0;k+1<m;k++)for(const j of [0,2,4]){
-      const a=rows[k][j],b=rows[k+1][j],c=rows[k][j+1],e=rows[k+1][j+1]
-      idx.push(a,c,b,b,c,e)
-    }
+// All observations use one common zero and one scale. The last physical
+// segment is fractional so the height matches the value, even near zero.
+export function layers(value,maximum) {
+  if(!Number.isFinite(value)||!Number.isFinite(maximum)||value<0||maximum<=0||value>maximum)throw Error('Invalid amount for positive scale.')
+  const height=value/maximum*3
+  const pieces=[]
+  for(let i=0;i<20;i++) {
+    const h=Math.min(.15,height-i*.15)
+    if(h<=1e-12)break
+    pieces.push({start:i*.15,h})
   }
-  const g=new BufferGeometry()
-  g.setAttribute('position',new BufferAttribute(new Float32Array(pos),3))
-  g.setAttribute('normal',new BufferAttribute(new Float32Array(nrm),3))
-  g.setAttribute('color',new BufferAttribute(new Float32Array(col),3))
-  g.setIndex(idx)
-  return g
+  return pieces
 }
 
-// The set: a panel whose front holds the shallow plot well, with a post on the left for the levels.
-function plinth(d,top,bottom){
-  const x0=-d.L/2-d.post,x1=d.L/2+d.end,floor=bottom-d.foot
-  const outline=new Shape(),hole=new Shape()
-  const round=(path,a,b,c,e,r)=>{
-    path.moveTo(a+r,b)
-    path.lineTo(c-r,b);path.absarc(c-r,b+r,r,-Math.PI/2,0,false)
-    path.lineTo(c,e-r);path.absarc(c-r,e-r,r,0,Math.PI/2,false)
-    path.lineTo(a+r,e);path.absarc(a+r,e-r,r,Math.PI/2,Math.PI,false)
-    path.lineTo(a,b+r);path.absarc(a+r,b+r,r,Math.PI,Math.PI*1.5,false)
-  }
-  round(outline,x0,floor,x1,0,.12)
-  round(hole,-d.L/2-.06,bottom,d.L/2+.06,top,.05)
-  outline.holes.push(hole)
-  const bevel=.04
-  const frame=new ExtrudeGeometry(outline,{depth:d.front-d.back-bevel*2,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelOffset:-bevel,bevelSegments:5,curveSegments:8})
-  frame.translate(0,0,d.back+bevel)
-  const wall=new BoxGeometry(d.L+.2,top-bottom+.04,d.wall-d.back)
-  wall.translate(0,(top+bottom)/2,(d.wall+d.back)/2-.001)
-  return {frame,wall,box:[x0,floor,d.back,x1,0,d.front]}
-}
-
-function model(host,targets,handlers){
-  const {matte,glaze,porcelain,line}=materials()
-  fine||=corners(6)
-  rough||=corners(3)
-  const tags=tagLayer(targets.ties)
-  const mass=matte
-  const rope=new MeshStandardMaterial({vertexColors:true,roughness:.46,metalness:0,side:DoubleSide})
-  const etch=new MeshStandardMaterial({color:'#d6dbe5',roughness:.9,metalness:0})
-  const bits=blocks(rough,96),rods=blocks(fine,2),grid=blocks(rough,12)
-  const bitMesh=new Mesh(bits,matte),rodMesh=new Mesh(rods,matte),gridMesh=new Mesh(grid,etch)
-  const bead=new SphereGeometry(.068,20,14),ring=new TorusGeometry(.085,.03,10,28)
-  const rider=new Mesh(bead,glaze),beads=[0,1,2,3].map(()=>new Mesh(bead,line)),halo=new Mesh(ring,glaze)
-  const spot=[0,0]
-  let stage=null,d=sizes(false),set=null,built=[],hung=null,rope3=null,climb=null,flat=null,chart=null,parked=[],later=0
-  let data=null,selected=-1,hovered=-1,grow=1,growGoal=1,shown=-1,slide=0,slideGoal=0,room=null,scale=1,live=false,widest=1
-  const top=()=>-d.roof,bottom=()=>-d.roof-d.deep
-  // The data keeps a hair of wall at either end, so no line runs into the frame.
-  const xAt=i=>-d.L/2+.1+(data.n>1?i/(data.n-1):.5)*(d.L-.2)
-  const yOf=v=>bottom()+(v-data.floor)*scale
-  const yAt=(list,i)=>yOf(Number.isFinite(list[i])?list[i]:data.floor)
-  // The static set for this layout: rebuilt only when phone and desktop swap.
-  function build(){
-    for(const item of built){stage.scene.remove(item);item.geometry.dispose()}
-    // The shell can settle just after the first fit, while the stage is still
-    // compiling the first set's shaders: take the old ground off the scene now
-    // and free it once that compile is over, never in the middle of it.
-    if(set){
-      const old=set
-      stage.scene.remove(old.floor,old.shadow)
-      clearTimeout(later)
-      parked.push(old)
-      later=setTimeout(unpark,2400)
-    }
-    const p=plinth(d,top(),bottom())
-    built=[new Mesh(p.frame,porcelain),new Mesh(p.wall,porcelain)]
-    for(const mesh of built){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
-    // The back wall takes no shadow: a cast copy of the band would read as a second series.
-    built[1].receiveShadow=false
-    // Nor does it cast one: the bead lies a hair in front of it, and the wall's
-    // own shadow depth would grey the low slivers.
-    built[1].castShadow=false
-    stage.add(...built)
-    set=ground(stage,{boxes:[p.box],depth:.3})
-  }
-  function refresh(){
-    scale=d.deep/Math.max(1e-12,data.top-data.floor)
-    hang()
-    marks()
-  }
-  // Colour by width: a sliver is a pale wash, the widest gap is fired deep.
-  const lip=paint.loss.clone().lerp(new Color('#f7efe9'),.62)
-  const colour=(t,sign,out=new Color())=>{
-    if(sign>0)return out.copy(paint.gain).lerp(new Color('#e9f3ef'),Math.max(0,.5-t))
-    const k=Math.max(0,Math.min(1,t))
-    return k<.3?out.copy(lip).lerp(paint.loss,(k/.3)**1.4):out.copy(paint.loss).lerp(paint.deep,((k-.3)/.7)**.8)
-  }
-  function hang(){
-    for(const old of [hung,rope3,climb])if(old){stage.scene.remove(old);old.geometry.dispose()}
-    hung=rope3=climb=null
-    if(!data)return
-    const runs=bandRuns(data.hi,data.lo,xAt,v=>yOf(v))
-    widest=1e-9
-    for(const run of runs)for(const p of run)widest=Math.max(widest,Math.abs(p[2]-p[1]))
-    const e=data.episode
-    hung=new Mesh(band(runs,d,widest,colour,e?[e.trough,e.recovered??e.end]:null),mass)
-    // The cord lies close on the wall, so no dark crevice opens under it.
-    rope3=new Mesh(cord(edgeRuns(data.hi,xAt,v=>yOf(v)),d,d.cord,paint.cord,d.wall+.15,d.wall),rope)
-    // The climb back, low to recovery, as a jade cord on the equity edge (grey while not recovered).
-    if(e){
-      const stop=e.recovered??e.end,path=data.lo.map((v,i)=>i>=e.trough&&i<=stop?v:NaN)
-      climb=new Mesh(cord(edgeRuns(path,xAt,v=>yOf(v)),d,d.cord*.9,new Color(e.recovered==null?'#8f9ab0':'#2f8a6e'),d.wall+.2,d.wall),rope)
-    }
-    for(const mesh of [hung,rope3,climb])if(mesh){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
-    // The cords cast no shadow: a dark copy of the balance under it would read as a second edge.
-    rope3.castShadow=false
-    // Nor does the relief: its tip would drop a dark mark on the sill under the worst moment.
-    hung.castShadow=false
-    if(climb)climb.castShadow=false
-    shown=-1
-    stage.add(hung,rope3,...(climb?[climb]:[]))
-    grown()
-  }
-  // The band grows down from the balance in place: no new geometry per frame.
-  function grown(){
-    if(!hung||shown===grow)return
-    shown=grow
-    if(climb)climb.visible=grow>.98
-    const g=hung.geometry,p=g.getAttribute('position').array,{full,rest}=g.userData
-    for(let k=0;k<rest.length;k++)p[k]=rest[k]+(full[k]-rest[k])*grow
-    g.getAttribute('position').needsUpdate=true
-  }
-  // Static marks: grid lines on the wall, level notches on the post, day
-  // notches on the foot and the pale span of the chosen decline's climb.
-  function marks(){
-    let slot=0
-    const put=(x,y,z,hx,hy,hz,c,f=.01)=>block(bits,rough,slot++,{x,y,z,hx,hy,hz,r:c.r,g:c.g,b:c.b},f)
-    const ink=paint.cord,half=d.L/2,most=d.compact?4:6
-    const ref=anchored(data.floor,data.top,most,data.anchor)
-    let g=0
-    for(const v of levels(data.floor-ref,data.top-ref,most)){
-      const y=yOf(v+ref)
-      if(y<bottom()+.02||y>top()-.02)continue
-      if(g<12)block(grid,rough,g++,{x:0,y,z:d.wall+.006,hx:half+.04,hy:.007,hz:.005,r:1,g:1,b:1},.004)
-      put(-half-.1,y,d.front+.006,.035,.01,.006,ink,.006)
-    }
-    while(g<12)block(grid,rough,g++,none,0)
-    const low=bottom()-d.foot
-    for(const tick of data.ticks.slice(0,60)){
-      const tall=tick.major?.1:.055
-      put(xAt(tick.i),low+.04+tall/2,d.front+.006,.01,tall/2,.006,ink,.006)
-    }
-    const e=data.episode
-    if(e){
-      const a=xAt(e.trough),b=xAt(e.end),tint=new Color(e.recovered==null?'#e4e7ee':'#d9ece3')
-      put((a+b)/2,(top()+bottom())/2,d.wall+.004,Math.max(.01,(b-a)/2),d.deep/2,.003,tint,.002)
-    }
-    while(slot<96)block(bits,rough,slot++,none,0)
-    for(const geometry of [bits,grid]){geometry.getAttribute('position').needsUpdate=true;geometry.getAttribute('color').needsUpdate=true;geometry.computeBoundingSphere()}
-    const at=(mesh,i,y,z)=>{mesh.visible=i!=null;if(i!=null)mesh.position.set(xAt(i),y,z)}
-    at(beads[0],data.worst,data.worst!=null?yAt(data.lo,data.worst):0,d.face+.05)
-    at(beads[1],e?.recovered??null,e?.recovered!=null?yAt(data.lo,e.recovered):0,d.face+.05)
-    at(beads[2],data.flow,data.flow!=null?yAt(data.hi,data.flow):0,d.face+.07)
-    // Now: the latest snapshot closes the balance cord.
-    at(beads[3],data.n>1?data.n-1:null,data.n>1?yAt(data.hi,data.n-1):0,d.face+.07)
-    axes?.set({
-      value:{min:data.floor-ref,max:data.top-ref,most,format:v=>data.format(v+ref),side:'left',
-        at:v=>[-half-.17,yOf(v+ref),d.front],stop:v=>[-half-.06,yOf(v+ref),d.front]},
-      along:{side:'below',ticks:(d.compact?data.labels.narrow:data.labels.wide).map(t=>({at:[xAt(t.i),low,d.front],text:t.text}))}
+export function vaultScene(container,maximum) {
+  if(hidden)return null
+  if(!gpu) {
+    const canvas=document.createElement('canvas')
+    const context=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'})
+    if(!context){hidden=true;return null}
+    canvas.setAttribute('aria-hidden','true')
+    gpu=new WebGLRenderer({canvas,context,alpha:true,antialias:true})
+    gpu.setSize(1100,640,false)
+    canvas.addEventListener('webglcontextlost',e=>{
+      e.preventDefault()
+      hidden=true
+      canvas.closest('.vault')?.querySelector('button[data-bars]')?.dispatchEvent(new Event('click'))
+      clearVault()
     })
+    canvas.addEventListener('webglcontextrestored',()=>{hidden=false})
   }
-  // The chosen snapshot is a full-height cursor with a glazed bead on equity;
-  // a hovered one is a fainter cursor.
-  const quiet=new Color('#8f9ab0')
-  function cursors(){
-    // In front of the relief and just proud of the frame, so it floats over nothing.
-    const z=d.front+.03,w=stage.atLeast(.007,slide,(top()+bottom())/2,z,2)
-    const rod=(slot,x,c)=>block(rods,fine,slot,{x,y:(top()+bottom())/2,z,hx:w,hy:d.deep/2-.012,hz:.012,r:c.r,g:c.g,b:c.b},w*.9)
-    if(selected>=0)rod(0,slide,paint.cord);else block(rods,fine,0,none,0)
-    if(hovered>=0&&hovered!==selected)rod(1,xAt(hovered),quiet);else block(rods,fine,1,none,0)
-    rods.getAttribute('position').needsUpdate=true
-    rods.getAttribute('color').needsUpdate=true
-    rider.visible=halo.visible=selected>=0
-    if(selected>=0){
-      const h=data.hi[selected],l=data.lo[selected]
-      const y=Number.isFinite(h)&&Number.isFinite(l)?yOf(h+(l-h)*grow):bottom()
-      rider.position.set(slide,y,z+.02)
-      halo.position.set(slide,y,z+.02)
-    }
-  }
-  function step(dt){
-    let moving=false
-    const snap=stage.still
-    const reach=(value,target,speed,eps)=>{
-      const next=snap?target:ease(value,target,dt,speed,eps)
-      if(next!==target)moving=true
-      return next
-    }
-    grow=reach(grow,growGoal,9,1e-3)
-    slide=live?slideGoal:reach(slide,slideGoal,24,.0005)
-    grown()
-    cursors()
-    return moving
-  }
-  // True when a ray meets the front of the set, so a hover names a snapshot only over the model.
-  function over(ray){
-    const o=ray.origin,v=ray.direction
-    if(!data||Math.abs(v.z)<1e-9)return false
-    const t=(d.face-o.z)/v.z,x=o.x+v.x*t,y=o.y+v.y*t
-    return y>=bottom()-d.foot&&y<=.2&&x>=-d.L/2-.1&&x<=d.L/2+.1
-  }
-  function hover(i){
-    const next=i??-1
-    if(next===hovered)return
-    hovered=next
-    handlers.preview(next<0?null:next)
-    stage?.invalidate(false)
-  }
-  // Where the chips go, in host pixels.
-  function place(){
-    if(!data||!room)return
-    const p=(x,y,z)=>{const q=stage.project(x,y,z,spot);return q?[q[0],q[1]]:null}
-    const e=data.episode,cursor=hovered>=0?hovered:selected
-    if(cursor>=0)handlers.cursor(cursor)
-    tags.place(tagItems(targets,data,{
-      low:i=>p(xAt(i),yAt(data.lo,i),d.face),
-      post:()=>{const a=p(-d.L/2-.06,top(),d.front),b=p(-d.L/2-.06,bottom()-d.foot,d.front);return a&&b?[0,a[1]-10,a[0],b[1]-a[1]+10]:null},
-      high:i=>p(xAt(i),yAt(data.hi,i),d.face),
-      rim:i=>p(cursor===selected?slide:xAt(i),top()+.05,d.front),
-      climb:()=>{const k=Math.round(e.trough+((e.recovered??e.end)-e.trough)*.5);return p(xAt(k),yAt(data.lo,k),d.face)}
-    },cursor),room.frame,room.avoid)
-  }
-  let axes=null
-  const home=size=>{
-    room=targets.room(size,stage?.exploring)
-    const inset=room.inset,free=(size.height-inset.top-inset.bottom)/Math.max(1,size.width-inset.left-inset.right)
-    const next=sizes(phone(size),free)
-    // The set is rebuilt only for a real change of room, never during the first fit.
-    if(next.compact!==d.compact||next.deep!==d.deep){d=next;if(built.length){build();if(data)refresh()}}
-    return {azimuth:0,elevation:.11,box:[[-d.L/2-d.post,-d.roof-d.deep-d.foot,d.back],[d.L/2+d.end,0,d.front]],inset:room.inset}
-  }
-  function start(){
-    stage=createStage(host,{
-      look,home,
-      scrub:{...scrubbing(handlers,()=>data?data.n:1,(i,event)=>hover(i!==null&&over(stage.ray(event))?i:null),()=>{
-        if(!data||selected<0)return null
-        return p0(slide,yAt(data.lo,selected),d.face)
-      },()=>{
-        if(!data)return 0
-        const a=p0(xAt(0),bottom(),d.face),b=p0(xAt(data.n-1),bottom(),d.face)
-        return a&&b?Math.hypot(b[0]-a[0],b[1]-a[1]):0
-      }),axis:()=>[[xAt(0),bottom(),d.face],[xAt(data?data.n-1:1),bottom(),d.face]],relay:targets.marks},
-      explore:{before:targets.bar,label:'Explore the account in 3D'},
-      drawn(){place()},
-      lost(){fallback()},
-      restored(){if(flat)revive()}
-    })
-    if(!stage)return false
-    axes=stage.axes()
-    // Marks take no shadow: the band's shadow over the recovery span would read as data.
-    for(const mesh of [bitMesh,rodMesh,gridMesh,rider,halo,...beads]){mesh.castShadow=false;mesh.receiveShadow=mesh===rider||mesh===halo;mesh.frustumCulled=false}
-    stage.add(bitMesh,rodMesh,gridMesh,rider,halo,...beads)
-    stage.animate(step)
-    host.classList.add('vault-live')
-    return true
-  }
-  const p0=(x,y,z)=>{const q=stage?.project(x,y,z,[0,0]);return q?[q[0],q[1]]:null}
-  function fallback(){
-    flat=true
-    host.classList.remove('vault-live')
-    scrap()
-    chart=flatVault(host,targets,handlers)
-    if(data){chart.set(data);chart.point(selected)}
-  }
-  function unpark(){
-    clearTimeout(later)
-    for(const old of parked.splice(0))old.release()
-  }
-  function scrap(){
-    unpark()
-    for(const item of built)item.geometry.dispose()
-    built=[]
-    set?.release();set=null
-    for(const old of [hung,rope3,climb])old?.geometry.dispose()
-    hung=rope3=climb=null
-    axes=null
-    stage?.dispose()
-    stage=null
-  }
-  // The context came back: the slider keeps focus across the swap.
-  function revive(){
-    const had=host.ownerDocument.activeElement===host
-    chart?.destroy()
-    chart=null
-    flat=false
-    if(!start())fallback()
-    else if(data){const keep=data,was=selected;data=null;selected=-1;api.set(keep);api.point(was)}
-    if(had&&host.hasAttribute('tabindex'))host.focus({preventScroll:true})
-  }
-  const api={
-    set(next,regrow=true){
-      if(flat){data=next;chart.set(next);return}
-      const first=!data
-      data=next
-      tags.measure(targets.chips)
-      hovered=-1
-      // The band grows down from the balance on arrival and on a new measure.
-      grow=stage.still?1:first?0:regrow?Math.min(grow,.02):grow
-      growGoal=1
-      // The first fit sizes the set to the room; the set is built once, then.
-      if(first){stage.refit(false);build()}
-      refresh()
-      stage.invalidate()
-    },
-    // The text of a chip changed (pressed state or words): measure again.
-    remeasure(){if(flat)chart.remeasure();else{tags.measure(targets.chips);stage.invalidate(false)}},
-    point(i,held){
-      if(flat){selected=i;chart.point(i,held);return}
-      if(!data)return
-      live=Boolean(held)
-      if(i!==selected){
-        if(selected<0)slide=xAt(i)
-        selected=i
-        slideGoal=xAt(i)
+  const scene=new Scene()
+  const geometry=new BufferGeometry()
+  geometry.setAttribute('position',new Float32BufferAttribute(ingot,3))
+  geometry.computeVertexNormals()
+  const metals=['#e6ad51','#61d4b3'].map(color=>{
+    const material=new MeshStandardMaterial({color,roughness:.3,metalness:.72})
+    const mesh=new InstancedMesh(geometry,material,20)
+    mesh.frustumCulled=false
+    scene.add(mesh)
+    return mesh
+  })
+  const texture=studio()
+  scene.environment=texture
+  const key=new DirectionalLight(0xfff2dd,2.7)
+  key.translateX(-4).translateY(6).translateZ(3)
+  const cool=new DirectionalLight(0xccf5ff,1.5)
+  cool.translateX(5).translateY(2).translateZ(1)
+  scene.add(key,cool,new HemisphereLight(0xfffbed,0x587980,1.45))
+  const camera=new OrthographicCamera(-3.15,3.15,1.85,-1.82,.1,100)
+  camera.translateY(4.85).translateZ(10)
+  camera.lookAt(0,1.5,0)
+  const canvas=gpu.domElement
+  container.prepend(canvas)
+  const matrix=new Matrix4(), scale=new Matrix4()
+  let rotation=.32,last=null
+  function show(bal,eq){
+    last=[bal,eq]
+    for(let i=0;i<2;i++){
+      const pieces=layers(i===0?bal:eq,maximum)
+      const mesh=metals[i]
+      mesh.count=pieces.length
+      for (let j=0;j<pieces.length;j++) {
+        const {h,start}=pieces[j]
+        matrix.makeRotationY(rotation)
+        scale.makeScale(1,h,1)
+        matrix.multiply(scale)
+        matrix.setPosition(i===0?-1.51:1.51,start,0)
+        mesh.setMatrixAt(j,matrix)
       }
-      stage.invalidate(false)
-      stage.synced()
-    },
-    held(on){if(flat){chart.held(on);return}live=on;stage?.invalidate(false)},
-    clear(){if(flat)chart.clear();else hover(null)},
-    destroy(){
-      chart?.destroy()
-      tags.release()
-      scrap()
-      for(const item of [rope,etch,bits,rods,grid,bead,ring])item.dispose()
-      host.classList.remove('vault-live')
+      mesh.instanceMatrix.needsUpdate=true
     }
+    gpu.render(scene,camera)
+    const rule=container.querySelector('.delta-rule')
+    const p=price=>(1-new Vector3(0,price/maximum*3,0).project(camera).y)*50
+    const high=Math.min(p(bal),p(eq)),low=Math.max(p(bal),p(eq))
+    rule.style.top=high+'%'
+    rule.style.height=(low-high)+'%'
+    rule.classList.toggle('above',low>77)
   }
-  if(!start())fallback()
-  return api
-}
-
-// data: {n, hi, lo, values, floor, top, anchor, format, ticks, labels, episode, worst, flow, named}
-// A flat drawing serves Lite, browsers without WebGL and a lost context.
-export function vaultScene(host,lite,targets,handlers){
-  if(lite)return flatVault(host,targets,handlers)
-  return model(host,targets,handlers)
+  let drag=null
+  canvas.onpointerdown=e=>{
+    if(e.button!==0||drag)return
+    canvas.setPointerCapture(e.pointerId)
+    drag={id:e.pointerId,x:e.clientX,start:rotation}
+  }
+  canvas.onpointermove=e=>{
+    if(!last||!drag||drag.id!==e.pointerId)return
+    rotation=drag.start+(e.clientX-drag.x)*.014
+    show(last[0],last[1])
+  }
+  canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=()=>{drag=null}
+  release=()=>{
+    canvas.onlostpointercapture=canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null
+    canvas.remove()
+    for(const mesh of metals){mesh.dispose();mesh.material.dispose()}
+    geometry.dispose();texture.dispose();scene.clear()
+  }
+  return show
 }
