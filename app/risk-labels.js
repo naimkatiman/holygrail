@@ -13,7 +13,7 @@ export function tagLayer(ties){
   dots.setAttribute('class','vault-dot')
   ties.replaceChildren(line,dots)
   let drawn='',dotted=''
-  const box=(side,x,y,w,h)=>side==='below'?[x-w/2,y+GAP]:side==='above'?[x-w/2,y-GAP-h]:side==='right'?[x+GAP,y-h/2]:[x-GAP-w,y-h/2]
+  const box=(side,x,y,w,h,g=GAP)=>side==='below'?[x-w/2,y+g]:side==='above'?[x-w/2,y-g-h]:side==='right'?[x+g,y-h/2]:[x-g-w,y-h/2]
   const clash=(a,b)=>a[0]<b[0]+b[2]+6&&a[0]+a[2]+6>b[0]&&a[1]<b[1]+b[3]+4&&a[1]+a[3]+4>b[1]
   function show(node,on){
     if(seen.get(node)===on)return
@@ -23,23 +23,27 @@ export function tagLayer(ties){
   return {
     // Text or state changed: read each size once, outside any frame.
     measure(nodes){for(const node of nodes)sizes.set(node,[node.offsetWidth,node.offsetHeight])},
-    // items: [{node, at:[x,y] or null, sides:['below','right',...], dot}]
+    // items: [{node, at:[x,y] or null, sides:['below','right',...], dot, gap, clear:[x,y,w,h]}] or
+    // {zone:[x,y,w,h]}, a mark on the model that later chips must leave visible.
     // frame: {left, top, right, bottom} in host px; avoid: boxes [x,y,w,h] already taken.
     place(items,frame,avoid=[]){
       const taken=avoid.slice()
       let path='',marks=''
       for(const item of items){
+        if('zone' in item){if(item.zone)taken.push(item.zone);continue}
         const size=sizes.get(item.node)
         if(!item.at||!size||!size[0]){show(item.node,false);continue}
         const [w,h]=size,[x,y]=item.at
         let spot=null
         for(const side of item.sides){
-          let [bx,by]=box(side,x,y,w,h)
+          let [bx,by]=box(side,x,y,w,h,item.gap)
           if(side==='below'||side==='above')bx=Math.max(frame.left,Math.min(frame.right-w,bx))
           else by=Math.max(frame.top,Math.min(frame.bottom-h,by))
           const b=[bx,by,w,h]
           if(bx<frame.left-.5||by<frame.top-.5||bx+w>frame.right+.5||by+h>frame.bottom+.5)continue
           if(taken.some(t=>clash(b,t)))continue
+          // A chip may sit right beside the mark it names, never on it.
+          if(item.clear&&b[0]<item.clear[0]+item.clear[2]&&b[0]+w>item.clear[0]&&b[1]<item.clear[1]+item.clear[3]&&b[1]+h>item.clear[1])continue
           spot=b
           break
         }

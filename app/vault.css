@@ -92,6 +92,13 @@ body[data-view=risk] #heading .phone-brand,body[data-view=risk] #heading .period
 .vault-slice.over { fill:#ffffff4d; stroke:#131f38; stroke-opacity:.45 }
 .vault-rider { fill:#1a45cc; rx:5px }
 
+/* A wide screen: the controls sit beside the headline they change, so the
+   model takes the whole width down to the caveat line. */
+@media screen and (min-width:1200px) and (min-height:611px) {
+  .vault-bar { left:auto; right:clamp(20px,2.4vw,36px); bottom:auto; top:calc(var(--top-h) + 46px); translate:none }
+  .vault-sheet { left:auto; right:clamp(20px,2.4vw,36px); bottom:auto; top:calc(var(--top-h) + 118px); translate:none; max-height:calc(100svh - var(--top-h) - 140px) }
+  .vault-caveat { width:auto; max-width:440px; bottom:calc(var(--bar-low) + 14px) }
+}
 @media screen and (max-width:1100px) {
   .vault-caveat { width:min(180px,20vw) }
 }

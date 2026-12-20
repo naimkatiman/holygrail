@@ -84,11 +84,13 @@ test('the hanging mass splits at every crossing of the balance line and skips un
 })
 
 test('chips claim space in a fixed order and name the equity edge away from the worst moment',()=>{
- const items=tagItems({hover:'h',worst:'w',recover:'r',flow:'f',equity:'e'},{worst:3,episode:{},flow:null,named:7,n:9},{edge:i=>[i,0],top:i=>[i,1],bracket:()=>[5,5]},-1)
- assert.deepEqual(items.map(x=>x.node),['h','w','r','f','e'])
+ const items=tagItems({hover:'h',worst:'w',recover:'r',flow:'f',equity:'e'},{worst:3,episode:{},flow:null,named:7,n:9},{edge:i=>[i,0],top:i=>[i,1],bracket:()=>[5,5],span:()=>[3,4,2,2]},-1)
+ assert.deepEqual(items.map(x=>x.node),['h','r',undefined,'w','f','e'])
  assert.equal(items[0].at,null)
- assert.deepEqual(items[4].at,[7,0])
- assert.equal(items[3].at,null)
+ // The bracket is reserved after its own chip and before every other one.
+ assert.deepEqual(items[2].zone,[3,4,2,2])
+ assert.deepEqual(items[5].at,[7,0])
+ assert.equal(items[4].at,null)
 })
 
 test('recovery is said in plain words, low to recovery, the span the Slowest shortcut ranks by',()=>{
@@ -111,4 +113,34 @@ test('the decline shortcuts keep their own focus targets when the deepest is als
  assert.match(html,/data-shortcut="deepest"/)
  assert.match(html,/data-shortcut="slowest"/)
  assert.equal((html.match(/data-shortcut=/g)||[]).length,2)
+})
+
+test('chips leave the recovery bracket visible and the recovery chip keeps its place beside it',async()=>{
+ const el=()=>({style:{},setAttribute(){},replaceChildren(){}})
+ globalThis.document={createElementNS:el}
+ const { tagLayer }=await import('../app/risk-labels.js')
+ const node=(w,h)=>({offsetWidth:w,offsetHeight:h,style:{}})
+ const t={hover:node(0,0),recover:node(120,30),worst:node(60,30),flow:node(0,0),equity:node(0,0)}
+ const layer=tagLayer(el())
+ layer.measure(Object.values(t))
+ // A narrow phone: the trough sits just above the bracket, so "below" would cover it.
+ const spot={edge:()=>[150,300],top:()=>null,bracket:()=>[180,330],span:()=>[147,318,36,16]}
+ layer.place(tagItems(t,{worst:3,episode:{},flow:null,named:null,n:9},spot,-1),{left:8,top:8,right:400,bottom:400})
+ delete globalThis.document
+ assert.notEqual(t.recover.style.visibility,'hidden')
+ assert.notEqual(t.worst.style.visibility,'hidden')
+ const [wx,wy]=t.worst.style.transform.match(/-?[\d.]+/g).map(Number)
+ const clear=wx>=183+6||wx+60+6<=147||wy>=334+4||wy+30+4<=318
+ assert.ok(clear,'Worst chip at '+wx+','+wy+' covers the bracket')
+ // No room on the right: the recovery chip must not fall back onto its own bracket.
+ t.recover.style={}
+ globalThis.document={createElementNS:el}
+ const narrow=tagLayer(el())
+ narrow.measure(Object.values(t))
+ narrow.place(tagItems(t,{worst:3,episode:{},flow:null,named:null,n:9},spot,-1),{left:8,top:8,right:250,bottom:352})
+ delete globalThis.document
+ if(t.recover.style.visibility!=='hidden'){
+  const [rx,ry]=t.recover.style.transform.match(/-?[\d.]+/g).map(Number)
+  assert.ok(rx>=183||rx+120<=147||ry>=334||ry+30<=318,'Recovery chip at '+rx+','+ry+' covers its bracket')
+ }
 })

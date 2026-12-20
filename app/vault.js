@@ -164,17 +164,19 @@ export function connectVault(ctx,r) {
       return b.width?[b.left-box.left,b.top-box.top,b.width,b.height]:null
     }
     const phone=width<700,gutter=phone?14:Math.min(40,Math.max(20,width*.028))
-    const head=exploring?null:rect(result),low=exploring?null:rect(bar),explore=rect(q('.stage-explore'))
+    const head=exploring?null:rect(result),controls=exploring?null:rect(bar),explore=rect(q('.stage-explore'))
+    // On a wide screen the bar sits beside the headline; elsewhere it closes the stage.
+    const raised=controls&&controls[1]<height/2,low=raised?null:controls
     // A cash flow is marked above the top face: leave its chip a row there.
-    const top=exploring?72:Math.max(phone?64:72,head?head[1]+head[3]+(phone?18:22):0)+(domain.flow!=null?(phone?38:30):0)
-    // The dated labels hang under the set: keep a row for them above the bar.
-    const caveat=phone?rect(q('.vault-caveat')):null
-    const floor=Math.min(low?low[1]:height,phone&&explore?explore[1]:height,caveat&&getComputedStyle(q('.vault-caveat')).display!=='none'?caveat[1]:height)
+    const top=exploring?72:Math.max(phone?64:72,head?head[1]+head[3]+(phone?18:22):0,raised?controls[1]+controls[3]+14:0)+(domain.flow!=null?(phone?38:30):0)
+    // The dated labels hang under the set: keep a row for them above the bar,
+    // the caveat and the explore button.
+    const landscape=!phone&&height<520,caveat=exploring||landscape?null:rect(q('.vault-caveat'))
+    const floor=Math.min(low?low[1]:height,explore&&(phone||raised)?explore[1]:height,caveat&&getComputedStyle(q('.vault-caveat')).display!=='none'?caveat[1]:height)
     const bottom=exploring?110:Math.max(40,height-floor+(phone?10:18)+24)
-    const landscape=!phone&&height<520
     const inset={top,bottom,left:gutter+(landscape&&head?Math.min(width*.4,head[0]+head[2]):0),right:gutter}
     if(landscape)inset.top=(exploring?72:64)+(domain.flow!=null?30:0)
-    return {inset,frame:{left:8,top:Math.max(8,top-(domain.flow!=null?(phone?44:40):6)),right:width-8,bottom:height-bottom+2},avoid:[explore,head].filter(Boolean)}
+    return {inset,frame:{left:8,top:Math.max(8,inset.top-(domain.flow!=null?(phone?44:40):6)),right:width-8,bottom:height-bottom+2},avoid:[explore,head,raised?controls:null].filter(Boolean)}
   }
   const targets={ties:q('.vault-ties'),chips:Object.values(chips),marks:[chips.worst,chips.recover,chips.flow],bar,room,...chips}
   const handlers={

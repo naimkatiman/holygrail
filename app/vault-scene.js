@@ -18,7 +18,7 @@ import { tagLayer } from './risk-labels.js'
 // height over the free width), within limits that keep the levels readable.
 export function sizes(compact,aspect=compact?1.3:.4){
   const d=compact
-    ?{compact,L:5.7,post:1.3,end:.2,ledge:1.12,roof:.1,front:.56,back:-.8,wall:.02,face:.4,ink:.05}
+    ?{compact,L:5.7,post:1.55,end:.2,ledge:1.12,roof:.1,front:.56,back:-.8,wall:.02,face:.4,ink:.05}
     :{compact,L:11.6,post:.9,end:.26,ledge:.8,roof:.1,front:.6,back:-.85,wall:.02,face:.42,ink:.032}
   const room=(d.L+d.post+d.end)*aspect-d.ledge-d.roof-.32
   d.deep=Math.round(Math.max(compact?2.6:2.2,Math.min(compact?7.4:4.2,room))*20)/20
@@ -127,7 +127,7 @@ function model(host,targets,handlers){
   const pill=new CapsuleGeometry(.075,.16,6,14),bead=new SphereGeometry(.07,18,12)
   const rider=new Mesh(pill,glaze),beads=[0,1,2].map(()=>new Mesh(bead,line))
   const spot=[0,0]
-  let stage=null,d=sizes(false),set=null,built=[],hung=null,flat=null,chart=null
+  let stage=null,d=sizes(false),set=null,built=[],hung=null,flat=null,chart=null,parked=[],later=0
   let data=null,selected=-1,hovered=-1,grow=1,growGoal=1,slide=0,slideGoal=0,press=1,room=null,scale=1,y0=0,live=false
   // The niche has a fixed height per layout: its top is just under the top
   // face and the value range of the data fills it.
@@ -137,7 +137,16 @@ function model(host,targets,handlers){
   // The static set for this layout: rebuilt only when phone and desktop swap.
   function build(){
     for(const item of built){stage.scene.remove(item);item.geometry.dispose()}
-    set?.release()
+    // The shell can settle just after the first fit, while the stage is still
+    // compiling the first set's shaders: take the old ground off the scene now
+    // and free it once that compile is over, never in the middle of it.
+    if(set){
+      const old=set
+      stage.scene.remove(old.floor,old.shadow)
+      clearTimeout(later)
+      parked.push(old)
+      later=setTimeout(unpark,2400)
+    }
     const p=plinth(d,top(),bottom())
     built=[new Mesh(p.frame,porcelain),new Mesh(p.wall,porcelain)]
     for(const mesh of built){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
@@ -199,7 +208,7 @@ function model(host,targets,handlers){
     // The chosen decline, low to recovery, as a bracket on the ledge.
     const e=data.episode
     if(e){
-      const a=xAt(e.trough),b=xAt(e.end),y=bottom()-d.ledge*.4,rest=e.recovered==null?.45:1
+      const a=xAt(e.trough),b=xAt(e.end),y=bottom()-d.ledge*.26,rest=e.recovered==null?.45:1
       put((a+b)/2,y,d.front+.014,Math.max(.02,(b-a)/2+.02),.024,.014,ink,.014)
       put(a,y+.09,d.front+.014,.02,.09,.014,ink,.012)
       if(rest===1)put(b,y+.09,d.front+.014,.02,.09,.014,ink,.012)
@@ -272,7 +281,12 @@ function model(host,targets,handlers){
     tags.place(tagItems(targets,data,{
       edge,
       top:i=>p(xAt(i),0,d.front),
-      bracket:()=>e?p(xAt(e.end)+(e.recovered==null?0:.02),bottom()-d.ledge*.4,d.front):null
+      bracket:()=>e?p(xAt(e.end)+(e.recovered==null?0:.02),bottom()-d.ledge*.26,d.front):null,
+      // The bracket itself: no chip may cover it.
+      span:()=>{
+        const y=bottom()-d.ledge*.26,a=p(xAt(e.trough)-.03,y+.2,d.front),b=p(xAt(e.end)+.03,y-.04,d.front)
+        return a&&b?[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1])]:null
+      }
     },hovered),room.frame,room.avoid)
   }
   let axes=null
@@ -283,7 +297,7 @@ function model(host,targets,handlers){
     // The set is rebuilt only for a real change of room, never during the first fit.
     if(next.compact!==d.compact||next.deep!==d.deep){d=next;if(built.length){build();if(data)refresh()}}
     const lift=.2
-    return {azimuth:d.compact?.05:.07,elevation:d.compact?.1:.12,box:[[-d.L/2-d.post,-d.roof-d.deep-d.ledge,d.back],[d.L/2+d.end,lift,d.front]],inset:room.inset}
+    return {azimuth:d.compact?.035:.05,elevation:d.compact?.1:.12,box:[[-d.L/2-d.post,-d.roof-d.deep-d.ledge,d.back],[d.L/2+d.end,lift,d.front]],inset:room.inset}
   }
   function start(){
     stage=createStage(host,{
@@ -313,7 +327,12 @@ function model(host,targets,handlers){
     chart=flatVault(host,targets,handlers)
     if(data){chart.set(data);chart.point(selected)}
   }
+  function unpark(){
+    clearTimeout(later)
+    for(const old of parked.splice(0))old.release()
+  }
   function scrap(){
+    unpark()
     for(const item of built)item.geometry.dispose()
     built=[]
     set?.release();set=null

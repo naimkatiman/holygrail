@@ -55,10 +55,13 @@ export function curtainRuns(values,x,y){
 
 // The chips on the model, in the order they claim space.
 export function tagItems(t,data,spot,hovered){
+  const span=data.episode&&spot.span?spot.span():null
   return [
     {node:t.hover,at:hovered>=0?spot.edge(hovered):null,sides:['below','above','right','left']},
+    {node:t.recover,at:data.episode?spot.bracket():null,sides:['right','below','left','above'],gap:6,clear:span},
+    // The bracket stays visible: no chip covers it, its own included.
+    {zone:span},
     {node:t.worst,at:data.worst!=null?spot.edge(data.worst):null,sides:['below','right','left']},
-    {node:t.recover,at:data.episode?spot.bracket():null,sides:['right','below','left','above']},
     {node:t.flow,at:data.flow!=null?spot.top(data.flow):null,sides:['above','right','left'],dot:true},
     {node:t.equity,at:data.named!=null?spot.edge(data.named):null,sides:['right','left','below']}
   ]
@@ -106,7 +109,7 @@ export function flatVault(host,targets,handlers){
     body+='<path class="vault-notch" d="'+data.ticks.slice(0,60).map(t=>'M'+f(xAt(t.i))+' '+f(yLow-4)+'v'+(t.major?-9:-5)).join('')+'"/>'
     const e=data.episode
     if(e){
-      const a=xAt(e.trough),b=xAt(e.end),y=bottom+ledge*.4
+      const a=xAt(e.trough),b=xAt(e.end),y=bottom+ledge*.26
       body+='<path class="vault-bracket" d="M'+f(a)+' '+f(y-7)+'V'+f(y)+'H'+f(b)+(e.recovered==null?'':'V'+f(y-7))+'"/>'
       if(e.recovered!=null)body+='<circle class="vault-bead" r="3.5" cx="'+f(xAt(e.recovered))+'" cy="'+f(edge(e.recovered)[1])+'"/>'
     }
@@ -131,7 +134,8 @@ export function flatVault(host,targets,handlers){
     if(selected>=0){rider.setAttribute('x',f(xAt(selected)-5));rider.setAttribute('y',f(area.yTop-7));rider.setAttribute('width','10');rider.setAttribute('height','14')}
     else rider.setAttribute('width','0')
     const e=data.episode
-    tags.place(tagItems(targets,data,{edge,top:i=>[xAt(i),area.yTop],bracket:()=>e?[xAt(e.end)+(e.recovered==null?0:2),area.bottom+area.ledge*.4]:null},hovered),room.frame,room.avoid)
+    tags.place(tagItems(targets,data,{edge,top:i=>[xAt(i),area.yTop],bracket:()=>e?[xAt(e.end)+(e.recovered==null?0:2),area.bottom+area.ledge*.26]:null,
+      span:()=>{const a=xAt(e.trough),b=xAt(e.end),y=area.bottom+area.ledge*.26;return [a-3,y-9,b-a+6,12]}},hovered),room.frame,room.avoid)
   }
   function hover(i){
     const next=i??-1
