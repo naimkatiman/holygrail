@@ -5,8 +5,8 @@ import { time, day } from './ui.js'
 export const STOP={min:5,max:150,step:1},REWARD={min:.5,max:5,step:.1}
 // Candles on the desk unless the reader chooses a window. A phone shows
 // fewer, wider candles across its width.
-export const SHOWN={wide:40,narrow:18}
-export const WINDOWS=[12,18,24,40,55]
+export const SHOWN={wide:40,narrow:14}
+export const WINDOWS=[12,14,18,24,40,55]
 
 // Planned levels use the engine's own rule: distances are measured from the
 // last revealed close, the fill happens at the next open.

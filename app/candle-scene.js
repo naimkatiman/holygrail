@@ -27,8 +27,8 @@ function model(host,targets,handlers){
   rod.rotateZ(Math.PI/2)
   const tint=(color,opacity)=>new SheetMaterial({color,roughness:.2,metalness:0,transparent:true,opacity,depthWrite:false,envMapIntensity:1.4,rimColor:'#ffffff',rimStrength:.35})
   const zone={reward:tint(paint.gain,.26),risk:tint(paint.loss,.26),wasReward:tint(paint.gain,.13),wasRisk:tint(paint.loss,.13)}
-  const veil=new SheetMaterial({color:'#e9edf5',roughness:.42,metalness:0,transparent:true,opacity:.8,depthWrite:false,envMapIntensity:1.2,rimColor:'#ffffff',rimStrength:.55})
-  const nextVeil=new SheetMaterial({color:'#f4f6fa',roughness:.3,metalness:0,transparent:true,opacity:.6,depthWrite:false,envMapIntensity:1.2,rimColor:'#ffffff',rimStrength:.7})
+  const veil=new SheetMaterial({color:'#dde3ee',roughness:.42,metalness:0,transparent:true,opacity:.86,depthWrite:false,envMapIntensity:1.2,rimColor:'#ffffff',rimStrength:.55})
+  const nextVeil=new SheetMaterial({color:'#ffffff',roughness:.3,metalness:0,transparent:true,opacity:.72,depthWrite:false,envMapIntensity:1.2,rimColor:'#ffffff',rimStrength:.7})
   const solid=color=>new MeshStandardMaterial({color,roughness:.45,metalness:0})
   const made=[...Object.values(zone),veil,nextVeil]
   const zones={},rods={}
@@ -137,8 +137,9 @@ function model(host,targets,handlers){
     block(marks,rough,TICKS,c?{x:c.x,y:TOP/2,z:.003,hx:Math.max(pitch*.5,at*6),hy:TOP/2-.02,hz:.004,r:1.1,g:1.1,b:1.12}:none,.004)
     const n=nowX(),right=lay.wide/2+LIP*.5,last=now.at(-1)
     const fill=now[data.filled],closed=data.closed&&now[data.closed.from]&&now[data.closed.to]?data.closed:null
-    // The fill: a cobalt stud on its candle at the entry price.
-    block(marks,rough,TICKS+1,fill&&Number.isFinite(lv.entry)?{x:fill.x,y:shelf(lv.entry),z:BODY+.16,hx:.085,hy:.085,hz:.06,r:paint.glaze.r,g:paint.glaze.g,b:paint.glaze.b}:none,.06)
+    // The fill: a cobalt stud on its candle at the entry price, at the front
+    // of the position's zones so their tint never splits it.
+    block(marks,rough,TICKS+1,fill&&Number.isFinite(lv.entry)?{x:fill.x,y:shelf(lv.entry),z:SHELF+.07,hx:.085,hy:.085,hz:.06,r:paint.glaze.r,g:paint.glaze.g,b:paint.glaze.b}:none,.06)
     // A closed trade: a stud where it left, in the colour of its result.
     const out=closed?now[closed.to]:null,tone=closed?.net<0?paint.loss:paint.gain
     block(marks,rough,TICKS+2,out?{x:out.x,y:shelf(lv.exit),z:BODY+.16,hx:.085,hy:.085,hz:.06,r:tone.r*.85,g:tone.g*.85,b:tone.b*.85}:none,.06)
@@ -209,7 +210,9 @@ function model(host,targets,handlers){
   }
   function start(){
     stage=createStage(host,{
-      look:{...daylight,sunFrom:[-.5,.7,.5],softness:6,shadowDepth:.6},
+      // A near-frontal key: each candle's shadow hugs it, so no shadow can be
+      // read as a second candle.
+      look:{...daylight,sunFrom:[-.32,.55,.9],softness:5,shadowDepth:.55},
       home:fit,
       // Sideways scrubs back through the revealed candles; it never reveals.
       scrub:{...scrubbing(handlers,()=>now.length,(i,event)=>hover(i!==null&&inWell(event)?i:null),()=>{

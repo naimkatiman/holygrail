@@ -73,10 +73,12 @@ export function tagLayer(targets){
   function place(g,m,chosen,held){
     if(!g||!m)return
     const inside=y=>y>=g.top-1&&y<=g.bottom+1
+    // A phone names every other groove once there are more than four.
+    const every=g.small&&m.ticks.length>4?2:1
     targets.ticks.forEach((node,k)=>{
       const tick=m.ticks[k],[w,h]=dims(node)
       const y=tick?g.y(tick.v):0
-      put(node,g.left-8-w,y-h/2,Boolean(tick)&&inside(y))
+      put(node,g.left-8-w,y-h/2,Boolean(tick)&&inside(y)&&k%every===0)
     })
     let right=-1e9
     targets.times.forEach((node,k)=>{

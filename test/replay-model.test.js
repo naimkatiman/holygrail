@@ -1,0 +1,104 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { example } from '../lib/examples.js'
+import { begin,advance } from '../lib/practice.js'
+import { analyze } from '../lib/workspace.js'
+import { defaults } from '../lib/proof.js'
+import { deskModel,windows,precision,formatter } from '../app/replay-model.js'
+import { stack } from '../app/replay-tags.js'
+import { replay } from '../app/desk.js'
+
+const data=example()
+const control={...defaults,stopBps:30,reward:1.5}
+const base={data,view:'replay',controls:{costs:defaults},speed:1,practiceStop:30,practiceReward:1.5,page:0}
+
+// Every later candle moved a day on and scaled a hundredfold: anything the
+// desk derives from them would change.
+function later(cursor){
+  const changed=structuredClone(data)
+  for(const row of changed.market.bars.slice(cursor)){
+    row.t+=86400000
+    for(const key of ['o','h','l','c'])row[key]*=100
+  }
+  return changed
+}
+const plain=m=>({...m,show:m.show(1234.5)})
+function states(){
+  let flat=begin(data.market)
+  const open=advance(advance(flat,data.market,'buy',control),data.market,'next',control)
+  let closed=open
+  while(closed.position&&closed.cursor<data.market.bars.length)closed=advance(closed,data.market,'next',control)
+  return {flat,open,closed}
+}
+
+test('the desk model, its axis range and its markup depend only on revealed candles',()=>{
+  const all=states()
+  assert.ok(all.open.position,'a position is open')
+  assert.ok(!all.closed.position&&all.closed.history.length,'the trade closed')
+  for(const [name,state] of Object.entries(all))for(const narrow of [false,true])for(const candles of [undefined,12,55]){
+    const ctx={...base,practice:state,candles}
+    const r=analyze('replay',data,ctx.controls,state)
+    const model=deskModel(ctx,r,narrow)
+    const changed=later(r.cursor)
+    const ctx2={...ctx,data:changed}
+    const trial=analyze('replay',changed,ctx.controls,state)
+    const other=deskModel(ctx2,trial,narrow)
+    assert.deepEqual(plain(other),plain(model),name+' narrow='+narrow+' candles='+candles)
+    assert.equal(replay(ctx2,trial,narrow),replay(ctx,r,narrow),name+' markup')
+    // The axis covers the revealed candles and the planned levels, nothing more.
+    const top=Math.max(...model.points.map(p=>p.h)),bottom=Math.min(...model.points.map(p=>p.l))
+    assert.ok(model.min<=bottom&&model.max>=top)
+    assert.ok(model.points.at(-1).t<data.market.bars[r.cursor]?.t||r.cursor===data.market.bars.length)
+  }
+})
+
+test('the closed trade is drawn between its fill and exit candles and marked fresh on the step that closed it',()=>{
+  const {closed}=states()
+  const ctx={...base,practice:closed}
+  const r=analyze('replay',data,ctx.controls,closed)
+  const m=deskModel(ctx,r)
+  assert.ok(m.closed)
+  assert.equal(m.closed.fresh,true)
+  assert.ok(m.closed.to>=m.closed.from)
+  assert.equal(m.plan.locked,false)
+  const after=advance(closed,data.market,'next',control)
+  const m2=deskModel({...ctx,practice:after},analyze('replay',data,ctx.controls,after))
+  assert.equal(m2.closed?.fresh??false,false)
+})
+
+test('the candles control names the window the desk draws',()=>{
+  // A stored 40 with only 30 revealed is not on offer: the control and the
+  // desk both use the nearest larger window.
+  const w=windows(30,40)
+  assert.ok(w.counts.includes(w.chosen))
+  assert.equal(w.chosen,55)
+  assert.equal(windows(200,undefined,true).chosen,14)
+  assert.equal(windows(200,undefined,false).chosen,40)
+  assert.equal(windows(200,12).chosen,12)
+  for(const cursor of [2,13,19,25,41,56,300])for(const candles of [undefined,12,18,24,40,55]){
+    const {counts,chosen}=windows(cursor,candles)
+    assert.ok(counts.includes(chosen),cursor+' '+candles)
+  }
+})
+
+test('prices use at least two decimals and one format everywhere',()=>{
+  assert.equal(precision([{o:2650.5,h:2651,l:2649.25,c:2650}]),2)
+  assert.equal(precision([{o:1.08125,h:1.1,l:1,c:1}]),5)
+  const show=formatter(2)
+  assert.equal(show(2651.5),'2,651.50')
+  assert.equal(show(NaN),'–')
+})
+
+test('trade tags stack without touching, keep their key tags and stay in the band',()=>{
+  const items=[{y:100,h:30,keep:true},{y:105,h:20},{y:110,h:30,keep:true},{y:300,h:20},{y:10,h:20,keep:true}]
+  const tops=stack(items,0,320,6,18)
+  for(const k of [0,2,4])assert.notEqual(tops[k],null)
+  const boxes=tops.map((t,k)=>t==null?null:[t,t+items[k].h]).filter(Boolean).sort((a,b)=>a[0]-b[0])
+  for(let k=1;k<boxes.length;k++)assert.ok(boxes[k][0]>=boxes[k-1][1]+6-1e-9)
+  for(const [a,b] of boxes)assert.ok(a>=0&&b<=320)
+  // A tag that shares its level with a kept one would have to leave it by
+  // more than the slack: it is dropped, the kept one stays on its level.
+  const crowd=stack([{y:100,h:30,keep:true},{y:100,h:40}],0,320,6,18)
+  assert.equal(crowd[1],null)
+  assert.equal(crowd[0],85)
+})

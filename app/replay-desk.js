@@ -8,7 +8,7 @@ import { exact, multiple } from './ui.js'
 // Attributes the running desk owns. Everything else follows the markup. The
 // stage itself also carries the explore mode's class and dialog attributes.
 const OWN=new Set(['style','aria-expanded','data-drag'])
-const ROOT=new Set(['style','aria-expanded','data-drag','data-sheet','class','role','aria-modal','aria-label','tabindex','inert'])
+const ROOT=new Set(['style','aria-expanded','data-drag','data-scrub','data-sheet','class','role','aria-modal','aria-label','tabindex','inert'])
 // Swap the tagged parts of the desk in place. The stage, the open sheet and
 // the focused control stay mounted.
 function sync(root,html){
@@ -54,7 +54,7 @@ export function mountDesk(el,ctx,first){
     },
     current,
     hover(i){hovered=i;tag()},
-    quiet(on){quiet=on;if(on)say.textContent=''},
+    quiet(on){quiet=on;board.toggleAttribute('data-scrub',on);if(on)say.textContent=''},
     read(){
       const p=model?.points[current()]
       if(!p)return null
@@ -263,6 +263,8 @@ export function mountDesk(el,ctx,first){
   return {
     update(next){
       r=next
+      // A reading from before the step no longer describes the desk.
+      if(!chip.held)chip.hide()
       sync(board,replay(ctx,r,narrow.matches))
       draw()
       const row=r.history.at(-1)

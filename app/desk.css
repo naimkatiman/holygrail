@@ -74,7 +74,6 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-risk { color:var(--loss) }
 .rp-hidden { display:grid; justify-items:center; gap:1px; text-align:center; pointer-events:none }
 .rp-hidden b { font-size:14px; font-weight:700; color:var(--text-2); letter-spacing:.02em }
-.rp-hidden span { font-size:12px; color:var(--text-3) }
 .rp-tag,.rp-exit { display:grid; justify-items:center; padding:5px 11px 6px; border-radius:12px; background:#fff; box-shadow:0 1px 2px #1b2a4a2e,0 8px 20px #1b2a4a24; font-size:12px; line-height:16px; color:var(--text-3); pointer-events:none; z-index:5 }
 .rp-tag:not([data-on]) { display:none }
 .rp-tag b { font-size:15px; line-height:20px; color:var(--text); font-weight:700 }
@@ -108,8 +107,7 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-transport #desk-step:enabled:hover { background:#1a3aae; color:#fff }
 .rp-transport #desk-play[aria-pressed=true] { background:#eef1f6; color:var(--text) }
 .rp-transport select { appearance:auto; border:0; background:none; padding:0 6px 0 10px }
-.rp-chip { gap:8px; white-space:nowrap }
-.rp-chip b { color:var(--text); font-weight:680 }
+.rp-transport .rp-chip { width:46px; padding:0 }
 .rp-chip svg { color:#2348d0 }
 .rp-chip[aria-expanded=true] { background:#eef1f6 }
 .rp-orders { display:flex; align-items:center; gap:6px }
@@ -132,6 +130,9 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-corner b.down { color:var(--loss) }
 .rp-corner i { display:block; width:120px; height:5px; margin-top:5px; border-radius:3px; background:linear-gradient(90deg,#2348d0 var(--at),#d3d9e5 var(--at)) }
 .rp-corner [data-rp=progress] { display:grid; text-align:left }
+/* While a finger holds a reading, the chip carries it: the candle tag and
+   the corner step aside so no number shows twice or under the chip. */
+.rp-stage[data-scrub] .rp-tag,.rp-stage[data-drag] .rp-corner { opacity:0 }
 
 .rp-sheet { position:absolute; z-index:7; left:50%; translate:-50% 0; bottom:96px; width:min(400px,calc(100vw - 24px)); max-height:calc(100svh - var(--top-h) - 130px); overflow:auto; padding:18px; border-radius:22px; background:#fffffff5; box-shadow:0 28px 80px #1b2a4a38,0 2px 6px #1b2a4a1a; outline:0 }
 #rp-more,#rp-log { left:auto; translate:none; right:calc(var(--gutter) + 4px); top:calc(var(--top-h) + 64px); bottom:auto }
@@ -173,10 +174,6 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
   .rp-corner button { width:44px; padding:0; justify-content:center }
   .rp-result { right:calc(var(--gutter) + 110px) }
 }
-@media screen and (max-width:1040px) {
-  .rp-chip span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-  .rp-chip { padding:0 !important; width:46px }
-}
 @media screen and (max-width:959px) {
   body[data-view=replay] footer { position:static; width:auto; padding-inline:20px; text-align:center; pointer-events:auto }
   .rp-bar { bottom:calc(var(--dock-h) + 10px) }
@@ -199,7 +196,7 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
   .rp-transport button,.rp-transport select { min-height:46px; padding:0 10px }
   .rp-transport #desk-play { flex:1 }
   .rp-transport #desk-step { flex:1.6 }
-  .rp-chip { flex:none; width:46px }
+  .rp-transport .rp-chip { flex:none; padding:0 }
   .rp-corner { left:10px; right:10px; top:auto; bottom:calc(var(--dock-h) + 140px); flex-direction:row; gap:6px }
   .rp-corner button { flex:none; width:auto; min-height:40px; padding:0 12px 0 10px; box-shadow:none; background:#ffffffb8 }
   .rp-corner .rp-info { flex:1 }
@@ -213,7 +210,6 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
   .rp-handle span { font-size:12px }
   .rp-handle::after { left:9px }
   .rp-word { font-size:12px; padding:0 4px }
-  .rp-hidden span { display:none }
 }
 @media screen and (max-width:359px) {
   .rp-transport button,.rp-transport select { padding:0 7px }
