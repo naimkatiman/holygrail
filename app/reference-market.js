@@ -1,11 +1,10 @@
-import { exposures } from '../lib/reference.js'
 import { polarity } from '../lib/levels.js'
 import { referenceScene } from './reference-scene.js'
 import { windowTable } from './reference-table.js'
+import { periods, span, reached, horizons, ceilingOf, keepEnd } from './reference-windows.js'
 import { icon } from './ui.js'
 
 const pairs=['EUR/USD','USD/MYR','USD/JPY','GBP/USD','EUR/MYR']
-const periods=[1,5,10,20]
 // One quiet ink per holding period, the same wherever it appears: a cord in
 // the frame, a pin on the cursor, a swatch on its chip.
 const tones={1:'#bcc4d3',5:'#a1abbf',10:'#8591a9',20:'#6b7893'}
@@ -14,33 +13,11 @@ const date=d=>new Date(d+'T00:00Z').toLocaleDateString('en-GB',{day:'numeric',mo
 const day=d=>date(d)+' '+d.slice(0,4)
 const signed=(n,dp=2)=>n.toLocaleString('en-US',{signDisplay:'exceptZero',minimumFractionDigits:dp,maximumFractionDigits:dp}).replace('-','−')
 const percent=n=>Number(n.toFixed(1))+'%'
-// "10–17 Dec" inside one month, "28 Nov–5 Dec" across two.
-export function span(start,end){
-  const a=date(start),b=date(end)
-  return start.slice(0,7)===end.slice(0,7)?a.split(' ')[0]+'–'+b:a+'–'+b
-}
 const source='https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html'
 const link=`<a href="${source}" target="_blank" rel="noopener noreferrer">European Central Bank ${icon('arrow',14)}</a>`
 const list=(items,name)=>items.map(([value,title])=>`<button type="button" data-fx="${name}" value="${value}">${title}</button>`).join('')
 const marks=['Worst','Best','Latest'],presets=[.5,1,2]
 const days=n=>n===1?'1 day':n+' days'
-
-// The loss count: a window counts when it lost the limit or more.
-export const reached=(p,limit)=>p.change*100<=-limit+1e-10
-
-// All four holding periods, the shared scale and every chip's reading,
-// computed once per dataset. Values by slot (end date), NaN before a
-// period's first window.
-export function horizons(rows,pair,units,side){
-  const all={},bySlot={}
-  let low=0,high=0
-  for(const n of periods){
-    all[n]=exposures(rows,pair,units,n,side)
-    bySlot[n]=new Array(rows.length).fill(NaN)
-    all[n].forEach((p,j)=>{bySlot[n][j+n]=p.change;low=Math.min(low,p.change);high=Math.max(high,p.change)})
-  }
-  return {all,bySlot,lo:Math.min(-.0025,low*1.06),hi:Math.max(.0025,high*1.06),deepest:-low}
-}
 
 export function mountMarket(el,lite,save){
   const data=document.querySelector('#ecb-fixings')
@@ -212,7 +189,7 @@ export function mountMarket(el,lite,save){
       b.setAttribute('aria-label',marks.filter((title,k)=>indices[k]===indices[j]).join(' and ')+' window, '+span(p.start,p.end)+', '+signed(p.pnl)+' '+fx.pair.slice(-3))
     }
     // The limit reaches as deep as the deepest loss of any period.
-    ceiling=Math.max(.1,Math.floor(span_.deepest*1000+1e-9)/10)
+    ceiling=ceilingOf(span_.deepest)
     fx.limit=Math.min(fx.limit,ceiling)
     // The rate on every publication day, read back from the windows themselves.
     const rates=dates.map((d,j)=>j<size?windows[j].from:windows[j-fx.steps].to)
@@ -229,8 +206,7 @@ export function mountMarket(el,lite,save){
     when.style.minWidth=Math.ceil(when.getBoundingClientRect().width)+'px'
     // The same end date in the new period, or the nearest window to it.
     // A first visit opens on the latest window.
-    let keep=fx.end?windows.findIndex(p=>p.end>=fx.end):-1
-    if(keep<0)keep=size-1
+    const keep=keepEnd(windows,fx.end)
     current=-1
     point(keep)
   }
