@@ -1,31 +1,54 @@
-import { BoxGeometry, BufferGeometry, BufferAttribute, DynamicDrawUsage, ExtrudeGeometry, Shape, CanvasTexture, SRGBColorSpace, Mesh, MeshBasicMaterial } from '../lib/three.js'
+import { BoxGeometry, BufferGeometry, BufferAttribute, DynamicDrawUsage, ExtrudeGeometry, Shape } from '../lib/three.js'
 
-// Proportions of the exposure model. A phone shows the same model with a
-// taller scale, a deeper lip and thicker details, so nothing shrinks to a hair.
-export function sizes(compact){
+// Proportions of the exposure frame, in world units. The frame is a shallow
+// porcelain case seen almost straight on: its inner field holds one zero
+// deck that gains rise from and losses hang below, the limit sheet and the
+// other holding periods as fine cords; its lip carries the dates and the
+// reference rate. A phone shows the same frame taller and with thicker
+// details, so nothing shrinks to a hair; a landscape phone keeps it low.
+export function sizes(mode,aspect=0){
+  const compact=mode==='compact'
   const s=compact
-    ?{compact,L:16,rise:7.2,gut:1.9,lip:2.7,front:.8,back:-3.2,wall:-.16,margin:.16,cap:.3,post:1.1,bevel:.1,fillet:.045,line:.045,text:.56,knob:.3,sheet:.17,depth:.6,swell:4.2,reach:1.7,outline:.07,lift:.2,notch:.2}
-    :{compact,L:16,rise:3.7,gut:.82,lip:1.14,front:.55,back:-2.1,wall:-.14,margin:.24,cap:.4,post:1.15,bevel:.075,fillet:.04,line:.02,text:.27,knob:.15,sheet:.1,depth:.42,swell:1.9,reach:1.4,outline:.028,lift:.1,notch:.09}
-  s.plate=s.bevel*2.6
-  s.out=Math.max(s.knob*1.25,s.sheet*2)
-  s.drop=s.plate+s.rise+s.gut
-  s.floor=-(s.drop+s.lip)
-  s.face=s.front-.1
-  s.x0=-(s.L/2+s.margin+s.post)
-  s.x1=s.L/2+s.margin+s.cap
-  s.rodX=s.x0+s.post*.5
-  s.dateY=-s.drop-s.notch-s.text*.8
-  s.beadTop=s.dateY-s.text*.8-s.line*2
-  s.beadLow=s.floor+s.lip*.1
-  s.pathHigh=s.beadTop-s.line*4
-  s.pathLow=s.beadLow+s.line*4
+    ?{mode,compact,L:16,H:12,mx:.24,mt:.5,mb:.42,bw:.36,lip:2.2,zb:-.78,zf:.42,bevel:.1,deck:.12,depth:.42,cord:.08,rod:.05,line:.05,sheet:.12,grid:.03,dot:.16,lift:.3}
+    :{mode,compact,L:16,H:6,mx:.32,mt:.4,mb:.34,bw:.34,lip:1.1,zb:-.7,zf:.34,bevel:.075,deck:.06,depth:.3,cord:.034,rod:.022,line:.022,sheet:.07,grid:.014,dot:.08,lift:.16}
+  // The field takes the height the screen offers: tall on a portrait phone,
+  // low on a landscape one, in quarter steps so a small resize keeps the set.
+  if(aspect>0){
+    const [low,high]=compact?[9,24]:mode==='short'?[3.6,5.6]:[4.4,7.4]
+    const want=(s.L+2*(s.mx+s.bw))/aspect-(s.mt+s.bw+s.mb+s.lip)
+    s.H=Math.round(Math.max(low,Math.min(high,want))*4)/4
+  }
+  s.in0=-(s.L/2+s.mx);s.in1=-s.in0
+  s.x0=s.in0-s.bw;s.x1=-s.x0
+  s.top=s.H+s.mt
+  s.yb=-s.mb-s.lip;s.yt=s.top+s.bw
+  // Bars stand a little behind the face of the frame; cords, the cursor and
+  // the gridlines lie in front of the back panel, behind the bars.
+  s.barZ=s.zf-.1-s.depth/2
+  s.cordZ=s.zb+.12
+  s.rodZ=s.zb+.17
+  s.dateY=-s.mb-s.lip*.04
+  s.pathHigh=-s.mb-s.lip*.62
+  s.pathLow=s.yb+s.lip*.12
   return s
 }
 
-// The plinth: one bevelled porcelain body with the niche cut through it and
-// a back wall set into the niche. Two fine beads on the lip form the track
-// the rate path runs in.
-export function plinth(d){
+// Where data sits in the field: slot t of n across the field's length, and
+// a change v (a fraction) on one linear scale from lo to hi with zero at y0.
+export function field(d,slots,lo,hi){
+  const u=d.L/Math.max(1,slots),K=d.H/Math.max(1e-9,hi-lo),y0=-lo*K
+  return {u,K,y0,x:t=>-d.L/2+(t+.5)*u,y:v=>y0+v*K}
+}
+
+// Which frame a screen gets: a landscape phone, a portrait phone or wider.
+export function modeOf(size){
+  if(size.height<=520&&size.width>size.height)return 'short'
+  return size.width<700?'compact':'wide'
+}
+
+// The case: one bevelled porcelain frame around the field, a back panel and
+// an inlaid track in the lip for the rate path.
+export function frame(d){
   const outline=new Shape(),hole=new Shape()
   const round=(path,x0,y0,x1,y1,radius)=>{
     path.moveTo(x0+radius,y0)
@@ -34,19 +57,17 @@ export function plinth(d){
     path.lineTo(x0+radius,y1);path.absarc(x0+radius,y1-radius,radius,Math.PI/2,Math.PI,false)
     path.lineTo(x0,y0+radius);path.absarc(x0+radius,y0+radius,radius,Math.PI,Math.PI*1.5,false)
   }
-  round(outline,d.x0,d.floor-.4,d.x1,0,d.bevel*1.6)
-  round(hole,-(d.L/2+d.margin),-d.drop,d.L/2+d.margin,-d.plate,d.bevel*.7)
+  round(outline,d.x0,d.yb,d.x1,d.yt,d.bevel*2.2)
+  round(hole,d.in0,-d.mb,d.in1,d.top,d.bevel*.8)
   outline.holes.push(hole)
-  const frame=new ExtrudeGeometry(outline,{depth:d.front-d.back-d.bevel*2,bevelEnabled:true,bevelThickness:d.bevel,bevelSize:d.bevel,bevelOffset:-d.bevel,bevelSegments:6,curveSegments:12})
-  frame.translate(0,0,d.back+d.bevel)
-  const fill=new BoxGeometry(d.L+d.margin*2+.1,d.drop-d.plate+.02,d.wall-d.back-.1)
-  fill.translate(0,-(d.drop+d.plate)/2,(d.wall+d.back+.1)/2)
-  const beads=[d.beadTop,d.beadLow].map(y=>{
-    const bead=new BoxGeometry(d.L+d.margin*2,d.line*1.4,d.line*1.6)
-    bead.translate(0,y,d.front)
-    return bead
-  })
-  return [frame,fill,...beads]
+  const back=d.zb-.12
+  const case_=new ExtrudeGeometry(outline,{depth:d.zf-back-d.bevel*2,bevelEnabled:true,bevelThickness:d.bevel,bevelSize:d.bevel,bevelOffset:-d.bevel,bevelSegments:6,curveSegments:14})
+  case_.translate(0,0,back+d.bevel)
+  const panel=new BoxGeometry(d.in1-d.in0+.1,d.top+d.mb+.1,.1)
+  panel.translate(0,(d.top-d.mb)/2,d.zb-.05)
+  const track=new BoxGeometry(d.L+d.mx,d.pathHigh-d.pathLow+d.line*6,.014)
+  track.translate(0,(d.pathHigh+d.pathLow)/2,d.zf)
+  return {case:case_,panel,track,box:[d.x0,d.yb,back,d.x1,d.yt,d.zf]}
 }
 
 // A flat strip through a run of points, rewritten in place every frame.
@@ -63,6 +84,8 @@ export function ribbon(capacity){
   geometry.setIndex(index)
   return {
     geometry,
+    // count points from xOf(i), yOf(i); a point whose y is not finite
+    // collapses onto its neighbour, so a series may start late.
     set(count,xOf,yOf,z,thick,tint){
       const p=position.array,c=color.array
       for(let i=0;i<count;i++){
@@ -82,69 +105,12 @@ export function ribbon(capacity){
 }
 
 const month=day=>new Date(day+'T00:00Z').toLocaleDateString('en-GB',{month:'short',timeZone:'UTC'})
-const dated=day=>new Date(day+'T00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})
-// Which slots carry a date: the first publication day of each month and the
-// latest day. Marks too close to the latest day give way to it.
+// Which slots carry a month name: the first publication day of each month,
+// unless it is too close to either end of the field.
 export function calendar(dates,compact){
-  const marks=[],last=dates.length-1,clear=compact?13:6
-  for(let t=3;t<last;t++)if(dates[t].slice(5,7)!==dates[t-1].slice(5,7)&&last-t>=clear)marks.push({slot:t,text:month(dates[t])})
-  if(last>0)marks.push({slot:last,text:dated(dates[last]),end:true})
+  const marks=[],last=dates.length-1,clear=compact?6:3
+  for(let t=clear;t<=last-clear;t++)if(dates[t].slice(5,7)!==dates[t-1].slice(5,7))marks.push({slot:t,text:month(dates[t])})
   return marks
-}
-
-// Dates pressed into the lip: one small textured plate per mark.
-export function engrave(d,dates){
-  const marks=calendar(dates,d.compact),cell=64,pad=10
-  const canvas=document.createElement('canvas'),c=canvas.getContext('2d')
-  const face=weight=>weight+' 42px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif'
-  let width=0
-  for(const mark of marks){
-    c.font=face(mark.end?700:600)
-    mark.w=Math.ceil(c.measureText(mark.text).width)+pad*2
-    mark.u=width
-    width+=mark.w
-  }
-  canvas.width=Math.max(4,width)
-  canvas.height=cell
-  c.textBaseline='middle'
-  for(const mark of marks){
-    c.font=face(mark.end?700:600)
-    c.fillStyle='#ffffffd0'
-    c.fillText(mark.text,mark.u+pad,cell/2+3.5)
-    c.fillStyle=mark.end?'#131f38f2':'#3a4763e0'
-    c.fillText(mark.text,mark.u+pad,cell/2+1.5)
-  }
-  const map=new CanvasTexture(canvas)
-  map.colorSpace=SRGBColorSpace
-  map.anisotropy=4
-  const geometry=new BufferGeometry(),count=Math.max(1,marks.length)
-  const position=new BufferAttribute(new Float32Array(count*12),3),normal=new BufferAttribute(new Float32Array(count*12),3),uv=new BufferAttribute(new Float32Array(count*8),2),index=[]
-  for(let i=0;i<count*4;i++)normal.setXYZ(i,0,0,1)
-  marks.forEach((mark,k)=>{
-    const u0=mark.u/canvas.width,u1=(mark.u+mark.w)/canvas.width
-    uv.set([u0,0,u1,0,u0,1,u1,1],k*8)
-    index.push(k*4,k*4+1,k*4+2,k*4+1,k*4+3,k*4+2)
-  })
-  position.setUsage(DynamicDrawUsage)
-  geometry.setAttribute('position',position)
-  geometry.setAttribute('normal',normal)
-  geometry.setAttribute('uv',uv)
-  geometry.setIndex(index)
-  const material=new MeshBasicMaterial({map,transparent:true,depthWrite:false,fog:false})
-  const mesh=new Mesh(geometry,material)
-  mesh.renderOrder=2
-  mesh.release=()=>{material.dispose();map.dispose()}
-  const tall=d.text*1.5,edge=d.L/2+d.margin-.06
-  return {
-    mesh,marks,
-    place(centre){
-      marks.forEach((mark,k)=>{
-        const wide=mark.w/cell*tall,x=Math.max(-edge+wide/2,Math.min(edge-wide/2,centre[mark.slot])),y=d.dateY,z=d.front+.006
-        position.set([x-wide/2,y-tall/2,z,x+wide/2,y-tall/2,z,x-wide/2,y+tall/2,z,x+wide/2,y+tall/2,z],k*12)
-      })
-      position.needsUpdate=true
-    }
-  }
 }
 
 // Clay for the blocks. Everything below the limit sheet takes the deeper
@@ -160,8 +126,8 @@ export function clay(material,dip,wet,edge,band,gloss){
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <common>','#include <common>\nvarying vec3 vAt;uniform float uDip;uniform vec3 uWet;uniform float uEdge;uniform float uRim;')
       .replace('#include <color_fragment>','#include <color_fragment>\nfloat under=smoothstep(.012,-.012,vAt.y-uDip);diffuseColor.rgb*=mix(vec3(1.),uWet,under);')
-      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=vAt.y>0.?'+gloss[0].toFixed(2)+':'+gloss[1].toFixed(2)+';')
-      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nfloat rim=uEdge*smoothstep(uRim,0.,abs(vAt.y-uDip))*step(vAt.y,-.02);totalEmissiveRadiance+=vec3(1.,.78,.6)*rim*.9;')
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=diffuseColor.g>diffuseColor.r?'+gloss[0].toFixed(2)+':'+gloss[1].toFixed(2)+';')
+      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nfloat rim=uEdge*smoothstep(uRim,0.,abs(vAt.y-uDip))*step(vAt.y,uDip+uRim);totalEmissiveRadiance+=vec3(1.,.78,.6)*rim*.9;')
   }
   material.customProgramCacheKey=()=>'fx-clay-'+gloss.join('-')
   return material
