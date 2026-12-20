@@ -135,6 +135,27 @@ test('the table under the stage uses the model buckets, numbers and signs',()=>{
   assert.doesNotMatch(html,/08:00 – 16:00|00:00 – 08:00/)
 })
 
+test('the table gives the average result per trade of each bucket, for every lens and both sources',()=>{
+  const data=exampleWithCharges(),r=analyze('journal',data),t=tradeReview(r.rows)
+  const cells=row=>[...row.matchAll(/<t[dh][^>]*>(.*?)<\/t[dh]>/g)].map(m=>m[1])
+  for(const lens of ['timing','size','costs'])for(const broker of [null,{currency:'USD'}]){
+    const [head,...body]=bucketTable(lens,t[lens],-1,broker).match(/<tr[^>]*>.*?<\/tr>/g)
+    const at=cells(head).findIndex(h=>h.startsWith('Avg.'))
+    assert.ok(at>0,lens+' has an average column')
+    if(lens==='timing')assert.equal(cells(head)[at],broker?'Avg. P&L':'Avg. net')
+    assert.equal(body.length,t[lens].length)
+    t[lens].forEach((g,i)=>{
+      const n=g.indices.length,shown=cells(body[i])[at]
+      if(!n||g.value===null)return assert.equal(shown,'–',lens+' '+g.label)
+      assert.equal(shown,money(g.value/n))
+      const avg=Number(shown.replace(/[+,]/g,''))
+      assert.ok(Math.abs(avg*n-g.value)<=.005*n+1e-9,lens+' '+g.label+': '+avg+' × '+n+' != '+g.value)
+    })
+  }
+  // An empty window has no average.
+  assert.match(bucketTable('timing',[{label:'00:00 – 04:00 UTC',short:'00',indices:[],value:null,positive:0,negative:0}]),/<td>0<\/td><td>–<\/td><td>–<\/td><td>–<\/td>/)
+})
+
 test('the journal page signs every amount the same way as the Checkup',()=>{
   const data=exampleWithCharges(),r=analyze('journal',data)
   const ctx={data,view:'journal',journalMode:'review',controls:{costs:defaults},page:0,review:null}

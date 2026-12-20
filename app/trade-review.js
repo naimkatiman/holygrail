@@ -98,10 +98,12 @@ export function reviewPanel(switches){
 export function bucketTable(lens,groups,selected=-1,broker=null){
   const unit=broker?'P&L':'Net'
   const titles={timing:'By entry time · UTC',size:'By size cap · model',costs:'By charge type'}
-  const heads={timing:['Opened',broker?'Deals':'Trades','Wins','Losses',unit],size:['Cap','Trades capped','Smaller losses','Gains given up','Change in '+unit.toLowerCase()],
-    costs:['Charge','Trades','Credits','Debits','Net charges']}
+  // The average per trade sits beside each total, as the old entry-time table had it.
+  const heads={timing:['Opened',broker?'Deals':'Trades','Wins','Losses',broker?'Avg. P&L':'Avg. net',unit],size:['Cap','Trades capped','Smaller losses','Gains given up','Avg. change','Change in '+unit.toLowerCase()],
+    costs:['Charge','Trades','Credits','Debits','Avg. charge','Net charges']}
   const body=groups.map((g,i)=>tr([escape(lens==='timing'?named(g).replace(' UTC',''):lens==='size'?g.short+' usual size':g.label),g.indices.length.toLocaleString('en-US'),
-    g.value===null?'–':money(g.positive),g.value===null?'–':money(g.negative),'<b class="'+shade(g.value)+'">'+money(g.value)+'</b>']).replace('<tr>',i===selected?'<tr class="now">':'<tr>')).join('')
+    g.value===null?'–':money(g.positive),g.value===null?'–':money(g.negative),g.value===null||!g.indices.length?'–':money(g.value/g.indices.length),
+    '<b class="'+shade(g.value)+'">'+money(g.value)+'</b>']).replace('<tr>',i===selected?'<tr class="now">':'<tr>')).join('')
   return card(titles[lens],statsTable(heads[lens],body),'','dna-table')
 }
 
