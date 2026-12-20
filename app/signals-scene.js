@@ -383,6 +383,7 @@ function model(host,targets,handlers){
     const signed=v=>(v>0?'+':v<0?'−':'')+Math.abs(+v.toPrecision(6))+'R'
     // Value levels only: the tag and the chip carry each exit's date and size.
     axes.set({value:{min:data.bottom,max:data.top,most:d.compact?4:5,side:'left',format:R,at:v=>[-d.L/2-.36,yOf(v),d.zf],stop:v=>[-d.L/2,yOf(v),d.zf]}})
+    // A phone's first screen keeps to its word budget: the lane is read through the tag and the groups.
     lanes.set(d.compact?{}:{value:{min:data.laneLo,max:data.laneHi,most:3,side:'right',format:signed,at:v=>[d.L/2+.36,laneY(v),d.front],stop:v=>[d.L/2+.2,laneY(v),d.front]}})
   }
   function fallback(){

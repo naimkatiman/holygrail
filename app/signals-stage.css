@@ -291,6 +291,8 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
   .sp-knob .sp-handle label { font-size:12px }
   .sp-knob .sp-handle output { min-width:0; font-size:14px }
   .sp-knob .sp-grip { width:44px; height:44px; background:#fffffff0; border:3px solid #c4680a; box-shadow:0 4px 12px #1b2a4a38 }
+  /* While the scrub chip reads an exit it may pass over the grip: the grip's words step aside. */
+  .plot[data-gesture=scrub]~.sp-knob :is(label,output),.sp-reading .sp-knob :is(label,output) { visibility:hidden }
   /* The focus ring rings the grip, so it never crosses the value under it. */
   .sp-knob .sp-handle:has(input:focus-visible) { outline:0 }
   .sp-knob .sp-handle:has(input:focus-visible) .sp-grip { outline:3px solid #2348d0; outline-offset:2px }
