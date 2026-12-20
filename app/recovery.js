@@ -21,9 +21,11 @@ export function selectedEpisode(r,choice) {
 // What the recovery bracket says: from the low back to the peak, the same
 // span the Slowest shortcut ranks by.
 // An unrecovered decline says how long it has stayed down since its low.
-export function recoveryWords(series,e){
+// The decline is measured with cash flows taken out, so a deposit inside it did not do the recovering.
+export function recoveryWords(series,e,flow=null){
   if(!e)return ''
-  return e.recovered==null?'Not recovered after '+spoken(series[e.end].t-series[e.trough].t):'Recovered in '+spoken(e.recovery)
+  const words=e.recovered==null?'Not recovered after '+spoken(series[e.end].t-series[e.trough].t):'Recovered in '+spoken(e.recovery)
+  return flow!=null&&flow>e.peak&&flow<=e.end?words+', cash flows excluded':words
 }
 
 const said=ms=>{const words=spoken(ms);return words[0].toUpperCase()+words.slice(1)}

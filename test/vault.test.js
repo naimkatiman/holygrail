@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { extremes, settled, reading, timeAxis, nameAt, detent } from '../app/vault.js'
+import { extremes, settled, reading, timeAxis, nameAt, detent, moment } from '../app/vault.js'
 import { bandRuns, edgeRuns, anchored, tagItems, scrubbing } from '../app/risk-flat.js'
 import { levels } from '../lib/levels.js'
 import { spoken, recoveryWords, episodeSheet } from '../app/recovery.js'
@@ -200,4 +200,23 @@ test('keys step past a named snapshot one at a time; a pointer is drawn to it an
  at=40;picked=[]
  s.move(.41,drag);s.end(.43,{type:'pointerup'})
  assert.deepEqual(picked,[[42,true],[42,false]])
+})
+
+test('a recovery with a cash flow inside it says the flow was left out of the measure',()=>{
+ const series=[0,1,2,3,4].map(i=>({t:i*86400000})),e={peak:0,trough:1,end:3,recovered:3,recovery:2*86400000}
+ assert.equal(recoveryWords(series,e,2),'Recovered in 2 days, cash flows excluded')
+ assert.equal(recoveryWords(series,e,4),'Recovered in 2 days')
+ assert.equal(recoveryWords(series,e,null),'Recovered in 2 days')
+})
+
+test('the headline names the worst, recovered, deposit and latest snapshots and calls any other one Selected',()=>{
+ const o={worst:10,e:{end:20,recovered:true},flow:30,flowSign:1,last:40,hovering:false}
+ assert.equal(moment(10,o),'Worst')
+ assert.equal(moment(20,o),'Recovered')
+ assert.equal(moment(20,{...o,e:{end:20,recovered:false}}),'Selected')
+ assert.equal(moment(30,o),'Deposit')
+ assert.equal(moment(30,{...o,flowSign:-1}),'Withdrawal')
+ assert.equal(moment(40,o),'Now')
+ assert.equal(moment(5,o),'Selected')
+ assert.equal(moment(5,{...o,hovering:true}),'')
 })

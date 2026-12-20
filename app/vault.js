@@ -132,6 +132,15 @@ export function detent(i,keys){
   return i
 }
 
+// The word beside the headline: which named moment the snapshot is, if any.
+export function moment(i,{worst,e,flow,flowSign,last,hovering}){
+  if(i===worst)return 'Worst'
+  if(e?.recovered&&i===e.end)return 'Recovered'
+  if(i===flow)return flowSign>0?'Deposit':'Withdrawal'
+  if(i===last)return 'Now'
+  return hovering?'':'Selected'
+}
+
 export function nameAt(values,worst){
   if(worst==null)return null
   const half=Math.abs(values[worst])/2,n=values.length
@@ -225,7 +234,7 @@ export function connectVault(ctx,r) {
     chips.worst.innerHTML=worst==null?'':'<span>Worst</span><b>'+reading(mode,points[worst],series[worst]).figure+'</b>'
     chips.worst.setAttribute('aria-label',worst==null?'':'Worst, '+reading(mode,points[worst],series[worst]).figure+', '+t(worst))
     chips.recover.hidden=!e
-    chips.recover.innerHTML=e?'<b>'+recoveryWords(series,e)+'</b>':''
+    chips.recover.innerHTML=e?'<b>'+recoveryWords(series,e,domain.flow)+'</b>':''
     const flow=domain.flow
     chips.flow.hidden=flow==null
     chips.flow.innerHTML=flow==null?'':'<span>'+(points[flow].flow>0?'Deposit':'Withdrawal')+'</span><b>'+signed(points[flow].flow)+'</b>'
@@ -246,7 +255,8 @@ export function connectVault(ctx,r) {
     result.classList.toggle('vault-hovering',Boolean(hovering))
     write('unit',s.unit)
     write('rate',s.rate)
-    write('state',i===shown?.worst?'Worst':i===last?'Now':hovering?'':'Selected')
+    const flow=domain.flow
+    write('state',moment(i,{worst:shown?.worst,e:shown?.e,flow,flowSign:flow==null?0:points[flow].flow,last,hovering}))
     write('when',day(p.t)+' '+time(p.t))
   }
   // The selected snapshot everywhere: headline, readout, sheet, chips and model.
