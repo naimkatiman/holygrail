@@ -160,7 +160,7 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
     const lift=key==='span-cost'?[0,-12]:[12,0],p=nudge(a,...lift),q=nudge(b,...lift)
     spans.push({a:p,b:q,tone:s.tone})
     const mid=[(p[0]+q[0])/2,(p[1]+q[1])/2]
-    if(key==='span-cost')labels.push({key,kind:'span',text:s.text,tone:s.tone,at:nudge(mid,0,-6),valign:'bottom',tries:[[0,40],[-40,0],[40,0],[0,-26]]})
+    if(key==='span-cost')labels.push({key,kind:'span',text:s.text,tone:s.tone,at:nudge(mid,0,-6),valign:'bottom',tries:[[0,40],[-40,0],[40,0],[0,-26],[-80,0],[80,0],[0,66],[-60,40],[60,40]]})
     else labels.push({key,kind:'span',text:s.text,tone:s.tone,at:nudge(mid,8,0),align:'left',tries:[[-16,0],[0,-26],[0,26]]})
   }
   // The break-even line is named where it leaves the map; each side of it is
