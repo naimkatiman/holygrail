@@ -27,19 +27,18 @@ export function replay(ctx,r,narrow=false) {
   // A trade that closed on this step leads, even when its fill has left the desk.
   const latest=r.history.at(-1),closed=!signal&&latest&&latest.entry!=null&&latest.exit!=null&&Number.isFinite(latest.net)&&latest.observedCount===r.cursor?latest:null
   const state=done?'done':signal?'open':closed?'closed':'flat'
-  const armed=ctx.practiceSide===-1?-1:1
   // The headline is what is being practised: the open result, a trade that
   // just closed, or else the price coloured by the last move.
   const figure=open?`<p class="rp-figure"><strong class="tone" data-tone="${shape(open.net)}">${multiple(open.net)}</strong><span class="rp-side-tag">${side}</span></p>
       <p class="rp-line">From <b>${show(model.entry)}</b>, now <b>${show(last.c)}</b> <span class="tone" data-tone="${shape(signal.dir*(last.c-model.entry))}">${signed(signal.dir*(last.c-model.entry))}</span></p>`:
     closed?`<p class="rp-figure"><strong class="tone" data-tone="${shape(closed.net)}">${multiple(closed.net)}</strong><span class="rp-side-tag">${escape(ending(closed))}</span></p>
       <p class="rp-line">${closed.dir===1?'Long':'Short'} from <b>${show(closed.entry)}</b> to <b>${show(closed.exit)}</b>. Trade again.</p>`:
-    `<p class="rp-figure"><strong class="rp-price" data-tone="${shape(model.change)}">${show(last.c)}</strong><span class="tone" data-tone="${shape(model.change)}">${signed(model.change)}</span></p>
-      <p class="rp-line">${done?'Session complete. Every candle is revealed.':'Step to reveal the next candle.'}</p>`
+    `<p class="rp-figure"><strong class="rp-price">${show(last.c)}</strong><span class="tone" data-tone="${shape(model.change)}">${signed(model.change)}</span></p>
+      <p class="rp-line">${done?'Session complete. Every candle is revealed.':'<b>No position.</b> Buy or Sell, then Step.'}</p>`
   const orders=done?`<button type="button" class="rp-go" data-action="restart" id="desk-restart">${icon('reset')}Start again</button>`:
     signal?`<button type="button" class="rp-go" data-action="close-trade" id="desk-close">${icon('close')}Close at next open</button>`:
-    `<button type="button" class="rp-buy${armed===1?' armed':''}" id="desk-buy" data-action="buy">${icon('trend')}Buy</button>
-      <button type="button" class="rp-sell${armed===-1?' armed':''}" id="desk-sell" data-action="sell">${icon('drop')}Sell</button>`
+    `<button type="button" class="rp-buy" id="desk-buy" data-action="buy">${icon('trend')}Buy</button>
+      <button type="button" class="rp-sell" id="desk-sell" data-action="sell">${icon('drop')}Sell</button>`
   const {shown,counts,chosen}=windows(r.cursor,ctx.candles,narrow)
   const review=i=>`<button type="button" class="review-link" data-action="review-attempt" data-index="${i}">Review ${icon('right',14)}</button>`
   const rows=[...r.history].reverse().slice(10*ctx.page,10*ctx.page+10).map((x,i)=>tr([
@@ -54,23 +53,21 @@ export function replay(ctx,r,narrow=false) {
     <div class="rp-result" data-rp="result">${figure}</div>
     <div class="rp-labels" aria-hidden="true">${pin('rp-tick').repeat(TICKS)}${pin('rp-time').repeat(TIMES)}${pin('rp-tag')}
       ${pin('rp-level rp-now','<i></i><b></b><small></small>')}${pin('rp-level rp-entry','<i></i><span>Entry</span><b></b>')}
-      ${pin('rp-word rp-reward','Reward <b></b>')}${pin('rp-word rp-risk','Risk <b></b>')}
-      ${pin('rp-hidden','<b>Hidden</b>')}${pin('rp-exit')}</div>
+      ${pin('rp-word rp-reward','<b class="tone" data-tone="gain"></b><span> at target</span>')}${pin('rp-word rp-risk','<b class="tone" data-tone="loss">−1R</b><span> at stop</span>')}
+      ${pin('rp-hidden','<b>Hidden</b>')}${pin('rp-exit')}<span class="rp-ring"></span></div>
     ${handle('target','Target',REWARD)}${handle('stop','Stop',STOP)}
     <p class="rp-say" aria-live="polite"></p>
     <div class="rp-bar" role="group" aria-label="Practice controls">
       <div class="rp-orders" data-rp="orders">${orders}</div>
       <div class="rp-transport">
-        <button type="button" id="desk-play" data-action="play" data-rp="play" aria-pressed="${Boolean(ctx.playing)}" ${done?'disabled':''}>${icon(ctx.playing?'pause':'play')}${ctx.playing?'Pause':'Play'}</button>
-        <button type="button" id="desk-step" data-action="step" data-rpa="step" ${done?'disabled':''}>${icon('step')}Step</button>
+        <button type="button" id="desk-play" data-action="play" data-rp="play" aria-pressed="${Boolean(ctx.playing)}" ${done?'disabled':''}>${icon(ctx.playing?'pause':'play')}<span class="rp-label">${ctx.playing?'Pause':'Play'}</span></button>
+        <button type="button" id="desk-step" data-action="step" data-rpa="step" ${done?'disabled':''}>${icon('step')}<span class="rp-step"><b>Step</b><span data-rp="progress"><small>${r.cursor.toLocaleString('en-US')}/${market.bars.length.toLocaleString('en-US')}</small><i style="--at:${(100*r.cursor/market.bars.length).toFixed(2)}%"></i></span></span></button>
         <select id="speed" aria-label="Playback speed">${[1,2,5].map(x=>'<option '+(ctx.speed===x?'selected':'')+' value="'+x+'">'+x+'×</option>').join('')}</select>
-        <button type="button" class="rp-chip" id="desk-plan" aria-expanded="false" aria-controls="rp-ticket" aria-label="Order settings: stop ${ctx.practiceStop} bps, target ${ctx.practiceReward}R" title="Order settings">
+        <button type="button" class="rp-chip" id="desk-plan" aria-expanded="false" aria-controls="rp-ticket" aria-label="Settings and how this works: stop ${ctx.practiceStop} bps, target ${ctx.practiceReward}R" title="Settings and how this works">
           ${icon('settings',18)}</button>
       </div>
     </div>
     <div class="rp-corner">
-    <button type="button" class="rp-info" id="desk-info" aria-expanded="false" aria-controls="rp-more" aria-label="Progress, costs and how this works">
-      ${icon('info',17)}<span data-rp="progress"><span class="rp-count"><b data-revealed="${r.cursor}">${r.cursor.toLocaleString('en-US')}</b> of ${market.bars.length.toLocaleString('en-US')}</span><i style="--at:${(100*r.cursor/market.bars.length).toFixed(2)}%"></i></span></button>
     <button type="button" class="rp-history" id="desk-history" data-rpa="history" aria-expanded="false" aria-controls="rp-log" aria-label="Practice history" ${r.history.length?'':'hidden'}>
       ${icon('history',17)}<span data-rp="net">${r.history.length} <b class="${tone(r.summary.net)}">${net}</b></span></button>
     </div>
@@ -86,12 +83,13 @@ export function replay(ctx,r,narrow=false) {
       <label class="rp-window">Candles shown<select id="desk-window" data-rp="window" ${counts.length<2?'disabled':''}>${counts.map(n=>
         '<option value="'+n+'"'+(n===chosen?' selected':'')+'>Last '+Math.min(shown,n)+'</option>').join('')}</select></label>
       <button type="button" class="rp-restart" id="desk-reset" data-action="restart">${icon('reset')}Restart session</button>
-    </div>
-    <div class="rp-sheet" id="rp-more" role="group" aria-label="How this works" tabindex="-1" hidden>
+      <div class="rp-more">
       <p class="desk-terms">${market.step?opts.spread+' bps spread':'Recorded spread'} · ${opts.slip} bps slip per side · ${opts.fee} bps fee · ${opts.minutes} min limit</p>
-      <p>Each block is one revealed ${market.step?'candle':'tick'}: the body spans open to close, the thin rod high to low. A rising candle stands forward, a falling one sits back. The frosted pane covers later prices until you step.</p>
-      <p>R is your risk: the distance from entry to stop. Drag the Stop and Target tags or use the order settings. An order fills at the next open midpoint with the modeled costs above. The open result marks a position at the last close, so a close at the next open can differ.</p>
+      <p>Each block is one revealed ${market.step?'candle':'tick'}: the body spans open to close, the thin rod high to low. The frosted glass covers later prices until you step.</p>
+      <p>R is your risk: the distance from entry to stop. +1.5R means a gain of one and a half times that risk. Drag the Stop and Target tags or use the sliders. An order fills at the next open midpoint with the modeled costs above.</p>
+      <p>Drag sideways over the candles to try this plan from an earlier close. It is scored on revealed candles only.</p>
       <p>Practice only. Fills are modeled, not executed.</p>
+      </div>
     </div>
     <div class="rp-sheet practice-history" id="rp-log" role="group" aria-label="Practice history" tabindex="-1" hidden><div data-rp="log">
       <div class="rp-head"><h2>Practice history</h2><b class="${tone(r.summary.net)}">${r.summary.n?'Net '+net:net}</b></div>

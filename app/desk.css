@@ -5,7 +5,7 @@ body[data-view=replay] #heading { display:none }
 body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gutter) + 4px); bottom:22px; width:min(250px,19vw); padding:0; text-align:left; font-size:12px; line-height:1.45; color:var(--text-3); pointer-events:none }
 
 .rp-stage { position:relative; height:100svh; min-height:600px; overflow:hidden; isolation:isolate; color:var(--text); background:linear-gradient(#eef1f6 50%,#e4e8f0);
-  --gain:#1c7559; --loss:#a83d27; --stage-explore-bottom:24px }
+  --gain:#1c7559; --loss:#a83d27; --stage-explore-bottom:calc(100% - var(--top-h) - 56px) }
 .rp-scene { position:absolute; inset:0; touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none }
 .rp-scene canvas,.rp-scene svg { position:absolute; inset:0; width:100%; height:100%; display:block }
 .rp-scene.rp-live svg,.rp-scene:not(.rp-live) canvas { display:none }
@@ -27,7 +27,10 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-zone.gain { fill:#3f8f74; fill-opacity:.2 }
 .rp-zone.loss { fill:#c47c5d; fill-opacity:.24 }
 .rp-zone.was { fill-opacity:.12 }
+.rp-zone.draft { fill-opacity:.1 }
 .rp-rail { stroke-width:2; fill:none }
+.rp-rail.draft { stroke-width:1.5; stroke-dasharray:6 4 }
+.rp-rail.thin { stroke-width:1.25 }
 .rp-rail.stop { stroke:#a83d27 }
 .rp-rail.target { stroke:#1c7559 }
 .rp-rail.on { stroke-width:3 }
@@ -45,14 +48,15 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-figure strong.tone::before { margin-right:.18em; font-size:.42em }
 .rp-figure strong[data-tone=gain] { color:var(--gain) }
 .rp-figure strong[data-tone=loss] { color:var(--loss) }
-.rp-price[data-tone=gain] { color:var(--gain) !important }
-.rp-price[data-tone=loss] { color:var(--loss) !important }
+/* The price is ink: only its move carries a colour, so it never reads as a result. */
+.rp-figure strong.rp-price { font-size:clamp(40px,3.8vw,54px) }
 .rp-figure>span { font-size:17px; font-weight:650; font-variant-numeric:tabular-nums }
 .rp-side-tag { padding:3px 10px; border-radius:999px; background:#fff; color:var(--text-2); font-size:14px !important; box-shadow:0 1px 3px #1b2a4a24 }
 .rp-line { margin-top:8px !important; font-size:15px; line-height:1.4; color:var(--text-3) }
 .rp-line b { color:var(--text); font-weight:640; font-variant-numeric:tabular-nums }
+.rp-line { color:var(--text-2) }
 .rp-line .tone { font-weight:640 }
-.rp-when { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.rp-when,.rp-when time { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 
 /* Labels placed by app/replay-tags.js. */
 .rp-pin { position:absolute; left:0; top:0; z-index:2; visibility:hidden; will-change:transform; white-space:nowrap; font-variant-numeric:tabular-nums }
@@ -108,12 +112,18 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-transport { display:flex; align-items:center; gap:4px }
 .rp-transport button,.rp-transport select { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-width:44px; min-height:46px; padding:0 16px; border-radius:999px; font-size:14px; font-weight:620; color:var(--text-2) }
 .rp-transport button:enabled:hover { background:#eef1f6; color:var(--text) }
-.rp-transport #desk-step { background:#2348d0; color:#fff; padding:0 22px 0 18px; box-shadow:0 6px 16px #2348d040 }
+.rp-transport #desk-step { background:#2348d0; color:#fff; padding:0 20px 0 16px; box-shadow:0 6px 16px #2348d040 }
+/* Step carries the progress: how far through history the session is. */
+.rp-step { display:grid; justify-items:start; text-align:left; line-height:1.15 }
+.rp-step b { font-size:14px; font-weight:680 }
+.rp-step [data-rp=progress] { display:grid; gap:3px }
+.rp-step small { font-size:12px; font-weight:560; color:#e3e9ff; font-variant-numeric:tabular-nums }
+.rp-step i { display:block; width:100%; min-width:72px; height:3px; border-radius:2px; background:linear-gradient(90deg,#fff var(--at),#ffffff52 var(--at)) }
 .rp-transport #desk-step:enabled:hover { background:#1a3aae; color:#fff }
 .rp-transport #desk-play[aria-pressed=true] { background:#eef1f6; color:var(--text) }
 .rp-transport select { appearance:auto; border:0; background:none; padding:0 6px 0 10px }
 .rp-transport .rp-chip { width:46px; padding:0 }
-.rp-chip svg { color:#2348d0 }
+.rp-chip svg { color:var(--text-2) }
 .rp-chip[aria-expanded=true] { background:#eef1f6 }
 .rp-orders { display:flex; align-items:center; gap:6px }
 .rp-orders button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-width:112px; min-height:46px; padding:0 22px; border-radius:999px; font-size:15px; font-weight:680; white-space:nowrap; color:#fff }
@@ -121,27 +131,22 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-sell { background:#b0442b }
 .rp-buy:hover { background:#155d46 }
 .rp-sell:hover { background:#933620 }
-.rp-orders .armed { box-shadow:0 0 0 2px #fff,0 0 0 4px currentColor }
-.rp-buy.armed { color:#fff; box-shadow:0 0 0 2px #fff,0 0 0 4px #1c7559 }
-.rp-sell.armed { box-shadow:0 0 0 2px #fff,0 0 0 4px #b0442b }
 .rp-go { background:var(--text) !important; color:#fff }
 .rp-go:hover { background:#24345a !important }
-.rp-corner { position:absolute; z-index:4; right:calc(var(--gutter) + 4px); top:calc(var(--top-h) + 10px); display:flex; flex-direction:row; gap:8px }
+.rp-corner { position:absolute; z-index:4; right:calc(var(--gutter) + 138px); top:calc(var(--top-h) + 12px); display:flex; flex-direction:row; gap:8px }
 .rp-corner button { display:flex; align-items:center; gap:9px; min-height:44px; padding:0 16px 0 12px; border-radius:999px; font-size:13px; color:var(--text-3); white-space:nowrap }
 .rp-corner button:hover,.rp-corner button[aria-expanded=true] { background:#fff; color:var(--text) }
-.rp-corner svg { color:#2348d0; flex:none }
+.rp-corner svg { color:var(--text-2); flex:none }
 .rp-corner b { color:var(--text); font-size:13px }
 .rp-corner b.up { color:var(--gain) }
 .rp-corner b.down { color:var(--loss) }
-.rp-corner i { display:block; width:120px; height:5px; margin-top:5px; border-radius:3px; background:linear-gradient(90deg,#2348d0 var(--at),#d3d9e5 var(--at)) }
-.rp-corner [data-rp=progress] { display:grid; text-align:left }
 /* While a finger holds a reading, the chip carries it: the candle tag and
    the corner step aside so no number shows twice or under the chip. */
 /* One reading at a time: while the kit chip shows a reading (scrub, tap, handle) the selection tag steps back. */
 .rp-stage[data-scrub] .rp-tag,.rp-stage[data-drag] .rp-tag,body:has(.stage-chip[data-state]) .rp-stage .rp-tag,.rp-stage[data-drag] .rp-corner { opacity:0 }
 
 .rp-sheet { position:absolute; z-index:7; left:50%; translate:-50% 0; bottom:96px; width:min(400px,calc(100vw - 24px)); max-height:calc(100svh - var(--top-h) - 130px); overflow:auto; padding:18px; border-radius:22px; background:#fffffff5; box-shadow:0 28px 80px #1b2a4a38,0 2px 6px #1b2a4a1a; outline:0 }
-#rp-more,#rp-log { left:auto; translate:none; right:calc(var(--gutter) + 4px); top:calc(var(--top-h) + 64px); bottom:auto }
+#rp-log { left:auto; translate:none; right:calc(var(--gutter) + 4px); top:calc(var(--top-h) + 64px); bottom:auto }
 #rp-log { width:min(680px,calc(100vw - 24px)); padding:18px 6px 6px }
 .rp-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:14px }
 #rp-log .rp-head { margin-inline:12px }
@@ -165,11 +170,15 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
 .rp-window select { appearance:auto; min-height:44px; border:1px solid #c9d1df; border-radius:12px; padding:0 10px; background:#fff; font-size:14px; font-weight:600 }
 .rp-restart { display:flex; align-items:center; gap:8px; min-height:44px; margin-top:12px; padding:0 14px; border-radius:12px; font-size:14px; font-weight:600; color:var(--text-2); background:#eef1f6 }
 .rp-restart:hover { background:#e2e7f0 }
-#rp-more p { margin:0 0 10px; font-size:13px; line-height:1.55; color:var(--text-3) }
-#rp-more p:last-child { margin:0; color:var(--text); font-weight:560 }
-#rp-more .desk-terms { padding-bottom:10px; border-bottom:1px solid #e1e6ef; color:var(--text); font-weight:560 }
+.rp-more { margin-top:16px; padding-top:14px; border-top:1px solid #e1e6ef }
+.rp-more p { margin:0 0 10px; font-size:13px; line-height:1.55; color:var(--text-3) }
+.rp-more p:last-child { margin:0; color:var(--text); font-weight:560 }
+.rp-more .desk-terms { color:var(--text); font-weight:560 }
 .rp-stage :focus-visible { outline:3px solid #2348d0; outline-offset:2px }
-.rp-stage .rp-scene:focus-visible { outline:3px solid #2348d0; outline-offset:-6px; border-radius:18px }
+/* The board is the slider: its ring is drawn round the board, not the stage. */
+.rp-stage .rp-scene.rp-scene:focus-visible { outline:0 }
+.rp-ring { position:absolute; left:0; top:0; z-index:1; visibility:hidden; border-radius:10px; box-shadow:0 0 0 3px #2348d0,0 0 0 6px #ffffffcc; opacity:0; pointer-events:none }
+.rp-stage:has(.rp-scene:focus-visible) .rp-ring { opacity:1 }
 .stage-exploring .rp-bar,.stage-exploring .rp-corner,.stage-exploring .rp-sheet { display:none }
 
 @media (prefers-reduced-motion:no-preference) {
@@ -184,38 +193,48 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
   body[data-view=replay] footer { position:static; width:auto; padding-inline:20px; text-align:center; pointer-events:auto }
   .rp-bar { bottom:calc(var(--dock-h) + 10px) }
   .rp-sheet { bottom:calc(var(--dock-h) + 84px) }
-  .rp-stage { --stage-explore-bottom:calc(var(--dock-h) + 84px) }
+  .rp-stage { --stage-explore-bottom:calc(100% - var(--top-h) - 50px) }
 }
-/* Phone: the headline, the board at half the screen, then the progress
-   strip and two rows of controls in the thumb zone. */
+/* Portrait phones and tablets: the stage ends at the dock and carries the
+   honesty line, so the page has nothing to scroll under a finger on the board. */
+@media screen and (max-width:959px) and (min-height:611px) {
+  .rp-stage { height:calc(100svh - var(--dock-h)); min-height:560px }
+  body[data-view=replay] #shell>#page>footer { position:absolute; z-index:4; left:16px; right:16px; bottom:6px; width:auto; padding:0; text-align:center; font-size:12px; line-height:15px; pointer-events:none }
+  .rp-bar { bottom:42px }
+  .rp-sheet { bottom:124px }
+}
+/* Phone: the headline, the board over half the screen, then two rows of
+   controls in the thumb zone: the two orders, then transport. */
 @media screen and (max-width:699px) {
-  .rp-stage { min-height:620px; --stage-explore-bottom:calc(100% - var(--top-h) - 50px); --stage-explore-right:12px }
+  .rp-stage { --stage-explore-bottom:calc(100% - var(--top-h) - 50px); --stage-explore-right:12px }
   .rp-result { left:16px; right:132px; top:calc(var(--top-h) + 4px) }
-  .rp-figure { gap:10px }
-  .rp-figure strong { font-size:clamp(36px,11.5vw,46px) }
-  .rp-figure>span { font-size:16px }
-  .rp-line { margin-top:5px !important; font-size:14px; line-height:1.35; margin-right:-116px !important }
+  .rp-figure { gap:8px }
+  .rp-figure strong,.rp-figure strong.rp-price { font-size:clamp(34px,10.5vw,42px) }
+  .rp-figure>span { font-size:15px }
+  .rp-side-tag { font-size:13px !important; padding:2px 8px }
+  .rp-line { margin-top:4px !important; font-size:14px; line-height:1.35; margin-right:-116px !important }
   .rp-bar { left:10px; right:10px; translate:none; flex-direction:column; align-items:stretch; gap:6px; padding:7px; border-radius:24px }
   .rp-orders,.rp-transport { width:100% }
   .rp-orders button { flex:1; min-width:0; min-height:48px; font-size:16px }
   .rp-transport { gap:4px }
-  .rp-transport button,.rp-transport select { min-height:46px; padding:0 10px }
+  .rp-transport button,.rp-transport select { min-height:48px; padding:0 10px }
   .rp-transport #desk-play { flex:1 }
-  .rp-transport #desk-step { flex:1.6 }
+  .rp-transport #desk-step { flex:1.7; justify-content:flex-start; padding:0 14px }
+  .rp-step { flex:1 }
   .rp-transport .rp-chip { flex:none; padding:0 }
-  .rp-corner { left:10px; right:10px; top:auto; bottom:calc(var(--dock-h) + 140px); flex-direction:row; gap:6px }
-  .rp-corner button { flex:none; width:auto; min-height:40px; padding:0 12px 0 10px; box-shadow:none; background:#ffffffb8 }
-  .rp-corner .rp-info { flex:1 }
+  .rp-corner { left:auto; right:12px; top:calc(var(--top-h) + 52px); bottom:auto }
+  .rp-corner button { min-height:44px; width:auto; padding:0 12px 0 10px }
   .rp-corner span { position:static; width:auto; height:auto; overflow:visible; clip-path:none }
-  .rp-corner [data-rp=progress] { display:flex; align-items:center; gap:4px; flex:1 }
-  .rp-corner i { flex:1; width:auto; margin:0 0 0 8px }
-  .rp-sheet,#rp-ticket,#rp-log,#rp-more { left:10px; right:10px; top:auto; width:auto; translate:none; bottom:calc(var(--dock-h) + 4px); max-height:calc(100svh - var(--dock-h) - var(--top-h) - 20px); z-index:8 }
+  .rp-stage:has(.rp-history:not([hidden])) .rp-line { margin-right:0 !important }
+  .rp-sheet,#rp-ticket,#rp-log { left:10px; right:10px; top:auto; width:auto; translate:none; bottom:4px; max-height:calc(100% - var(--top-h) - 20px); z-index:8 }
   .rp-level { padding:4px 9px; font-size:12px; gap:5px }
   .rp-level b { font-size:13px }
   .rp-handle { display:grid; justify-items:start; gap:0; padding:3px 10px 4px 26px; line-height:16px; min-height:40px }
   .rp-handle span { font-size:12px }
   .rp-handle::after { left:9px }
   .rp-word { font-size:12px; padding:0 4px }
+  /* Fewer words on a phone: the icon says play, the zone's sign says which level. */
+  .rp-word span,#desk-play .rp-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 }
 @media screen and (max-width:359px) {
   .rp-transport button,.rp-transport select { padding:0 7px }
@@ -240,7 +259,7 @@ body[data-view=replay] footer { position:absolute; z-index:4; left:calc(var(--gu
   .rp-handle::before { inset:-7px -3px }
   .rp-handle::after { left:9px }
   .rp-word { display:none }
-  .rp-sheet,#rp-ticket,#rp-log,#rp-more { bottom:60px; top:auto; max-height:calc(100svh - var(--top-h) - 70px) }
+  .rp-sheet,#rp-ticket,#rp-log { bottom:60px; top:auto; max-height:calc(100svh - var(--top-h) - 70px) }
   body[data-view=replay] footer { position:static; width:auto; text-align:center; padding-inline:20px }
 }
 @media print {

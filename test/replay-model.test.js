@@ -4,7 +4,7 @@ import { example } from '../lib/examples.js'
 import { begin,advance } from '../lib/practice.js'
 import { analyze } from '../lib/workspace.js'
 import { defaults } from '../lib/proof.js'
-import { deskModel,windows,precision,formatter,levelLines } from '../app/replay-model.js'
+import { deskModel,windows,precision,formatter,levelLines,trial } from '../app/replay-model.js'
 import { stack, clear } from '../app/replay-tags.js'
 import { replay } from '../app/desk.js'
 import { attemptReview } from '../app/attempt.js'
@@ -71,6 +71,35 @@ test('the desk model, its axis range and its markup depend only on revealed cand
     assert.ok(model.min<=bottom&&model.max>=top)
     assert.ok(model.points.at(-1).t<data.market.bars[r.cursor]?.t||r.cursor===data.market.bars.length)
   }
+})
+
+test('the plan tried on an earlier candle is scored from revealed candles only',()=>{
+  const {flat}=states()
+  const ctx={...base,practice:flat}
+  const r=analyze('replay',data,ctx.controls,flat)
+  const changed=later(r.cursor),ctx2={...ctx,data:changed}
+  const r2=analyze('replay',changed,ctx.controls,flat)
+  for(const narrow of [false,true]){
+    const m=deskModel(ctx,r,narrow),m2=deskModel(ctx2,r2,narrow)
+    assert.equal(trial(ctx,r,m,m.points.length-1),null,'the newest candle is the live plan')
+    let scored=0
+    for(let i=0;i<m.points.length-1;i++){
+      const a=trial(ctx,r,m,i),b=trial(ctx2,r2,m2,i)
+      assert.deepEqual(b,a,'candle '+i)
+      assert.ok(a.to>=a.from&&a.to<m.points.length)
+      if(a.entry!=null){
+        // The order fills at the next candle's open, as a practice order does.
+        assert.ok(Math.abs(a.entry-m.points[i+1].o)<m.points[i+1].o*.01)
+        assert.ok(Number.isFinite(a.net))
+        scored++
+      }
+    }
+    assert.ok(scored>0)
+  }
+  // Sell plans mirror the levels.
+  const short=deskModel({...ctx,practiceSide:-1},r)
+  const t=trial({...ctx,practiceSide:-1},r,short,0)
+  assert.ok(t.stop>t.plan&&t.target<t.plan)
 })
 
 test('the closed trade is drawn between its fill and exit candles and marked fresh on the step that closed it',()=>{

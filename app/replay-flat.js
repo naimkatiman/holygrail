@@ -36,7 +36,7 @@ export function scrubbing(handlers,count,hover){
 // gestures.
 export function flatDesk(host,targets,handlers,live=true){
   const svg=host.querySelector('svg'),labels=tagLayer(targets)
-  let model=null,area=null,hovered=-1,picked=-1,held=false
+  let model=null,area=null,hovered=-1,picked=-1,held=false,tried=null
   const chosen=()=>hovered>=0?hovered:picked
   const n0=v=>Math.max(0,v)
   function draw(){
@@ -59,7 +59,12 @@ export function flatDesk(host,targets,handlers,live=true){
     const c=chosen()
     if(points[c])body+='<path class="rp-column" d="M'+X(c).toFixed(1)+' '+(top+3).toFixed(1)+'V'+(bottom-3).toFixed(1)+'"/>'
     const closed=model.closed&&points[model.closed.from]&&points[model.closed.to]?model.closed:null
-    if(closed?.fresh){
+    // The plan tried on the inspected candle, else a trade closed this step.
+    const t=tried&&points[tried.from]&&points[tried.to]?tried:null
+    if(t){
+      const a=points[t.fill]?X(t.fill)-pitch/2:X(t.from)+pitch/2,b=Math.max(a+pitch/2,X(t.to)+pitch/2),base=t.entry??t.plan
+      body+=band('rp-zone was gain',a,b,base,t.target)+band('rp-zone was loss',a,b,base,t.stop)+(t.target>=min&&t.target<=max?line('rp-rail target thin',a,b,shelf(t.target)):'')+(t.stop>=min&&t.stop<=max?line('rp-rail stop thin',a,b,shelf(t.stop)):'')
+    }else if(closed?.fresh){
       const a=X(closed.from)-pitch/2,b=X(closed.to)+pitch/2
       body+=band('rp-zone was gain',a,b,closed.entry,closed.target)+band('rp-zone was loss',a,b,closed.entry,closed.stop)
     }
@@ -73,15 +78,19 @@ export function flatDesk(host,targets,handlers,live=true){
     body+=rect('rp-veil',now,top,right-now,bottom-top,0)+rect('rp-reed',now,top,right-now,bottom-top,0)
     const fill=model.filled>=0&&points[model.filled]?model.filled:-1,base=model.entry??model.last.c,since=model.since>=0&&points[model.since]?model.since:-1,from=since>=0?X(since)-pitch/2:now
     if(plan){
-      body+=band('rp-zone gain',from,right,base,plan.target)+band('rp-zone loss',from,right,base,plan.stop)
-      body+=line('rp-rail target'+(held==='target'?' on':''),from,right,shelf(plan.target))+line('rp-rail stop'+(held==='stop'?' on':''),from,right,shelf(plan.stop))
+      // A plan not yet traded is a draft: faint zones and dashed rails.
+      const draft=plan.locked?'':' draft'
+      body+=band('rp-zone gain'+draft,from,right,base,plan.target)+band('rp-zone loss'+draft,from,right,base,plan.stop)
+      body+=line('rp-rail target'+draft+(held==='target'?' on':''),from,right,shelf(plan.target))+line('rp-rail stop'+draft+(held==='stop'?' on':''),from,right,shelf(plan.stop))
     }
     if(since>=0)body+=line('rp-cord',fill>=0?X(fill):from,right,shelf(model.entry))
     if(fill>=0)body+='<circle class="rp-stud" cx="'+X(fill).toFixed(1)+'" cy="'+shelf(model.entry).toFixed(1)+'" r="5"/>'
-    if(closed)body+='<circle class="rp-stud '+(closed.net<0?'loss':'gain')+'" cx="'+X(closed.to).toFixed(1)+'" cy="'+shelf(closed.exit).toFixed(1)+'" r="5"/>'
+    if(closed&&!t)body+='<circle class="rp-stud '+(closed.net<0?'loss':'gain')+'" cx="'+X(closed.to).toFixed(1)+'" cy="'+shelf(closed.exit).toFixed(1)+'" r="5"/>'
+    if(t&&t.entry!=null&&points[t.fill])body+='<circle class="rp-stud" cx="'+X(t.fill).toFixed(1)+'" cy="'+shelf(t.entry).toFixed(1)+'" r="4.5"/>'
+    if(t&&t.entry!=null&&!t.open)body+='<circle class="rp-stud '+(t.net<0?'loss':'gain')+'" cx="'+X(t.to).toFixed(1)+'" cy="'+shelf(t.exit).toFixed(1)+'" r="5"/>'
     body+=line('rp-now',X(n-1)+half,now,Y(model.last.c))+'<path class="rp-edge" d="M'+now.toFixed(1)+' '+(top-2).toFixed(1)+'V'+(bottom+2).toFixed(1)+'"/>'
     svg.innerHTML=body
-    labels.place({left,now,right,top,bottom,under:()=>(bottom+y1)/2,n,small,width:w,height:h,y:shelf,x:X,high:i=>Y(points[i].h),low:i=>Y(points[i].l)},model,c,held)
+    labels.place({left,now,right,top,bottom,board:[x0,y0,x1,y1],under:()=>(bottom+y1)/2,n,small,width:w,height:h,y:shelf,x:X,high:i=>Y(points[i].h),low:i=>Y(points[i].l)},model,c,held)
   }
   const inside=event=>{
     if(!area)return false
@@ -105,9 +114,10 @@ export function flatDesk(host,targets,handlers,live=true){
   const watch=new ResizeObserver(draw)
   watch.observe(host)
   return {
-    set(next){model=next;if(!next.live)hovered=-1;labels.measure();draw()},
+    set(next){model=next;model.trial=tried;if(!next.live)hovered=-1;labels.measure();draw()},
     pick(i){picked=i;hovered=-1;draw();scrub?.sync()},
     hold(on){held=on;draw()},
+    trial(next){tried=next;if(model){model.trial=next;draw()}},
     measure(){labels.measure();draw()},
     span:()=>area&&model?Math.max(0,area.bottom-area.top-20)/(model.max-model.min||1):1,
     destroy(){

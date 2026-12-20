@@ -1,5 +1,5 @@
 import { chartData } from './charts.js'
-import { halfSpread, result } from '../lib/proof.js'
+import { halfSpread, result, settings, verifySignals } from '../lib/proof.js'
 import { time, day } from './ui.js'
 
 export const STOP={min:5,max:150,step:1},REWARD={min:.5,max:5,step:.1}
@@ -85,6 +85,36 @@ function candleAt(points,t) {
   let at=-1
   for(let i=0;i<points.length;i++){if(points[i].t<=t)at=i;else break}
   return at
+}
+
+// The plan tried on an earlier revealed candle: the order the practice engine
+// would have placed at its close, scored by the engine's own rule over the
+// candles revealed since, and nothing later. It answers "what would this plan
+// have done from here" without reading a hidden candle. Null for the newest
+// candle (that is the live plan) or when the desk has no plan.
+export function trial(ctx,r,model,i){
+  const {market}=ctx.data,p=model.points[i]
+  if(!p||!model.plan||i>=model.points.length-1)return null
+  const k=r.cursor-model.points.length+i
+  if(market.bars[k]!==p&&market.bars[k]?.t!==p.t)return null
+  const dir=model.plan.dir,bps=ctx.practiceStop,reward=ctx.practiceReward
+  const opts=settings({...ctx.controls.costs,delay:0})
+  const unit=p.c*bps/10000
+  const signal={id:'T',symbol:market.symbol,t:p.t+(market.step||1),entry:p.c,dir,kind:'market',
+    stop:p.c-dir*unit,target:p.c+dir*unit*reward,edited:false,until:null}
+  const bars=market.bars.slice(k,r.cursor)
+  const [row]=verifySignals([signal],{symbol:market.symbol,step:market.step,bars},opts)
+  const at=t=>candleAt(model.points,t)
+  const from=row.entryAt!=null?model.points.findIndex(q=>q.t===row.entryAt):-1
+  const base={dir,plan:p.c,stop:signal.stop,target:signal.target,state:row.state,from:i,fill:from}
+  if(row.entry==null)return {...base,entry:null,exit:null,net:null,to:i,open:false}
+  if(row.state==='unfinished'){
+    const last=model.points.at(-1)
+    const live=result(dir,row.entry,last.c,halfSpread(market.bars[k+1],opts),halfSpread(last,opts),unit,opts)
+    return {...base,entry:row.entry,exit:last.c,net:live.net,to:model.points.length-1,open:true}
+  }
+  const to=row.state==='time'?at(row.at-1):at(row.at)
+  return {...base,entry:row.entry,exit:row.exit,net:row.net,to:to<0?model.points.length-1:to,open:false}
 }
 
 // Everything the desk draws, from revealed observations only.

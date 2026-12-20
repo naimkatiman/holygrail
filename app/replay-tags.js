@@ -94,6 +94,16 @@ export function tagLayer(targets){
   // m: the desk model; chosen: the inspected candle or -1; held: the dragged level.
   function place(g,m,chosen,held){
     if(!g||!m)return
+    // The keyboard ring follows the board, not the whole stage.
+    if(targets.ring&&g.board){
+      const [x0,y0,x1,y1]=g.board.map(Math.round),size=(x1-x0)+'x'+(y1-y0)
+      put(targets.ring,x0,y0)
+      if(targets.ring.dataset.size!==size){
+        targets.ring.dataset.size=size
+        targets.ring.style.width=(x1-x0)+'px'
+        targets.ring.style.height=(y1-y0)+'px'
+      }
+    }
     const inside=y=>y>=g.top-1&&y<=g.bottom+1
     // A phone names every other groove once there are more than four.
     const every=g.small&&m.ticks.length>4?2:1
@@ -151,7 +161,7 @@ export function tagLayer(targets){
     })
     // The closed trade's result stands over its exit candle.
     {
-      const node=targets.exit,c=m.closed,[w,h]=dims(node),on=Boolean(c?.fresh)&&!node.hidden&&c.to<g.n&&chosen!==c.to
+      const node=targets.exit,c=m.closed,[w,h]=dims(node),on=Boolean(c?.fresh)&&!m.trial&&!node.hidden&&c.to<g.n&&chosen!==c.to
       const spot=on?clear(g,g.x(c.to),w,h,c.net<0?'below':'above'):null
       put(node,spot?spot[0]:0,spot?spot[1]:0,Boolean(spot))
     }

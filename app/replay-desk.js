@@ -1,9 +1,9 @@
 import { replay, ending } from './desk.js'
-import { deskModel, fromStop, fromTarget, levelLines, STOP, REWARD } from './replay-model.js'
+import { deskModel, fromStop, fromTarget, levelLines, trial, STOP, REWARD } from './replay-model.js'
 import { candleScene } from './candle-scene.js'
 import { readout } from './readout.js'
 import { states } from './proof-view.js'
-import { exact, multiple } from './ui.js'
+import { exact, multiple, escape } from './ui.js'
 
 // Attributes the running desk owns. Everything else follows the markup. The
 // stage itself also carries the explore mode's class and dialog attributes.
@@ -27,6 +27,8 @@ function sync(root,html){
 }
 const signed=(show,n)=>(n>0?'+':n<0?'-':'')+show(Math.abs(n))
 const polar=n=>n>0?'gain':n<0?'loss':'flat'
+// How a tried plan ended, in plain words with its result in R.
+export const outcome=t=>t.entry==null?states[t.state]:t.open?'Still open '+multiple(t.net):ending(t)+' '+multiple(t.net)
 
 export function mountDesk(el,ctx,first){
   const board=el.querySelector('.rp-stage')
@@ -35,12 +37,13 @@ export function mountDesk(el,ctx,first){
   const targets={
     ticks:Array.from(board.querySelectorAll('.rp-tick')),times:Array.from(board.querySelectorAll('.rp-time')),
     tag:q('.rp-tag'),now:q('.rp-now'),entry:q('.rp-entry'),exit:q('.rp-exit'),reward:q('.rp-reward'),risk:q('.rp-risk'),hidden:q('.rp-hidden'),
-    stop:q('.rp-stop'),target:q('.rp-target'),result:q('.rp-result'),bar:q('.rp-bar'),corner:q('.rp-corner')
+    stop:q('.rp-stop'),target:q('.rp-target'),result:q('.rp-result'),bar:q('.rp-bar'),corner:q('.rp-corner'),ring:q('.rp-ring')
   }
-  const narrow=matchMedia('(max-width:699px)')
+  // A phone, upright or on its side, draws fewer and wider candles.
+  const narrow=matchMedia('(max-width:699px), (max-height:610px) and (orientation:landscape)')
   const clock=t=>exact(t).replace('.000','').slice(11,-4).replace(/:00$/,'')
   const chip=readout()
-  let r=first,model=null,hold=null,pinned=null,hovered=-1,quiet=false,seen={count:first.history.length,open:Boolean(first.position)}
+  let r=first,model=null,hold=null,pinned=null,hovered=-1,quiet=false,tried=null,seen={count:first.history.length,open:Boolean(first.position)}
   const current=()=>pinned==null?-1:model.points.findIndex(p=>p.t===pinned)
   const handlers={
     // The scrub, the keys and a tap all select a candle. Selecting from them
@@ -58,18 +61,25 @@ export function mountDesk(el,ctx,first){
     read(){
       const p=model?.points[current()]
       if(!p)return null
-      const move=p.c-p.o
-      return {what:clock(p.t)+(model.step?' candle':''),value:'Close '+model.show(p.c),money:'O '+model.show(p.o)+' · H '+model.show(p.h)+' · L '+model.show(p.l),sign:move}
+      const move=p.c-p.o,t=trial(ctx,r,model,current())
+      // An earlier candle reads as the plan tried from its close; the newest
+      // as the candle itself.
+      if(t)return {what:(t.dir===1?'Buy':'Sell')+' at '+clock(p.t)+' · '+model.show(p.c),value:outcome(t),sign:t.net??0}
+      return {what:clock(p.t)+' · now',value:'Close '+model.show(p.c),money:'O '+model.show(p.o)+' · H '+model.show(p.h)+' · L '+model.show(p.l),sign:move}
     }
   }
   const scene=candleScene(host,ctx.lite,targets,handlers)
 
-  // The tag over the inspected candle: hover first, else the selection.
+  // The tag over the inspected candle (hover first, else the selection): the
+  // plan tried from its close and how it ended, from revealed candles only.
   function tag(){
     const i=hovered>=0?hovered:current(),p=model?.points[i]
     const node=targets.tag
+    const t=p?trial(ctx,r,model,i):null
+    if(t!==tried&&JSON.stringify(t)!==JSON.stringify(tried)){tried=t;scene.trial(t)}
     if(!p){if(node.dataset.on){delete node.dataset.on;node.textContent=''}return}
-    const text='<span>'+clock(p.t)+'</span><b class="tone" data-tone="'+polar(p.c-p.o)+'">'+model.show(p.c)+'</b>'
+    const text=t?'<span>'+(t.dir===1?'Buy':'Sell')+' at '+clock(p.t)+'</span><b class="tone" data-tone="'+polar(t.net??0)+'">'+escape(outcome(t))+'</b>':
+      '<span>'+clock(p.t)+' · now</span><b class="tone" data-tone="'+polar(p.c-p.o)+'">'+model.show(p.c)+'</b>'
     if(node.innerHTML!==text){node.innerHTML=text;node.dataset.on='1';scene.measure()}
   }
   // The words on the board: the levels, the latest price or the running
@@ -96,8 +106,7 @@ export function mountDesk(el,ctx,first){
     targets.entry.querySelector('b').textContent=show(model.entry)
     const risk=plan?Math.abs(base-plan.stop):NaN,reward=plan?Math.abs(plan.target-base):NaN
     targets.reward.hidden=targets.risk.hidden=!plan
-    targets.reward.querySelector('b').textContent=plan?(reward/(risk||1)).toFixed(1).replace(/\.0$/,'')+'R':''
-    targets.risk.querySelector('b').textContent='1R'
+    targets.reward.querySelector('b').textContent=plan?'+'+(reward/(risk||1)).toFixed(1).replace(/\.0$/,'')+'R':''
     targets.exit.hidden=!closed
     targets.exit.innerHTML=closed?ending(closed)+' <b class="tone" data-tone="'+polar(closed.net)+'">'+(closed.net==null?'unscored':multiple(closed.net))+'</b>':''
     targets.ticks.forEach((node,k)=>{node.textContent=model.ticks[k]?.label??''})
@@ -219,7 +228,7 @@ export function mountDesk(el,ctx,first){
   board.addEventListener('input',sliders)
 
   // Sheets: one open at a time, Escape or an outside press closes, focus returns.
-  const sheets=[[q('#desk-plan'),q('#rp-ticket')],[q('#desk-info'),q('#rp-more')],[q('#desk-history'),q('#rp-log')]]
+  const sheets=[[q('#desk-plan'),q('#rp-ticket')],[q('#desk-history'),q('#rp-log')]]
   function sheet(index,focus){
     sheets.forEach(([button,panel],k)=>{
       const open=k===index

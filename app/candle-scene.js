@@ -35,9 +35,9 @@ function model(host,targets,handlers){
   rough||=corners(4)
   fine||=corners(8)
   const labels=tagLayer(targets)
-  let stage=null,set=null,data=null,now=[],goal=[],lay=null,hovered=-1,picked=-1,born=0,held=null,flat=false,chart=null,pitch=.3,framed=''
+  let stage=null,set=null,data=null,now=[],goal=[],lay=null,hovered=-1,picked=-1,born=0,held=null,flat=false,chart=null,pitch=.3,framed='',tried=null
   const view={min:0,max:1},aim={min:0,max:1},lv={},lg={}
-  const row=blocks(rough,SLOTS*2),marks=blocks(rough,TICKS+4),board=blocks(fine,3)
+  const row=blocks(rough,SLOTS*2),marks=blocks(rough,TICKS+6),board=blocks(fine,3)
   const pane=new BoxGeometry(1,1,1),rod=new CylinderGeometry(1,1,1,14),post=new CylinderGeometry(1,1,1,14)
   rod.rotateZ(Math.PI/2)
   const tint=(color,opacity)=>new SheetMaterial({color,roughness:.2,metalness:0,transparent:true,opacity,depthWrite:false,envMapIntensity:1.4,rimColor:'#ffffff',rimStrength:.35})
@@ -88,7 +88,7 @@ function model(host,targets,handlers){
     const future=Math.max(narrow?wide*.3:wide*.15,(narrow?108:176)/unit)
     const next={wide,label,base,small:narrow,future,unit}
     if(!lay||['wide','label','base','future'].some(key=>Math.abs(next[key]-lay[key])>.01)||next.small!==lay.small){lay=next;relay()}
-    return {azimuth:narrow?.05:.07,elevation:.1,box:[[-wide/2-label,-base,-BOARD],[wide/2+LIP,TOP+LIP,SHELF]],inset}
+    return {azimuth:0,elevation:.035,box:[[-wide/2-label,-base,-BOARD],[wide/2+LIP,TOP+LIP,SHELF]],inset}
   }
   function relay(){
     if(!stage||!lay)return
@@ -97,7 +97,7 @@ function model(host,targets,handlers){
     block(board,fine,1,none,0)
     block(board,fine,2,none,0)
     board.getAttribute('position').needsUpdate=true
-    const n=nowX(),right=lay.wide/2+LIP*.5
+    const n=nowX(),right=lay.wide/2
     curtain.scale.set(right-n,TOP,PANE)
     curtain.position.set((n+right)/2,TOP/2,PANE/2+.002)
     edge.scale.set(.032,TOP+.04,.032)
@@ -109,12 +109,14 @@ function model(host,targets,handlers){
   function aims(){
     const n=data.points.length,start=-lay.wide/2+.12,end=nowX()-.1
     pitch=(end-start)/Math.max(n,6)
-    flutes.repeat.x=Math.max(1,Math.round((lay.wide/2+LIP*.5-nowX())/pitch))
+    flutes.repeat.x=Math.max(1,Math.round((lay.wide/2-nowX())/pitch))
     goal=data.points.map((p,i)=>({t:p.t,x:end-(n-i-.5)*pitch,o:p.o,h:p.h,l:p.l,c:p.c,lift:i===chosen()?1:0}))
     aim.min=data.min
     aim.max=data.max
     const plan=data.plan,closed=data.closed
-    Object.assign(lg,{stop:plan?.stop,target:plan?.target,entry:data.entry,last:data.last.c,exit:closed?.exit,was:closed?.entry,wasStop:closed?.stop,wasTarget:closed?.target})
+    const t=tried
+    Object.assign(lg,{stop:plan?.stop,target:plan?.target,entry:data.entry,last:data.last.c,exit:closed?.exit,was:closed?.entry,wasStop:closed?.stop,wasTarget:closed?.target,
+      tryEntry:t?.entry??t?.plan,tryStop:t?.stop,tryTarget:t?.target,tryExit:t?.exit})
     for(const key of Object.keys(lg))if(!Number.isFinite(lv[key])||data.live)lv[key]=lg[key]
   }
   const chosen=()=>hovered>=0?hovered:picked
@@ -156,7 +158,7 @@ function model(host,targets,handlers){
     // The inspected candle: a crisp cobalt hairline through it, from the top
     // of the well to the time margin, behind the candle.
     block(marks,rough,TICKS,c?{x:c.x,y:TOP/2,z:.003,hx:Math.max(.006,at*.75),hy:TOP/2-.02,hz:.004,r:.42,g:.52,b:.92}:none,.002)
-    const n=nowX(),right=lay.wide/2+LIP*.5,last=now.at(-1)
+    const n=nowX(),right=lay.wide/2-.06,last=now.at(-1)
     const fill=now[data.filled],closed=data.closed&&now[data.closed.from]&&now[data.closed.to]?data.closed:null
     // The fill: a cobalt stud on its candle at the entry price, at the front
     // of the position's zones so their tint never splits it.
@@ -167,18 +169,36 @@ function model(host,targets,handlers){
     block(marks,rough,TICKS+3,closed&&!closed.cut?{x:now[closed.from].x,y:shelf(lv.was),z:BODY+.16,hx:.07,hy:.07,hz:.05,r:.45,g:.5,b:.62}:none,.05)
     // Plan or position: risk and reward as tinted volumes. The plan lives over
     // the hidden part; a position runs from its fill candle to the edge.
+    // A plan not yet traded is a draft: faint zones and thin rods. A position
+    // makes them solid.
     const plan=data.plan,since=now[data.since],from=since?since.x-pitch/2:n,base=Number.isFinite(lv.entry)?lv.entry:lv.last
+    const draft=Boolean(plan)&&!plan.locked,thick=draft?.014:.026
+    zone.reward.opacity=zone.risk.opacity=draft?.13:.28
     slab(zones.reward,from,right,base,plan?lv.target:NaN,SHELF)
     slab(zones.risk,from,right,base,plan?lv.stop:NaN,SHELF)
-    bar(rods.target,from,right,plan?lv.target:NaN,.026,SHELF+.01)
-    bar(rods.stop,from,right,plan?lv.stop:NaN,.026,SHELF+.01)
+    bar(rods.target,from,right,plan?lv.target:NaN,thick,SHELF+.01)
+    bar(rods.stop,from,right,plan?lv.stop:NaN,thick,SHELF+.01)
     bar(rods.entry,fill?fill.x:since?since.x-pitch/2:n,right,since?lv.entry:NaN,.016,SHELF+.01)
     // Its zones stay only for the step that closed it; then the studs remain.
-    const was=closed?.fresh?closed:null,a=was?now[was.from].x-pitch/2:0,b=was?now[was.to].x+pitch/2:0
-    slab(zones.wasReward,a,b,lv.was,was?lv.wasTarget:NaN,BODY+.06)
-    slab(zones.wasRisk,a,b,lv.was,was?lv.wasStop:NaN,BODY+.06)
-    bar(rods.wasTarget,a,b,was?lv.wasTarget:NaN,.012,BODY+.07)
-    bar(rods.wasStop,a,b,was?lv.wasStop:NaN,.012,BODY+.07)
+    // The plan tried on an inspected candle takes the same place: its zones
+    // from its fill to where it ended, a stud at the fill and one at the exit.
+    const t=tried&&now[tried.from]&&now[tried.to]?tried:null
+    const filled=t&&now[t.fill]?now[t.fill]:null
+    const was=t?null:closed?.fresh?closed:null
+    const a=t?(filled?filled.x-pitch/2:now[t.from].x+pitch/2):was?now[was.from].x-pitch/2:0
+    const b=t?Math.max(a+pitch*.5,now[t.to].x+pitch/2):was?now[was.to].x+pitch/2:0
+    const level=key=>t?lv['try'+key]:was?lv[key==='Entry'?'was':'was'+key]:NaN
+    zone.wasReward.opacity=zone.wasRisk.opacity=t?.2:.13
+    slab(zones.wasReward,a,b,level('Entry'),level('Target'),BODY+.06)
+    slab(zones.wasRisk,a,b,level('Entry'),level('Stop'),BODY+.06)
+    // A level past the scale has no rod: its zone runs off the edge instead of
+    // drawing a line at a price it is not at.
+    const onScale=v=>v>=view.min&&v<=view.max?v:NaN
+    bar(rods.wasTarget,a,b,onScale(level('Target')),.014,BODY+.07)
+    bar(rods.wasStop,a,b,onScale(level('Stop')),.014,BODY+.07)
+    block(marks,rough,TICKS+4,filled&&t.entry!=null&&Number.isFinite(lv.tryEntry)?{x:filled.x,y:shelf(lv.tryEntry),z:BODY+.16,hx:.075,hy:.075,hz:.05,r:paint.glaze.r,g:paint.glaze.g,b:paint.glaze.b}:none,.05)
+    const toned=t?.net<0?paint.loss:paint.gain
+    block(marks,rough,TICKS+5,t&&!t.open&&t.entry!=null&&Number.isFinite(lv.tryExit)?{x:now[t.to].x,y:shelf(lv.tryExit),z:BODY+.16,hx:.085,hy:.085,hz:.06,r:toned.r*.85,g:toned.g*.85,b:toned.b*.85}:none,.06)
     // The latest close runs to the edge of the hidden part.
     bar(latest,last?last.x:n,n,last?lv.last:NaN,.02,BODY+.04)
     for(const g of [row,marks]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
@@ -208,10 +228,11 @@ function model(host,targets,handlers){
   function geometry(){
     if(!data||!lay||!now.length)return null
     const n=nowX(),p=(x,y,z)=>stage.project(x,y,z,spot)?.slice()||[0,0]
-    const left=p(-lay.wide/2,TOP/2,0)[0],now0=p(n,TOP/2,SHELF)[0],right=p(lay.wide/2+LIP*.3,TOP/2,SHELF)[0]
+    const left=p(-lay.wide/2,TOP/2,0)[0],now0=p(n,TOP/2,SHELF)[0],right=p(lay.wide/2-.06,TOP/2,SHELF)[0]
     // The band labels may use: where the front of the pane and the board overlap on screen.
     const top=Math.max(p(n,TOP,SHELF)[1],p(n,TOP,0)[1]),bottom=Math.min(p(n,0,SHELF)[1],p(n,0,0)[1])
-    return {left,now:now0,right,top,bottom,n:now.length,edge:v=>p(-lay.wide/2,Y(v),0)[1],under:i=>(p(now[i].x,0,0)[1]+p(now[i].x,-lay.base,0)[1])/2,small:lay.small,width:stage.width,height:stage.height,
+    const a=p(-lay.wide/2-lay.label,TOP+LIP,0),b=p(lay.wide/2+LIP,-lay.base,0)
+    return {left,now:now0,right,top,bottom,n:now.length,board:[a[0],a[1],b[0],b[1]],edge:v=>p(-lay.wide/2,Y(v),0)[1],under:i=>(p(now[i].x,0,0)[1]+p(now[i].x,-lay.base,0)[1])/2,small:lay.small,width:stage.width,height:stage.height,
       y:v=>p(n,shelf(v),SHELF)[1],x:i=>p(now[i].x,TOP/2,BODY)[0],high:i=>p(now[i].x,Y(now[i].h),BODY)[1],low:i=>p(now[i].x,Y(now[i].l),BODY)[1]}
   }
   const inWell=event=>{
@@ -257,7 +278,7 @@ function model(host,targets,handlers){
     set?.release()
     set=null
     chart=flatDesk(host,targets,handlers)
-    if(data){chart.set(data);chart.pick(picked)}
+    if(data){chart.set(data);chart.pick(picked);chart.trial(tried)}
   }
   // The context came back. The slider stays focused across the swap.
   function revive(){
@@ -276,6 +297,7 @@ function model(host,targets,handlers){
       if(chart){data=next;chart.set(next);return}
       const old=new Map(now.map(c=>[c.t,c])),first=!data||!next.points.some(p=>old.has(p.t))
       data=next
+      data.trial=tried
       if(!next.live)hovered=-1
       aims()
       // A new candle slides out from under the hidden part.
@@ -287,7 +309,7 @@ function model(host,targets,handlers){
       labels.measure()
       // A headline that grew or shrank (a result chip wrapping on a phone)
       // moves the board's top: frame it again so no text sits on the board.
-      const room=targets.result.offsetHeight+'/'+targets.bar.offsetHeight
+      const room=targets.result.offsetHeight+'/'+targets.bar.offsetHeight+'/'+(targets.corner?.offsetHeight||0)
       if(stage&&room!==framed){const again=framed!=='';framed=room;if(again)stage.refit(true)}
       touch()
     },
@@ -299,6 +321,12 @@ function model(host,targets,handlers){
       stage?.synced()
     },
     hold(on){held=on;if(!on)touch()},
+    // The plan tried on the inspected candle (trial() in replay-model.js).
+    trial(next){
+      tried=next
+      if(chart){chart.trial(next);return}
+      if(data){data.trial=next;aims();touch()}
+    },
     measure(){if(chart)chart.measure();else{labels.measure();touch()}},
     // Pixels on screen for one unit of price, for a handle dragged in the page.
     span(){
@@ -331,5 +359,5 @@ function model(host,targets,handlers){
 export function candleScene(host,lite,targets,handlers){
   if(!lite)return model(host,targets,handlers)
   const chart=flatDesk(host,targets,handlers)
-  return {set:chart.set,pick:chart.pick,span:chart.span,hold:chart.hold,measure:chart.measure,paper(){},destroy:chart.destroy}
+  return {set:chart.set,pick:chart.pick,span:chart.span,hold:chart.hold,measure:chart.measure,trial:chart.trial,paper(){},destroy:chart.destroy}
 }
