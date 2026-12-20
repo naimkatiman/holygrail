@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { example } from '../lib/examples.js'
 import { analyze } from '../lib/workspace.js'
 import { chartData } from '../app/charts.js'
-import { signalModel, exitKinds, leanFor, reach, exitAt, placeOf, laneSlots, crossings, verdict, exitMoney } from '../app/signals-shape.js'
+import { signalModel, exitKinds, leanFor, reach, exitAt, placeOf, laneSlots, crossings, verdict, exitMoney, laneRows, dateTicks } from '../app/signals-shape.js'
 import { multiple } from '../app/ui.js'
 
 const data=example()
@@ -126,4 +126,45 @@ test('the plain sentence follows the signs of the totals',()=>{
   assert.equal(verdict({n:3,net:0,gross:0}),'Breaks even after costs.')
   assert.equal(verdict({n:3,drawdown:0},true),'Never fell after costs.')
   assert.equal(verdict({n:3,drawdown:2},true),'Deepest fall after costs.')
+})
+
+test('the cost layer splits into spread and fee strata that add up to the cost lib/proof reports',()=>{
+  const points=chartData(ctx,r).points
+  const m=signalModel(points),rows=r.rows.filter(row=>Number.isFinite(row.net))
+  const spread=rows.reduce((a,row)=>a+row.spread,0),charges=rows.reduce((a,row)=>a+row.charges,0)
+  assert.ok(Math.abs(m.spread-spread)<1e-9&&Math.abs(m.charges-charges)<1e-9)
+  assert.ok(Math.abs(m.spread+m.charges-r.summary.cost)<1e-9)
+  // The boundary between the strata sits between the result after and before costs at every exit.
+  for(let i=0;i<=m.n;i++)assert.ok(m.fees[i]>=m.net[i]-1e-9&&m.fees[i]<=m.gross[i]+1e-9,'exit '+i)
+  assert.ok(Math.abs(m.fees[m.n]-(r.summary.net+charges))<1e-9)
+})
+
+test('the lane has one row per way a trade closed, all on one R scale, each with its own zero',()=>{
+  const groups=exitKinds([1.5,-1,.4,-.6],['target','stop','time','time'])
+  assert.deepEqual(groups.map(g=>[g.key,g.lo,g.hi]),[['target',0,1.5],['stop',-1,0],['time',-.6,.4]])
+  const {rows,span}=laneRows(groups,.25)
+  assert.deepEqual(rows.map(row=>row.key),['target','stop','time'])
+  // A target row's zero is its floor, a stop row's its ceiling, a time row's between.
+  assert.equal(rows[0].zero,rows[0].bottom)
+  assert.equal(rows[1].zero,rows[1].top)
+  assert.ok(rows[2].zero>rows[2].top&&rows[2].zero<rows[2].bottom)
+  // One scale: each row is as tall as its range in R, and a +1.5R row is half again a 1R row.
+  assert.ok(Math.abs((rows[0].bottom-rows[0].top)/(rows[1].bottom-rows[1].top)-1.5)<1e-12)
+  assert.ok(Math.abs(span-(1.5+1+1+.25*2))<1e-12)
+  // A group with no range still gets a visible row around its zero.
+  const flat=laneRows([{key:'time',lo:0,hi:0}]).rows[0]
+  assert.ok(flat.bottom-flat.top>=.5&&flat.zero>flat.top&&flat.zero<flat.bottom)
+  // The real data: the lane rows follow the exit groups.
+  const m=signalModel(chartData(ctx,r).points)
+  assert.deepEqual(m.rows.rows.map(row=>row.key),m.kinds.map(g=>g.key))
+})
+
+test('date ticks name the first and the last exit first, and never repeat a day',()=>{
+  const day=86400000,t=Float64Array.from({length:11},(_,i)=>Date.UTC(2026,0,5)+i*day)
+  const ticks=dateTicks(t,10,4)
+  assert.deepEqual(ticks.slice(0,2),[{i:1,text:'06 Jan'},{i:10,text:'15 Jan'}])
+  assert.equal(new Set(ticks.map(k=>k.text)).size,ticks.length)
+  assert.deepEqual(dateTicks(t,0),[])
+  // All on one day: one tick.
+  assert.equal(dateTicks(Float64Array.from([0,1,2]),2).length,1)
 })
