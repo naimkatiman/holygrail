@@ -142,6 +142,12 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 @media screen and (max-width:1180px) {
   body.staged[data-view=journal] #heading .period { display:none }
 }
+@media screen and (min-width:700px) and (max-width:1000px) {
+  /* A tablet: the bar starts at the gutter and Explore waits round at the far end, clear of it. */
+  .dna-bar { left:var(--gutter); translate:none; max-width:calc(100% - 2 * var(--gutter) - 56px) }
+  .dna-stage .stage-explore { width:44px; height:44px; min-height:0; padding:0; justify-content:center; border-radius:50% }
+  .dna-stage .stage-explore span { display:none }
+}
 @media screen and (max-width:699px) {
   /* Explore waits as a round button at the end of the tabs, out of the model's way. */
   .dna-stage { --bar-bottom:calc(var(--dock-h,0px) + 8px); --stage-explore-bottom:calc(max(100svh,620px) - var(--top-h) - 46px - var(--lead)); min-height:620px }

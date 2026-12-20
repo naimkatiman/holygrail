@@ -221,6 +221,10 @@ test('the stage sheet leaves the shell its layout and gives phones a landscape l
   // :has() on the body restyled the whole page on every label move during a scrub.
   assert.doesNotMatch(css,/:has\(/)
   assert.match(css,/max-height:610px\) and \(orientation:landscape\)/)
+  // Between phone and desk the centred bar ran under Explore: there both move apart.
+  const tablet=css.slice(css.indexOf('(min-width:700px) and (max-width:1000px)')).split('@media')[0]
+  assert.match(tablet,/\.dna-bar \{ left:var\(--gutter\); translate:none/)
+  assert.match(tablet,/\.stage-explore \{ width:44px/)
   assert.doesNotMatch(css,/cursor:grab/)
   // The empty content keeps the first screen, so the footer does not paint at the top and jump.
   assert.match(css,/#content:empty \{ min-height:100svh \}/)
