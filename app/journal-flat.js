@@ -1,0 +1,207 @@
+import { scrubber } from './scrub.js'
+import { axisLayer } from './stage-axes.js'
+import { labelLayer } from './journal-labels.js'
+import { LIP, FRONT, FACE, DEEP, HANG, ROW, CHANNEL, BASE, CUT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt } from './journal-layout.js'
+
+export const phone=size=>size.width<700
+
+// The space the headline, the mode switch and the bar claim, measured from the
+// page (never inside a frame loop), and the room left for the model.
+export function claims(host,targets,narrow,exploring=false){
+  const frame=host.getBoundingClientRect(),box=n=>{const r=n?.getBoundingClientRect();return r&&r.width?{x:r.left-frame.left,y:r.top-frame.top,w:r.width,h:r.height}:null}
+  const readout=box(targets.readout),bar=box(targets.bar),head=box(targets.head),explore=box(targets.explore?.())
+  const w=frame.width,h=frame.height
+  if(exploring)return {readout:null,bar:null,head:null,explore:null,inset:{top:narrow?118:96,bottom:118,left:narrow?10:40,right:narrow?40:72},keep:[]}
+  const top=narrow?(readout?readout.y+readout.h+14:h*.3):(head?head.y+head.h+34:96)
+  const low=Math.min(bar?bar.y:h,explore?explore.y:h)
+  const inset=narrow?{top,bottom:h-low+12,left:12,right:12}:{top,bottom:h-low+24,left:Math.max(24,w*.03),right:Math.max(124,w*.08)}
+  return {readout,bar,head,explore,inset,keep:[readout,bar,head,explore]}
+}
+
+// The model may rise beside the headline, never behind it. Returns the top of
+// the box the camera fits: the model's own peak when nothing tall stands under
+// the headline, more when something does, so the camera steps back.
+export function clearance(view,inset,readout,form,size,bars){
+  const floor=bottom(size),wideRoom=view.width-inset.left-inset.right,high=view.height-inset.top-inset.bottom
+  const reach=readout?Math.max(0,readout.y+readout.h+22-inset.top):0
+  if(!reach||high<80)return size.peak
+  const unit=wideRoom/(side(form)*2),limit=(readout.x+readout.w+20-inset.left-wideRoom/2)/unit
+  let under=0
+  for(const b of bars)if(b.w>0&&b.x-b.w/2<limit)under=Math.max(under,b.h)
+  const need=under+size.room
+  return Math.max(size.peak,need+reach/unit,reach<high*.9?(need-reach*floor/high)/(1-reach/high):0)
+}
+
+// What the model and the flat chart hand to the kit's scrubber: p runs from
+// the first bucket (0) to the last (1), one stop per bucket. A press silences
+// the headline's status so only the settled reading is spoken.
+export function scrubbing(handlers,hover,tap,anchor){
+  const last=()=>Math.max(1,handlers.count()-1)
+  const pick=p=>{const i=Math.round(p*last());if(i!==handlers.current())handlers.select(i)}
+  return {
+    label:handlers.label(),steps:handlers.count,position:()=>Math.max(0,handlers.current())/last(),
+    start(p){handlers.quiet(true);pick(p)},move:pick,end(p){pick(p);handlers.quiet(false)},
+    tap:(p,event)=>tap(p,event,pick),hover,read:handlers.read,anchor
+  }
+}
+
+// Every label of the model, in priority order: the pinned trade, the hovered
+// trade, the bucket names on the lip, the two tray captions, then the bucket
+// values. get() returns the scene as it stands.
+export function wire(layer,targets,get){
+  const tileOf=(s,k)=>s.tray?s.tray.tiles.find(t=>t.at===k):null
+  const tileTop=(t,out)=>{
+    out[0]=(t.x0+t.x1)/2;out[2]=FRONT
+    out[1]=t.row>0?t.y+ROW/2:t.y-ROW/2
+    return true
+  }
+  layer.add(targets.pin,{side:'above',gap:10,at:out=>{
+    const s=get(),t=s.pinned>=0&&tileOf(s,s.pinned)
+    return t?tileTop({...t,row:1,y:s.tray.rows.win},out):false
+  }})
+  layer.add(targets.tag,{side:'above',gap:10,at:out=>{
+    const s=get(),k=s.hovered&&s.hovered.kind==='t'&&s.hovered.i!==s.pinned?s.hovered.i:-1,t=k>=0&&tileOf(s,k)
+    return t?tileTop({...t,row:1,y:s.tray.rows.win},out):false
+  }})
+  targets.names.forEach((node,i)=>layer.add(node,{side:'centre',at:out=>{
+    const s=get(),b=s.bars[i]
+    if(i>=s.n||!b)return false
+    out[0]=b.x;out[1]=-(s.pit+LIP/2);out[2]=FRONT
+    return true
+  }}))
+  // A caption follows its row's end; when the tray ends first, it waits before the row's start.
+  const row=(k,end)=>out=>{
+    const s=get()
+    if(!s.tray||s.grow<.98)return false
+    out[0]=end?(k?s.tray.ends.loss:s.tray.ends.win):s.tray.start;out[1]=k?s.tray.rows.loss:s.tray.rows.win;out[2]=FRONT
+    return true
+  }
+  targets.captions.forEach((node,k)=>layer.add(node,{side:'right',gap:8,at:row(k,true),alt:{side:'left',at:row(k,false)}}))
+  // A value sits just past its block's end; when a neighbour's value is there
+  // already, it steps one line further out.
+  const end=i=>out=>{
+    const s=get(),b=s.bars[i]
+    if(i>=s.n||!b||i===s.selected||!s.known(i))return false
+    out[0]=b.x
+    if(b.h>=0){out[1]=b.h;out[2]=FACE+b.lift-DEEP/2}else{out[1]=b.h;out[2]=FRONT+HANG+b.lift}
+    return true
+  }
+  const away=i=>()=>(get().bars[i]?.h??0)>=0?'above':'below'
+  targets.values.forEach((node,i)=>layer.add(node,{side:away(i),gap:6,at:end(i),alt:{side:away(i),gap:30,at:end(i)}}))
+}
+
+// The value axis: round levels on the plinth's right end, zero named in words.
+// In the hand every block carries its own value and the slots need the width,
+// so the axis stays off.
+export function axisSpec(data,size,form,narrow){
+  if(narrow)return {}
+  const x=side(form)+.04
+  const format=v=>v===0?'0 · break-even':(v>0?'+':'-')+Math.abs(v).toLocaleString('en-US',{maximumFractionDigits:2})
+  return {value:{min:-data.level.down,max:data.level.up,at:v=>[x,v*size.scale,FRONT],format,side:'right',most:narrow?4:5}}
+}
+
+// Flat chart for Lite, for browsers without WebGL and after a lost context.
+// Same slots, same scale, same tray, same labels, same gestures.
+export function flatChart(host,targets,handlers){
+  const svg=host.querySelector('svg'),layer=labelLayer(),axes=axisLayer(host)
+  const state={data:null,form:wide,size:null,bars:[],n:0,pit:1,tray:null,selected:-1,hovered:null,pinned:-1,grow:1,known:i=>state.data?.values[i]!==null}
+  let area=null,room=null,extra=0
+  wire(layer,targets,()=>state)
+  const project=(x,y,z,out)=>{out[0]=area.x(x);out[1]=area.y(y);return out}
+  function layout(){
+    const w=host.clientWidth,h=host.clientHeight,{data}=state
+    // A host under 2 px wide is a browser mid-resize: wait for the real size.
+    if(w<2||h<2||!data)return
+    const small=phone({width:w}),form=state.form=small?slim:wide
+    room=claims(host,targets,small)
+    const inset={...room.inset,right:room.inset.right+extra}
+    const b=budget({width:w,height:h},inset,form)
+    const size=state.size=measure(data.level,form,b.value,26/b.unit)
+    state.pit=size.pit
+    const list=slots(state.n=data.values.length,form)
+    state.bars=list.map((s,i)=>({x:s.x,w:s.w,h:tall(data.values[i],size),lift:i===state.selected?.1:0}))
+    state.tray=state.selected>=0&&state.selected<list.length?tray(data.splits[state.selected],data.level,form,size,90,list[state.selected].x0+.04):null
+    const floor=bottom(size),peak=small?size.peak:clearance({width:w,height:h},inset,room.readout,form,size,state.bars)
+    const end=side(form)
+    const unit=Math.max(4,Math.min((w-inset.left-inset.right)/(end*2),(h-inset.top-inset.bottom)/(peak-floor)))
+    const mid=inset.left+(w-inset.left-inset.right)/2,zero=inset.top+(h-inset.top-inset.bottom)/2+(peak+floor)/2*unit
+    area={x:u=>mid+u*unit,y:v=>zero-v*unit,unit}
+    const X=area.x,Y=area.y,inner=form.length/2+form.margin
+    const rect=(cls,x0,y0,x1,y1,r)=>{
+      const width=Math.max(0,X(x1)-X(x0)),height=Math.max(0,Y(y0)-Y(y1))
+      return '<rect class="'+cls+'" x="'+X(x0).toFixed(1)+'" y="'+Y(y1).toFixed(1)+'" width="'+width.toFixed(1)+'" height="'+height.toFixed(1)+'" rx="'+Math.max(0,Math.min(r,width/2,height/2)).toFixed(1)+'"/>'
+    }
+    const r=state.tray?state.tray.rows:{top:-(size.pit+LIP),low:-(size.pit+LIP)-CHANNEL}
+    let body=rect('dna-frame',-end,floor,end,0,8)+rect('dna-channel',-inner,r.low,inner,r.top,4)
+    state.bars.forEach((bar,i)=>{
+      const v=data.values[i]
+      if(v===null||!bar.w)return
+      const kind=v>0?'gain':v<0?'loss':'none',now=i===state.selected,over=state.hovered&&state.hovered.kind==='b'&&state.hovered.i===i
+      const lo=Math.min(0,bar.h),hi=Math.max(0,bar.h)
+      if(now)body+=rect('dna-lift',bar.x-bar.w/2-.03,lo-(bar.h<0?.06:0),bar.x+bar.w/2+.03,hi+(bar.h>=0?.06:0),Math.min(6,bar.w*unit*.12))
+      body+=rect('dna-col '+kind+(now?' now':'')+(over?' over':''),bar.x-bar.w/2,lo,bar.x+bar.w/2,hi,Math.min(5,bar.w*unit*.1))
+    })
+    if(state.tray)for(const t of state.tray.tiles){
+      const lit=t.at===state.pinned||(state.hovered&&state.hovered.kind==='t'&&state.hovered.i===t.at)
+      body+=rect('dna-col '+(t.v>0?'gain':t.v<0?'loss':'none')+(lit?' over':''),t.x0,t.y-ROW*.42,t.x1,t.y+ROW*.42,Math.min(3,(t.x1-t.x0)*unit/2))
+    }
+    svg.innerHTML=body
+    axes.set(axisSpec(data,size,form,small))
+    axes.place(project,w,h)
+    layer.claim(room.keep)
+    layer.place(project,w,h)
+  }
+  // Which piece is under a page point: a trade tile, a bucket, or nothing.
+  function find(event){
+    if(!area||!state.data)return null
+    const box=host.getBoundingClientRect(),x=(event.clientX-box.left-area.x(0))/area.unit,y=(area.y(0)-(event.clientY-box.top))/area.unit
+    const end=side(state.form)
+    if(Math.abs(x)>end||y>state.size.peak||y<bottom(state.size))return null
+    if(state.tray){const k=tileAt(state.tray,x,y);if(k>=0)return {kind:'t',i:state.tray.tiles[k].at}}
+    if(y<-(state.size.pit+LIP))return null
+    const list=slots(state.n,state.form)
+    let i=0
+    while(i<list.length-1&&x>list[i].x1)i++
+    return {kind:'b',i}
+  }
+  function hover(next){
+    const same=next===state.hovered||(next&&state.hovered&&next.kind===state.hovered.kind&&next.i===state.hovered.i)
+    if(same)return
+    state.hovered=next
+    host.style.cursor=next?.kind==='t'?'pointer':''
+    layout()
+    handlers.preview(next)
+  }
+  const scrub=scrubber(host,{...scrubbing(handlers,(p,event)=>hover(p===null?null:find(event)),(p,event,pick)=>{
+    const hit=find(event)
+    if(hit&&hit.kind==='t'){handlers.tile(hit.i,event.pointerType==='mouse');return}
+    handlers.tile(-1,false)
+    pick(p)
+  },()=>{
+    const b=state.bars[state.selected]
+    return b&&area?[area.x(b.x),area.y(Math.max(0,b.h))]:null
+  }),relay:targets.names,span:()=>{
+    if(!area||!state.n)return [0,0,host.clientWidth,0]
+    const list=slots(state.n,state.form)
+    return [area.x(list[0].x),area.y(0),area.x(list[list.length-1].x),area.y(0)]
+  }})
+  const watch=new ResizeObserver(layout)
+  watch.observe(host)
+  return {
+    set(next){state.data=next;state.pinned=-1;state.hovered=null;layout()},
+    point(i){state.selected=i;state.pinned=-1;state.hovered=null;layout();scrub.sync()},
+    pick(k){if(k!==state.pinned){state.pinned=k;layout()}},
+    room(right){extra=right;layout()},
+    measure(){layer.measure();layout()},
+    label(text){host.setAttribute('aria-label',text)},
+    clear(){hover(null)},
+    destroy(){
+      watch.disconnect()
+      scrub.destroy()
+      axes.release()
+      layer.clear()
+      host.style.cursor=''
+      svg.innerHTML=''
+    }
+  }
+}

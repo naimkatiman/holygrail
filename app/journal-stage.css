@@ -1,184 +1,160 @@
-/* TraderDNA Checkup: the stage is the first screen, the journal continues below it. */
-body[data-view=journal]:has(.dna-stage) #page { max-width:none; padding:0; position:relative }
+/* TraderDNA Checkup: the stage is the first screen, the journal continues below it.
+   The shell owns the top bar, the rail, the dock and the footer; this sheet owns the stage. */
 body[data-view=journal]:has(.dna-stage) #content { gap:0 }
-body[data-view=journal]:has(.dna-stage) #topbar { position:absolute; z-index:6; left:var(--nav); right:0; top:0; height:72px; background:none; border:0; pointer-events:none; padding-inline:clamp(16px,2.4vw,36px) }
-body[data-view=journal]:has(.dna-stage) #topbar>* { pointer-events:auto }
-body[data-view=journal]:has(.dna-stage) #topbar .tag { font-size:12px }
-body[data-view=journal]:has(.dna-stage) #heading { position:absolute; z-index:4; left:clamp(20px,3.2vw,48px); right:clamp(16px,2.4vw,36px); top:76px; min-height:40px; margin:0; pointer-events:none }
+/* The caption line under the top bar carries the period and, when hosted, the two public links. */
+body[data-view=journal]:has(.dna-stage) #heading { position:absolute; z-index:4; right:var(--gutter); top:calc(var(--top-h) + 8px); margin:0; display:flex; align-items:center; gap:10px; pointer-events:none }
 body[data-view=journal]:has(.dna-stage) #heading>* { pointer-events:auto }
-body[data-view=journal]:has(.dna-stage) #heading h1 { font-size:15px; line-height:1.5; font-weight:620; letter-spacing:-.01em; color:#3a4763 }
 body[data-view=journal]:has(.dna-stage) #heading .sub { display:none }
-body[data-view=journal]:has(.dna-stage) #heading .period { color:#56637c }
-body[data-view=journal]:has(.dna-stage) footer { padding:4px 20px 26px }
+body[data-view=journal]:has(.dna-stage) #heading .period { color:var(--text-3) }
 .dna-below { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--gap); min-width:0 }
 body[data-view=journal]:has(.dna-stage) .dna-below { width:100%; max-width:1540px; margin:auto; padding:28px var(--edge) 12px }
+.dna-table tr.now td { background:#eef2fb }
+.dna-table tr.now td:first-child { box-shadow:inset 3px 0 var(--ink) }
 
-.dna-stage { position:relative; height:100svh; min-height:560px; overflow:hidden; isolation:isolate; color:var(--ink); background:linear-gradient(#e9edf3 55%,#dfe4ec) }
-.dna-scene { position:absolute; inset:0; touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none; cursor:grab }
-.dna-scene:active { cursor:grabbing }
-.dna-scene canvas,.dna-scene svg { position:absolute; inset:0; width:100%; height:100%; display:block }
-.dna-scene.dna-live svg,.dna-scene:not(.dna-live) canvas { display:none }
-.dna-frame { fill:#f6f7fa; stroke:#cfd6e2 }
-.dna-niche { fill:#dfe4ed }
-.dna-bead { fill:#1a45cc }
+.dna-stage { --lead:0px; --bar-bottom:calc(var(--dock-h,0px) + clamp(16px,3svh,30px)); --stage-explore-bottom:calc(var(--bar-bottom) + 6px); --stage-explore-right:var(--gutter);
+  position:relative; height:100svh; min-height:600px; overflow:hidden; isolation:isolate; color:var(--ink); background:linear-gradient(#f3f5f9 50%,#e8ecf2) }
+.dna-scene { position:absolute; inset:0; touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none; cursor:ew-resize }
+.dna-scene canvas,.dna-scene>svg { position:absolute; inset:0; width:100%; height:100%; display:block }
+.dna-scene.dna-live>svg,.dna-scene:not(.dna-live) canvas { display:none }
+.dna-stage [hidden] { display:none !important }
+
+/* Flat chart: the same model drawn without depth. */
+.dna-frame { fill:#f7f8fb; stroke:#d5dbe7 }
+.dna-channel { fill:#dfe4ee }
 .dna-col { transition:fill .16s }
 .dna-col.gain { fill:#4d9c82 }
 .dna-col.loss { fill:#c98466 }
-.dna-col.deep { fill:#9c3f30 }
 .dna-col.none { fill:#b9c2d1 }
-.dna-col.now { stroke:#131f38; stroke-width:2 }
-.dna-col.over { stroke:#131f38; stroke-width:1.5 }
-.dna-tie { position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none; overflow:visible }
-.dna-tie path { fill:none; stroke:#131f3859; stroke-width:1.5; stroke-linecap:round }
-.dna-tie circle { fill:#131f38 }
-.dna-stage[data-sign=negative] .dna-tie path { stroke:#b4472cb3 }
-.dna-stage[data-sign=negative] .dna-tie circle { fill:#b4472c }
-.dna-stage[data-sign=positive] .dna-tie path { stroke:#1f7a5eb3 }
-.dna-stage[data-sign=positive] .dna-tie circle { fill:#1f7a5e }
-.dna-stage [hidden] { display:none !important }
-.dna-stage .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.dna-col.now { filter:brightness(1.08) }
+.dna-col.over { filter:brightness(1.14) }
+.dna-lift { fill:#131f38; fill-opacity:.12 }
 
-/* Mode switch: the three ways into the journal, beside the view name. */
-.dna-stage .journal-modes { position:absolute; z-index:5; left:calc(clamp(20px,3.2vw,48px) + 94px); top:76px; width:auto; gap:2px; padding:3px; border-radius:999px; background:#dfe5efcc; -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px) }
-.dna-stage .journal-modes button { min-height:34px; padding:0 14px; border-radius:999px; font-size:13px; font-weight:580; color:#56637c; white-space:nowrap }
+/* Mode switch: the three ways into the journal. */
+.dna-stage .journal-modes { position:absolute; z-index:5; left:var(--gutter); top:calc(var(--top-h) + 6px + var(--lead)); width:auto; max-width:calc(100% - 2 * var(--gutter)); gap:2px; padding:3px; border-radius:999px; background:#e3e8f1e6; -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px) }
+.dna-stage .journal-modes button { min-height:36px; padding:0 14px; border-radius:999px; font-size:var(--fs-control,14px); font-weight:580; color:var(--text-2); white-space:nowrap }
 .dna-stage .journal-modes button:hover { color:var(--ink) }
 .dna-stage .journal-modes button[aria-pressed=true] { background:#fff; color:var(--ink); box-shadow:0 1px 3px #1b2a4a2e }
 
-.dna-readout { position:absolute; z-index:3; left:clamp(20px,3.2vw,48px); top:clamp(120px,14.2svh,146px); width:max-content; max-width:calc(100% - 40px); pointer-events:none }
+/* The answer: one number and one sentence. */
+.dna-readout { position:absolute; z-index:3; left:var(--gutter); top:calc(var(--top-h) + 66px + var(--lead)); width:max-content; max-width:min(560px,calc(100% - 2 * var(--gutter))); pointer-events:none }
 .dna-readout p { margin:0 }
-.dna-figure strong { display:block; font:640 clamp(64px,8.4vw,128px)/.96 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; letter-spacing:-.058em; color:var(--ink); margin-left:-.04em }
+.dna-figure { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:12px }
+.dna-figure strong { display:block; min-width:0; font:640 clamp(60px,7.6vw,118px)/.98 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; letter-spacing:-.055em; color:var(--ink); margin-left:-.04em; font-variant-numeric:tabular-nums }
+.dna-figure small { font-size:var(--fs-secondary,13px); font-weight:560; color:var(--text-3) }
 .dna-figure.negative strong { color:#b4472c }
 .dna-figure.positive strong { color:#1f7a5e }
-.dna-line { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin-top:12px; font-size:15px; color:#56637c; font-weight:480 }
-.dna-line b { color:var(--ink); font-weight:640 }
-.dna-line span { color:var(--ink); font-weight:560; white-space:nowrap }
-.dna-line i { font-style:normal; font-size:12px; font-weight:640; letter-spacing:.02em; color:#7a4a12; background:#f6e7c8; border-radius:999px; padding:3px 9px; margin-right:2px }
+.dna-line { margin-top:10px; max-width:370px; font-size:16px; line-height:1.4; color:var(--text-2); font-weight:480 }
+.dna-line b { color:var(--ink); font-weight:650 }
+.dna-line span { color:var(--ink); font-weight:600; white-space:nowrap }
+.dna-line i { display:inline-block; font-style:normal; font-size:12px; line-height:18px; font-weight:640; letter-spacing:.01em; color:#6b4210; background:#f6e7c8; border-radius:999px; padding:1px 8px; vertical-align:2px }
 
-.dna-pin { position:absolute; left:0; top:0; z-index:2; will-change:transform }
-.dna-pill,.dna-tag,.dna-part,.dna-zero,.dna-bar,.dna-info,.dna-down,.dna-sheet {
-  background:#ffffffd6; border:1px solid #fff; -webkit-backdrop-filter:blur(16px) saturate(1.25); backdrop-filter:blur(16px) saturate(1.25); box-shadow:var(--clay-shadow)
-}
-.dna-pill,.dna-part,.dna-tag { display:flex; align-items:baseline; gap:7px; padding:6px 12px 7px; border-radius:999px; font-size:12.5px; line-height:1.2; color:#56637c; white-space:nowrap; pointer-events:none; translate:-50% calc(-100% - 12px); transition:opacity .14s }
-.dna-pill.below,.dna-part.below,.dna-tag.below { translate:-50% 12px }
-.dna-pill b,.dna-part b,.dna-tag b { font-size:13.5px; color:var(--ink) }
-.dna-pill:after,.dna-part:after,.dna-tag:after { content:""; position:absolute; left:50%; top:100%; width:1.5px; height:9px; margin-left:-.75px; background:#131f3866 }
-.dna-pill.below:after,.dna-part.below:after,.dna-tag.below:after { top:auto; bottom:100% }
-.dna-pill:empty,.dna-part:empty,.dna-zero:empty { display:none }
-.dna-pill.now { background:var(--ink); border-color:var(--ink); color:#c3cbe0; z-index:3 }
-.dna-pill.now b { color:#fff }
-.dna-pill.low:not(.now) span { color:#a53a2b; font-weight:620 }
-.dna-pill i { display:none; font-style:normal }
-.dna-pill.over:not(.now) { background:#fff; box-shadow:0 0 0 1.5px var(--ink),0 8px 22px #1b2a4a2e; z-index:4 }
-.dna-pill.over:not(.now) i { display:inline }
-.dna-part { border-radius:10px; padding:5px 10px 6px; background:#ffffffb8; translate:-20px calc(-100% - 12px) }
-.dna-part.below { translate:-20px 12px }
-.dna-part:after { left:20px }
-.dna-part b.x,.dna-tag .positive { color:#1f7a5e }
-.dna-tag .negative { color:#a53a2b }
-.dna-tag { display:none; border-radius:10px; z-index:5 }
-.dna-tag.on,button.dna-tag { display:flex }
-button.dna-tag { pointer-events:auto; align-items:center; min-height:34px; padding:0 10px 0 12px; background:var(--ink); border-color:var(--ink); color:#c3cbe0 }
-button.dna-tag b { color:#fff }
-button.dna-tag .positive { color:#8fe0c2 }
-button.dna-tag .negative { color:#ffb49b }
-button.dna-tag svg { color:#aebbd6 }
-button.dna-tag:after { background:var(--ink) }
-button.dna-more { background:#ffffffe6; border-color:#fff; color:var(--ink); font-weight:600; translate:-20px 12px }
-button.dna-more:after { top:auto; bottom:100%; left:20px }
-button.dna-more.over,button.dna-more:hover { background:#fff; box-shadow:0 6px 18px #1b2a4a33 }
-button.dna-more svg { color:#8a96ad }
-button.dna-more:after { background:#131f3866 }
-.dna-zero { display:flex; align-items:center; gap:8px; padding:7px 13px 8px; border-radius:999px; font-size:12.5px; color:#56637c; white-space:nowrap; pointer-events:none; translate:12px -50% }
-.dna-zero:before { content:""; position:absolute; right:100%; top:50%; width:10px; height:1.5px; background:#131f3866 }
-.dna-zero b { color:var(--ink); font-size:13.5px }
-.dna-stage .clash { opacity:0; pointer-events:none }
-.dna-open .dna-zero { display:none }
-.dna-axis button { translate:-50% -50%; min-width:44px; min-height:30px; padding:0 8px; border-radius:999px; font-size:13px; font-weight:600; color:#56637c; white-space:nowrap; z-index:3 }
-.dna-axis button:hover { color:var(--ink); background:#ffffffb8 }
-.dna-axis button[aria-pressed=true] { color:#fff; background:var(--ink); box-shadow:0 4px 12px #131f3833 }
-.dna-empty { position:absolute; z-index:3; left:50%; top:52%; translate:-50% -50%; display:grid; justify-items:center; gap:10px; padding:20px 26px; border-radius:20px; background:#ffffffd6; border:1px solid #fff; box-shadow:var(--clay-shadow); color:#56637c; font-size:15px; text-align:center }
+/* Labels placed by the model. One look: small dark-ink text; the selected name is the one ink chip. */
+.dna-pin { position:absolute; left:0; top:0; z-index:2; visibility:hidden; white-space:nowrap; will-change:transform }
+.dna-value { padding:1px 4px; border-radius:6px; font-size:13px; line-height:18px; font-weight:650; font-variant-numeric:tabular-nums; background:#f6f7fac4; pointer-events:none }
+.dna-caption { padding:2px 6px; border-radius:6px; font-size:13px; line-height:18px; color:var(--text-2); background:#f6f7fac4; font-variant-numeric:tabular-nums; pointer-events:none }
+.dna-caption b { font-weight:650 }
+.dna-name { display:flex; align-items:center; justify-content:center; min-width:52px; min-height:28px; padding:0 10px; border-radius:999px; font-size:13px; font-weight:620; color:var(--text-2); font-variant-numeric:tabular-nums; z-index:3 }
+.dna-name::after { content:""; position:absolute; inset:-8px -2px }
+.dna-name:hover { color:var(--ink); background:#ffffffc8 }
+.dna-name.now { color:#fff; background:var(--ink); box-shadow:0 4px 12px #131f3833 }
+.dna-tag,.dna-trade { display:flex; align-items:center; gap:7px; min-height:30px; padding:0 10px 0 12px; border-radius:999px; font-size:13px; color:#c3cbe0; background:var(--ink); box-shadow:0 6px 18px #131f3840; z-index:5 }
+.dna-tag { pointer-events:none }
+.dna-tag:not(.on) { display:none }
+.dna-trade { min-height:36px; pointer-events:auto }
+.dna-tag b,.dna-trade b { color:#fff; font-weight:650 }
+.dna-tag .tone[data-tone=gain],.dna-trade .tone[data-tone=gain] { color:#8fe0c2 }
+.dna-tag .tone[data-tone=loss],.dna-trade .tone[data-tone=loss] { color:#ffb49b }
+.dna-trade svg { color:#aebbd6 }
+.dna-empty { position:absolute; z-index:3; left:50%; top:52%; translate:-50% -50%; display:grid; justify-items:center; gap:10px; padding:20px 26px; border-radius:20px; background:#ffffffd6; border:1px solid #fff; box-shadow:var(--clay-shadow); color:var(--text-3); font-size:15px; text-align:center }
 .dna-empty b { color:var(--ink) }
 
-.dna-bar { position:absolute; z-index:4; left:50%; bottom:clamp(22px,4.4svh,44px); translate:-50% 0; display:flex; align-items:center; gap:8px; padding:7px; border-radius:999px }
-.dna-switch { display:flex; gap:2px; padding:3px; border-radius:999px; background:#e6eaf2 }
-.dna-switch button { display:flex; align-items:center; justify-content:center; gap:7px; min-height:40px; padding:0 16px; border-radius:999px; font-size:13.5px; font-weight:580; color:#56637c; white-space:nowrap }
+/* One control row: the lens, and the trades behind the result. */
+.dna-bar { position:absolute; z-index:4; left:50%; bottom:var(--bar-bottom); translate:-50% 0; display:flex; align-items:center; gap:6px; padding:6px; border-radius:999px;
+  background:#ffffffd9; border:1px solid #fff; -webkit-backdrop-filter:blur(16px) saturate(1.25); backdrop-filter:blur(16px) saturate(1.25); box-shadow:var(--clay-shadow) }
+.dna-switch { display:flex; gap:2px; padding:3px; border-radius:999px; background:#e8ecf3 }
+.dna-switch button { display:flex; align-items:center; justify-content:center; gap:7px; min-height:40px; padding:0 16px; border-radius:999px; font-size:var(--fs-control,14px); font-weight:580; color:var(--text-2); white-space:nowrap }
 .dna-switch button:hover { color:var(--ink) }
 .dna-switch button[aria-pressed=true] { background:#fff; color:var(--ink); box-shadow:0 1px 3px #1b2a4a2e }
 .dna-switch button[aria-pressed=true] svg { color:var(--jade) }
-.dna-summary { display:flex; align-items:center; gap:7px; min-height:46px; padding:0 12px 0 18px; border-radius:999px; font-size:14px; color:#c3cbe0; background:var(--ink); white-space:nowrap }
+.dna-summary { display:flex; align-items:center; justify-content:center; gap:6px; min-height:46px; padding:0 12px 0 18px; border-radius:999px; font-size:var(--fs-control,14px); color:#d5dbea; background:var(--ink); white-space:nowrap }
 .dna-summary:hover,.dna-summary[aria-expanded=true] { background:#22335a }
 .dna-summary b { color:#fff; font-size:15px }
 .dna-summary svg { color:#aebbd6 }
 .dna-summary[aria-expanded=true] svg { rotate:90deg }
-.dna-info,.dna-down { position:absolute; z-index:4; bottom:clamp(22px,4.4svh,44px); display:flex; align-items:center; gap:8px; min-height:40px; margin-bottom:10px; padding:0 15px 0 11px; border-radius:999px; font-size:12.5px; color:#56637c; white-space:nowrap }
-.dna-info { left:clamp(20px,3.2vw,48px) }
-.dna-down { right:clamp(16px,2.4vw,36px); padding:0 11px 0 15px }
-.dna-info:hover,.dna-info[aria-expanded=true],.dna-down:hover { background:#fff; color:var(--ink) }
-.dna-info svg,.dna-down svg { color:var(--jade) }
+.dna-summary:disabled { opacity:.5 }
 
-.dna-sheet { position:absolute; z-index:7; border-radius:22px; background:#fffffff2; box-shadow:0 28px 80px #1b2a4a38,0 2px 6px #1b2a4a1a; overflow:auto }
-#dna-drawer { right:clamp(16px,2.4vw,36px); top:128px; width:min(404px,calc(100vw - 24px)); max-height:calc(100svh - 128px - clamp(22px,4.4svh,44px) - 72px); padding:8px 0 6px }
-#dna-notes { left:clamp(20px,3.2vw,48px); bottom:calc(clamp(22px,4.4svh,44px) + 64px); width:min(390px,calc(100vw - 24px)); max-height:calc(100svh - 190px); padding:18px 20px }
-.dna-head { display:flex; align-items:center; gap:8px; padding:8px 10px 8px 20px }
-.dna-head h2 { flex:1; min-width:0; font-size:15px; font-weight:560; letter-spacing:-.01em; color:#56637c }
+/* The sheet: the trades, the split and the method, in one place. */
+.dna-sheet { position:absolute; z-index:7; border-radius:22px; background:#fffffff5; box-shadow:0 28px 80px #1b2a4a38,0 2px 6px #1b2a4a1a; overflow:auto; overscroll-behavior:contain }
+#dna-drawer { right:var(--gutter); top:calc(var(--top-h) + 52px + var(--lead)); width:min(404px,calc(100vw - 24px)); max-height:calc(100% - var(--top-h) - 52px - var(--lead) - var(--bar-bottom) - 72px); padding:8px 0 14px }
+.dna-head { display:flex; align-items:center; gap:8px; padding:8px 10px 6px 20px }
+.dna-head h2 { flex:1; min-width:0; font-size:15px; font-weight:560; letter-spacing:-.01em; color:var(--text-3) }
 .dna-head h2 b { color:var(--ink); font-weight:650 }
-.dna-save,.dna-close,.dna-pages button { display:flex; align-items:center; justify-content:center; gap:6px; min-width:40px; min-height:40px; padding:0 12px; border-radius:999px; font-size:13px; font-weight:600; color:var(--jade); background:#eef1f8 }
-.dna-close { padding:0; color:#56637c; background:none }
+.dna-save,.dna-close,.dna-pages button { display:flex; align-items:center; justify-content:center; gap:6px; min-width:44px; min-height:44px; padding:0 12px; border-radius:999px; font-size:13px; font-weight:600; color:var(--jade); background:#eef1f8 }
+.dna-close { padding:0; color:var(--text-3); background:none }
 .dna-save:hover,.dna-pages button:enabled:hover { background:#e1e7f5 }
 .dna-close:hover { background:#eef1f6; color:var(--ink) }
-.dna-pages { display:flex; align-items:center; justify-content:center; gap:14px; padding:8px 0 4px; font-size:13px; color:#56637c }
+.dna-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 16px; margin:0; padding:4px 20px 14px }
+.dna-facts div { display:grid; gap:1px }
+.dna-facts dt { font-size:var(--fs-secondary,13px); color:var(--text-3) }
+.dna-facts dd { margin:0; font-size:15px; font-weight:650; color:var(--ink); font-variant-numeric:tabular-nums }
+.dna-pages { display:flex; align-items:center; justify-content:center; gap:14px; padding:8px 0 4px; font-size:13px; color:var(--text-3) }
 .dna-list .review-trade { grid-template-columns:minmax(0,1fr) auto auto; gap:2px 10px; padding:11px 16px 11px 20px; border-top:1px solid #e6eaf2 }
 .dna-list .review-trade span:nth-child(2) { grid-column:1; grid-row:2; font-size:13px }
 .dna-list .review-trade>b,.dna-list .review-trade>svg { grid-row:1/3 }
-.dna-list .review-trade.hit { background:#eef2fd; box-shadow:inset 3px 0 #2348d0 }
+.dna-list .review-trade.hit { background:#eef2fd; box-shadow:inset 3px 0 var(--ink) }
 .dna-list .review-missing { padding:12px 20px 18px }
-.dna-facts { display:grid; gap:8px; padding:0; margin:0 0 14px }
-.dna-facts div { display:flex; justify-content:space-between; gap:16px; font-size:14px }
-.dna-facts dt { color:#56637c }
-.dna-facts dd { font-weight:640; color:var(--ink) }
-.dna-note { margin:0; padding-top:14px; border-top:1px solid #e1e6ef; font-size:13px; line-height:1.55; color:#56637c }
+.dna-note { margin:10px 20px 0; padding-top:12px; border-top:1px solid #e1e6ef; font-size:13px; line-height:1.55; color:var(--text-3) }
 .dna-stage :focus-visible { outline:3px solid #2348d0; outline-offset:2px }
 .dna-stage .review-trade:focus-visible { outline-offset:-3px }
+.stage-exploring .dna-bar,.stage-exploring .dna-sheet,.stage-exploring .journal-modes,.stage-exploring .dna-trade { display:none }
 
 @media screen and (max-width:1180px) {
   body[data-view=journal]:has(.dna-stage) #heading .period { display:none }
-  .dna-info span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-  .dna-info { padding:0; width:44px; justify-content:center }
-}
-@media screen and (max-width:959px) {
-  body[data-view=journal]:has(.dna-stage) #topbar { height:64px; padding-inline:10px 12px }
-  body[data-view=journal]:has(.dna-stage) #heading { top:66px; left:20px; right:14px }
-  .dna-stage .journal-modes { top:108px; left:20px }
-  .dna-readout { top:158px; left:20px }
-  .dna-bar,.dna-info,.dna-down { bottom:calc(var(--dock) + 6px) }
-  #dna-notes { bottom:calc(var(--dock) + 72px) }
-  #dna-drawer { max-height:calc(100svh - 128px - var(--dock) - 78px) }
 }
 @media screen and (max-width:699px) {
-  body[data-view=journal]:has(.dna-stage) #heading { display:flex; align-items:center; justify-content:space-between; gap:10px; top:62px; min-height:38px }
-  body[data-view=journal]:has(.dna-stage) #heading h1 { font-size:14px }
-  body[data-view=journal]:has(.dna-stage) #heading .phone-brand { color:#56637c }
-  .dna-stage { min-height:620px }
-  .dna-stage .journal-modes { top:102px; left:14px; right:14px; display:flex }
-  .dna-stage .journal-modes button { flex:1; min-height:38px; padding:0 4px; justify-content:center }
+  .dna-stage { --bar-bottom:calc(var(--dock-h,0px) + 8px); --stage-explore-bottom:calc(var(--bar-bottom) + 66px); min-height:620px }
+  body[data-view=journal]:has(.dna-stage) #heading { left:var(--gutter); top:calc(var(--top-h) + 2px) }
+  body[data-view=journal]:has(.dna-stage) #heading .view-tools { display:none }
+  body[data-view=journal]:has(.dna-stage #heading .connections),body:has(#heading .connections) .dna-stage { --lead:48px }
+  .dna-stage .journal-modes { top:calc(var(--top-h) + 2px + var(--lead)); right:var(--gutter); display:flex }
+  .dna-stage .journal-modes button { flex:1; min-width:0; min-height:40px; padding:0 4px; justify-content:center }
   .dna-stage .journal-modes button svg { display:none }
-  .dna-readout { top:152px; left:20px }
-  .dna-figure strong { font-size:clamp(50px,16.4vw,70px) }
-  .dna-line { margin-top:7px; font-size:14px; gap:3px 7px }
-  .dna-pill:not(.now,.low,.over) { display:none }
-  .dna-pill,.dna-part,.dna-tag { padding:5px 10px 6px; gap:6px }
-  .dna-part { translate:-12px calc(-100% - 12px) }
-  .dna-part.below { translate:-12px 12px }
-  .dna-part:after { left:12px }
-  .dna-zero,.dna-down,button.dna-more { display:none }
-  .dna-axis button { min-width:36px; min-height:44px; padding:0 3px; font-size:12px }
-  .dna-axis button[aria-pressed=true] { min-height:26px }
-  .dna-bar { left:10px; right:10px; translate:none; flex-wrap:wrap; gap:6px; padding:8px; border-radius:26px }
-  .dna-switch { flex:1 1 100% }
-  .dna-switch button { flex:1; min-width:0; min-height:44px; padding:0 4px; gap:6px }
-  .dna-summary { flex:1; min-height:46px; margin-right:52px; justify-content:center }
-  .dna-info { left:auto; right:18px; bottom:calc(var(--dock) + 14px); margin:0; width:46px; height:46px; min-height:0; padding:0; justify-content:center; background:#eef1f6; border:0; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; z-index:5 }
-  #dna-drawer,#dna-notes { left:10px; right:10px; top:auto; width:auto; bottom:calc(var(--dock) + 4px); max-height:min(56svh,calc(100svh - var(--dock) - 250px)); z-index:8 }
+  .dna-readout { top:calc(var(--top-h) + 56px + var(--lead)) }
+  .dna-figure strong { font-size:clamp(44px,14.4vw,60px) }
+  .dna-line { margin-top:6px; font-size:15px }
+  .dna-value,.dna-caption { font-size:12px; line-height:16px }
+  .dna-caption { padding:1px 5px }
+  .dna-line { max-width:none }
+  .dna-name { min-width:0; min-height:24px; padding:0 4px; font-size:12px; letter-spacing:-.01em }
+  .dna-value { padding:1px 2px }
+  .dna-value .tone::before { display:none }
+  .dna-bar { left:var(--gutter); right:var(--gutter); translate:none; padding:5px; border-radius:28px }
+  .dna-switch { flex:1; min-width:0 }
+  .dna-switch button { flex:1; min-width:0; min-height:42px; padding:0 4px }
+  .dna-switch button svg { display:none }
+  .dna-summary { padding:0 8px 0 12px; gap:4px }
+  .dna-summary span:first-child { display:none }
+  #dna-drawer { left:8px; right:8px; top:auto; width:auto; bottom:calc(var(--dock-h,0px) + 4px); max-height:min(62svh,calc(100% - var(--dock-h,0px) - 160px)); z-index:8 }
+  .stage-explore { padding:0 14px 0 10px }
 }
-@media (prefers-reduced-motion:reduce) { .dna-col,.dna-pill,.dna-part,.dna-tag { transition:none } }
+@media screen and (max-width:360px) {
+  .dna-stage { --stage-explore-bottom:calc(var(--bar-bottom) + 116px) }
+  .dna-bar { flex-wrap:wrap; border-radius:24px }
+  .dna-switch { flex:1 1 100% }
+  .dna-summary { flex:1 1 100% }
+  .dna-summary span:first-child { display:inline }
+}
+/* Landscape phones: the dock is a rail on the left, the stage fits the screen. */
+@media screen and (max-width:959px) and (max-height:610px) and (orientation:landscape) {
+  .dna-stage { min-height:0; --bar-bottom:10px; --stage-explore-bottom:10px }
+  .dna-stage .journal-modes { top:calc(var(--top-h) + 2px + var(--lead)) }
+  .dna-readout { top:calc(var(--top-h) + 50px + var(--lead)); max-width:34% }
+  .dna-figure strong { font-size:40px }
+  .dna-line { font-size:14px }
+  .dna-bar { padding:4px }
+  .dna-switch button { min-height:40px; padding:0 12px }
+  .dna-summary { min-height:42px }
+  #dna-drawer { top:calc(var(--top-h) + 4px); max-height:calc(100% - var(--top-h) - 70px) }
+}
+@media (prefers-reduced-motion:reduce) { .dna-col { transition:none } }
 @media print { .dna-stage { display:none } }
