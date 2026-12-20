@@ -103,7 +103,7 @@ function model(host,targets,handlers){
   // Still water up to break-even: a pale film that veils the ground losing
   // money, lit at its edge where it meets the tray and the shore.
   const water=sheet.clone()
-  water.color.set('#c6d9e7');water.opacity=.36;water.roughness=.1;water.envMapIntensity=.8
+  water.color.set('#b8d2e8');water.opacity=.42;water.roughness=.1;water.envMapIntensity=.8
   water.rimColor='#f4f8fb';water.rimStrength=.5
   const labels=mapLabels(host)
   const body=new BufferGeometry(),sides=new BufferGeometry(),lake=new PlaneGeometry(1,1).rotateX(-Math.PI/2)
@@ -126,7 +126,7 @@ function model(host,targets,handlers){
   let field=null,scale=1,floor=-1,nu=0,nv=0
   let from=null,goal=null,now=null,grow=1,gripped=0,held=false,wall=null,finger=null
   const mark={u:0,v:0,tu:0,tv:0,placed:false},view={ghost:null,bead:null,hover:null,text:null}
-  let box=null,avoid=[]
+  let box=null,avoid=[],what=null,quiet=null
   const x=u=>(u/(field.cols-1)-.5)*dims.W
   const z=v=>(.5-v/(field.rows-1))*dims.D
   // The static set for this data and layout: plinth, water, floor and shadow.
@@ -353,13 +353,18 @@ function model(host,targets,handlers){
     }
     const result=near(targets.result),bar=near(targets.bar),button=near(host.parentElement.querySelector('.stage-explore'))
     avoid=[result,bar,button].filter(Boolean)
+    // The what-if line keeps its room in the headline. While it is empty the
+    // labels may use that room, so the break-even tag sits close under the words.
+    what=targets.result?.querySelector('.lab-what')||null
+    const line=near(what)
+    quiet=result&&line?{...result,h:Math.max(0,line.y-result.y)}:null
     box=null
     labels.reset()
     const below=Math.min(...[bar,button].filter(r=>r&&r.y>size.height*.5).map(r=>r.y),size.height)
     const top=result?result.y+result.h:80
     if(result&&bar&&bar.x+bar.w<size.width*.5&&size.width>size.height*1.5)return {top:72,bottom:28,left:Math.max(result.x+result.w,bar.x+bar.w)+24,right:92}
     // A short phone keeps room over the map's back edge for the break-even tag and the delay name.
-    if(phone(size))return {top:top-(size.height<720?2:34),bottom:size.height-below+50,left:14,right:46}
+    if(phone(size))return {top:top-(size.height<720?2:52),bottom:size.height-below+50,left:14,right:46}
     return {top:top-50,bottom:size.height-below+60,left:Math.max(40,size.width*.04),right:Math.max(110,size.width*.08)}
   }
   // Host px of a map point. 'top' is on the ground, or on the water where the
@@ -393,7 +398,8 @@ function model(host,targets,handlers){
     if(!field||!view.text)return
     const p=meshes.head.position,r=small?16:22
     const near=stage.project(p.x,p.y,p.z,headAt)
-    const keep=near?[...avoid,Object.assign(pinBox,{x:near[0]-r,y:near[1]-r,w:r*2,h:r*2})]:[...avoid]
+    const rest=quiet&&!what.classList.contains('on')?avoid.map((b,i)=>i===0?quiet:b):avoid
+    const keep=near?[...rest,Object.assign(pinBox,{x:near[0]-r,y:near[1]-r,w:r*2,h:r*2})]:[...rest]
     // While the chip shows the tags keep out of it, and a later frame puts them
     // back once the kit has faded it.
     const over=finger&&chip.at(finger[0],finger[1])

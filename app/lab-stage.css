@@ -144,7 +144,8 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
   .lab-figure strong { font-size:clamp(52px,16vw,68px) }
   .lab-figure>b { font-size:18px }
   .lab-figure>b span { font-size:14px }
-  .lab-say { margin-top:6px!important; font-size:15px; line-height:1.38 }
+  /* Two lines kept, so a one-line verdict never moves the what-if line or the map. */
+  .lab-say { margin-top:6px!important; font-size:15px; line-height:1.38; min-height:2.76em }
   .lab-apply { flex:1; min-width:0; padding:0 12px }
   .lab-wait { min-width:64px }
   /* The delay axis is named beside the map; the stepper's own caption stays for screen readers. */

@@ -181,6 +181,9 @@ export function mountLandscape(ctx,r,apply){
     hover={u:u(cost),v:v(delay),text:(p.avg==null?'No result':multiple(p.avg))+' · '+costText(cost)+' · '+delayText(delay),tone:p.avg==null?'flat':p.avg>0?'gain':'loss'}
     scene?.show({hover:{u:hover.u,v:hover.v},text:words()})
   }
+  // The headline is written before the stage measures it, so the map is fitted
+  // under the words it will show, whichever way the view was opened.
+  refresh(false)
   scene=terrainScene(host,ctx.lite,{result,bar:q('.lab-bar')},handlers)
   scene.set({field,levels,step:bandStep(Math.max(0,field.high)-Math.min(0,field.low))})
   refresh(true)
