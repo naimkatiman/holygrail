@@ -119,8 +119,11 @@ function model(host,targets,handlers){
     for(const [xa,ya,xb,yb] of crossings(Array.from(ny.subarray(0,count+1)),x)){
       const sign=(ya+yb)>=0?1:-1,col=sign>0?gain:loss,ia=Math.round((xa+d.L/2)/d.L*n),ib=Math.round((xb+d.L/2)/d.L*n)
       const na=up(dn[Math.min(n,ia)],sign),nb=up(dn[Math.min(n,ib)],sign)
-      body.quad([xa,p0,zf,0,0,1],[xb,p0,zf,0,0,1],[xb,p0+yb,zf,0,0,1],[xa,p0+ya,zf,0,0,1],col)
-      body.quad([xb,p0,zb,0,0,-1],[xa,p0,zb,0,0,-1],[xa,p0+ya,zb,0,0,-1],[xb,p0+yb,zb,0,0,-1],col)
+      // Under zero the profile runs below its base, so the winding flips to keep the front face facing out.
+      const face=[[xa,p0,zf,0,0,1],[xb,p0,zf,0,0,1],[xb,p0+yb,zf,0,0,1],[xa,p0+ya,zf,0,0,1]]
+      const rear=[[xb,p0,zb,0,0,-1],[xa,p0,zb,0,0,-1],[xa,p0+ya,zb,0,0,-1],[xb,p0+yb,zb,0,0,-1]]
+      if(sign>0){body.quad(...face,col);body.quad(...rear,col)}
+      else{body.quad(face[3],face[2],face[1],face[0],col);body.quad(rear[3],rear[2],rear[1],rear[0],col)}
       const top=[[xa,p0+ya,zf,...na],[xb,p0+yb,zf,...nb],[xb,p0+yb,zb,...nb],[xa,p0+ya,zb,...na]]
       if(sign>0)body.quad(...top,col)
       else body.quad(top[3],top[2],top[1],top[0],tint(col,.92))
@@ -346,7 +349,7 @@ function model(host,targets,handlers){
       if(!data?.n||!selected)return false
       out.set(x(selected),yOf(Math.max(0,show.gross[selected],show.net[selected]))+.18,d.zf);return true
     },wide)
-    stage.anchor(kinds,out=>{if(!data?.n)return false;out.set(0,scale.low-.14,d.front+.012);return true},()=>{const h=handlers.half()+8;return [0,h+(handlers.aside?.()||0),0,h]})
+    stage.anchor(kinds,out=>{if(!data?.n)return false;out.set(0,scale.low-.14,d.front+.012);return true},()=>{const h=handlers.half()+8;return [0,h+(handlers.aside?.()||0),0,h+(handlers.lead?.()||0)]})
     knobAnchor=stage.anchor(knob,out=>{
       if(!data?.n||data.draw)return false
       const n=data.n;out.set(x(n),yOf((show.net[n]+show.gross[n])/2),d.zf);return true

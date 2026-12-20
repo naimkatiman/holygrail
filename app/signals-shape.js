@@ -141,6 +141,18 @@ export function leanFor(p,foot,knob,small,width,roof=0,left=4){
   return {side:fallback,lift:Math.max(0,Math.min(y(fallback)-handle[2]+4,y(fallback)-low(fallback))),top:low(fallback)}
 }
 
+// The money line of one exit's readout: that trade's own cost, then where
+// the run stands. The running total is left out at the last exit, where it is
+// the headline; the drawdown chart reads the fall below the high instead.
+// format: a number to its signed text (ui.js multiple).
+export function exitMoney(p,i,n,draw,format){
+  const o=p?.order
+  const paid=Number.isFinite(o?.cost)&&!draw?'Cost '+format(-o.cost):''
+  const run=draw?(p.drawdown?format(p.drawdown)+' below the high':'At a new high'):i<n?'running '+format(p.net):''
+  const money=[paid,run].filter(Boolean).join(' · ')
+  return money&&money[0].toUpperCase()+money.slice(1)
+}
+
 // Plain words for the answer, from the signs of the totals.
 export function verdict(s,draw){
   if(!s.n)return 'No scored exits yet.'

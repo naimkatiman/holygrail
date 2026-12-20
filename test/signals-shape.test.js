@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { example } from '../lib/examples.js'
 import { analyze } from '../lib/workspace.js'
 import { chartData } from '../app/charts.js'
-import { signalModel, exitKinds, leanFor, reach, exitAt, placeOf, laneSlots, crossings, verdict } from '../app/signals-shape.js'
+import { signalModel, exitKinds, leanFor, reach, exitAt, placeOf, laneSlots, crossings, verdict, exitMoney } from '../app/signals-shape.js'
+import { multiple } from '../app/ui.js'
 
 const data=example()
 const r=analyze('signals',data)
@@ -96,6 +97,25 @@ test('a crowded lane keeps the most telling trade of each slot',()=>{
 test('the ridge splits where it crosses zero, so a gain and a loss never share a face',()=>{
   const pieces=crossings([0,2,-2],i=>i*10)
   assert.deepEqual(pieces,[[0,0,10,2],[10,2,15,0],[15,0,20,-2]])
+})
+
+test('an exit readout carries that trade cost and where the run stands, once each',()=>{
+  const p={net:17.95,drawdown:0,order:{cost:.1,net:1.2}}
+  // Mid-run: the trade's own cost, then the running total after costs.
+  assert.equal(exitMoney(p,40,126,false,multiple),'Cost -0.10R · running +17.95R')
+  // The last exit's running total is the headline, so it is not repeated.
+  assert.equal(exitMoney(p,126,126,false,multiple),'Cost -0.10R')
+  // The drawdown chart reads the fall below the high, and no cost (it is not a cost view).
+  assert.equal(exitMoney({...p,drawdown:-3.4},40,126,true,multiple),'-3.40R below the high')
+  assert.equal(exitMoney(p,40,126,true,multiple),'At a new high')
+  // A row without a cost (an edited exit) states only the run.
+  assert.equal(exitMoney({net:-2,order:{}},3,10,false,multiple),'Running -2.00R')
+  // The real data: every mid-run exit reads a cost, and the cost matches lib/proof's row.
+  const points=chartData(ctx,r).points,n=points.length-1
+  for(const i of [1,60,n-1]){
+    const line=exitMoney(points[i],i,n,false,multiple)
+    assert.ok(line.startsWith('Cost '+multiple(-points[i].order.cost)+' · running '),line)
+  }
 })
 
 test('the plain sentence follows the signs of the totals',()=>{

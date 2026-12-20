@@ -1,5 +1,5 @@
 import { signalScene } from './signals-scene.js'
-import { signalModel, exitAt } from './signals-shape.js'
+import { signalModel, exitAt, exitMoney } from './signals-shape.js'
 import { states } from './proof-view.js'
 import { multiple, day, time } from './ui.js'
 
@@ -43,12 +43,8 @@ function words(i){
   if(!p)return null
   const o=p.order,v=o?.net??0,state=states[o?.state]||''
   // The trade's own cost, so the cost is read on one exit as well as on the total.
-  const paid=Number.isFinite(o?.cost)&&!model.draw?'Cost '+multiple(-o.cost):''
-  // The running total is left out at the last exit, where it is the headline.
-  const run=model.draw?(p.drawdown?multiple(p.drawdown)+' below the high':'At a new high'):i<model.n?'running '+multiple(p.net):''
-  const money=[paid,run].filter(Boolean).join(' · ')
   return {what:'Closed '+stamp(p.t)+' · exit '+i+' of '+model.n,value:multiple(v)+(state?' · '+state.toLowerCase():''),
-    money:money&&money[0].toUpperCase()+money.slice(1),sign:v,state,v}
+    money:exitMoney(p,i,model.n,model.draw,multiple),sign:v,state,v}
 }
 
 function write(i){
@@ -144,7 +140,9 @@ const handlers={
     live.now.sideways=matchMedia(SIDEWAYS).matches
     if(live.now.sideways){
       live.now.band=null
-      return {top:92,bottom:80,left:head.right-base.left+46,right:112}
+      // The exit groups' row is wider than the stand: it keeps right of the bar.
+      live.now.lead=bar.right-base.left+8
+      return {top:92,bottom:80,left:Math.max(head.right,bar.right)-base.left+46,right:112}
     }
     // The exit groups hang under the lane, so the room below keeps them clear of the bar.
     // On a short phone the ridge's high end needs room above it for the tag.
@@ -152,7 +150,9 @@ const handlers={
     const above=Math.min(bar.top,board.querySelector('.sp-honest').getBoundingClientRect().top)
     const bottom=Math.max(60,base.top+size.height-above+(compact?56:72))
     // The phone's right margin holds the cost grip and its value, about 70 px.
-    const inset=compact?{top,bottom,left:42,right:size.width<360?64:72}:{top,bottom,left:Math.max(96,size.width*.07),right:Math.max(220,size.width*.17)}
+    // The drawdown has no grip on the stand, so its wider levels (−10R) get the room.
+    const fall=live.now.model.draw
+    const inset=compact?{top,bottom,left:fall?54:42,right:fall?36:size.width<360?64:72}:{top,bottom,left:Math.max(96,size.width*.07),right:Math.max(220,size.width*.17)}
     live.now.band=[top-40,size.height-bottom+40]
     return inset
   },
@@ -173,6 +173,7 @@ const handlers={
   half:()=>live?.now.kindsHalf||0,
   // A landscape phone's Explore button sits right of the exit groups' row.
   aside:()=>live?.now.sideways?128:0,
+  lead:()=>live?.now.sideways?live.now.lead||0:0,
   flat(on){
     if(!live)return
     live.now.board.classList.toggle('sp-flat',on)
@@ -272,7 +273,7 @@ export function signalStage(node,data,openRow,lite,selection){
   const known=selection?.id==null?-1:points.findIndex((p,i)=>i&&p.id===selection.id)
   const fresh=live.now.points.length!==points.length||live.now.model.draw!==draw
   const keep=live.now.selected
-  live.now={points,model,board,openRow,selection,selected:0,band:live.now.band,roof:null,sideways:matchMedia(SIDEWAYS).matches}
+  live.now={points,model,board,openRow,selection,selected:0,band:live.now.band,lead:live.now.lead,roof:null,sideways:matchMedia(SIDEWAYS).matches}
   live.now.roof=roof(board,live.world.querySelector('.plot').getBoundingClientRect())
   const n=model.n
   board.classList.toggle('sp-empty',!n)
@@ -303,7 +304,12 @@ export function signalStage(node,data,openRow,lite,selection){
 // (flat drawing, no exits, the drawdown chart) it docks in the bar.
 function dock(){
   const {board,model}=live.now,{knob}=live.targets
-  const host=live.world.querySelector('.plot'),handle=board.querySelector('.sp-handle'),slot=board.querySelector('.sp-dock-slot')
+  const host=live.world.querySelector('.plot'),slot=board.querySelector('.sp-dock-slot')
+  // A re-render brings a fresh handle in the bar's slot; the one the knob
+  // carried from before is stale (its value and its id would be doubled).
+  const fresh=slot?.querySelector('.sp-handle')
+  if(fresh)for(const old of knob.querySelectorAll('.sp-handle'))old.remove()
+  const handle=fresh||knob.querySelector('.sp-handle')
   const docked=!host.classList.contains('sp-live')||!model.n||model.draw
   board.classList.toggle('sp-docked',docked)
   if(!handle)return
