@@ -52,6 +52,28 @@ function place(items,top,bottom,gap){
   return out
 }
 
+// A spot for a w x h tag centred near x, left of now, that covers no candle:
+// above the highest high or below the lowest low of the candles it spans,
+// preferring side. Returns [left,top] or null when neither fits the band.
+export function clear(g,x,w,h,side='above',gap=8){
+  const lo=g.left+2,hi=g.now-6-w
+  if(hi<lo)return null
+  const left=Math.max(lo,Math.min(hi,x-w/2))
+  const pitch=g.n>1?Math.abs(g.x(1)-g.x(0)):w
+  let top=Infinity,bottom=-Infinity
+  for(let i=0;i<g.n;i++){
+    const cx=g.x(i)
+    if(cx+pitch/2<left||cx-pitch/2>left+w)continue
+    top=Math.min(top,g.high(i));bottom=Math.max(bottom,g.low?g.low(i):g.high(i))
+  }
+  if(!Number.isFinite(top))return [left,Math.max(g.top,Math.min(g.bottom-h,(g.top+g.bottom-h)/2))]
+  const up=top-gap-h,down=bottom+gap
+  const fitsUp=up>=Math.max(2,g.top-h/2),fitsDown=down+h<=g.bottom+h/2
+  const order=side==='below'?[[fitsDown,down],[fitsUp,up]]:[[fitsUp,up],[fitsDown,down]]
+  const pick=order.find(([fits])=>fits)
+  return pick?[left,pick[1]]:null
+}
+
 // The DOM side. targets: {ticks,times,tag,now,entry,exit,reward,risk,hidden,stop,target}.
 export function tagLayer(targets){
   const size=new Map(),seen=new Map()
@@ -89,12 +111,12 @@ export function tagLayer(targets){
       if(ok)right=x+w/2
       put(node,x-w/2,(mark?g.under(mark.i):0)-h/2,ok)
     })
-    // The inspected candle: its tag stands over it and stays left of now.
+    // The inspected candle: its tag stands clear of every candle under it,
+    // left of now; it is hidden rather than laid over a candle.
     {
       const node=targets.tag,[w,h]=dims(node),on=chosen>=0&&chosen<g.n
-      const x=on?Math.max(g.left+2+w/2,Math.min(g.now-6-w/2,g.x(chosen))):0
-      const y=on?Math.max(g.top-h+8,g.high(chosen)-h-12):0
-      put(node,x-w/2,y,on)
+      const spot=on?clear(g,g.x(chosen),w,h,'above'):null
+      put(node,spot?spot[0]:0,spot?spot[1]:0,Boolean(spot))
     }
     // The trade column over the hidden part.
     const plan=m.plan,entry=m.entry
@@ -129,10 +151,9 @@ export function tagLayer(targets){
     })
     // The closed trade's result stands over its exit candle.
     {
-      const node=targets.exit,c=m.closed,[w,h]=dims(node),on=Boolean(c)&&!node.hidden&&c.to<g.n
-      const x=on?Math.max(g.left+2+w/2,Math.min(g.now-6-w/2,g.x(c.to))):0
-      const y=on?g.y(c.exit)+(c.net<0?14:-h-14):0
-      put(node,x-w/2,Math.max(g.top-h,Math.min(g.bottom-h,y)),on&&chosen!==c.to)
+      const node=targets.exit,c=m.closed,[w,h]=dims(node),on=Boolean(c?.fresh)&&!node.hidden&&c.to<g.n&&chosen!==c.to
+      const spot=on?clear(g,g.x(c.to),w,h,c.net<0?'below':'above'):null
+      put(node,spot?spot[0]:0,spot?spot[1]:0,Boolean(spot))
     }
     // The word on the curtain, in the larger free band above or below the trade.
     {

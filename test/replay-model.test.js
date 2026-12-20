@@ -5,7 +5,7 @@ import { begin,advance } from '../lib/practice.js'
 import { analyze } from '../lib/workspace.js'
 import { defaults } from '../lib/proof.js'
 import { deskModel,windows,precision,formatter } from '../app/replay-model.js'
-import { stack } from '../app/replay-tags.js'
+import { stack, clear } from '../app/replay-tags.js'
 import { replay } from '../app/desk.js'
 import { attemptReview } from '../app/attempt.js'
 
@@ -137,4 +137,29 @@ test('trade tags stack without touching, keep their key tags and stay in the ban
   const crowd=stack([{y:100,h:30,keep:true},{y:100,h:40}],0,320,6,18)
   assert.equal(crowd[1],null)
   assert.equal(crowd[0],85)
+})
+
+test('a candle or exit tag never covers a candle and stays left of now',()=>{
+  // Ten candles 20px apart; candle 5 rises to y 40, the rest span 100-200.
+  const highs=[100,100,100,100,100,40,100,100,100,100],lows=[200,200,200,200,200,60,200,200,200,200]
+  const g={left:0,now:220,top:40,bottom:300,n:10,x:i=>10+i*20,high:i=>highs[i],low:i=>lows[i]}
+  const covers=([x,y],w,h)=>{
+    for(let i=0;i<g.n;i++){
+      const cx=g.x(i)
+      if(cx+10<x||cx-10>x+w)continue
+      if(y<lows[i]&&y+h>highs[i])return true
+    }
+    return false
+  }
+  for(const side of ['above','below'])for(let i=0;i<g.n;i++){
+    const spot=clear(g,g.x(i),80,24,side)
+    if(!spot)continue
+    assert.equal(covers(spot,80,24),false,side+' '+i)
+    assert.ok(spot[0]+80<=g.now-6)
+  }
+  // Over the tall candle there is no room above: the tag goes below.
+  const spot=clear(g,g.x(5),80,24,'above')
+  assert.ok(spot[1]>=200)
+  // No room either side: hidden, never laid over the candles.
+  assert.equal(clear({...g,top:90,bottom:210},g.x(2),80,24,'above'),null)
 })

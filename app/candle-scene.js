@@ -20,7 +20,7 @@ function model(host,targets,handlers){
   rough||=corners(4)
   fine||=corners(8)
   const labels=tagLayer(targets)
-  let stage=null,set=null,data=null,now=[],goal=[],lay=null,hovered=-1,picked=-1,born=0,held=null,flat=false,chart=null,pitch=.3
+  let stage=null,set=null,data=null,now=[],goal=[],lay=null,hovered=-1,picked=-1,born=0,held=null,flat=false,chart=null,pitch=.3,framed=''
   const view={min:0,max:1},aim={min:0,max:1},lv={},lg={}
   const row=blocks(rough,SLOTS*2),marks=blocks(rough,TICKS+4),board=blocks(fine,3)
   const pane=new BoxGeometry(1,1,1),rod=new CylinderGeometry(1,1,1,14),post=new CylinderGeometry(1,1,1,14)
@@ -154,11 +154,12 @@ function model(host,targets,handlers){
     bar(rods.target,from,right,plan?lv.target:NaN,.026,SHELF+.01)
     bar(rods.stop,from,right,plan?lv.stop:NaN,.026,SHELF+.01)
     bar(rods.entry,fill?fill.x:since?since.x-pitch/2:n,right,since?lv.entry:NaN,.016,SHELF+.01)
-    const a=closed?now[closed.from].x-pitch/2:0,b=closed?now[closed.to].x+pitch/2:0
-    slab(zones.wasReward,a,b,lv.was,closed?lv.wasTarget:NaN,BODY+.06)
-    slab(zones.wasRisk,a,b,lv.was,closed?lv.wasStop:NaN,BODY+.06)
-    bar(rods.wasTarget,a,b,closed?lv.wasTarget:NaN,.012,BODY+.07)
-    bar(rods.wasStop,a,b,closed?lv.wasStop:NaN,.012,BODY+.07)
+    // Its zones stay only for the step that closed it; then the studs remain.
+    const was=closed?.fresh?closed:null,a=was?now[was.from].x-pitch/2:0,b=was?now[was.to].x+pitch/2:0
+    slab(zones.wasReward,a,b,lv.was,was?lv.wasTarget:NaN,BODY+.06)
+    slab(zones.wasRisk,a,b,lv.was,was?lv.wasStop:NaN,BODY+.06)
+    bar(rods.wasTarget,a,b,was?lv.wasTarget:NaN,.012,BODY+.07)
+    bar(rods.wasStop,a,b,was?lv.wasStop:NaN,.012,BODY+.07)
     // The latest close runs to the edge of the hidden part.
     bar(latest,last?last.x:n,n,last?lv.last:NaN,.02,BODY+.04)
     for(const g of [row,marks]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
@@ -192,7 +193,7 @@ function model(host,targets,handlers){
     // The band labels may use: where the front of the pane and the board overlap on screen.
     const top=Math.max(p(n,TOP,SHELF)[1],p(n,TOP,0)[1]),bottom=Math.min(p(n,0,SHELF)[1],p(n,0,0)[1])
     return {left,now:now0,right,top,bottom,n:now.length,edge:v=>p(-lay.wide/2,Y(v),0)[1],under:i=>(p(now[i].x,0,0)[1]+p(now[i].x,-lay.base,0)[1])/2,small:lay.small,width:stage.width,height:stage.height,
-      y:v=>p(n,shelf(v),SHELF)[1],x:i=>p(now[i].x,TOP/2,BODY)[0],high:i=>p(now[i].x,Y(now[i].h),BODY)[1]}
+      y:v=>p(n,shelf(v),SHELF)[1],x:i=>p(now[i].x,TOP/2,BODY)[0],high:i=>p(now[i].x,Y(now[i].h),BODY)[1],low:i=>p(now[i].x,Y(now[i].l),BODY)[1]}
   }
   const inWell=event=>{
     const r=stage.ray(event),o=r.origin,v=r.direction
@@ -265,6 +266,10 @@ function model(host,targets,handlers){
       })
       if(first){born=performance.now();view.min=aim.min;view.max=aim.max;Object.assign(lv,lg)}
       labels.measure()
+      // A headline that grew or shrank (a result chip wrapping on a phone)
+      // moves the board's top: frame it again so no text sits on the board.
+      const room=targets.result.offsetHeight+'/'+targets.bar.offsetHeight
+      if(stage&&room!==framed){const again=framed!=='';framed=room;if(again)stage.refit(true)}
       touch()
     },
     pick(i){

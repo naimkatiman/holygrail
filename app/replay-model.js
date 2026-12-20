@@ -119,7 +119,7 @@ export function deskModel(ctx,r,narrow=false) {
     return {i,label:oneDay?time(points[i].t):day(points[i].t)}
   })
   const show=formatter(precision(data.points))
-  const range=scale(low,high,[plan?.stop,plan?.target,entry],[closed?.stop,closed?.target])
+  const range=scale(low,high,[plan?.stop,plan?.target,entry],closed?.fresh?[closed.stop,closed.target]:[])
   for(const tick of range.ticks)tick.label=show(tick.v)
   return {symbol:market.symbol,step:data.step,points,last,change:before?last.c-before.c:0,done,plan,entry,filled,since,open,closed,
     ...range,times,narrow,show}

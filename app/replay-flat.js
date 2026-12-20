@@ -59,7 +59,7 @@ export function flatDesk(host,targets,handlers,live=true){
     const c=chosen()
     if(points[c])body+='<path class="rp-column" d="M'+X(c).toFixed(1)+' '+(top+3).toFixed(1)+'V'+(bottom-3).toFixed(1)+'"/>'
     const closed=model.closed&&points[model.closed.from]&&points[model.closed.to]?model.closed:null
-    if(closed){
+    if(closed?.fresh){
       const a=X(closed.from)-pitch/2,b=X(closed.to)+pitch/2
       body+=band('rp-zone was gain',a,b,closed.entry,closed.target)+band('rp-zone was loss',a,b,closed.entry,closed.stop)
     }
@@ -79,7 +79,7 @@ export function flatDesk(host,targets,handlers,live=true){
     if(closed)body+='<circle class="rp-stud '+(closed.net<0?'loss':'gain')+'" cx="'+X(closed.to).toFixed(1)+'" cy="'+shelf(closed.exit).toFixed(1)+'" r="5"/>'
     body+=line('rp-now',X(n-1)+half,now,Y(model.last.c))+'<path class="rp-edge" d="M'+now.toFixed(1)+' '+(top-2).toFixed(1)+'V'+(bottom+2).toFixed(1)+'"/>'
     svg.innerHTML=body
-    labels.place({left,now,right,top,bottom,under:()=>(bottom+y1)/2,n,small,width:w,height:h,y:shelf,x:X,high:i=>Y(points[i].h)},model,c,held)
+    labels.place({left,now,right,top,bottom,under:()=>(bottom+y1)/2,n,small,width:w,height:h,y:shelf,x:X,high:i=>Y(points[i].h),low:i=>Y(points[i].l)},model,c,held)
   }
   const inside=event=>{
     if(!area)return false
