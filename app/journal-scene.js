@@ -72,7 +72,7 @@ function model(host,targets,handlers){
   const layer=labelLayer()
   // The scene as the labels see it: animated bars, the tray, the selection.
   const state={data:null,form:null,size:null,n:0,bars:[],tray:null,pit:PIT,selected:-1,hovered:null,pinned:-1,grow:1,known:i=>state.data?.values[i]!==null}
-  let stage=null,goal=[],born=0,flat=false,chart=null,body=[],seen=NaN,set=null,setFloor=0,room=null,extra=0,light=0,axes=null,unit=40
+  let stage=null,goal=[],born=0,blocksDue=true,laid=null,held=false,flat=false,chart=null,body=[],seen=NaN,set=null,setFloor=0,room=null,extra=0,light=0,axes=null,unit=40
   // Gains stand and cast; losses are set into the face and cast nothing, so
   // no shadow on the face can be read as a second block.
   const bars=blocks(fine,8),hangs=blocks(fine,8),strip=blocks(tiny,180)
@@ -163,23 +163,33 @@ function model(host,targets,handlers){
       for(const mesh of body)deepen(mesh.userData,seen)
       if(set){const dy=bottom({pit:seen})-setFloor;set.floor.position.y=set.shadow.position.y=dy}
     }
-    for(let i=0;i<8;i++){
-      const b=state.bars[i]
-      const up=b&&b.h>=0
-      seat(bars,fine,i,up&&{x:b.x,w:b.w,h:b.h,d:DEEP,z:FACE+b.lift,r:b.r,g:b.g,b:b.b},.06,true)
-      seat(hangs,fine,i,b&&!up&&{x:b.x,w:b.w,h:b.h,d:HANG,z:FRONT+PROUD+b.lift,r:b.r,g:b.g,b:b.b},.06,true)
+    // Only what moved is written and uploaded again.
+    if(blocksDue){
+      blocksDue=false
+      for(const g of [bars,hangs]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
+      for(let i=0;i<8;i++){
+        const b=state.bars[i]
+        const up=b&&b.h>=0
+        seat(bars,fine,i,up&&{x:b.x,w:b.w,h:b.h,d:DEEP,z:FACE+b.lift,r:b.r,g:b.g,b:b.b},.06,true)
+        seat(hangs,fine,i,b&&!up&&{x:b.x,w:b.w,h:b.h,d:HANG,z:FRONT+PROUD+b.lift,r:b.r,g:b.g,b:b.b},.06,true)
+      }
     }
     // Tiles grow along their row from its start.
     const t=state.tray,reach=t?t.start+(Math.max(t.ends.win,t.ends.loss)-t.start)*state.grow:0
-    for(let k=0;k<180;k++){
-      const tile=t?.tiles[k]
-      if(!tile||tile.x0>reach){seat(strip,tiny,k,null);continue}
-      const lit=tile.at===state.pinned||(state.hovered&&state.hovered.kind==='t'&&state.hovered.i===tile.at)
-      const base=tile.v>0?paint.gain:tile.v<0?paint.loss:paint.ground
-      const vary=(.94+.12*(((Math.sin(k*12.9898+state.selected*3.1)*43758.5453)%1+1)%1))*(lit?1.16:1)
-      seat(strip,tiny,k,{x:(tile.x0+Math.min(tile.x1,reach))/2,y:tile.y-ROW*.42,w:Math.max(.006,Math.min(tile.x1,reach)-tile.x0),h:ROW*.84,d:.13,z:FRONT-CUT+.14+(lit?.05:0),r:base.r*vary,g:base.g*vary,b:base.b*vary},.018,false)
+    const over=state.hovered&&state.hovered.kind==='t'?state.hovered.i:-1
+    const key=[t,reach,state.pinned,over,state.selected]
+    if(!laid||key.some((v,i)=>v!==laid[i])){
+      laid=key
+      for(const name of ['position','color'])strip.getAttribute(name).needsUpdate=true
+      for(let k=0;k<180;k++){
+        const tile=t?.tiles[k]
+        if(!tile||tile.x0>reach){seat(strip,tiny,k,null);continue}
+        const lit=tile.at===state.pinned||tile.at===over
+        const base=tile.v>0?paint.gain:tile.v<0?paint.loss:paint.ground
+        const vary=(.94+.12*(((Math.sin(k*12.9898+state.selected*3.1)*43758.5453)%1+1)%1))*(lit?1.16:1)
+        seat(strip,tiny,k,{x:(tile.x0+Math.min(tile.x1,reach))/2,y:tile.y-ROW*.42,w:Math.max(.006,Math.min(tile.x1,reach)-tile.x0),h:ROW*.84,d:.13,z:FRONT-CUT+.14+(lit?.05:0),r:base.r*vary,g:base.g*vary,b:base.b*vary},.018,false)
+      }
     }
-    for(const g of [bars,hangs,strip]){g.getAttribute('position').needsUpdate=true;g.getAttribute('color').needsUpdate=true}
     const s=state.bars[state.selected]
     if(s&&s.w){
       beam.position.set(s.x-2.2,Math.max(0,s.h)+4.5,FRONT+7)
@@ -191,24 +201,28 @@ function model(host,targets,handlers){
   function step(dt,time){
     if(!goal.length||!state.size)return false
     let moving=false
-    const snap=stage.still
+    // Reduced motion cuts; so does a scrub, where the finger is the motion.
+    const snap=stage.still||held
     const reach=(value,target,speed)=>{
-      const next=snap?target:ease(value,target,dt,speed)
+      // A snap of a fiftieth of a pixel's worth ends each move well inside 1.8 s.
+      const next=snap?target:ease(value,target,dt,speed,2e-3)
       if(next!==target)moving=true
       return next
     }
-    state.pit=reach(state.pit,state.size.pit,8)
-    light=reach(light,state.selected>=0?1:0,9)
-    state.grow=reach(state.grow,1,7)
+    state.pit=reach(state.pit,state.size.pit,12)
+    light=reach(light,state.selected>=0?1:0,12)
+    state.grow=reach(state.grow,1,10)
     while(state.bars.length<goal.length)state.bars.push({...goal[state.bars.length],h:0,lift:0})
     state.bars.forEach((b,i)=>{
       const t=goal[i]||{...b,h:0,w:0,lift:0}
-      if(!snap&&time<born+i*60){moving=true;return}
-      for(const key of ['x','w'])b[key]=reach(b[key],t[key],10)
-      b.h=reach(b.h,t.h,8)
+      if(!snap&&time<born+i*40){moving=true;return}
+      const was=b.x+b.w*3+b.h*7+b.lift*11+b.r+b.g*13+b.b*17
+      for(const key of ['x','w'])b[key]=reach(b[key],t[key],12)
+      b.h=reach(b.h,t.h,11)
       for(const key of ['lift','r','g','b'])b[key]=reach(b[key],t[key],14)
+      if(b.x+b.w*3+b.h*7+b.lift*11+b.r+b.g*13+b.b*17!==was)blocksDue=true
     })
-    while(state.bars.length>goal.length&&!state.bars.at(-1).w&&Math.abs(state.bars.at(-1).h)<.001)state.bars.pop()
+    while(state.bars.length>goal.length&&!state.bars.at(-1).w&&Math.abs(state.bars.at(-1).h)<.001){state.bars.pop();blocksDue=true}
     rebuild()
     return moving
   }
@@ -239,12 +253,16 @@ function model(host,targets,handlers){
     stage?.invalidate()
     handlers.preview(next)
   }
+  // While a finger or pointer scrubs, selection changes land at once.
+  function hold(scrub){
+    return {...scrub,start(p){held=true;scrub.start(p)},end(p){scrub.end(p);held=false}}
+  }
   function start(){
     if(!state.form)reform(phone({width:host.clientWidth||innerWidth})?slim:wide)
     stage=createStage(host,{
       look,home,
       // Sideways selects bucket by bucket, vertical scrolls, the camera moves only in explore.
-      scrub:{...scrubbing(handlers,(p,event)=>hover(p===null?null:find(stage.ray(event))),(p,event,pick)=>{
+      scrub:{...hold(scrubbing(handlers,(p,event)=>hover(p===null?null:find(stage.ray(event))),(p,event,pick)=>{
         const hit=find(stage.ray(event))
         if(hit&&hit.kind==='t'){handlers.tile(hit.i,event.pointerType==='mouse');return}
         handlers.tile(-1,false)
@@ -252,7 +270,7 @@ function model(host,targets,handlers){
       },()=>{
         const b=state.bars[state.selected]
         return b?stage.project(b.x,Math.max(0,b.h),FACE,[0,0]):null
-      }),axis:()=>{
+      })),axis:()=>{
         const list=slots(state.n||1,state.form)
         return [[list[0].x,0,FACE],[list[list.length-1].x,0,FACE]]
       },relay:targets.names},
@@ -287,7 +305,7 @@ function model(host,targets,handlers){
     if(!start()){fallback();return}
     if(state.data){
       const keep=state.data,index=state.selected,tile=state.pinned
-      state.data=null;state.bars=[];state.size=null;state.selected=-1
+      state.data=null;state.bars=[];state.size=null;state.selected=-1;blocksDue=true;laid=null
       api.set(keep);api.point(index);api.pick(tile)
     }
     if(had&&host.hasAttribute('tabindex'))host.focus({preventScroll:true})

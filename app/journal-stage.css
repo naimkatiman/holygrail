@@ -1,13 +1,13 @@
 /* TraderDNA Checkup: the stage is the first screen, the journal continues below it.
    The shell owns the top bar, the rail, the dock and the footer; this sheet owns the stage. */
-body[data-view=journal]:has(.dna-stage) #content { gap:0 }
+body.staged[data-view=journal] #content { gap:0 }
 /* The caption line under the top bar carries the period and, when hosted, the two public links. */
-body[data-view=journal]:has(.dna-stage) #heading { position:absolute; z-index:4; right:var(--gutter); top:calc(var(--top-h) + 8px); margin:0; display:flex; align-items:center; gap:10px; pointer-events:none }
-body[data-view=journal]:has(.dna-stage) #heading>* { pointer-events:auto }
-body[data-view=journal]:has(.dna-stage) #heading .sub { display:none }
-body[data-view=journal]:has(.dna-stage) #heading .period { color:var(--text-3) }
+body.staged[data-view=journal] #heading { position:absolute; z-index:4; right:var(--gutter); top:calc(var(--top-h) + 8px); margin:0; display:flex; align-items:center; gap:10px; pointer-events:none }
+body.staged[data-view=journal] #heading>* { pointer-events:auto }
+body.staged[data-view=journal] #heading .sub { display:none }
+body.staged[data-view=journal] #heading .period { color:var(--text-3) }
 .dna-below { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--gap); min-width:0 }
-body[data-view=journal]:has(.dna-stage) .dna-below { width:100%; max-width:1540px; margin:auto; padding:28px var(--edge) 12px }
+body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin:auto; padding:28px var(--edge) 12px }
 .dna-table tr.now td { background:#eef2fb }
 .dna-table tr.now td:first-child { box-shadow:inset 3px 0 var(--ink) }
 
@@ -109,16 +109,16 @@ body[data-view=journal]:has(.dna-stage) .dna-below { width:100%; max-width:1540p
 .stage-exploring .dna-bar,.stage-exploring .dna-sheet,.stage-exploring .journal-modes,.stage-exploring .dna-trade { display:none }
 
 @media screen and (max-width:1180px) {
-  body[data-view=journal]:has(.dna-stage) #heading .period { display:none }
+  body.staged[data-view=journal] #heading .period { display:none }
 }
 @media screen and (max-width:699px) {
   /* Explore waits as a round button at the end of the mode switch, out of the model's way. */
   .dna-stage { --bar-bottom:calc(var(--dock-h,0px) + 8px); --stage-explore-bottom:calc(max(100svh,620px) - var(--top-h) - 47px - var(--lead)); min-height:620px }
   .dna-stage .stage-explore { width:46px; height:46px; min-height:0; padding:0; justify-content:center; border-radius:50% }
   .dna-stage .stage-explore span { display:none }
-  body[data-view=journal]:has(.dna-stage) #heading { left:var(--gutter); top:calc(var(--top-h) + 2px) }
-  body[data-view=journal]:has(.dna-stage) #heading .view-tools { display:none }
-  body[data-view=journal]:has(.dna-stage #heading .connections),body:has(#heading .connections) .dna-stage { --lead:48px }
+  body.staged[data-view=journal] #heading { left:var(--gutter); top:calc(var(--top-h) + 2px) }
+  body.staged[data-view=journal] #heading .view-tools { display:none }
+  .dna-stage.dna-hosted { --lead:48px }
   .dna-stage .journal-modes { top:calc(var(--top-h) + 2px + var(--lead)); right:calc(var(--gutter) + 54px); display:flex }
   .dna-stage .journal-modes button { flex:1; min-width:0; min-height:40px; padding:0 4px; justify-content:center }
   .dna-stage .journal-modes button svg { display:none }

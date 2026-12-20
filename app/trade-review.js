@@ -107,6 +107,8 @@ export function connectReview(ctx,r,save){
   const root=document.querySelector('[data-review]')
   if(!root)return
   const broker=ctx.data.broker
+  // The hosted build puts two links under the top bar: the stage steps down for them.
+  root.classList.toggle('dna-hosted',Boolean(document.querySelector('#heading .connections')))
   const unit=broker?broker.currency:'account currency'
   const data=tradeReview(r.rows)
   const state=ctx.review??={lens:'timing',group:{...data.initial},page:0}
