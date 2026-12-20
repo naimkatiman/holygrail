@@ -5,7 +5,7 @@ import { span, reached, horizons, ceilingOf, keepEnd, periods, lost, tally, coun
 import { windowTable } from '../app/reference-table.js'
 import { sizes, field, modeOf, extent, ranked } from '../app/reference-parts.js'
 import { labelLayer } from '../app/reference-labels.js'
-import { scrubbing, LINGER, flatChart } from '../app/reference-flat.js'
+import { scrubbing, LINGER, flatChart, headline } from '../app/reference-flat.js'
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 const rows=JSON.parse(html.match(/<template id="ecb-fixings"[^>]*>([\s\S]*?)<\/template>/)[1])
@@ -223,6 +223,31 @@ test('leaving the view inside the linger leaves no timer to lay out the detached
   s.tap(.2)
   t.mock.timers.tick(LINGER)
   assert.deepEqual(seen,[true])
+})
+
+test('a mouse hover previews windows silently; the selection it returns to and a later commit speak once',()=>{
+  // Each write to the headline is logged with the live setting it lands under.
+  const attrs={'aria-live':'polite'},said=[]
+  const node={setAttribute(k,v){attrs[k]=v}}
+  let current=58
+  const h=headline(node,i=>said.push([i,attrs['aria-live']]),()=>current)
+  h.preview(3);h.preview(4);h.preview(5)
+  h.preview(null)
+  assert.deepEqual(said,[[3,'off'],[4,'off'],[5,'off'],[58,'off']])
+  assert.equal(attrs['aria-live'],'polite')
+  // a click while hovering: the hover ends silently, then the commit is spoken
+  h.preview(6)
+  said.length=0
+  h.preview(null);current=12;said.push([12,attrs['aria-live']])
+  assert.deepEqual(said,[[58,'off'],[12,'polite']])
+  // a finger press stays silent through any hover end until it lifts
+  h.quiet(true);h.preview(7);h.preview(null)
+  assert.equal(attrs['aria-live'],'off')
+  h.quiet(false)
+  assert.equal(attrs['aria-live'],'polite')
+  // a hover that is still on keeps the headline silent after a press lifts
+  h.preview(9);h.quiet(true);h.quiet(false)
+  assert.equal(attrs['aria-live'],'off')
 })
 
 test('the limit handle never leaves a narrow screen',()=>{

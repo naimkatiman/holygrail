@@ -3,6 +3,7 @@ import { referenceScene } from './reference-scene.js'
 import { windowTable } from './reference-table.js'
 import { extent } from './reference-parts.js'
 import { periods, span, reached, horizons, ceilingOf, keepEnd, percent, countLine, tally, limitValue } from './reference-windows.js'
+import { headline } from './reference-flat.js'
 import { icon } from './ui.js'
 
 const pairs=['EUR/USD','USD/MYR','USD/JPY','GBP/USD','EUR/MYR']
@@ -124,9 +125,6 @@ export function mountMarket(el,lite,save){
     jump.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===indices[k])))
     scene.point(i)
   }
-  // A preview never changes the selection. It shows the window under the
-  // pointer the way a finger shows it, and the selection comes back after.
-  function preview(i){show(i===null?current:i)}
   // The reading the kit's chip shows by the finger: the window's days, its
   // change and its cash, the same numbers the headline states, since on a
   // phone the headline is a thumb's length away. The headline's status is
@@ -135,7 +133,9 @@ export function mountMarket(el,lite,save){
     const p=windows[current]
     return p?{what:span(p.start,p.end),value:signed(p.change*100)+'%',money:signed(p.pnl)+' '+fx.pair.slice(-3),sign:p.pnl}:null
   }
-  const quiet=on=>result.setAttribute('aria-live',on?'off':'polite')
+  // A preview never changes the selection. It shows the window under the
+  // pointer the way a finger shows it, and the selection comes back after.
+  const {quiet,preview}=headline(result,show,()=>current)
   const scene=referenceScene(q('.fx-scene'),lite,targets,{select:point,preview,read,quiet,hold(){},current:()=>current})
   // The limit changes the count and the colours. No window is recalculated.
   function count(){

@@ -51,6 +51,24 @@ export function scrubbing(handlers,count,hover,anchor){
   }
 }
 
+// The headline's status speaks a committed selection once. A finger press
+// and a mouse hover both silence it, and the hover's last write, back to the
+// selection, lands before it speaks again, so moving over the bars and
+// leaving them says nothing.
+export function headline(node,show,current){
+  let pressed=false,hovering=false
+  const live=()=>node.setAttribute('aria-live',pressed||hovering?'off':'polite')
+  return {
+    quiet(on){pressed=on;live()},
+    preview(i){
+      hovering=i!==null
+      if(hovering)live()
+      show(hovering?i:current())
+      if(!hovering)live()
+    }
+  }
+}
+
 export const pct=v=>{const n=Math.round(v*1e4)/100;return (n>0?'+':n<0?'−':'')+Math.abs(n)+'%'}
 
 // Flat chart for Lite, for browsers without WebGL and after a lost context:
