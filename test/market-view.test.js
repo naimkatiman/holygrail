@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { span, reached, horizons, ceilingOf, keepEnd, periods } from '../app/reference-windows.js'
+import { span, reached, horizons, ceilingOf, keepEnd, periods, lost, tally, countLine, limitValue } from '../app/reference-windows.js'
+import { windowTable } from '../app/reference-table.js'
 import { sizes, field, modeOf, extent, ranked } from '../app/reference-parts.js'
 import { labelLayer } from '../app/reference-labels.js'
-import { scrubbing, LINGER } from '../app/reference-flat.js'
+import { scrubbing, LINGER, flatChart, headline } from '../app/reference-flat.js'
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 const rows=JSON.parse(html.match(/<template id="ecb-fixings"[^>]*>([\s\S]*?)<\/template>/)[1])
@@ -41,7 +42,7 @@ test('the ranked row runs from the best change to the worst, and the windows pas
   for(let k=1;k<order.length;k++)assert.ok(v[order[k-1]]>=v[order[k]])
   order.forEach((i,k)=>assert.equal(rank[i],k))
   const hits=w.filter(p=>reached(p,1)).length
-  // the last `hits` ranks are exactly the windows that lost more than the limit
+  // the last `hits` ranks are exactly the windows that lost the limit or more
   assert.ok(order.slice(-hits).every(i=>reached(w[i],1)))
   assert.ok(order.slice(0,-hits).every(i=>!reached(w[i],1)))
 })
@@ -79,6 +80,29 @@ test('the frame keeps every bar and the air for its chips inside the field at an
   assert.equal(modeOf({width:390,height:844}),'compact')
   assert.equal(modeOf({width:1356,height:930},{width:1440,height:930}),'wide')
   assert.equal(modeOf({width:1100,height:600},{width:1184,height:600}),'wide')
+})
+
+test('a window that lost exactly the limit counts, and every place that states the count says "or more"',t=>{
+  const w=c=>({start:'2024-12-10',end:'2024-12-17',change:c,pnl:c*1e4})
+  assert.equal(reached(w(-.01),1),true)
+  assert.equal(reached(w(-.005),.5),true)
+  assert.equal(reached(w(-.0099),1),false)
+  const phrase='lost 1% or more',text=h=>h.replace(/<[^>]*>/g,'')
+  assert.equal(lost(1),phrase)
+  // the chip under the headline, the sheet's note and the limit handle's spoken value
+  assert.equal(text(countLine(15,59,1)),'15 of 59 '+phrase)
+  assert.equal(tally(15,59,1),'15 of 59 windows '+phrase)
+  assert.equal(limitValue(15,59,1),'1%, 15 of 59 windows '+phrase)
+  assert.equal(lost(.5),'lost 0.5% or more')
+  // the table under the frame: its caption, its column, and a Yes for the exact limit
+  t.mock.timers.enable({apis:['setTimeout']})
+  const section={innerHTML:''},table=windowTable(section)
+  table.set([w(-.01),w(-.0099)],{quote:'USD',limit:1,span})
+  const page=text(section.innerHTML)
+  assert.ok(page.includes('A window counts when it '+phrase),page)
+  assert.ok(page.includes('L'+phrase.slice(1)),page)
+  assert.deepEqual(section.innerHTML.match(/<td>(<b>Yes<\/b>|No)<\/td>/g),['<td>No</td>','<td><b>Yes</b></td>'])
+  for(const said of [text(countLine(15,59,1)),tally(15,59,1),limitValue(15,59,1),page])assert.doesNotMatch(said,/more than|lost over/i)
 })
 
 // A stand-in for the chip nodes: fixed sizes, a style and a transform.
@@ -168,6 +192,64 @@ test('Best, Worst and Latest stay aside until the finger chip has gone, after a 
   assert.ok(LINGER>1600)
 })
 
+test('leaving the view inside the linger leaves no timer to lay out the detached Lite chart',t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const was=globalThis.ResizeObserver
+  globalThis.ResizeObserver=class{observe(){}disconnect(){}}
+  t.after(()=>{globalThis.ResizeObserver=was})
+  // A zero-size host: every layout() reads its width first and stops there.
+  let reads=0
+  const host=Object.assign(new EventTarget(),{dataset:{},style:{},tabIndex:-1,clientHeight:0,
+    classList:{add(){},remove(){}},setAttribute(){},removeAttribute(){},querySelector:()=>({innerHTML:''}),
+    ownerDocument:{defaultView:{requestAnimationFrame(){}}}})
+  Object.defineProperty(host,'clientWidth',{get(){reads++;return 0}})
+  let at=0
+  const chart=flatChart(host,{marks:[],knob:{},ties:[]},{select:i=>{at=i},preview(){},quiet(){},current:()=>at})
+  chart.set({values:[.01,-.02,.03],steps:1,dates:['a','b','c','d']})
+  // A key step is a scrub that settles 450 ms later; the marks then wait LINGER.
+  const key=new Event('keydown',{cancelable:true})
+  key.key='ArrowRight'
+  host.dispatchEvent(key)
+  assert.equal(at,1)
+  t.mock.timers.tick(450)
+  chart.destroy()
+  const before=reads
+  t.mock.timers.tick(LINGER)
+  assert.equal(reads,before)
+  // and a scrubbing whose view is gone never calls hold again
+  const seen=[],s=scrubbing({quiet(){},hold:on=>seen.push(on),current:()=>0,select(){},read:()=>null},()=>59,()=>{},()=>null)
+  s.start(.5);s.end(.5)
+  s.release()
+  s.tap(.2)
+  t.mock.timers.tick(LINGER)
+  assert.deepEqual(seen,[true])
+})
+
+test('a mouse hover previews windows silently; the selection it returns to and a later commit speak once',()=>{
+  // Each write to the headline is logged with the live setting it lands under.
+  const attrs={'aria-live':'polite'},said=[]
+  const node={setAttribute(k,v){attrs[k]=v}}
+  let current=58
+  const h=headline(node,i=>said.push([i,attrs['aria-live']]),()=>current)
+  h.preview(3);h.preview(4);h.preview(5)
+  h.preview(null)
+  assert.deepEqual(said,[[3,'off'],[4,'off'],[5,'off'],[58,'off']])
+  assert.equal(attrs['aria-live'],'polite')
+  // a click while hovering: the hover ends silently, then the commit is spoken
+  h.preview(6)
+  said.length=0
+  h.preview(null);current=12;said.push([12,attrs['aria-live']])
+  assert.deepEqual(said,[[58,'off'],[12,'polite']])
+  // a finger press stays silent through any hover end until it lifts
+  h.quiet(true);h.preview(7);h.preview(null)
+  assert.equal(attrs['aria-live'],'off')
+  h.quiet(false)
+  assert.equal(attrs['aria-live'],'polite')
+  // a hover that is still on keeps the headline silent after a press lifts
+  h.preview(9);h.quiet(true);h.quiet(false)
+  assert.equal(attrs['aria-live'],'off')
+})
+
 test('the limit handle never leaves a narrow screen',()=>{
   const marks=[node('Worst'),node('Best'),node('Latest')],knob=node('Limit 1%',54),ties=[node(''),node('')]
   const layer=labelLayer({},{marks,knob,ties})
@@ -192,6 +274,27 @@ test('a frame that moves nothing writes nothing to the chips, the handle or the 
   assert.deepEqual(writes,[])
   layer.place({...geometry(20,false),limit:340})
   assert.deepEqual(writes,['Limit.transform'])
+})
+
+test('dragging the limit reads layout once per distinct handle text, never every frame',()=>{
+  const reads=[]
+  const measured=(text,w)=>{
+    const n=node(text,w)
+    delete n.offsetWidth;delete n.offsetHeight
+    Object.defineProperty(n,'offsetWidth',{get(){reads.push(n.textContent);return w}})
+    Object.defineProperty(n,'offsetHeight',{get(){reads.push(n.textContent);return 28}})
+    return n
+  }
+  const marks=[measured('Worst',80),measured('Best',80),measured('Latest',80)],knob=measured('Limit1%',90),ties=[node(''),node('')]
+  const layer=labelLayer({},{marks,knob,ties})
+  layer.place(geometry(20,false))
+  reads.length=0
+  // A drag that steps the limit down and back: each text is new once.
+  const steps=['1.1%','1.2%','1.3%','1.2%','1.1%','1%','1.1%','1.2%','1.3%']
+  steps.forEach((v,k)=>{knob.textContent='Limit'+v;layer.place({...geometry(20,false),limit:300+k*4})})
+  assert.deepEqual(reads,['Limit1.1%','Limit1.1%','Limit1.2%','Limit1.2%','Limit1.3%','Limit1.3%'])
+  // the handle still follows the limit with its measured size
+  assert.deepEqual(at(knob),[702,300+8*4-14])
 })
 
 test('the frame keeps vertical panning for the page without a WebGL stage, so a sideways finger drag in Lite scrubs',()=>{

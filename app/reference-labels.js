@@ -13,12 +13,15 @@ export function labelLayer(host,targets){
   // Every write is skipped when its value is the one already there, so a
   // frame that moves nothing touches no DOM.
   const sizes=new Map(),shown=new Map(),moved=new Map(),placed=[],dots=[]
-  // A chip is measured again only when its own text or the host size changed.
+  // A chip is measured once per text it has shown at this host size, so a
+  // limit drag reads layout only the first time the handle shows a value.
   function size(node,geo){
     const text=node.textContent,k=geo.width+'x'+geo.height+':'+node.className
     let s=sizes.get(node)
-    if(!s||s.text!==text||s.k!==k){s={text,k,w:node.offsetWidth,h:node.offsetHeight};sizes.set(node,s)}
-    return s
+    if(!s||s.k!==k){s={k,texts:new Map()};sizes.set(node,s)}
+    let box=s.texts.get(text)
+    if(!box){box={w:node.offsetWidth,h:node.offsetHeight};s.texts.set(text,box)}
+    return box
   }
   function show(node,on){
     if(shown.get(node)===on)return
