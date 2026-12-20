@@ -66,6 +66,33 @@ test('the closed trade is drawn between its fill and exit candles and marked fre
   assert.equal(m2.closed?.fresh??false,false)
 })
 
+test('a trade that closed this step leads the headline even when its fill has left the phone desk',()=>{
+  const {closed}=states()
+  const ctx={...base,practice:closed}
+  const r=analyze('replay',data,ctx.controls,closed)
+  const row=closed.history.at(-1)
+  assert.ok(r.cursor-row.observedCount===0)
+  const m=deskModel(ctx,r,true)
+  assert.ok(m.points[0].t>row.entryAt,'the fill is off the 14-candle desk')
+  assert.equal(m.closed.from,0)
+  assert.equal(m.closed.cut,true)
+  const html=replay(ctx,r,true)
+  assert.match(html,/data-state="closed"/)
+  assert.match(html,/Time exit|Target hit|Stop hit|Closed/)
+})
+
+test('the plan keeps its true size on the scale: stop and target are inside the axis',()=>{
+  for(const state of Object.values(states())){
+    const ctx={...base,practice:state}
+    const r=analyze('replay',data,ctx.controls,state)
+    for(const narrow of [false,true]){
+      const m=deskModel(ctx,r,narrow)
+      if(!m.plan)continue
+      assert.ok(m.min<=Math.min(m.plan.stop,m.plan.target)&&m.max>=Math.max(m.plan.stop,m.plan.target))
+    }
+  }
+})
+
 test('the candles control names the window the desk draws',()=>{
   // A stored 40 with only 30 revealed is not on offer: the control and the
   // desk both use the nearest larger window.
