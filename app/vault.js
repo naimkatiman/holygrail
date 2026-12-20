@@ -174,7 +174,7 @@ export function connectVault(ctx,r) {
     const bottom=exploring?110:Math.max(40,height-floor+(phone?8:14)+26)
     const inset={top,bottom,left:gutter+(landscape&&head?Math.min(width*.4,head[0]+head[2]):0),right:gutter}
     if(landscape)inset.top=exploring?84:96
-    return {inset,frame:{left:6,top:Math.max(6,inset.top-36),right:width-6,bottom:height-bottom+2},avoid:[explore,head,controls].filter(Boolean)}
+    return {inset,frame:{left:6,top:Math.max(6,inset.top-36),right:width-6,bottom:height-bottom-6},avoid:[explore,head,controls].filter(Boolean)}
   }
   const targets={ties:q('.vault-ties'),chips:Object.values(chips),marks:[chips.worst,chips.recover,chips.flow],bar,room,...chips}
   const speak=()=>result.setAttribute('aria-live',hushed.scrub||hushed.hover?'off':'polite')
@@ -203,7 +203,8 @@ export function connectVault(ctx,r) {
     for(const list of [hi,lo])for(const v of list)if(Number.isFinite(v)){low=Math.min(low,v);high=Math.max(high,v)}
     if(!Number.isFinite(low)){low=-1;high=0}
     const span=Math.max(high-low,recovery?.01:Math.max(1,points[0].balance*.01))
-    const floor=recovery?Math.min(low,0)-span*.14:low-span*.13
+    // Room under the lowest equity for the Worst chip, inside the panel.
+    const floor=recovery?Math.min(low,0)-span*.16:low-span*.17
     const top=recovery?span*.07:high+span*.09
     const format=recovery?v=>Math.abs(v)<1e-12?'Peak':(v*100).toFixed(span<.05?1:0)+'%':v=>(span<10?fraction:whole).format(v)
     const e=episode().selected,worst=pick()
@@ -216,7 +217,8 @@ export function connectVault(ctx,r) {
     const flow=domain.flow
     chips.flow.hidden=flow==null
     chips.flow.innerHTML=flow==null?'':'<span>'+(points[flow].flow>0?'Deposit':'Withdrawal')+'</span><b>'+signed(points[flow].flow)+'</b>'
-    chips.balance.textContent=recovery?'Peak':'Balance'
+    // In Drawdown the level label already says Peak.
+    chips.balance.hidden=recovery
     for(const b of modes)b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
     shown={recovery,worst,e}
     scene.set({n:points.length,hi,lo,values,floor,top,anchor:recovery?0:points[0].balance,format,ticks:axis.ticks,labels:axis.labels,

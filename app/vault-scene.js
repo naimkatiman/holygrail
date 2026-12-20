@@ -330,6 +330,7 @@ function model(host,targets,handlers){
     if(cursor>=0)handlers.cursor(cursor)
     tags.place(tagItems(targets,data,{
       low:i=>p(xAt(i),yAt(data.lo,i),d.face),
+      post:()=>{const a=p(-d.L/2-.06,top(),d.front),b=p(-d.L/2-.06,bottom()-d.foot,d.front);return a&&b?[0,0,a[0],b[1]]:null},
       high:i=>p(xAt(i),yAt(data.hi,i),d.face),
       rim:i=>p(cursor===selected?slide:xAt(i),top()+.05,d.front),
       climb:()=>{const k=Math.round(e.trough+((e.recovered??e.end)-e.trough)*.5);return p(xAt(k),yAt(data.lo,k),d.face)}

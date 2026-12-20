@@ -109,11 +109,14 @@ test('the money axis counts from a round level of the kit step near the opening 
 
 test('chips claim space in a fixed order: the cursor date first, the equity name on the falling side',()=>{
  const t={cursor:'c',worst:'w',recover:'r',flow:'f',balance:'b',equity:'e'}
- const spot={low:i=>[i,0],high:i=>[i,1],rim:i=>[i,9],climb:()=>[5,5]}
- const items=tagItems(t,{worst:3,episode:{},flow:null,named:2,n:9},spot,-1)
+ const spot={low:i=>[i,0],high:i=>[i,1],rim:i=>[i,9],climb:()=>[5,5],post:()=>[0,0,60,400]}
+ const all=tagItems(t,{worst:3,episode:{},flow:null,named:2,n:9},spot,-1)
+ // The level labels' column is claimed before any chip, so no chip covers a number.
+ assert.deepEqual(all[0].zone,[0,0,60,400])
+ const items=all.slice(1)
  assert.deepEqual(items.map(x=>x.node),['c','w','r','f','b','e'])
  assert.equal(items[0].at,null)
- assert.deepEqual(tagItems(t,{worst:3,episode:null,flow:4,named:2,n:9},spot,6)[0].at,[6,9])
+ assert.deepEqual(tagItems(t,{worst:3,episode:null,flow:4,named:2,n:9},spot,6)[1].at,[6,9])
  assert.equal(items[3].at,null)
  assert.deepEqual(items[5].sides[0],'left')
  // The name sits halfway up the fall into the worst moment.

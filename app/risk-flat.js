@@ -84,6 +84,8 @@ export function edgeRuns(values,x,y){
 // comes first so a held reading always has its place on the rim.
 export function tagItems(t,data,spot,cursor){
   return [
+    // The level labels' column: no chip covers a number.
+    {zone:spot.post?spot.post():null},
     {node:t.cursor,at:cursor>=0?spot.rim(cursor):null,sides:['above','below'],gap:4},
     {node:t.worst,at:data.worst!=null?spot.low(data.worst):null,sides:['below','left','right']},
     {node:t.recover,at:data.episode?spot.climb():null,sides:['right','left','below']},
@@ -114,14 +116,13 @@ export function flatVault(host,targets,handlers){
     room=targets.room({width:w,height:h},false)
     const small=w<700,inset=room.inset,most=small?4:6
     const x0=inset.left,x1=Math.max(x0+40,w-inset.right),yTop=inset.top,yLow=Math.max(yTop+60,h-inset.bottom)
-    const post=small?50:66,foot=small?14:16
+    const post=small?62:70,foot=small?14:16
     const left=x0+post,right=Math.max(left+20,x1-10),top=yTop+10,bottom=Math.max(top+20,yLow-foot)
     const scale=(bottom-top)/Math.max(1e-12,data.top-data.floor)
     area={left,right,top,bottom,scale,x0,x1,yTop,yLow}
     const ref=anchored(data.floor,data.top,most,data.anchor)
     const r=(x,y,wd,ht,rx,cls)=>'<rect class="'+cls+'" x="'+f(x)+'" y="'+f(y)+'" width="'+f(Math.max(0,wd))+'" height="'+f(Math.max(0,ht))+'" rx="'+Math.max(0,rx)+'"/>'
-    let body='<defs><linearGradient id="vault-fire" gradientUnits="userSpaceOnUse" x1="0" y1="'+f(top)+'" x2="0" y2="'+f(bottom)+'"><stop offset="0" stop-color="#dca98f"/><stop offset="1" stop-color="#a5432f"/></linearGradient></defs>'
-    body+=r(x0,yTop,x1-x0,yLow-yTop,12,'vault-base')+r(left-4,top-6,right-left+8,bottom-top+12,5,'vault-niche')
+    let body=r(x0,yTop,x1-x0,yLow-yTop,12,'vault-base')+r(left-4,top-6,right-left+8,bottom-top+12,5,'vault-niche')
     const e=data.episode
     if(e){const a=xAt(e.trough),b=xAt(e.end);body+=r(a,top-6,b-a,bottom-top+12,0,'vault-span'+(e.recovered==null?' open':''))}
     for(const v of levels(data.floor-ref,data.top-ref,most)){
@@ -129,12 +130,25 @@ export function flatVault(host,targets,handlers){
       if(y<top-5||y>bottom+5)continue
       body+='<path class="vault-grid" d="M'+f(left-4)+' '+f(y)+'H'+f(right+4)+'"/><path class="vault-notch" d="M'+f(left-12)+' '+f(y)+'h7"/>'
     }
-    for(const run of bandRuns(data.hi,data.lo,xAt,v=>yOf(v))){
-      const upper=run.map(p=>[p[0],p[1]]),lower=run.map(p=>[p[0],p[2]]).reverse()
-      body+='<path class="vault-mass'+(run.sign>0?' gain':'')+'" d="'+path(upper.concat(lower))+'Z"/>'
-      // The equity edge is drawn only where the gap is wide enough to read; shallow teeth stay a wash.
-      body+='<path class="vault-edge'+(run.sign>0?' gain':'')+'" d="'+path(run.map(p=>[p[0],p[2]]))+'"/>'
+    // The band in five tones by width, as on the model: a sliver is a pale
+    // wash, the widest gap is fired deep, and the equity edge is inked only
+    // where the gap is wide enough to read.
+    const runs=bandRuns(data.hi,data.lo,xAt,v=>yOf(v))
+    let widest=1e-9
+    for(const run of runs)for(const p of run)widest=Math.max(widest,Math.abs(p[2]-p[1]))
+    const tones=['','','','',''],edges=['',''],gains=['','']
+    for(const run of runs)for(let k=0;k+1<run.length;k++){
+      const a=run[k],b=run[k+1],t=Math.max(Math.abs(a[2]-a[1]),Math.abs(b[2]-b[1]))/widest
+      const quad='M'+f(a[0])+' '+f(a[1])+'L'+f(b[0])+' '+f(b[1])+'L'+f(b[0])+' '+f(b[2])+'L'+f(a[0])+' '+f(a[2])+'Z'
+      const line='M'+f(a[0])+' '+f(a[2])+'L'+f(b[0])+' '+f(b[2])
+      if(run.sign>0){gains[0]+=quad;if(t>.06)gains[1]+=line;continue}
+      tones[Math.min(4,Math.floor(Math.sqrt(t)*5))]+=quad
+      if(t>.06)edges[t>.25?1:0]+=line
     }
+    tones.forEach((d,k)=>{if(d)body+='<path class="vault-mass t'+k+'" d="'+d+'"/>'})
+    if(gains[0])body+='<path class="vault-mass gain" d="'+gains[0]+'"/>'
+    edges.forEach((d,k)=>{if(d)body+='<path class="vault-edge'+(k?' deep':'')+'" d="'+d+'"/>'})
+    if(gains[1])body+='<path class="vault-edge gain" d="'+gains[1]+'"/>'
     if(e){
       const stop=e.recovered??e.end,climb=[]
       for(let i=e.trough;i<=stop;i++)climb.push(at(data.lo,i))
@@ -162,7 +176,7 @@ export function flatVault(host,targets,handlers){
     const e=data.episode,cursor=hovered>=0?hovered:held?selected:-1
     if(cursor>=0)handlers.cursor(cursor)
     tags.place(tagItems(targets,data,{
-      low:i=>at(data.lo,i),high:i=>at(data.hi,i),rim:i=>[xAt(i),area.top-6],
+      low:i=>at(data.lo,i),high:i=>at(data.hi,i),rim:i=>[xAt(i),area.top-6],post:()=>[0,0,area.left-6,area.yLow],
       climb:()=>{const k=Math.round(e.trough+((e.recovered??e.end)-e.trough)*.5);return at(data.lo,k)}
     },cursor),room.frame,room.avoid)
   }
