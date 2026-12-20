@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs'
 import { exampleWithCharges } from '../lib/examples.js'
 import { analyze } from '../lib/workspace.js'
 import { tradeReview } from '../lib/trade-review.js'
-import { wide, slim, slots, measure, level, tray, tileAt, rows } from '../app/journal-layout.js'
+import { wide, slim, slots, measure, level, tray, tileAt, rows, pockets, SEAT } from '../app/journal-layout.js'
 import { labelLayer } from '../app/journal-labels.js'
-import { money, shade, bucketTable, reviewPanel } from '../app/trade-review.js'
+import { money, shade, bucketTable, reviewPanel, finding, leak } from '../app/trade-review.js'
 import { trader } from '../app/portfolio-view.js'
 import { defaults } from '../lib/proof.js'
 
@@ -33,30 +33,67 @@ test('the face is only as deep as the deepest loss plus its label room',()=>{
 test('each tray row ends at its total, also when the smallest trades share a tile',()=>{
   const up=Array.from({length:120},(_,i)=>120-i),down=[-50,-30,-5]
   const split={up,upAt:up.map((_,i)=>i),down,downAt:down.map((_,i)=>120+i)}
-  const lv={up:1,down:1,most:up.reduce((a,b)=>a+b,0)}
-  const size=measure(lv,wide,4)
-  const t=tray(split,lv,wide,size)
-  close(t.ends.win-t.start,lv.most*t.per,1e-6)
+  const total=up.reduce((a,b)=>a+b,0)
+  const size=measure({up:1,down:1},wide,4)
+  // A trade shorter than a tenth of a unit is too short to see: it joins the rest.
+  const t=tray(split,wide,size,.1)
+  close(t.ends.win-t.start,total*t.per,1e-6)
   close(t.ends.loss-t.start,85*t.per,1e-6)
-  const merged=t.tiles.filter(tile=>tile.at<0)
-  assert.equal(merged.length,1)
-  // The merged tile names no single trade, so it is never picked.
-  const r=rows(size)
-  assert.equal(tileAt(t,(merged[0].x0+merged[0].x1)/2,r.win),-1)
+  // Trades too short to touch are fine ribs at their true length, never picked.
+  const ribs=t.tiles.filter(tile=>tile.fine)
+  assert.ok(ribs.length>0&&ribs.every(tile=>tile.at<0))
+  const r=rows(size),rib=ribs.find(tile=>tile.row===1)
+  assert.equal(tileAt(t,(rib.x0+rib.x1)/2,r.win),-1)
+  for(const tile of t.tiles.filter(tile=>tile.at>=0))assert.ok(Math.abs(tile.v)*t.per>=.1)
+  // A row holds at most 90 tiles: the smallest trades past that share the last rib.
   assert.equal(t.tiles.filter(tile=>tile.row===1).length,90)
+  assert.equal(tray(split,wide,size,0,200).tiles.filter(tile=>tile.row===1).length,120)
 })
 
-test('the trades start under the selected block and stay inside the tray',()=>{
-  const split={up:[30,20],upAt:[0,1],down:[-60],downAt:[2]}
-  const lv={up:1,down:1,most:60}
-  const size=measure(lv,slim,4)
-  const list=slots(6,slim),left=-slim.length/2+.14,right=left+slim.length-.28
-  const first=tray(split,lv,slim,size,90,list[1].x0)
-  close(first.start,list[1].x0)
-  const last=tray(split,lv,slim,size,90,list[5].x0)
-  assert.ok(last.start<list[5].x0)
-  assert.ok(Math.max(last.ends.win,last.ends.loss)<=right+1e-9)
-  assert.ok(tray(split,lv,slim,size).start>=left)
+test('the longer row takes the tray share from its left edge, the shorter one the same scale',()=>{
+  const split={up:[30,20],upAt:[0,1],down:[-60,-40],downAt:[2,3]}
+  for(const form of [wide,slim]){
+    const size=measure({up:1,down:1},form,4)
+    const t=tray(split,form,size)
+    close(t.start,-form.length/2+.14)
+    close(t.ends.loss-t.start,(form.length-.28)*form.tray)
+    close(t.ends.win-t.start,(t.ends.loss-t.start)/2)
+    assert.ok(t.end>Math.max(t.ends.win,t.ends.loss),'the captions keep the tray end')
+  }
+  // A trade long enough to touch keeps its rank, so a tap names it.
+  const one=tray({up:[50,1],upAt:[7,9],down:[],downAt:[]},wide,measure({up:1,down:1},wide,4),.2)
+  assert.deepEqual(one.tiles.map(tile=>tile.at),[7,-1])
+})
+
+test('every loss is a pocket cut down from the top, as deep as its bar',()=>{
+  const size=measure({up:200,down:80},slim,6,.3,.12)
+  const values=[-80,40,null,-1,200,0]
+  const cut=pockets(values,slim,size),list=slots(6,slim)
+  assert.equal(cut.length,2)
+  close(cut[0].depth,80*size.scale+SEAT)
+  // A tiny loss is still a pocket you can see.
+  close(cut[1].depth,.12+SEAT)
+  assert.ok(cut[0].x0<list[0].x-list[0].w/2&&cut[0].x1>list[0].x+list[0].w/2)
+  assert.ok(cut.every(p=>p.depth<size.pit),'every pocket ends above the lip')
+})
+
+test('each lens opens on its finding and its tab says the leak in one figure',()=>{
+  const data=exampleWithCharges(),r=analyze('journal',data),t=tradeReview(r.rows)
+  const timing=finding('timing',t.timing,t.initial.timing)
+  assert.equal(timing,1)
+  assert.equal(leak('timing',t.timing[timing]).text,money(t.timing[1].value))
+  // Every cap would cost money in this file: size opens on the usual model and says so.
+  const size=finding('size',t.size,t.initial.size)
+  assert.equal(size,t.initial.size)
+  assert.equal(leak('size',t.size[size]).text,'no leak')
+  const costs=finding('costs',t.costs,t.initial.costs)
+  assert.equal(t.costs[costs].label,'Commission')
+  assert.equal(leak('costs',t.costs[costs]).tone,'loss')
+  // A cap that would have saved money is the size finding.
+  const saved=[{value:-5},{value:12},{value:30},{value:null}]
+  assert.equal(finding('size',saved,0),2)
+  assert.equal(leak('size',saved[2]).tone,'gain')
+  assert.equal(leak('costs',{value:null}).text,'no data')
 })
 
 test('sign and shade agree at every boundary: no red zero, no unsigned gain',()=>{
