@@ -189,7 +189,8 @@ function model(host,targets,handlers){
     if(!data||!lay||!now.length)return null
     const n=nowX(),p=(x,y,z)=>stage.project(x,y,z,spot)?.slice()||[0,0]
     const left=p(-lay.wide/2,TOP/2,0)[0],now0=p(n,TOP/2,SHELF)[0],right=p(lay.wide/2+LIP*.3,TOP/2,SHELF)[0]
-    const top=p(n,TOP,SHELF)[1],bottom=p(n,0,SHELF)[1]
+    // The band labels may use: where the front of the pane and the board overlap on screen.
+    const top=Math.max(p(n,TOP,SHELF)[1],p(n,TOP,0)[1]),bottom=Math.min(p(n,0,SHELF)[1],p(n,0,0)[1])
     return {left,now:now0,right,top,bottom,n:now.length,edge:v=>p(-lay.wide/2,Y(v),0)[1],under:i=>(p(now[i].x,0,0)[1]+p(now[i].x,-lay.base,0)[1])/2,small:lay.small,width:stage.width,height:stage.height,
       y:v=>p(n,shelf(v),SHELF)[1],x:i=>p(now[i].x,TOP/2,BODY)[0],high:i=>p(now[i].x,Y(now[i].h),BODY)[1]}
   }

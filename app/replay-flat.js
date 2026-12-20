@@ -8,7 +8,9 @@ export function frameOf(host,targets,size,compact,exploring=false){
   const base=host.getBoundingClientRect(),result=targets.result.getBoundingClientRect(),bar=targets.bar.getBoundingClientRect()
   // On a phone the progress strip sits on the bar: the board ends above it.
   const strip=targets.corner?.getBoundingClientRect(),low=strip&&strip.height&&strip.top>base.top+size.height/2?Math.min(bar.top,strip.top):bar.top
-  const top=Math.max(compact?96:120,result.bottom-base.top+(compact?8:18))
+  // Where the corner buttons sit at the top (landscape phone), the board starts under them.
+  const high=strip&&strip.height&&strip.bottom<base.top+size.height/2?strip.bottom-base.top+10:0
+  const top=Math.max(compact?96:120,result.bottom-base.top+(compact?8:18),high)
   const bottom=exploring?112:Math.max(40,base.top+size.height-low+(compact?8:22))
   const side=compact?6:Math.max(28,size.width*.035)
   return {top,bottom,left:side,right:side}

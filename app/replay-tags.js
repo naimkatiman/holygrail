@@ -112,7 +112,7 @@ export function tagLayer(targets){
       const y=on?Math.max(g.top,Math.min(g.bottom,g.y(value))):NaN
       return {y,h:on?h:0,keep:keep&&on}
     })
-    const tops=stack(items,g.top+2,g.bottom-2,5,held?1e9:16)
+    const tops=stack(items,g.top+8,g.bottom-8,5,held?1e9:16)
     keyed.forEach(([node,,,side],k)=>{
       const [w]=dims(node),t=tops[k]
       if(t==null){put(node,0,0,false);return}
