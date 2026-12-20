@@ -36,11 +36,15 @@
    the stage 16 to 24px below the first screen. */
 body.staged[data-view=market] #heading { margin:0 }
 
+/* FX is the landing view: until the first view renders, the empty content
+   holds a full screen so the footer does not show and then jump away. */
+body:not([data-view]) #content:empty { min-height:100svh }
+
 /* Headline: the shown window's change, its period, the position that made it
    and how often the period lost more than the limit. */
 .fx-head { position:absolute; z-index:3; left:calc(var(--gut) + 4px); right:var(--gut); top:calc(var(--top-h,64px) + 2px); display:grid; grid-template-columns:auto 1fr; align-items:end; gap:4px 40px; pointer-events:none }
 .fx-head button { pointer-events:auto }
-.fx-result { grid-row:1/3 }
+.fx-result { grid-column:1; grid-row:1/3 }
 .fx-result p,.fx-head p { margin:0 }
 .fx-figure { display:flex; align-items:baseline; gap:12px }
 .fx-figure strong { font:640 clamp(64px,6.6vw,104px)/.98 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; letter-spacing:-.05em; color:var(--text,#131f38); margin-left:-.04em; font-variant-numeric:tabular-nums }
@@ -54,8 +58,10 @@ body.staged[data-view=market] #heading { margin:0 }
 .fx-row { display:flex; align-items:center; gap:8px; min-width:0 }
 /* On wide screens the position and the count keep the right of the headline,
    so a wider or narrower figure never moves them. */
-.fx-head>.fx-row,.fx-head>.fx-count { justify-self:end }
+.fx-head>:where(.fx-row) { justify-self:end; grid-column:2; grid-row:1/4; align-self:start }
+/* The count sits under the change it qualifies: the two halves of the answer. */
 .fx-count { font-size:15px; color:#3a4763; padding:0 0 4px 4px }
+.fx-head>:where(.fx-count) { grid-column:1; grid-row:3; font-size:16px; padding:6px 0 0 }
 .fx-count b { font-weight:700; font-variant-numeric:tabular-nums; color:var(--text,#131f38) }
 .fx-count b.tone[data-tone=flat] { color:var(--text,#131f38) }
 .fx-count b.tone[data-tone=flat]::before { display:none }
@@ -77,7 +83,7 @@ body.staged[data-view=market] #heading { margin:0 }
 /* Chips on the frame: one style, fixed lanes. */
 .fx-pin { position:absolute; left:0; top:0; z-index:2; will-change:transform }
 .fx-when,.fx-marks [data-fx=jump] { display:flex; align-items:center; gap:7px; height:30px; padding:0 12px 1px; border-radius:999px; font-size:13px; color:#3a4763; white-space:nowrap; font-variant-numeric:tabular-nums }
-.fx-when { background:#131f38; color:#fff; font-weight:650; pointer-events:none; box-shadow:0 6px 16px #131f3833 }
+.fx-when { box-sizing:border-box; justify-content:center; background:#131f38; color:#fff; font-weight:650; pointer-events:none; box-shadow:0 6px 16px #131f3833 }
 .fx-when:empty { display:none }
 .fx-marks [data-fx=jump] b { font-size:14px; font-weight:680 }
 .fx-marks [data-fx=jump]:before { content:""; position:absolute; inset:-7px -3px }

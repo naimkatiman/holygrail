@@ -10,7 +10,7 @@ import { levels } from '../lib/levels.js'
 // frame under the headline. Value labels sit on the right of the frame and
 // the limit handle straddles its left edge. In explore mode the headline and
 // the bar step aside: the frame fills the screen between Close and the strip.
-const LANE=42,NARROW=34
+const LANE=42,NARROW=40
 export function frameOf(host,targets,size,mode,exploring=false){
   const base=host.getBoundingClientRect(),head=targets.head.getBoundingClientRect(),bar=targets.bar.getBoundingClientRect()
   if(exploring)return {top:(mode==='compact'?134:100)+LANE,bottom:112+LANE,left:mode==='wide'?Math.max(120,size.width*.08):30,right:mode==='wide'?Math.max(90,size.width*.06):46}
@@ -99,7 +99,7 @@ export function flatChart(host,targets,handlers){
       return {x:X(f.x(i+steps)),tip:v>=0?y0-tall:y0+tall,root:y0,gain:v>=0}
     }
     labels.place({width:w,height:h,compact:d.compact,bar,shown:at,held,indices:data.indices,limit:on?limitY:null,
-      field:{left:X(d.in0),right:X(d.in1),top:Y(d.top),bottom:Y(-d.mb)},lanes:{top:Y(d.yt)-8,bottom:Y(d.yb)+8}})
+      field:{left:X(d.in0),right:X(d.in1),top:Y(d.top),bottom:Y(-d.mb)},lanes:{top:Y(d.yt)-6,bottom:Y(d.yb)+6}})
   }
   function hover(i){
     if(i===hovered)return

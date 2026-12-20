@@ -11,9 +11,10 @@ const EDGE=8,GAP=8
 export function labelLayer(host,targets){
   const sizes=new Map(),shown=new Map(),placed=[],dots=[]
   // A chip is measured again only when its own text or the host size
-  // changed, so a scrub frame reads layout for the travelling tag at most.
+  // changed. The travelling tag holds one width per dataset (its min-width
+  // fits the longest date), so a scrub frame never reads layout.
   function size(node,geo){
-    const text=node.textContent,k=geo.width+'x'+geo.height+':'+node.className
+    const text=node.dataset.fixed?node.style.minWidth:node.textContent,k=geo.width+'x'+geo.height+':'+node.className
     let s=sizes.get(node)
     if(!s||s.text!==text||s.k!==k){s={text,k,w:node.offsetWidth,h:node.offsetHeight};sizes.set(node,s)}
     return s

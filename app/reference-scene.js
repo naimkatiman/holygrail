@@ -70,7 +70,7 @@ function model(host,targets,handlers){
       const fresh=sizes(next,(size.width-inset.left-inset.right)/Math.max(40,size.height-inset.top-inset.bottom))
       if(!d||fresh.mode!==d.mode||fresh.H!==d.H){d=fresh;mode=next;if(stage)build();if(data)rescale()}
     }
-    return {azimuth:d.compact?.012:.018,elevation:d.compact?.07:.085,box:[[d.x0,d.yb,d.zb-.12],[d.x1,d.yt,d.zf]],inset}
+    return {azimuth:d.compact?-.012:-.018,elevation:d.compact?.07:.085,box:[[d.x0,d.yb,d.zb-.12],[d.x1,d.yt,d.zf]],inset}
   }
   // Numbered levels on the right of the frame and month names in the lip.
   function rescale(){
@@ -202,7 +202,7 @@ function model(host,targets,handlers){
     }
     const tl=at(d.in0,d.top,d.zf),br=at(d.in1,-d.mb,d.zf),top=at(0,d.yt,d.zf),low=at(0,d.yb,d.zf),limit=on?at(d.in0,f.y0-level*f.K,d.zf):null
     return {width:stage.width,height:stage.height,compact:d.compact,bar,shown:shown(),held,indices:data.indices,limit:limit?limit[1]:null,
-      field:{left:tl?.[0]??0,right:br?.[0]??0,top:tl?.[1]??0,bottom:br?.[1]??0},lanes:{top:(top?.[1]??0)-8,bottom:(low?.[1]??0)+8}}
+      field:{left:tl?.[0]??0,right:br?.[0]??0,top:tl?.[1]??0,bottom:br?.[1]??0},lanes:{top:(top?.[1]??0)-6,bottom:(low?.[1]??0)+6}}
   }
   const own={...handlers,hold:on=>{held=on;stage?.invalidate(false)}}
   function start(){

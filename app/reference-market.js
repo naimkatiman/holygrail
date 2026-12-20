@@ -68,7 +68,7 @@ export function mountMarket(el,lite,save){
     </div>
     <div class="fx-scene"><svg width="100%" height="100%" aria-hidden="true"></svg></div>
     <svg class="fx-ties" aria-hidden="true" width="100%" height="100%"><path/><path/><path/></svg>
-    <span class="fx-when fx-pin" aria-hidden="true"></span>
+    <span class="fx-when fx-pin" data-fixed="1" aria-hidden="true"></span>
     <div class="fx-marks">${[1,0,2].map(k=>`<button type="button" class="fx-pin" data-fx="jump" value="${k}"></button>${k===1?'<button type="button" class="fx-knob fx-pin" role="slider" aria-orientation="vertical" aria-label="Loss limit" aria-valuemin="0.1"><i aria-hidden="true"></i><span>Limit</span><b id="fx-knob-value"></b></button>':''}`).join('')}</div>
     <div class="fx-bar">
       <div class="fx-periods" role="group" aria-label="Holding period, with each period's change for the shown end date">${periods.map(n=>`<button type="button" data-fx="steps" value="${n}"><i style="--tone:${tones[n]}"></i><span>${n}d</span><b class="tone"></b></button>`).join('')}</div>
@@ -221,6 +221,12 @@ export function mountMarket(el,lite,save){
     scene.set({values:windows.map(p=>p.change),steps:fx.steps,dates,rates,low:Math.min(...rates),high:Math.max(...rates),
       lo:span_.lo,hi:span_.hi,limit:fx.limit/100,indices,
       lanes:periods.filter(n=>n!==fx.steps).map(n=>({steps:n,values:span_.bySlot[n],tone:tones[n]}))})
+    // The tag keeps the width of its longest date for this dataset, read
+    // once here so a scrub never measures it.
+    const longest=windows.reduce((a,p)=>{const t=span(p.start,p.end);return t.length>a.length?t:a},'')
+    when.style.minWidth=''
+    when.textContent=longest
+    when.style.minWidth=Math.ceil(when.getBoundingClientRect().width)+'px'
     // The same end date in the new period, or the nearest window to it.
     // A first visit opens on the latest window.
     let keep=fx.end?windows.findIndex(p=>p.end>=fx.end):-1
