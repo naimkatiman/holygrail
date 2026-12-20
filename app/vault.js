@@ -126,10 +126,15 @@ export function clearVault() {
 
 // The equity edge is named halfway up the fall into the worst moment, so the chip points at the line that matters and never
 // competes with the Worst chip for one place.
-// The named moment (worst, recovered, deposit) within one snapshot of i, else i.
-export function detent(i,keys){
-  for(const k of keys)if(k!=null&&Math.abs(k-i)<=1)return k
-  return i
+// The snapshot a pointer at x (in snapshots along the axis, gap px apart on screen) picks. Snapshots 6 px or more apart
+// each keep their own place; closer than that a lifting finger cannot hold one, so the nearest named moment (worst,
+// recovered, deposit, now) within 8 px of the pointer takes it.
+export function detent(x,keys,gap){
+  const i=Math.round(x)
+  if(!(gap>0&&gap<6))return i
+  let key=i,far=Infinity
+  for(const k of keys){const d=k==null?Infinity:Math.abs(k-x)*gap;if(d<=8&&d<far){far=d;key=k}}
+  return key
 }
 
 // The word beside the headline: which named moment the snapshot is, if any.
@@ -195,10 +200,10 @@ export function connectVault(ctx,r) {
   const speak=()=>result.setAttribute('aria-live',hushed.scrub||hushed.hover?'off':'polite')
   const handlers={
     select:(i,live)=>select(i,live),
-    // A finger or pointer passing within one snapshot of a named moment lands on it, with a tick where the phone can.
-    detent(i){
-      const key=detent(i,[shown?.worst,shown?.e?.end,domain.flow,last])
-      if(key!==i&&key!==index)navigator.vibrate?.(8)
+    // A finger or pointer passing close to a named moment on a dense file lands on it, with a tick where the phone can.
+    detent(x,gap,tick){
+      const key=detent(x,[shown?.worst,shown?.e?.end,domain.flow,last],gap)
+      if(tick&&key!==Math.round(x)&&key!==index)navigator.vibrate?.(8)
       return key
     },
     current:()=>index,
