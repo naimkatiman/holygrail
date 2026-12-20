@@ -41,7 +41,8 @@ export function signalChart(host,targets,handlers){
       if(w<2||h<2){room=null;return}
       // No handle rides the flat drawing, so its right side only needs the lane's levels.
       const inset=handlers.inset({width:w,height:h},w<700,false)
-      room={w,h,inset:{...inset,right:Math.min(inset.right,w<700?20:64)}}
+      // A phone keeps 34 px: the last exit's tag leans left on a stem 24 px from its right end and stays off the screen edge.
+      room={w,h,inset:{...inset,right:Math.min(inset.right,w<700?34:64)}}
     }
     const {w,h,inset}=room,compact=w<700,k=compact?TALL:SHARE
     const left=inset.left+(compact?34:48),right=w-inset.right,top=inset.top,bottom=h-inset.bottom-22

@@ -128,7 +128,9 @@ body:not([data-view]) #content:empty~footer { visibility:hidden }
 
 /* The bar: Costs and the chart switch. */
 .sp-bar { position:absolute; z-index:4; left:50%; bottom:var(--rest); translate:-50% 0; display:flex; align-items:center; gap:8px; padding:7px; border-radius:999px;
-  background:#ffffffe0; border:1px solid #fff; -webkit-backdrop-filter:blur(16px) saturate(1.25); backdrop-filter:blur(16px) saturate(1.25); box-shadow:var(--clay-shadow) }
+  background:#fffffff2; border:1px solid #fff; box-shadow:var(--clay-shadow) }
+/* No backdrop blur on the bar: over a live canvas it re-blurred every scrub
+   frame and pushed the phone's p95 frame from 17 to 33-50 ms. */
 .sp-setup { position:relative }
 .sp-stage .sp-summary { display:flex; align-items:center; gap:10px; min-height:44px; padding:0 16px 0 14px; border-radius:999px; font-size:14px; color:var(--text-3); white-space:nowrap; cursor:pointer; list-style:none }
 .sp-summary::-webkit-details-marker { display:none }
