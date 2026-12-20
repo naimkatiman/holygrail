@@ -71,7 +71,7 @@ export function attemptReview(history,index,market) {
     <small title="${exact(t)}">${clock(t)}</small></div>`
   const proof=tidy(timeline(row,market,true),show)
   return `<article class="inspect practice-review">
-    ${reviewStrip(history,index)}
+    ${row.sample?'<div class="order-strip"><div><h3>Sample trade</h3></div></div>':reviewStrip(history,index)}
     <div class="inspect-head">
       <div class="row">${direction(row.dir)} <strong>${escape(row.symbol)}</strong> ${resultBadge(row)}</div>
       <div><span>Net</span><strong class="${tone(row.net)}">${row.net==null?'Unscored':multiple(row.net)}</strong></div>
