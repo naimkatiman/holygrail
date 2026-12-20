@@ -336,7 +336,7 @@ function model(host,targets,handlers){
     return p?[p[0],p[1]]:null
   }
   // The pin's head is kept clear too, so a tag never sits on the marker.
-  const headAt=[0,0],pinBox={x:0,y:0,w:0,h:0}
+  const headAt=[0,0],pinBox={x:0,y:0,w:0,h:0,soft:true}
   function drawn(){
     if(!field||!view.text)return
     const p=meshes.head.position,r=small?16:22

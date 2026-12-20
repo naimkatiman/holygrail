@@ -60,7 +60,8 @@ export function mapLabels(host){
   const hits=(a,b)=>a.x<b.x+b.w+GAP&&a.x+a.w+GAP>b.x&&a.y<b.y+b.h+GAP&&a.y+a.h+GAP>b.y
   // spec.labels: [{key, kind, text, tone, at:[x,y], align:'center'|'left'|'right', valign:'top'|'middle'|'bottom',
   //   tries:[[dx,dy],...], keep:true (clamp inside instead of dropping), lead:[x,y]}] in priority order.
-  // spec.avoid: [{x,y,w,h}] boxes no label may cover (the pin, the explore button).
+  // spec.avoid: [{x,y,w,h,soft}] boxes no label may cover (the headline, the bar, the explore button);
+  //   a soft one (the pin) only keeps off the labels that may move or drop.
   function place(spec){
     const width=spec.width,height=spec.height,placed=[...(spec.avoid||[])]
     const want=width>=700?large:small
@@ -87,7 +88,8 @@ export function mapLabels(host){
         if(l.keep){x=Math.max(EDGE,Math.min(width-EDGE-w,x));y=Math.max(EDGE,Math.min(height-EDGE-h,y))}
         const b={x,y,w,h}
         if(x<EDGE||y<EDGE||x+w>width-EDGE||y+h>height-EDGE)continue
-        if(placed.some(p=>hits(b,p)))continue
+        // A soft box (the pin) gives way to the labels that must stay: the marker chips.
+        if(placed.some(p=>hits(b,p)&&!(p.soft&&l.keep)))continue
         box=b
         break
       }

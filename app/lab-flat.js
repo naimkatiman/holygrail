@@ -57,7 +57,7 @@ export function flatBoard(host,targets,handlers){
     const top=result?result.y+result.h:80,below=bar?bar.y:height
     if(result&&bar&&bar.x+bar.w<width*.5&&width>height*1.5)return {top:84,bottom:48,left:Math.max(result.x+result.w,bar.x+bar.w)+28,right:96}
     if(phone({width}))return {top:top+40,bottom:height-below+66,left:16,right:48}
-    return {top:top+44,bottom:height-below+74,left:Math.max(48,width*.05),right:Math.max(120,width*.09)}
+    return {top:top+64,bottom:height-below+74,left:Math.max(48,width*.05),right:Math.max(120,width*.09)}
   }
   function layout(){
     const width=host.clientWidth,height=host.clientHeight
@@ -105,7 +105,7 @@ export function flatBoard(host,targets,handlers){
     out+='<circle class="lab-pin'+(held?' held':'')+'" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+(held?11:9)+'"/>'
     g.innerHTML=out
     // The pin is kept clear of every label, as on the model.
-    const keep=[...avoid,{x:x-14,y:y-14,w:28,h:28}]
+    const keep=[...avoid,{x:x-14,y:y-14,w:28,h:28,soft:true}]
     if(view.text)labels.place(mapSpec({...view.text,mark:{...view.text.mark,u:mark.u,v:mark.v},hover:view.hover&&view.text.hover?{...view.text.hover,u:view.hover.u,v:view.hover.v}:null,ghost:view.ghost},spot,{width:area.width,height:area.height,avoid:keep}))
   }
   const later=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;moving()})}
