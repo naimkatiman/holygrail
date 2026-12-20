@@ -37,6 +37,14 @@ export function finding(lens,groups,initial){
   return at>=0?at:initial
 }
 // What a lens tab says before it is opened: the leak it found, or none.
+// The kit's chip while a finger, pointer or key scrubs: the bucket and its
+// trades on one line, its net under it. Two lines, so it covers little, and the
+// same for a finger as for a pointer.
+export function chipFor(lens,group,n,broker=null){
+  if(!group)return null
+  const what=(lens==='timing'?named(group).replace(' UTC',''):lens==='size'?group.short+' cap':group.label)+' · '+count(n)
+  return {what,value:group.value===null?'no data':money(group.value)+(broker?' '+broker.currency:''),sign:group.value??0}
+}
 export function leak(lens,group){
   if(!group||group.value===null)return {text:'no data',tone:'flat'}
   const bad=lens==='size'?group.value>=.005:group.value<=-.005
@@ -110,7 +118,7 @@ function phrase(lens,g,demo){
   const n=g.indices.length,label='<span>'+escape(named(g))+'</span>',v=g.value
   if(v===null)return lens==='size'?'A size cap needs five earlier closes in the same market':lens==='costs'?'No itemized charges in this file':'No trades opened '+label
   if(lens==='timing'){
-    if(v<=-.005)return 'Trades opened '+label+' lose most'
+    if(v<=-.005)return label+' entries lose most'
     return 'No entry window lost money. The weakest opened '+label
   }
   if(lens==='size'){
@@ -204,13 +212,7 @@ export function connectReview(ctx,r,save){
     tag.classList.add('on')
     scene.measure()
   }
-  // The kit's chip while a finger, pointer or key scrubs: the bucket and its
-  // trades on one line, its net under it. Two lines, so it covers little.
-  function chip(){
-    if(!group)return null
-    const what=(state.lens==='timing'?named(group).replace(' UTC',''):state.lens==='size'?group.short+' cap':group.label)+' · '+count(indices.length)
-    return {what,value:group.value===null?'no data':money(group.value)+(broker?' '+broker.currency:''),sign:group.value??0}
-  }
+  const chip=()=>chipFor(state.lens,group,indices.length,broker)
   const scene=journalScene(get('.dna-scene'),ctx.lite,{values,names,captions,worst,tag,pin:trade,readout,bar:get('.dna-bar'),head:get('.journal-modes'),
     explore:()=>root.querySelector('.stage-explore')},{
     select(i){if(state.group[state.lens]!==i)choose(i)},

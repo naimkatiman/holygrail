@@ -29,6 +29,7 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 .dna-col.gain { fill:#e2eee9; stroke:#a9cdbf; stroke-width:1 }
 .dna-col.gain.now,.dna-col.gain.over,.dna-col.gain.cap,.dna-col.gain.tile { fill:#4d9c82; stroke:none }
 .dna-col.loss { fill:#cc6a45 }
+.dna-col.loss:not(.now):not(.over):not(.tile) { fill:#d58a6d }
 .dna-col.none { fill:#b9c2d1 }
 .dna-col.rest { fill-opacity:.7 }
 .dna-col.now { filter:brightness(1.06) }
@@ -183,7 +184,10 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
   .dna-figure strong { font-size:min(40px,calc(34vw / var(--chars,6) / .58)) }
   .dna-value .tone::before { display:none }
   .dna-line { font-size:14px }
-  .dna-bar { padding:4px }
+  /* The bar starts under the headline; Explore waits round at the far end, clear of it. */
+  .dna-bar { padding:4px; left:var(--gutter); translate:none; max-width:calc(100% - 2 * var(--gutter) - 56px) }
+  .dna-stage .stage-explore { width:44px; height:44px; min-height:0; padding:0; justify-content:center; border-radius:50% }
+  .dna-stage .stage-explore span { display:none }
   .dna-switch button { min-height:44px; padding:0 10px; flex-direction:row; gap:6px }
   .dna-summary { min-height:44px }
   #dna-drawer { top:calc(var(--top-h) + 4px); max-height:calc(100% - var(--top-h) - 70px) }

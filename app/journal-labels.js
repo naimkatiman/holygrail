@@ -4,8 +4,9 @@
 // before it, leave the stage or cross a claimed box (the headline, the bar) is
 // hidden instead: earlier labels win.
 //
-// add(node,{at(out)->bool, side:'above'|'below'|'right'|'left'|'centre', gap, alt:{at, side}})
-// at writes a model point into out ([x,y,z]) or returns false to hide.
+// add(node,{at(out)->bool, side:'above'|'below'|'right'|'left'|'centre', gap, alt:{at, side}, lead()->bool})
+// at writes a model point into out ([x,y,z]) or returns false to hide; a
+// label whose lead() is true is placed before every other.
 export function labelLayer(){
   const items=[],spot=[0,0,0],screen=[0,0]
   let keep=[]
@@ -38,15 +39,18 @@ export function labelLayer(){
         const out=x<2||y<2||x+w>width-2||y+h>height-2
         return out||kept.some(b=>x<b.x+b.w+3&&x+w+3>b.x&&y<b.y+b.h+2&&y+h+2>b.y)?null:{x,y,w,h}
       }
-      for(const item of items){
+      const put=item=>{
         // A label with a second place (alt) tries it before it gives up.
         const box=fit(item,item.at,item.side)||(item.alt?fit(item,item.alt.at,item.alt.side,item.alt.gap??item.gap):null)
-        if(!box){hide(item);continue}
+        if(!box){hide(item);return}
         kept.push(box)
         const {x,y}=box,rx=Math.round(x),ry=Math.round(y)
         if(rx!==item.x||ry!==item.y){item.node.style.transform='translate('+rx+'px,'+ry+'px)';item.x=rx;item.y=ry}
         if(item.shown!==true){item.node.style.visibility='visible';item.shown=true}
       }
+      // Labels that lead (the chosen bucket's) are placed before the rest.
+      for(const item of items)if(item.lead?.())put(item)
+      for(const item of items)if(!item.lead?.())put(item)
     },
     // Where a label sits now, in host px, or null when hidden.
     box(node){

@@ -45,10 +45,13 @@ export function measure(lv,form,budget,room=.45,least=.05,roof=.05,base=BASE){
 // Model units of value height the screen leaves once the fixed parts (lip,
 // tray, base and the label rooms) are paid for. unit is CSS px per model unit
 // at the width the plinth spans.
+// A value label's room past its block's end, in CSS px: its own line, its gap
+// and the clearance that keeps it off the bucket names on the lip.
+export const ROOM=34
 export function budget(view,inset,form){
   const unit=Math.max(40,view.width-inset.left-inset.right)/(side(form)*2)
   const fixed=LIP+CHANNEL+baseOf(unit)
-  const free=(view.height-inset.top-inset.bottom)/unit-fixed-2*(26/unit)
+  const free=(view.height-inset.top-inset.bottom)/unit-fixed-2*(ROOM/unit)
   return {unit,value:Math.max(1.6,Math.min(form.most,free))}
 }
 // The face under the tray carries the tray's sum on one line: room for it.

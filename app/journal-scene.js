@@ -2,7 +2,7 @@ import { createStage, ease } from './stage-kit.js'
 import { paint, daylight, materials, corners, blocks, ground, SheetMaterial } from './clay-world.js'
 import { labelLayer } from './journal-labels.js'
 import { flatChart, phone, claims, clearance, scrubbing, wire, axisSpec, TILE, CAP } from './journal-flat.js'
-import { FRONT, BACK, FACE, LIP, ROW, CHANNEL, CUT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt, pockets, roofOf, baseOf } from './journal-layout.js'
+import { FRONT, BACK, FACE, LIP, ROW, CHANNEL, CUT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt, pockets, roofOf, baseOf, ROOM } from './journal-layout.js'
 import { levels } from '../lib/levels.js'
 import { BoxGeometry, Mesh, Group, ExtrudeGeometry, Shape, SpotLight, Color, MeshBasicMaterial } from '../lib/three.js'
 
@@ -16,6 +16,8 @@ import { BoxGeometry, Mesh, Group, ExtrudeGeometry, Shape, SpotLight, Color, Mes
 const look={...daylight,occlusionRadius:.2,drift:0,orbit:{azimuth:.5,elevation:.16,rest:.8}}
 // One loss hue, deeper than the shared terracotta: the leak is the most saturated thing on the set.
 const LOSS=new Color('#d4704a')
+// A loss that is not chosen keeps its hue, quieter, so the chosen one is the focus.
+const RESTING=LOSS.clone().lerp(new Color('#ece3da'),.2)
 
 // Writes one block: y runs from y (default zero) by the signed height, the
 // front face sits at z. tone darkens a block a little where it meets the plate.
@@ -156,7 +158,7 @@ function model(host,targets,handlers){
     const inset={...room.inset,right:room.inset.right+extra}
     const b=budget(view,inset,form)
     state.unit=b.unit
-    return {inset,size:state.data?measure(state.data.level,form,b.value,26/b.unit,6/b.unit,roofOf(b.unit),baseOf(b.unit)):null}
+    return {inset,size:state.data?measure(state.data.level,form,b.value,ROOM/b.unit,6/b.unit,roofOf(b.unit),baseOf(b.unit)):null}
   }
   const home=view=>{
     const next=phone(view)?slim:wide,swap=next!==state.form
@@ -179,11 +181,11 @@ function model(host,targets,handlers){
     const {data,form,size}=state
     if(!data||!size)return
     const list=slots(data.values.length,form)
-    // Losses keep their full colour; a gain is glass under a clay cap until it
+    // The chosen loss keeps the full colour, the others rest quieter; a gain is glass under a clay cap until it
     // is chosen or under the pointer. The chosen bucket steps forward into its light.
     goal=list.map((s,i)=>{
       const v=data.values[i],now=i===state.selected,over=state.hovered&&state.hovered.kind==='b'&&state.hovered.i===i
-      const base=v===null||v===0?paint.ground:v>0?paint.gain:LOSS,glow=now?1.06:over?1.03:1
+      const base=v===null||v===0?paint.ground:v>0?paint.gain:now||over?LOSS:RESTING,glow=now?1.02:over?1.03:1
       return {x:s.x,w:v===null?0:s.w,h:tall(v,size),lift:now?.2:over?.08:0,solid:!(v>0)||now||over,r:base.r*glow,g:base.g*glow,b:base.b*glow}
     })
     state.n=list.length

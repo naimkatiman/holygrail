@@ -1,7 +1,7 @@
 import { scrubber } from './scrub.js'
 import { axisLayer } from './stage-axes.js'
 import { labelLayer } from './journal-labels.js'
-import { LIP, FRONT, FACE, DEEP, BACK, ROW, CHANNEL, SEAT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt, roofOf, baseOf } from './journal-layout.js'
+import { LIP, FRONT, FACE, DEEP, BACK, ROW, CHANNEL, SEAT, wide, slim, side, measure, budget, bottom, slots, tall, tray, tileAt, roofOf, baseOf, ROOM } from './journal-layout.js'
 
 // The short plinth serves the hand, upright or on its side.
 export const sideways=size=>size.height<520&&size.width>size.height*1.4
@@ -62,8 +62,9 @@ export function scrubbing(handlers,hover,tap,anchor){
 }
 
 // Every label of the model, in priority order: the pinned trade, the hovered
-// trade, the bucket names on the lip, the two tray captions, the worst trade
-// on its tile, then the bucket values. get() returns the scene as it stands.
+// trade, the chosen bucket's name and value, the other bucket names on the
+// lip, the tray caption, the worst trades on their tiles, then the other bucket
+// values. get() returns the scene as it stands.
 export function wire(layer,targets,get){
   const tileOf=(s,k)=>s.tray?s.tray.tiles.find(t=>t.at===k):null
   const tileTop=(t,out)=>{
@@ -71,15 +72,16 @@ export function wire(layer,targets,get){
     out[1]=t.row>0?t.y+ROW/2:t.y-ROW/2
     return true
   }
-  layer.add(targets.pin,{side:'above',gap:10,at:out=>{
+  const chosen=i=>()=>get().selected===i
+  layer.add(targets.pin,{side:'above',gap:10,lead:()=>true,at:out=>{
     const s=get(),t=s.pinned>=0&&tileOf(s,s.pinned)
     return t?tileTop({...t,row:1,y:s.tray.rows.win},out):false
   }})
-  layer.add(targets.tag,{side:'above',gap:10,at:out=>{
+  layer.add(targets.tag,{side:'above',gap:10,lead:()=>true,at:out=>{
     const s=get(),k=s.hovered&&s.hovered.kind==='t'&&s.hovered.i!==s.pinned?s.hovered.i:-1,t=k>=0&&tileOf(s,k)
     return t?tileTop({...t,row:1,y:s.tray.rows.win},out):false
   }})
-  targets.names.forEach((node,i)=>layer.add(node,{side:'centre',at:out=>{
+  targets.names.forEach((node,i)=>layer.add(node,{side:'centre',lead:chosen(i),at:out=>{
     const s=get(),b=s.bars[i]
     if(i>=s.n||!b)return false
     out[0]=b.x;out[1]=-(s.pit+LIP/2);out[2]=FRONT
@@ -113,7 +115,7 @@ export function wire(layer,targets,get){
     return true
   }
   const away=i=>()=>(get().bars[i]?.h??0)>=0?'above':'below'
-  targets.values.forEach((node,i)=>layer.add(node,{side:away(i),gap:6,at:end(i),alt:{side:away(i),gap:30,at:end(i)}}))
+  targets.values.forEach((node,i)=>layer.add(node,{side:away(i),gap:6,lead:chosen(i),at:end(i),alt:{side:away(i),gap:30,at:end(i)}}))
 }
 
 // The value axis: round levels at the plinth's right end, zero named in
@@ -146,7 +148,7 @@ export function flatChart(host,targets,handlers){
     room=claims(host,targets,small)
     const inset={...room.inset,right:room.inset.right+extra}
     const b=budget({width:w,height:h},inset,form)
-    const size=state.size=measure(data.level,form,b.value,26/b.unit,6/b.unit,roofOf(b.unit),baseOf(b.unit))
+    const size=state.size=measure(data.level,form,b.value,ROOM/b.unit,6/b.unit,roofOf(b.unit),baseOf(b.unit))
     state.pit=size.pit
     const list=slots(state.n=data.values.length,form)
     state.bars=list.map((s,i)=>({x:s.x,w:s.w,h:tall(data.values[i],size),lift:0}))

@@ -6,7 +6,7 @@ import { analyze } from '../lib/workspace.js'
 import { tradeReview } from '../lib/trade-review.js'
 import { wide, slim, slots, measure, level, tray, tileAt, rows, pockets, tall, SEAT } from '../app/journal-layout.js'
 import { labelLayer } from '../app/journal-labels.js'
-import { money, shade, bucketTable, reviewPanel, finding, leak } from '../app/trade-review.js'
+import { money, shade, bucketTable, reviewPanel, finding, leak, chipFor } from '../app/trade-review.js'
 import { trader } from '../app/portfolio-view.js'
 import { defaults } from '../lib/proof.js'
 
@@ -100,6 +100,18 @@ test('each lens opens on its finding and its tab says the leak in one figure',()
   assert.equal(leak('costs',{value:null}).text,'no data')
 })
 
+test('the scrub chip names the bucket, its trades and its money on two short lines',()=>{
+  const data=exampleWithCharges(),r=analyze('journal',data),t=tradeReview(r.rows)
+  const g=t.timing[1],chip=chipFor('timing',g,g.indices.length)
+  // No time zone and no lens title: the chip covers as little of the model as it can.
+  assert.equal(chip.what,'04:00–08:00 · 22 trades')
+  assert.equal(chip.value,money(g.value))
+  assert.equal(chip.sign,g.value)
+  assert.match(chipFor('size',t.size[2],11).what,/^1\.5× cap · 11 trades$/)
+  assert.equal(chipFor('costs',{label:'Fees',value:null},0).value,'no data')
+  assert.equal(chipFor('timing',null,0),null)
+})
+
 test('sign and shade agree at every boundary: no red zero, no unsigned gain',()=>{
   for(const n of [-1,-.006,-.005,-.0049,-.004,0,.004,.0049,.005,.006,1,609.44]){
     const text=money(n),tone=shade(n)
@@ -154,6 +166,43 @@ test('labels never overlap: a clash takes the second place or hides',()=>{
   edge.measure()
   edge.place((x,y,z,out)=>{out[0]=x;out[1]=y;return out},400,400)
   assert.equal(d.style.visibility,'hidden')
+})
+
+test('the chosen bucket wins a clash: its name and value are placed before a neighbour\'s',async()=>{
+  const node=(w,h)=>({style:{},offsetWidth:w,offsetHeight:h})
+  const at=(x,y)=>out=>{out[0]=x;out[1]=y;out[2]=0;return true}
+  // Two names touching on the lip, as on a landscape phone: the chosen one stays.
+  const layer=labelLayer(),first=node(50,20),chosen=node(50,20)
+  layer.add(first,{side:'centre',at:at(100,100)})
+  layer.add(chosen,{side:'centre',at:at(130,100),lead:()=>true})
+  layer.measure()
+  layer.place((x,y,z,out)=>{out[0]=x;out[1]=y;return out},400,400)
+  assert.equal(chosen.style.visibility,'visible')
+  assert.equal(first.style.visibility,'hidden')
+  // The wiring leads with the selected bucket's name and value, nobody else's.
+  const {wire}=await import('../app/journal-flat.js')
+  const added=[],blank=()=>({})
+  const targets={pin:blank(),tag:blank(),names:[blank(),blank()],captions:[blank()],values:[blank(),blank()]}
+  const s={bars:[{x:0,w:1,h:1,lift:0},{x:2,w:1,h:-1,lift:0}],n:2,selected:1,tray:null,pinned:-1,hovered:null,grow:1,pit:1,known:()=>true}
+  wire({add:(n,spec)=>{added.push([n,spec]);return spec}},targets,()=>s)
+  const lead=n=>added.find(([m])=>m===n)[1].lead?.()===true
+  assert.equal(lead(targets.names[1]),true)
+  assert.equal(lead(targets.values[1]),true)
+  assert.equal(lead(targets.names[0]),false)
+  assert.equal(lead(targets.values[0]),false)
+})
+
+test('a value under its well has room for its own line above the bucket names',async()=>{
+  const {ROOM}=await import('../app/journal-layout.js')
+  // Line 20 px, gap 6, the label layer's clearance 2 on each side.
+  assert.ok(ROOM>=20+6+2*2,'room '+ROOM)
+})
+
+test('the unchosen losses rest quieter so the chosen loss is the saturated focus',()=>{
+  const css=readFileSync(new URL('../app/journal-stage.css',import.meta.url),'utf8')
+  assert.match(css,/\.dna-col\.loss:not\(\.now\):not\(\.over\):not\(\.tile\) \{ fill:#/)
+  const scene=readFileSync(new URL('../app/journal-scene.js',import.meta.url),'utf8')
+  assert.match(scene,/now\|\|over\?LOSS:RESTING/)
 })
 
 test('the stage sheet leaves the shell its layout and gives phones a landscape layout',()=>{
