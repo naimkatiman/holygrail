@@ -48,7 +48,7 @@ body[data-view=risk] #heading .phone-brand,body[data-view=risk] #heading .period
 .vault-name { pointer-events:none }
 /* The cursor's handle: its date, always on the rim above the selected snapshot. A sideways drag on it scrubs.
    Fixed width, so it is measured once. */
-.vault-cursor-tag { z-index:5; display:flex; align-items:center; justify-content:space-between; gap:4px; width:158px; height:32px; padding:0 9px; cursor:ew-resize; border-radius:8px; background:#2348d0; color:#fff; font-size:13px; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums; box-shadow:0 6px 16px #2348d040 }
+.vault-cursor-tag { z-index:5; display:flex; align-items:center; justify-content:space-between; gap:4px; width:170px; height:44px; padding:0 9px; border:6px solid transparent; background-clip:padding-box; cursor:ew-resize; border-radius:14px; background-color:#2348d0; color:#fff; font-size:13px; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums; filter:drop-shadow(0 5px 7px #2348d038) }
 .vault-cursor-tag:empty { visibility:hidden }
 .vault-cursor-tag::before,.vault-cursor-tag::after { content:""; width:7px; height:7px; border:solid #ffffffc0; border-width:0 0 2px 2px; rotate:45deg; flex:none }
 .vault-cursor-tag::after { rotate:-135deg }
