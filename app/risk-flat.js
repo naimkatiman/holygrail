@@ -165,6 +165,7 @@ export function flatVault(host,targets,handlers){
     for(const run of edgeRuns(data.hi,xAt,v=>yOf(v)))body+='<path class="vault-cord" d="'+path(run)+'"/>'
     body+='<path class="vault-notch" d="'+data.ticks.slice(0,60).map(t=>'M'+f(xAt(t.i))+' '+f(bottom+6)+'v'+(t.major?7:4)).join('')+'"/>'
     if(data.worst!=null)body+='<circle class="vault-bead" r="4" cx="'+f(xAt(data.worst))+'" cy="'+f(at(data.lo,data.worst)[1])+'"/>'
+    if(data.n>1)body+='<circle class="vault-bead" r="4" cx="'+f(xAt(data.n-1))+'" cy="'+f(at(data.hi,data.n-1)[1])+'"/>'
     if(data.flow!=null)body+='<circle class="vault-bead flow" r="4" cx="'+f(xAt(data.flow))+'" cy="'+f(at(data.hi,data.flow)[1])+'"/>'
     base.innerHTML=body
     axes.set({value:{min:data.floor-ref,max:data.top-ref,most,format:v=>data.format(v+ref),side:'left',at:v=>[left-10,yOf(v+ref),0],stop:v=>[left-4,yOf(v+ref),0]},

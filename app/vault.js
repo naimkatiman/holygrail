@@ -197,7 +197,7 @@ export function connectVault(ctx,r) {
     select:(i,live)=>select(i,live),
     // A finger or pointer passing within one snapshot of a named moment lands on it, with a tick where the phone can.
     detent(i){
-      const key=detent(i,[shown?.worst,shown?.e?.end,domain.flow])
+      const key=detent(i,[shown?.worst,shown?.e?.end,domain.flow,last])
       if(key!==i&&key!==index)navigator.vibrate?.(8)
       return key
     },

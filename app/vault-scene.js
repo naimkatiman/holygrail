@@ -129,7 +129,7 @@ function model(host,targets,handlers){
   const bits=blocks(rough,96),rods=blocks(fine,2),grid=blocks(rough,12)
   const bitMesh=new Mesh(bits,matte),rodMesh=new Mesh(rods,matte),gridMesh=new Mesh(grid,etch)
   const bead=new SphereGeometry(.068,20,14),ring=new TorusGeometry(.085,.03,10,28)
-  const rider=new Mesh(bead,glaze),beads=[0,1,2].map(()=>new Mesh(bead,line)),halo=new Mesh(ring,glaze)
+  const rider=new Mesh(bead,glaze),beads=[0,1,2,3].map(()=>new Mesh(bead,line)),halo=new Mesh(ring,glaze)
   const spot=[0,0]
   let stage=null,d=sizes(false),set=null,built=[],hung=null,rope3=null,climb=null,flat=null,chart=null,parked=[],later=0
   let data=null,selected=-1,hovered=-1,grow=1,growGoal=1,shown=-1,slide=0,slideGoal=0,room=null,scale=1,live=false,widest=1
@@ -240,6 +240,8 @@ function model(host,targets,handlers){
     at(beads[0],data.worst,data.worst!=null?yAt(data.lo,data.worst):0,d.face+.05)
     at(beads[1],e?.recovered??null,e?.recovered!=null?yAt(data.lo,e.recovered):0,d.face+.05)
     at(beads[2],data.flow,data.flow!=null?yAt(data.hi,data.flow):0,d.face+.07)
+    // Now: the latest snapshot closes the balance cord.
+    at(beads[3],data.n>1?data.n-1:null,data.n>1?yAt(data.hi,data.n-1):0,d.face+.07)
     axes?.set({
       value:{min:data.floor-ref,max:data.top-ref,most,format:v=>data.format(v+ref),side:'left',
         at:v=>[-half-.17,yOf(v+ref),d.front],stop:v=>[-half-.06,yOf(v+ref),d.front]},
