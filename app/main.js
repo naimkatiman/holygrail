@@ -11,7 +11,7 @@ import { connectPattern } from './position-review.js'
 import { connectWeek } from './week.js'
 import { connectPaths, pathSlot } from './paths.js'
 import { splitPanel,splitContent,connectDivider } from './periods.js'
-import { mountLandscape, landscapeSlot } from './landscape.js'
+import { mountLandscape, landscapeSlot, releaseLandscape } from './landscape.js'
 import { bindSignalMap } from './outcome-map.js'
 import { connectDial } from './dial.js'
 import { releaseRelief } from './relief.js'
@@ -167,6 +167,7 @@ function render(focus='') {
   desk=null
   if(ctx.view==='market'){
     releaseRelief()
+    releaseLandscape()
     clearVault()
     header()
     closeMarket=mountMarket(el('content'),ctx.lite,download)

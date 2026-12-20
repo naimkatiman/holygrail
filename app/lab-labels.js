@@ -1,0 +1,165 @@
+// Labels on the cost map: the numbered ticks of both axes and their names,
+// the result levels on the wall, the marker's own values on each axis, the
+// break-even line, the two sides of it, the costs in use and the hovered
+// point. The model and the flat board both describe where things are in host
+// pixels and call place() once per drawn frame. Text is measured with canvas
+// metrics when it changes, so a frame writes positions and never reads layout.
+// Every label is pointer-transparent: a press on one reaches the map below.
+const EDGE=4,GAP=4
+
+export function mapLabels(host){
+  const doc=host.ownerDocument
+  const layer=doc.createElement('div')
+  layer.className='lab-labels'
+  layer.setAttribute('aria-hidden','true')
+  const ink=doc.createElementNS('http://www.w3.org/2000/svg','svg')
+  ink.setAttribute('class','lab-leads')
+  const lead=doc.createElementNS('http://www.w3.org/2000/svg','path')
+  ink.append(lead)
+  layer.append(ink)
+  host.append(layer)
+  const pen=doc.createElement('canvas').getContext('2d')
+  const face=getComputedStyle(host).fontFamily||'system-ui,sans-serif'
+  // Type per kind: [weight, size px, horizontal padding, height].
+  const kinds={tick:[600,12,3,16],name:[620,12,4,16],level:[620,12,4,16],chip:[680,13,8,22],side:[640,13,9,24],line:[680,13,9,24],ghost:[640,12,7,20],hover:[650,13,9,24]}
+  const items=new Map()
+  let lastPath=''
+  function item(key,kind){
+    let it=items.get(key)
+    if(it&&it.kind===kind)return it
+    if(it)it.node.remove()
+    const node=doc.createElement('span')
+    node.className='lab-l lab-l-'+kind
+    node.style.visibility='hidden'
+    layer.append(node)
+    it={node,kind,text:null,html:null,w:0,h:kinds[kind][3],shown:false,x:NaN,y:NaN,used:false}
+    items.set(key,it)
+    return it
+  }
+  function measure(it,text){
+    const [weight,size,pad]=kinds[it.kind]
+    pen.font=weight+' '+size+'px '+face
+    // Borders and the side tags' arrow are part of the box the label claims.
+    it.w=Math.ceil(pen.measureText(text).width)+pad*2+2+(it.kind==='side'?14:0)
+    it.node.style.width=it.w+'px'
+  }
+  function show(it,on){
+    if(it.shown===on)return
+    it.shown=on
+    it.node.style.visibility=on?'visible':'hidden'
+  }
+  function put(it,x,y){
+    const px=Math.round(x),py=Math.round(y)
+    if(px===it.x&&py===it.y)return
+    it.x=px;it.y=py
+    it.node.style.transform='translate('+px+'px,'+py+'px)'
+  }
+  const hits=(a,b)=>a.x<b.x+b.w+GAP&&a.x+a.w+GAP>b.x&&a.y<b.y+b.h+GAP&&a.y+a.h+GAP>b.y
+  // spec.labels: [{key, kind, text, tone, at:[x,y], align:'center'|'left'|'right', valign:'top'|'middle'|'bottom',
+  //   tries:[[dx,dy],...], keep:true (clamp inside instead of dropping), lead:[x,y]}] in priority order.
+  // spec.avoid: [{x,y,w,h}] boxes no label may cover (the pin, the explore button).
+  function place(spec){
+    const width=spec.width,height=spec.height,placed=[...(spec.avoid||[])]
+    for(const it of items.values())it.used=false
+    let path=''
+    for(const l of spec.labels){
+      const it=item(l.key,l.kind)
+      it.used=true
+      const text=String(l.text)
+      if(it.text!==text){it.text=text;it.node.textContent=text;measure(it,text)}
+      const tone=l.tone||''
+      if(it.node.dataset.tone!==tone){if(tone)it.node.dataset.tone=tone;else delete it.node.dataset.tone}
+      if(!l.at||!Number.isFinite(l.at[0])||!Number.isFinite(l.at[1])){show(it,false);continue}
+      const w=it.w,h=it.h
+      const base=[l.align==='left'?l.at[0]:l.align==='right'?l.at[0]-w:l.at[0]-w/2,l.valign==='top'?l.at[1]:l.valign==='bottom'?l.at[1]-h:l.at[1]-h/2]
+      let box=null
+      for(const [dx,dy] of [[0,0],...(l.tries||[])]){
+        let x=base[0]+dx,y=base[1]+dy
+        if(l.keep){x=Math.max(EDGE,Math.min(width-EDGE-w,x));y=Math.max(EDGE,Math.min(height-EDGE-h,y))}
+        const b={x,y,w,h}
+        if(x<EDGE||y<EDGE||x+w>width-EDGE||y+h>height-EDGE)continue
+        if(placed.some(p=>hits(b,p)))continue
+        box=b
+        break
+      }
+      if(!box){show(it,false);continue}
+      placed.push(box)
+      put(it,box.x,box.y)
+      show(it,true)
+      if(l.lead){
+        const [tx,ty]=l.lead,cx=Math.max(box.x+6,Math.min(box.x+w-6,tx)),cy=ty<box.y?box.y:ty>box.y+h?box.y+h:null
+        if(cy!==null&&Math.abs(cy-ty)>3)path+='M'+tx.toFixed(1)+' '+ty.toFixed(1)+'L'+cx.toFixed(1)+' '+cy.toFixed(1)
+      }
+    }
+    for(const it of items.values())if(!it.used)show(it,false)
+    if(path!==lastPath){lastPath=path;lead.setAttribute('d',path)}
+  }
+  return {
+    place,
+    // The host size changed: positions are rewritten on the next place().
+    reset(){for(const it of items.values()){it.x=it.y=NaN}},
+    release(){layer.remove();items.clear()}
+  }
+}
+
+// Every label of the map in priority order, from the map's state and a
+// projection. at(u,v,where) returns host px for a grid point: 'top' on the
+// surface, 'pin' at the marker's head, 'front', 'back', 'left' and 'right'
+// just outside that edge of the map. d holds the texts and positions:
+//   {cols, rows, columns, delays, names:[cost, delay], mark:{u,v,cost,delay},
+//    exit:{u,v,edge,gain:'before'|'after'}|null, everywhere:'gain'|'loss'|null,
+//    hover:{u,v,text,tone}|null, ghost:{u,v}|null, compact}
+export function mapSpec(d,at,{width,height,avoid=[]}){
+  const labels=[],compact=width<700
+  const nudge=(p,dx,dy)=>p?[p[0]+dx,p[1]+dy]:null
+  labels.push({key:'mark-cost',kind:'chip',text:d.mark.cost,at:nudge(at(d.mark.u,0,'front'),0,6),valign:'top',keep:true})
+  labels.push({key:'mark-delay',kind:'chip',text:d.mark.delay,at:nudge(at(0,d.mark.v,'right'),6,0),align:'left',keep:true})
+  // The break-even line is named where it leaves the map, and the two sides of
+  // it are named along the same edge, outside the surface.
+  const gainTag={key:'gain',kind:'side',text:'makes money',tone:'gain'},lossTag={key:'loss',kind:'side',text:'loses money',tone:'loss'}
+  if(d.exit){
+    const e=d.exit,p=at(e.u,e.v,e.edge)
+    if(e.edge==='back'||e.edge==='front'){
+      const out=e.edge==='back'?-1:1,base=nudge(p,0,out*8),valign=out<0?'bottom':'top'
+      labels.push({key:'line',kind:'line',text:'break-even',at:base,valign,lead:p,tries:[[0,out*24]]})
+      const before=e.gain==='before'?gainTag:lossTag,after=e.gain==='before'?lossTag:gainTag
+      labels.push({...before,at:nudge(base,-52,0),align:'right',valign,tries:[[-24,0],[-48,0],[0,out*26]]})
+      labels.push({...after,at:nudge(base,52,0),align:'left',valign,tries:[[24,0],[48,0],[0,out*26]]})
+    }else{
+      const out=e.edge==='left'?-1:1,align=out<0?'right':'left',base=nudge(p,out*8,0)
+      labels.push({key:'line',kind:'line',text:'break-even',at:base,align,lead:p})
+      const below=e.gain==='before'?gainTag:lossTag,above=e.gain==='before'?lossTag:gainTag
+      labels.push({...above,at:nudge(base,0,-30),align,tries:[[0,-20]]})
+      labels.push({...below,at:nudge(base,0,30),align,tries:[[0,20]]})
+    }
+  }else if(d.everywhere){
+    const tag=d.everywhere==='gain'?gainTag:lossTag
+    labels.push({...tag,text:tag.text+' everywhere',at:nudge(at((d.cols-1)/2,d.rows-1,'back'),0,-8),valign:'bottom'})
+  }
+  if(d.hover)labels.push({key:'hover',kind:'hover',text:d.hover.text,tone:d.hover.tone,at:nudge(at(d.hover.u,d.hover.v,'top'),0,-14),valign:'bottom',tries:[[0,48],[60,-10],[-60,-10]]})
+  if(d.ghost&&!compact)labels.push({key:'ghost',kind:'ghost',text:'in use',at:nudge(at(d.ghost.u,d.ghost.v,'top'),10,-6),align:'left',tries:[[-20,0],[0,20]]})
+  // Axis names, then the numbered ticks: both ends first.
+  const front=at((d.cols-1)/2,0,'front'),right=at(0,d.rows-1,'right')
+  labels.push({key:'name-cost',kind:'name',text:d.names[0],at:nudge(front,0,30),valign:'top',keep:true})
+  labels.push({key:'name-delay',kind:'name',text:d.names[1],at:nudge(right,compact?6:10,-26),align:compact?'right':'left',valign:'bottom',tries:[[0,-12]]})
+  const tick=(key,text,p,align,valign)=>labels.push({key,kind:'tick',text,at:p,align,valign})
+  const left=at(0,0,'front'),last=at(d.cols-1,0,'front')
+  const room=left&&last?Math.abs(last[0]-left[0]):width
+  const every=tickEvery(d.cols,room+30,compact?44:34)
+  const order=(n,k)=>[0,n-1,...Array.from({length:n},(_,i)=>i).filter(i=>i>0&&i<n-1&&i%k===0)]
+  for(const i of order(d.cols,every))tick('c'+i,d.columns[i],nudge(at(i,0,'front'),0,8),'center','top')
+  const low=at(0,0,'right'),high=at(0,d.rows-1,'right')
+  const tall=low&&high?Math.abs(low[1]-high[1]):200
+  const step=tickEvery(d.rows,tall+20,22)
+  for(const j of order(d.rows,step))tick('r'+j,d.delays[j],nudge(at(0,j,'right'),8,0),'left','middle')
+  return {labels,width,height,avoid}
+}
+
+// Which numbered ticks a narrow map keeps: both ends and evenly spaced ones
+// between, so 0 to 12 bps reads 0, 4, 8, 12 on a phone and every step wide.
+export function tickEvery(count,room,each){
+  const fit=Math.max(2,Math.floor(room/each))
+  if(fit>=count)return 1
+  for(let k=2;k<count;k++)if((count-1)%k===0&&(count-1)/k+1<=fit)return k
+  return count-1
+}

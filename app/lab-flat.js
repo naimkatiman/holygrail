@@ -1,109 +1,156 @@
-import { moved } from './stage-kit.js'
+import { scrubber } from './scrub.js'
 import { phone } from './clay-world.js'
 import { shore } from './lab-relief.js'
+import { mapLabels, mapSpec } from './lab-labels.js'
+import { markScrub } from './lab-gesture.js'
 
-// Keep labels apart: a label that would cover an earlier one steps away from
-// it, upwards unless it hangs below its point.
-export function arrange(host,targets){
-  const boxes=[]
-  for(const node of [targets.tag,targets.level,...targets.marks,targets.now,targets.hover]){
-    node.style.setProperty('--stack','0px')
-    if(node.style.visibility==='hidden'||!node.offsetWidth)continue
-    const box=node.getBoundingClientRect(),below=node.classList.contains('below')
-    let shift=0
-    for(const other of boxes){
-      if(box.left<other.right+4&&box.right>other.left-4&&box.top+shift<other.bottom+4&&box.bottom+shift>other.top-4)shift=below?other.bottom-box.top+6:other.top-box.bottom-6
-    }
-    if(shift)node.style.setProperty('--stack',shift+'px')
-    boxes.push({left:box.left,right:box.right,top:box.top+shift,bottom:box.bottom+shift})
+// The cost map without depth, for Lite, browsers without WebGL and after a
+// lost context: the same map seen from above, the same colours shaded as if
+// lit from the front left, the same contours, break-even line, marker,
+// labels and gestures. Spread cost runs left to right, delay bottom to top.
+const RIM=10
+const ramp=[[0,[228,240,234]],[.6,[95,169,141]],[1,[43,110,88]]],sink=[[0,[246,231,223]],[.6,[207,139,108]],[1,[150,59,44]]]
+function tone(list,t){
+  for(let k=1;k<list.length;k++)if(t<=list[k][0]){
+    const [a,p]=list[k-1],[b,q]=list[k],s=(t-a)/(b-a||1)
+    return [p[0]+(q[0]-p[0])*s,p[1]+(q[1]-p[1])*s,p[2]+(q[2]-p[2])*s]
   }
+  return list.at(-1)[1]
+}
+// The map as an image: result colour times a soft light from the front left.
+function raster(field,doc){
+  const {cols,rows}=field,w=(cols-1)*28+1,h=(rows-1)*28+1
+  const canvas=doc.createElement('canvas')
+  canvas.width=w;canvas.height=h
+  const pen=canvas.getContext('2d')
+  if(!pen)return ''
+  const image=pen.createImageData(w,h),px=image.data
+  const span=Math.max(1e-6,field.high-field.low),e=.12
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const u=x/(w-1)*(cols-1),v=(1-y/(h-1))*(rows-1),r=field.at(u,v)
+    const c=field.trust(u,v)<.999?[201,206,216]:r>=0?tone(ramp,Math.min(1,r/Math.max(field.high,1e-6))):tone(sink,Math.min(1,r/Math.min(field.low,-1e-6)))
+    const sx=(field.at(u+e,v)-field.at(u-e,v))/span*3.2,sz=(field.at(u,v+e)-field.at(u,v-e))/span*3.2
+    const light=Math.max(.8,Math.min(1.12,1-(sx*.6-sz*.45)*.5))
+    const o=(y*w+x)*4
+    px[o]=Math.min(255,c[0]*light);px[o+1]=Math.min(255,c[1]*light);px[o+2]=Math.min(255,c[2]*light);px[o+3]=255
+  }
+  pen.putImageData(image,0,0)
+  return canvas.toDataURL('image/png')
 }
 
-// Flat board for Lite, for browsers without WebGL and after a lost context:
-// one tile per scenario, the same colours, the same contour, the same probe.
 export function flatBoard(host,targets,handlers){
-  const svg=host.querySelector('svg'),seen={x:NaN,y:NaN}
-  let data=null,selected=-1,hovered=-1,area=null
-  const put=(node,px,py,show=true)=>{
-    node.style.visibility=show?'':'hidden'
-    node.style.transform='translate('+Math.round(px)+'px,'+Math.round(py)+'px)'
+  const svg=host.querySelector('svg'),doc=host.ownerDocument,labels=mapLabels(host)
+  let data=null,field=null,area=null,picture='',avoid=[],box=null
+  const mark={u:0,v:0},view={ghost:null,bead:null,hover:null,text:null}
+  let held=false,frame=0
+  const px=u=>area.left+u/(field.cols-1)*(area.right-area.left)
+  const py=v=>area.bottom-v/(field.rows-1)*(area.bottom-area.top)
+  function room(width,height){
+    const rect=host.getBoundingClientRect()
+    const near=node=>{
+      if(!node||!node.getClientRects().length)return null
+      const r=node.getBoundingClientRect()
+      return {x:r.left-rect.left,y:r.top-rect.top,w:r.width,h:r.height}
+    }
+    const result=near(targets.result),bar=near(targets.bar)
+    avoid=[result,bar].filter(Boolean)
+    const top=result?result.y+result.h:80,below=bar?bar.y:height
+    if(result&&bar&&bar.x+bar.w<width*.5&&width>height*1.5)return {top:84,bottom:48,left:Math.max(result.x+result.w,bar.x+bar.w)+28,right:96}
+    if(phone({width}))return {top:top+40,bottom:height-below+66,left:16,right:48}
+    return {top:top+44,bottom:height-below+74,left:Math.max(48,width*.05),right:Math.max(120,width*.09)}
   }
   function layout(){
-    const w=host.clientWidth,h=host.clientHeight
-    if(!w||!h||!data)return
-    const {field}=data,{cols,rows}=field,small=phone({width:w})
-    const left=small?18:Math.max(56,w*.07),right=w-(small?64:Math.max(250,w*.16))
-    const top=(small?Math.min(204,h*.245):Math.max(214,h*.235))+(small?52:40),bottom=h-(small?Math.min(262,h*.31)+54:Math.max(132,h*.15)+62)
-    const cw=(right-left)/cols,ch=(bottom-top)/rows,gap=Math.min(5,cw*.07)
-    area={left,top,cw,ch,cols,rows}
-    const cx=u=>left+(u+.5)*cw,cy=v=>top+(v+.5)*ch
-    const level=Math.max(1e-9,field.high,-field.low)
-    let body='<rect class="lab-plate" x="'+(left-10)+'" y="'+(top-10)+'" width="'+(right-left+20)+'" height="'+(bottom-top+20)+'" rx="18"/>'
-    field.value.forEach((value,k)=>{
-      const i=k%cols,j=Math.floor(k/cols),kind=!field.known[k]?'none':value<0?'loss':'gain'
-      body+='<rect class="lab-tile '+kind+(k===hovered?' over':'')+'" x="'+(left+i*cw+gap/2)+'" y="'+(top+j*ch+gap/2)+'" width="'+(cw-gap)+'" height="'+(ch-gap)+'" rx="'+Math.min(9,cw*.16)+'" fill-opacity="'+(field.known[k]?(.3+.7*Math.abs(value)/level).toFixed(3):1)+'"/>'
-    })
-    const line=shore(field,4).map(([u0,v0,u1,v1])=>'M'+cx(u0).toFixed(1)+' '+cy(v0).toFixed(1)+'L'+cx(u1).toFixed(1)+' '+cy(v1).toFixed(1)).join('')
-    if(line)body+='<path class="lab-shore-case" d="'+line+'"/><path class="lab-shore" d="'+line+'"/>'
-    if(data.live)body+='<circle class="lab-live-ring" cx="'+cx(data.live.u)+'" cy="'+cy(data.live.v)+'" r="'+Math.min(11,cw*.2)+'"/>'
-    if(selected>=0){
-      const i=selected%cols,j=Math.floor(selected/cols)
-      body+='<rect class="lab-chosen" x="'+(left+i*cw+gap/2-2)+'" y="'+(top+j*ch+gap/2-2)+'" width="'+(cw-gap+4)+'" height="'+(ch-gap+4)+'" rx="'+Math.min(11,cw*.18)+'"/>'
-    }
-    data.columns.forEach((n,i)=>{body+='<text class="lab-axis" text-anchor="middle" x="'+cx(i)+'" y="'+(bottom+32)+'">'+n+(i===cols-1?' '+data.unit:'')+'</text>'})
-    data.delays.forEach((n,j)=>{body+='<text class="lab-axis" x="'+(right+20)+'" y="'+(cy(j)+5)+'">'+n+(j===rows-1?' '+data.wait:'')+'</text>'})
-    svg.innerHTML=body
-    const spot=(node,k,show)=>put(node,cx(k%cols),top+Math.floor(k/cols)*ch+gap/2,show)
-    if(selected>=0)spot(targets.tag,selected,true)
-    else put(targets.tag,0,0,false)
-    if(hovered>=0&&hovered!==selected)spot(targets.hover,hovered,true)
-    else put(targets.hover,0,0,false)
-    for(const mark of targets.marks)spot(mark,+mark.dataset.jump,+mark.dataset.jump!==selected)
-    if(data.live)put(targets.now,cx(data.live.u),cy(data.live.v)-Math.min(11,cw*.2))
-    else put(targets.now,0,0,false)
-    if(small)put(targets.level,right-40,top-14)
-    else put(targets.level,right+10,top-18)
-    arrange(host,targets)
+    const width=host.clientWidth,height=host.clientHeight
+    if(width<2||height<2||!field){area=null;return}
+    const inset=room(width,height),small=phone({width})
+    const roomW=Math.max(0,width-inset.left-inset.right),roomH=Math.max(0,height-inset.top-inset.bottom)
+    // The map keeps the model's proportions: about as deep as wide on a phone, half as deep on a wide screen.
+    const ratio=small?.9:.5
+    let w=roomW,h=w*ratio
+    if(h>roomH){h=roomH;w=h/ratio}
+    const left=inset.left+(roomW-w)/2,top=inset.top+(roomH-h)/2
+    area={left,top,right:left+Math.max(0,w),bottom:top+Math.max(0,h),width,height}
+    labels.reset()
+    draw()
   }
-  const index=event=>{
-    const box=host.getBoundingClientRect()
-    const i=Math.max(0,Math.min(area.cols-1,Math.floor((event.clientX-box.left-area.left)/area.cw)))
-    const j=Math.max(0,Math.min(area.rows-1,Math.floor((event.clientY-box.top-area.top)/area.ch)))
-    return j*area.cols+i
+  const path=list=>list.map(s=>'M'+px(s[0]).toFixed(1)+' '+py(s[1]).toFixed(1)+'L'+px(s[2]).toFixed(1)+' '+py(s[3]).toFixed(1)).join('')
+  function draw(){
+    if(!area||!field)return
+    const {left,top,right,bottom}=area,w=right-left,h=bottom-top
+    if(w<2||h<2){svg.innerHTML='';return}
+    let out='<rect class="lab-plinth" x="'+(left-RIM)+'" y="'+(top-RIM)+'" width="'+(w+RIM*2)+'" height="'+(h+RIM*2)+'" rx="12"/>'
+    out+='<image href="'+picture+'" x="'+left+'" y="'+top+'" width="'+w+'" height="'+h+'" preserveAspectRatio="none"/>'
+    const step=data.step,levels=[]
+    for(let k=Math.ceil(field.low/step);k*step<=field.high;k++)if(k)levels.push(k*step)
+    out+='<path class="lab-contour" d="'+levels.map(level=>path(shore(field,6,level))).join('')+'"/>'
+    const zero=path(shore(field,8,0))
+    out+='<path class="lab-shore-case" d="'+zero+'"/><path class="lab-shore" d="'+zero+'"/>'
+    for(let i=0;i<field.cols;i++)out+='<path class="lab-notch" d="M'+px(i).toFixed(1)+' '+(bottom+2)+'v'+(RIM-4)+'"/>'
+    for(let j=0;j<field.rows;j++)out+='<path class="lab-notch" d="M'+(right+2)+' '+py(j).toFixed(1)+'h'+(RIM-4)+'"/>'
+    out+='<g class="lab-moving"></g>'
+    svg.innerHTML=out
+    frame=0
+    moving()
   }
-  const inside=event=>{
-    const box=host.getBoundingClientRect(),px=event.clientX-box.left,py=event.clientY-box.top
-    return area&&px>=area.left-6&&px<=area.left+area.cw*area.cols+6&&py>=area.top-6&&py<=area.top+area.ch*area.rows+6
+  // The marker, the costs in use, the bead and the hover dot: redrawn on change.
+  function moving(){
+    if(!area||!field)return
+    const g=svg.querySelector('.lab-moving')
+    if(!g)return
+    const x=px(mark.u),y=py(mark.v),{left,top,right,bottom}=area
+    let out='<path class="lab-cross" d="M'+x.toFixed(1)+' '+(top-RIM+2)+'V'+(bottom+RIM-2)+'M'+(left-RIM+2)+' '+y.toFixed(1)+'H'+(right+RIM-2)+'"/>'
+    if(view.bead!=null)out+='<circle class="lab-bead" cx="'+px(view.bead).toFixed(1)+'" cy="'+y.toFixed(1)+'" r="5.5"/>'
+    if(view.ghost)out+='<circle class="lab-ghost" cx="'+px(view.ghost.u).toFixed(1)+'" cy="'+py(view.ghost.v).toFixed(1)+'" r="6.5"/>'
+    if(view.hover)out+='<circle class="lab-dot" cx="'+px(view.hover.u).toFixed(1)+'" cy="'+py(view.hover.v).toFixed(1)+'" r="5"/>'
+    out+='<circle class="lab-pin'+(held?' held':'')+'" cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+(held?11:9)+'"/>'
+    g.innerHTML=out
+    if(view.text)labels.place(mapSpec({...view.text,mark:{...view.text.mark,u:mark.u,v:mark.v},hover:view.hover&&view.text.hover?{...view.text.hover,u:view.hover.u,v:view.hover.v}:null,ghost:view.ghost},spot,{width:area.width,height:area.height,avoid}))
   }
-  function hover(i){
-    if(i===hovered)return
-    hovered=i
-    layout()
-    handlers.preview(i<0?null:i)
+  const later=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;moving()})}
+  function spot(u,v,where){
+    if(!area)return null
+    if(where==='front')return [px(u),area.bottom+RIM]
+    if(where==='back')return [px(u),area.top-RIM]
+    if(where==='left')return [area.left-RIM,py(v)]
+    if(where==='right')return [area.right+RIM,py(v)]
+    return [px(u),py(v)]
   }
-  host.onpointerdown=event=>{
-    if(!event.isPrimary||event.button>0||!inside(event)||event.pointerType==='touch')return
-    try{host.setPointerCapture(event.pointerId)}catch{}
-    hover(-1)
-    handlers.select(index(event))
+  function locate(event,strict){
+    if(!area||!field)return null
+    if(strict||!box)box=host.getBoundingClientRect()
+    const x=event.clientX-box.left,y=event.clientY-box.top
+    const u=(x-area.left)/(area.right-area.left)*(field.cols-1),v=(area.bottom-y)/(area.bottom-area.top)*(field.rows-1)
+    if(!Number.isFinite(u)||!Number.isFinite(v))return null
+    const pad=.45
+    if(strict&&(u<-pad||u>field.cols-1+pad||v<-pad||v>field.rows-1+pad))return null
+    return {u:Math.min(field.cols-1,Math.max(0,u)),v:Math.min(field.rows-1,Math.max(0,v))}
   }
-  host.onpointermove=event=>{
-    if(host.hasPointerCapture(event.pointerId)){if(area)handlers.select(index(event));return}
-    if(event.pointerType!=='mouse'||!moved(event,seen))return
-    hover(inside(event)?index(event):-1)
-  }
-  // A finger selects on a tap, so a vertical swipe still scrolls the page.
-  host.onclick=event=>{if(inside(event)&&index(event)!==selected){hover(-1);handlers.select(index(event))}}
-  host.onpointerleave=()=>hover(-1)
+  const scrub=scrubber(host,{...markScrub(handlers,locate,()=>area&&field?[px(mark.u),py(mark.v)]:null),span:()=>{
+    if(!area||!field)return [0,0,host.clientWidth||1,0]
+    box=host.getBoundingClientRect()
+    const y=py(mark.v)
+    return [area.left,y,area.right,y]
+  }})
   const watch=new ResizeObserver(layout)
   watch.observe(host)
   return {
-    set(next){data=next;layout()},
-    point(i){if(i!==selected){selected=i;layout()}},
-    clear(){hover(-1)},
+    set(next){
+      data=next
+      field=next.field
+      picture=raster(field,doc)
+      const w=handlers.where()
+      mark.u=w.u;mark.v=w.v
+      layout()
+    },
+    mark(at){mark.u=at.u;mark.v=at.v;later()},
+    show(next){Object.assign(view,next);later()},
+    grip(on){held=on;later()},
+    sync(){scrub.sync()},
     destroy(){
+      cancelAnimationFrame(frame)
       watch.disconnect()
-      host.onpointerdown=host.onpointermove=host.onpointerleave=host.onclick=null
+      scrub.destroy()
+      labels.release()
       svg.innerHTML=''
     }
   }
