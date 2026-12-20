@@ -251,6 +251,27 @@ test('a frame that moves nothing writes nothing to the chips, the handle or the 
   assert.deepEqual(writes,['Limit.transform'])
 })
 
+test('dragging the limit reads layout once per distinct handle text, never every frame',()=>{
+  const reads=[]
+  const measured=(text,w)=>{
+    const n=node(text,w)
+    delete n.offsetWidth;delete n.offsetHeight
+    Object.defineProperty(n,'offsetWidth',{get(){reads.push(n.textContent);return w}})
+    Object.defineProperty(n,'offsetHeight',{get(){reads.push(n.textContent);return 28}})
+    return n
+  }
+  const marks=[measured('Worst',80),measured('Best',80),measured('Latest',80)],knob=measured('Limit1%',90),ties=[node(''),node('')]
+  const layer=labelLayer({},{marks,knob,ties})
+  layer.place(geometry(20,false))
+  reads.length=0
+  // A drag that steps the limit down and back: each text is new once.
+  const steps=['1.1%','1.2%','1.3%','1.2%','1.1%','1%','1.1%','1.2%','1.3%']
+  steps.forEach((v,k)=>{knob.textContent='Limit'+v;layer.place({...geometry(20,false),limit:300+k*4})})
+  assert.deepEqual(reads,['Limit1.1%','Limit1.1%','Limit1.2%','Limit1.2%','Limit1.3%','Limit1.3%'])
+  // the handle still follows the limit with its measured size
+  assert.deepEqual(at(knob),[702,300+8*4-14])
+})
+
 test('the frame keeps vertical panning for the page without a WebGL stage, so a sideways finger drag in Lite scrubs',()=>{
   // Lite, no WebGL and a lost context have no stage host; the frame itself must
   // tell the browser that only vertical pans are its own, or it cancels the scrub.
