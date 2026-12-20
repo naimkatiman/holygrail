@@ -1,0 +1,62 @@
+[
+  {
+    "name": "desk: import with remember",
+    "ok": true,
+    "detail": "Local files loaded. Remembered on this device."
+  },
+  {
+    "name": "desk: reload reopens the files",
+    "ok": true,
+    "detail": "Reopened your files from 20 Dec 2026. Clear data forgets them. · TraderDNA Account Local files Lite Export Import trades"
+  },
+  {
+    "name": "desk: same view after reload",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "desk: clear data forgets the files",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "desk: unticked import is not kept",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "desk: no page errors",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "phone: import with remember",
+    "ok": true,
+    "detail": "Local files loaded. Remembered on this device."
+  },
+  {
+    "name": "phone: reload reopens the files",
+    "ok": true,
+    "detail": "Reopened your files from 20 Dec 2026. Clear data forgets them. · TraderDNA Account Local files Import trades Import"
+  },
+  {
+    "name": "phone: same view after reload",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "phone: clear data forgets the files",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "phone: unticked import is not kept",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "phone: no page errors",
+    "ok": true,
+    "detail": ""
+  }
+]
