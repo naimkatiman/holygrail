@@ -319,7 +319,7 @@ export function connectReview(ctx,r,save){
     const total=lens==='size'&&value!==null?['Modeled '+(broker?'P&L':'net'),money(r.net+value)]:[broker?'Settled P&L':'Account net',money(r.net)]
     get('.dna-facts').innerHTML=[...(value===null?[]:[[upper,money(group.positive)],[lower,money(group.negative)]]),total,
       ['Coverage',lens==='size'?count(n)+' capped of '+data.eligible+' eligible':count(n)+' of '+r.rows.length]].map(([a,b])=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>').join('')
-    get('.dna-note').textContent=explanation(lens,group,data,ctx.data.demo,broker)+(n&&n<SMALL&&lens!=='costs'?' Fewer than '+SMALL+' trades: a small sample can mislead.':'')+' All amounts in '+(broker?broker.currency:'account currency')+'.'
+    get('.dna-note').textContent=explanation(lens,group,data,ctx.data.demo,broker)+(n&&n<SMALL&&lens!=='costs'?' Fewer than '+SMALL+' trades: a small sample can mislead.':'')+(broker?' All amounts in '+broker.currency+'.':' The file names no currency, so amounts carry none.')
     const table=document.querySelector('.dna-table')
     if(table)table.querySelectorAll('tbody tr').forEach((row,k)=>row.classList.toggle('now',k===i))
     scene.point(i)

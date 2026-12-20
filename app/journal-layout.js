@@ -55,7 +55,7 @@ export function budget(view,inset,form){
   return {unit,value:Math.max(1.6,Math.min(form.most,free))}
 }
 // The face under the tray carries the tray's sum on one line: room for it.
-export const baseOf=unit=>Math.max(BASE,30/unit)
+export const baseOf=unit=>Math.max(BASE,36/unit)
 export const bottom=size=>-(size.pit+LIP+CHANNEL+(size.base??BASE))
 // The roof over a well: at least 4 CSS px, so it reads as the plane's own edge.
 export const roofOf=unit=>Math.max(.05,4/unit)
