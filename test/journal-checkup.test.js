@@ -122,4 +122,19 @@ test('the stage sheet leaves the shell its layout and gives phones a landscape l
   assert.doesNotMatch(css,/:has\(/)
   assert.match(css,/max-height:610px\) and \(orientation:landscape\)/)
   assert.doesNotMatch(css,/cursor:grab/)
+  // The empty content keeps the first screen, so the footer does not paint at the top and jump.
+  assert.match(css,/#content:empty \{ min-height:100svh \}/)
+})
+
+test('the selected bucket keeps its value on the model',async()=>{
+  const {wire}=await import('../app/journal-flat.js')
+  const added=[]
+  const layer={add:(node,spec)=>added.push([node,spec])}
+  const node=()=>({})
+  const targets={pin:node(),tag:node(),names:[node(),node()],captions:[node(),node()],values:[node(),node()]}
+  const s={bars:[{x:0,w:1,h:1,lift:.1},{x:2,w:1,h:-1,lift:0}],n:2,selected:0,tray:null,pinned:-1,hovered:null,grow:1,pit:1,known:()=>true}
+  wire(layer,targets,()=>s)
+  const out=[0,0,0]
+  const value=added.find(([n])=>n===targets.values[0])[1]
+  assert.equal(value.at(out),true,'the selected bar shows its own number')
 })

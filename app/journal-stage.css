@@ -1,5 +1,8 @@
 /* TraderDNA Checkup: the stage is the first screen, the journal continues below it.
    The shell owns the top bar, the rail, the dock and the footer; this sheet owns the stage. */
+/* Before the first view mounts, the empty content keeps the first screen so the footer
+   never paints at the top and jumps away (a layout shift of about .06 on load). */
+#content:empty { min-height:100svh }
 body.staged[data-view=journal] #content { gap:0 }
 /* The caption line under the top bar carries the period and, when hosted, the two public links. */
 body.staged[data-view=journal] #heading { position:absolute; z-index:4; right:var(--gutter); top:calc(var(--top-h) + 8px); margin:0; display:flex; align-items:center; gap:10px; pointer-events:none }
@@ -51,6 +54,7 @@ body.staged[data-view=journal] .dna-below { width:100%; max-width:1540px; margin
 /* Labels placed by the model. One look: small dark-ink text; the selected name is the one ink chip. */
 .dna-pin { position:absolute; left:0; top:0; z-index:2; visibility:hidden; white-space:nowrap; will-change:transform }
 .dna-value { padding:1px 4px; border-radius:6px; font-size:13px; line-height:18px; font-weight:650; font-variant-numeric:tabular-nums; background:#f6f7fac4; pointer-events:none }
+.dna-value.now { background:#fff; box-shadow:0 3px 10px #131f3824 }
 .dna-caption { padding:2px 6px; border-radius:6px; font-size:13px; line-height:18px; color:var(--text-2); background:#f6f7fac4; font-variant-numeric:tabular-nums; pointer-events:none }
 .dna-caption b { font-weight:650 }
 .dna-name { display:flex; align-items:center; justify-content:center; min-width:52px; min-height:28px; padding:0 10px; border-radius:999px; font-size:13px; font-weight:620; color:var(--text-2); font-variant-numeric:tabular-nums; z-index:3 }

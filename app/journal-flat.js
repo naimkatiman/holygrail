@@ -92,7 +92,7 @@ export function wire(layer,targets,get){
   // already, it steps one line further out.
   const end=i=>out=>{
     const s=get(),b=s.bars[i]
-    if(i>=s.n||!b||i===s.selected||!s.known(i))return false
+    if(i>=s.n||!b||!s.known(i))return false
     out[0]=b.x
     if(b.h>=0){out[1]=b.h;out[2]=FACE+b.lift-DEEP/2}else{out[1]=b.h;out[2]=FRONT+PROUD+b.lift}
     return true

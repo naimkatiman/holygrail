@@ -237,6 +237,7 @@ export function connectReview(ctx,r,save){
     trade.hidden=true
     preview(null)
     names.forEach((b,k)=>{b.classList.toggle('now',k===i);b.setAttribute('aria-pressed',String(k===i))})
+    values.forEach((b,k)=>b.classList.toggle('now',k===i))
     const value=group.value
     const figure=money(value)
     get('.dna-figure strong').textContent=figure
