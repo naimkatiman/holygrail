@@ -1,6 +1,10 @@
 /* Strategy Lab: the cost map is the screen. The headline reads the marker,
    one bar holds the delay, the sheet and Use; the checks follow below. The
    shell places the top bar, the title, the dock and the footer. */
+/* Before the modules run the content is empty; it holds a screen's height so
+   the footer is never painted at the top and then pushed away (a layout
+   shift measured on the lab at load). Only the boot state, before any view. */
+body:not([data-view]) #content:empty { min-height:100svh }
 /* The heading's caption and period are in the sheet; the stage starts at the top. */
 body[data-view=lab]:has(.lab-stage) #heading { position:absolute; z-index:5; inset:0 0 auto; height:0; margin:0; display:block; pointer-events:none }
 body[data-view=lab]:has(.lab-stage) #heading .sub,body[data-view=lab]:has(.lab-stage) #heading .period,body[data-view=lab]:has(.lab-stage) #heading .view-tools,body[data-view=lab]:has(.lab-stage) #heading .phone-brand { display:none }

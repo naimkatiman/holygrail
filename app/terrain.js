@@ -300,7 +300,9 @@ function model(host,targets,handlers){
       if(next!==target)moving=true
       return next
     }
-    if(grow<1){grow=go(grow,1,4.2);sculpt()}
+    // The first rise lands in about a second, so the stage reaches rest (and the
+    // kit compiles its at-rest shaders) before a hand is likely on the map.
+    if(grow<1){grow=snap?1:ease(grow,1,dt,6,.003);if(grow<1)moving=true;sculpt()}
     mark.u=held?mark.tu:go(mark.u,mark.tu,16)
     mark.v=held?mark.tv:go(mark.v,mark.tv,16)
     gripped=go(gripped,held?1:0,14)
