@@ -235,9 +235,9 @@ function model(host,targets,handlers){
       if(next!==target)moving=true
       return next
     }
-    grow=reach(grow,growGoal,5.5)
+    grow=reach(grow,growGoal,8,1e-3)
     slide=live?slideGoal:reach(slide,slideGoal,24,.0005)
-    press=reach(press,1,12)
+    press=reach(press,1,12,1e-3)
     if(hung)hung.scale.y=Math.max(1e-4,grow)
     slicesNow()
     return moving
