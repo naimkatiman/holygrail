@@ -451,6 +451,7 @@ function model(host,targets,handlers){
     scrap()
     flat=false
     if(!start()){fallback();return}
+    labels.attach()
     if(data){const keep=data;data=null;field=null;api.set(keep)}
     if(had&&host.hasAttribute('tabindex'))host.focus({preventScroll:true})
   }

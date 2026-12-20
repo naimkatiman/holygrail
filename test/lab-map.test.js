@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { reader, costLimit, delayLimit, answer, quantize, verdict } from '../app/lab-reading.js'
 import { relief, shore, exitOf } from '../app/lab-relief.js'
-import { tickEvery, mapSpec } from '../app/lab-labels.js'
+import { tickEvery, mapSpec, mapLabels } from '../app/lab-labels.js'
 import { connectPaths } from '../app/paths.js'
 import { heldChip } from '../app/lab-gesture.js'
 
@@ -113,6 +113,80 @@ test('the break-even line is named where it leaves the back edge, with the gain 
   assert.equal(exit.edge,'back')
   assert.ok(Math.abs(exit.u-2)<.05)
   assert.equal(exit.gain,'before')
+})
+
+// The defect: a curve through the results dipped below zero between two
+// gains next to a steep drop, so the map drew break-even and a losing side
+// where every computed result made money.
+const gridOf=list=>{const cells=list.flatMap(row=>row.map(avg=>({n:20,avg})));return relief(cells,list[0].length,list.length)}
+const everyPoint=(field,steps=12)=>{const out=[];for(let b=0;b<=(field.rows-1)*steps;b++)for(let a=0;a<=(field.cols-1)*steps;a++)out.push(field.at(a/steps,b/steps));return out}
+
+test('a map whose every result is a gain has no break-even line and no losing side',()=>{
+  const field=gridOf(Array.from({length:7},()=>[1,.02,.02,.02,.02,.02,.02]))
+  const segs=shore(field,4)
+  assert.equal(segs.length,0)
+  assert.equal(exitOf(field,segs),null)
+  assert.ok(everyPoint(field).every(r=>r>0),'lowest '+Math.min(...everyPoint(field)))
+})
+
+test('a map whose every result is a loss has no break-even line and no gaining side',()=>{
+  for(const list of [
+    Array.from({length:7},()=>[-1,-.02,-.02,-.02,-.02,-.02,-.02]),
+    Array.from({length:7},(_,j)=>Array.from({length:7},(_,i)=>i===0&&j===0?-1:-.02))
+  ]){
+    const field=gridOf(list),segs=shore(field,4)
+    assert.equal(segs.length,0)
+    assert.equal(exitOf(field,segs),null)
+    assert.ok(everyPoint(field).every(r=>r<0),'highest '+Math.max(...everyPoint(field)))
+  }
+})
+
+test('a real crossing keeps its line between the last gain and the first loss',()=>{
+  const field=gridOf(Array.from({length:7},()=>[1,.02,.02,.02,-.02,-.02,-1]))
+  const segs=shore(field,4)
+  assert.ok(segs.length>0)
+  for(const s of segs)assert.ok(s[0]>=3&&s[0]<=4&&s[2]>=3&&s[2]<=4,'segment outside cell 3 to 4: '+s)
+  assert.deepEqual([exitOf(field,segs).edge,exitOf(field,segs).gain],['back','before'])
+})
+
+test('the surface passes through every computed result exactly',()=>{
+  const list=Array.from({length:5},(_,j)=>Array.from({length:6},(_,i)=>[1,.02,-.3,.6,-1,.05][(i+j)%6]*(1+j/7)))
+  const field=gridOf(list)
+  for(let j=0;j<5;j++)for(let i=0;i<6;i++)assert.equal(field.at(i,j),list[j][i],'at '+i+','+j)
+})
+
+// Enough DOM for mapLabels: elements that know their parent, and a pen that measures text.
+function labelDom(){
+  let host=null
+  const el=tag=>{
+    const e={tag,children:[],parent:null,style:{},dataset:{},className:'',textContent:'',classList:{toggle(){}},
+      setAttribute(){},getContext:()=>({font:'',measureText:t=>({width:t.length*7})}),
+      append(...kids){for(const k of kids){k.remove();k.parent=e;e.children.push(k)}},
+      remove(){if(e.parent){e.parent.children.splice(e.parent.children.indexOf(e),1);e.parent=null}},
+      get isConnected(){let p=e;while(p.parent)p=p.parent;return p===host}}
+    return e
+  }
+  host=Object.assign(el('div'),{ownerDocument:{createElement:el,createElementNS:(_,tag)=>el(tag)}})
+  globalThis.getComputedStyle=()=>({fontFamily:'sans-serif'})
+  return host
+}
+
+// The defect: a lost graphics context released the label layer and the
+// restored 3D map never put it back, so it showed no ticks, chips or levels.
+test('the map labels come back after the graphics are lost and restored',()=>{
+  const host=labelDom(),labels=mapLabels(host)
+  const spec=(key,text)=>({width:400,height:300,labels:[{key,kind:'tick',text,at:[150,100]}]})
+  labels.place(spec('a','0 bps'))
+  const layer=host.children[0]
+  labels.release()
+  assert.equal(layer.isConnected,false)
+  labels.attach()
+  assert.equal(layer.isConnected,true)
+  labels.place(spec('b','2 bps'))
+  const shown=layer.children.filter(n=>n.tag==='span')
+  assert.deepEqual(shown.map(n=>n.textContent),['2 bps'],'no label from before the loss is left behind')
+  assert.equal(shown[0].style.visibility,'visible')
+  delete globalThis.getComputedStyle
 })
 
 test('a phone keeps every other tick on a 0 to 12 bps axis, a wide map all of them',()=>{

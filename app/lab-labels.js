@@ -125,7 +125,9 @@ export function mapLabels(host){
     place,
     // The host size changed: positions are rewritten on the next place().
     reset(){for(const it of items.values()){it.x=it.y=NaN}},
-    release(){layer.remove();items.clear()}
+    release(){layer.remove();for(const it of items.values())it.node.remove();items.clear()},
+    // The map is back after a lost graphics context: labels fill in on the next place().
+    attach(){if(!layer.isConnected)host.append(layer)}
   }
 }
 
