@@ -8,7 +8,7 @@ import { tagLayer } from './risk-labels.js'
 // A press silences the headline so only the settled reading is spoken.
 export function scrubbing(handlers,count,hover,anchor){
   const last=()=>Math.max(1,count()-1)
-  const pick=(p,live)=>{const i=Math.round(p*last());if(i!==handlers.current())handlers.select(i,live)}
+  const pick=(p,live)=>{const i=Math.round(p*last());if(i!==handlers.current())handlers.select(i,live);else handlers.held?.(live)}
   return {
     label:'Snapshot',steps:count,position:()=>Math.max(0,handlers.current())/last(),
     start(p){handlers.quiet(true);handlers.clear();pick(p,true)},move:p=>pick(p,true),
@@ -19,31 +19,46 @@ export function scrubbing(handlers,count,hover,anchor){
   }
 }
 
-// Runs of one sign along the time axis, for the hanging mass. A run ends
-// where the value crosses the balance line (at the crossing) or is unknown.
-// Very long files keep the most extreme value of each of about 720 bins.
-export function curtainRuns(values,x,y){
-  const n=values.length,per=Math.max(1,Math.ceil(n/720)),points=[]
+// The value the axis counts from, so the kit's levels (which always include
+// zero) number an account in money: a round level of the kit's own step,
+// nearest the anchor (the opening balance) and inside the plotted range.
+export function anchored(floor,top,most,anchor=0){
+  if(!(top>floor))return 0
+  const marks=levels(0,top-floor,most),step=marks[1]-marks[0]
+  if(!(step>0))return 0
+  const lo=Math.ceil(floor/step-1e-9)*step,hi=Math.floor(top/step+1e-9)*step
+  if(lo>hi)return 0
+  return Math.max(lo,Math.min(hi,Math.round(anchor/step)*step))
+}
+
+// Runs of the band between the upper edge (balance, or the peak) and the
+// lower edge (equity) along the time axis, one sign per run: -1 where equity
+// is below, +1 where it is above. A run ends where the edges cross (at the
+// crossing) or a value is unknown. Very long files keep the widest gap of
+// each of about 720 bins. Each point is [x, y upper, y lower, snapshot].
+export function bandRuns(hi,lo,x,y){
+  const n=lo.length,per=Math.max(1,Math.ceil(n/720)),points=[]
+  const ok=i=>Number.isFinite(hi[i])&&Number.isFinite(lo[i])
   for(let b=0;b*per<n;b++){
     let pick=-1
-    for(let i=b*per;i<Math.min(n,(b+1)*per);i++)if(Number.isFinite(values[i])&&(pick<0||Math.abs(values[i])>Math.abs(values[pick])))pick=i
-    points.push(pick<0?null:{i:per===1?pick:Math.min(n-1,b*per+(Math.min(n,(b+1)*per)-1-b*per)/2),v:values[pick]})
+    for(let i=b*per;i<Math.min(n,(b+1)*per);i++)if(ok(i)&&(pick<0||Math.abs(lo[i]-hi[i])>Math.abs(lo[pick]-hi[pick])))pick=i
+    points.push(pick<0?null:{i:pick,h:hi[pick],l:lo[pick],g:lo[pick]-hi[pick]})
   }
   const runs=[]
   let run=null
   const close=()=>{
-    if(run&&run.length>1&&run.sign){const out=run.map(p=>[x(p.i),y(p.v)]);out.sign=run.sign;runs.push(out)}
+    if(run&&run.length>1&&run.sign){const out=run.map(p=>[x(p.i),y(p.h),y(p.l),p.i]);out.sign=run.sign;runs.push(out)}
     run=null
   }
-  for(let k=0;k<points.length;k++){
-    const p=points[k]
+  for(const p of points){
     if(!p){close();continue}
-    const s=Math.sign(p.v)
+    const s=Math.sign(p.g)
     if(run&&s&&run.sign&&s!==run.sign){
-      const q=run.at(-1),cut=q.i+(p.i-q.i)*q.v/(q.v-p.v)
-      run.push({i:cut,v:0})
+      const q=run.at(-1),t=q.g/(q.g-p.g),h=q.h+(p.h-q.h)*t
+      const cut={i:q.i+(p.i-q.i)*t,h,l:h,g:0}
+      run.push(cut)
       close()
-      run=[{i:cut,v:0}]
+      run=[cut]
     }
     if(!run)run=[]
     run.sign||=s
@@ -53,96 +68,109 @@ export function curtainRuns(values,x,y){
   return runs
 }
 
-// The chips on the model, in the order they claim space.
-export function tagItems(t,data,spot,hovered){
-  const span=data.episode&&spot.span?spot.span():null
+// The balance line: one polyline per stretch of known values.
+export function edgeRuns(values,x,y){
+  const out=[]
+  let run=[]
+  for(let i=0;i<values.length;i++){
+    if(!Number.isFinite(values[i])){if(run.length>1)out.push(run);run=[];continue}
+    run.push([x(i),y(values[i])])
+  }
+  if(run.length>1)out.push(run)
+  return out
+}
+
+// The chips on the model, in the order they claim space. The cursor's date
+// comes first so a held reading always has its place on the rim.
+export function tagItems(t,data,spot,cursor){
   return [
-    {node:t.hover,at:hovered>=0?spot.edge(hovered):null,sides:['below','above','right','left']},
-    {node:t.recover,at:data.episode?spot.bracket():null,sides:['right','below','left','above'],gap:6,clear:span},
-    // The bracket stays visible: no chip covers it, its own included.
-    {zone:span},
-    {node:t.worst,at:data.worst!=null?spot.edge(data.worst):null,sides:['below','right','left']},
-    {node:t.flow,at:data.flow!=null?spot.top(data.flow):null,sides:['above','right','left'],dot:true},
-    {node:t.equity,at:data.named!=null?spot.edge(data.named):null,sides:['right','left','below']}
+    {node:t.cursor,at:cursor>=0?spot.rim(cursor):null,sides:['above','below'],gap:4},
+    {node:t.worst,at:data.worst!=null?spot.low(data.worst):null,sides:['below','left','right']},
+    {node:t.recover,at:data.episode?spot.climb():null,sides:['right','left','below']},
+    {node:t.flow,at:data.flow!=null?spot.high(data.flow):null,sides:['above','left','right'],dot:true},
+    {node:t.balance,at:data.n>1?spot.high(Math.min(data.n-1,Math.round((data.n-1)*.04))):null,sides:['above','below']},
+    {node:t.equity,at:data.named!=null?spot.low(data.named):null,sides:['left','below','right']}
   ]
 }
 
 const f=v=>Number.isFinite(v)?v.toFixed(1):'0'
+const path=pts=>'M'+pts.map(p=>f(p[0])+' '+f(p[1])).join('L')
 // Flat drawing for Lite, for browsers without WebGL and after a lost
-// context: the same set, the same scale, the same chips, the same gestures.
+// context: the same band, the same scale, the same chips, the same gestures.
 export function flatVault(host,targets,handlers){
   const svg=host.querySelector('svg'),axes=axisLayer(host),tags=tagLayer(targets.ties)
   const NS='http://www.w3.org/2000/svg'
-  let data=null,selected=-1,hovered=-1,area=null,room=null
+  let data=null,selected=-1,hovered=-1,held=false,area=null,room=null
   const make=(name,cls)=>{const node=document.createElementNS(NS,name);node.setAttribute('class',cls);return node}
-  const base=make('g','vault-flat'),slice=make('rect','vault-slice'),ghost=make('rect','vault-slice over'),rider=make('rect','vault-rider')
-  svg.replaceChildren(base,ghost,slice,rider)
-  const xAt=i=>area.left+(data.n>1?i/(data.n-1):.5)*(area.right-area.left)
-  const yOf=v=>area.y0-v*area.scale
-  const edge=i=>[xAt(i),yOf(Number.isFinite(data.values[i])?data.values[i]:0)]
+  const base=make('g','vault-flat'),ghost=make('path','vault-cursor over'),line=make('path','vault-cursor'),bead=make('circle','vault-bead now')
+  bead.setAttribute('r','5')
+  svg.replaceChildren(base,ghost,line,bead)
+  const xAt=i=>area.left+5+(data.n>1?i/(data.n-1):.5)*(area.right-area.left-10)
+  const yOf=v=>area.bottom-(v-data.floor)*area.scale
+  const at=(list,i)=>[xAt(i),yOf(Number.isFinite(list[i])?list[i]:data.floor)]
   function layout(){
     const w=host.clientWidth,h=host.clientHeight
     if(w<2||h<2||!data)return
     room=targets.room({width:w,height:h},false)
-    const small=w<700,inset=room.inset
-    const x0=inset.left,x1=Math.max(x0+40,w-inset.right),yTop=inset.top+6,yLow=Math.max(yTop+60,h-inset.bottom)
-    const post=small?66:72,ledge=small?50:54
-    const left=x0+post,right=Math.max(left+20,x1-12),top=yTop+10,bottom=Math.max(top+20,yLow-ledge)
+    const small=w<700,inset=room.inset,most=small?4:6
+    const x0=inset.left,x1=Math.max(x0+40,w-inset.right),yTop=inset.top,yLow=Math.max(yTop+60,h-inset.bottom)
+    const post=small?50:66,foot=small?14:16
+    const left=x0+post,right=Math.max(left+20,x1-10),top=yTop+10,bottom=Math.max(top+20,yLow-foot)
     const scale=(bottom-top)/Math.max(1e-12,data.top-data.floor)
-    area={left,right,top,bottom,ledge,y0:top+data.top*scale,scale,x0,x1,yTop,yLow}
+    area={left,right,top,bottom,scale,x0,x1,yTop,yLow}
+    const ref=anchored(data.floor,data.top,most,data.anchor)
     const r=(x,y,wd,ht,rx,cls)=>'<rect class="'+cls+'" x="'+f(x)+'" y="'+f(y)+'" width="'+f(Math.max(0,wd))+'" height="'+f(Math.max(0,ht))+'" rx="'+Math.max(0,rx)+'"/>'
-    let body='<defs><linearGradient id="vault-fire" gradientUnits="userSpaceOnUse" x1="0" y1="'+f(area.y0)+'" x2="0" y2="'+f(yOf(data.floor))+'"><stop offset=".3" stop-color="#c98466"/><stop offset="1" stop-color="#9c3f30"/></linearGradient></defs>'
-    body+=r(x0,yTop,x1-x0,yLow-yTop,12,'vault-base')+r(left-4,top,right-left+8,bottom-top,5,'vault-niche')
-    for(const v of levels(data.floor,data.top,small?5:6)){
-      const y=yOf(v)
-      if(v===0||y<top+1||y>bottom-1)continue
+    let body='<defs><linearGradient id="vault-fire" gradientUnits="userSpaceOnUse" x1="0" y1="'+f(top)+'" x2="0" y2="'+f(bottom)+'"><stop offset="0" stop-color="#dca98f"/><stop offset="1" stop-color="#a5432f"/></linearGradient></defs>'
+    body+=r(x0,yTop,x1-x0,yLow-yTop,12,'vault-base')+r(left-4,top-6,right-left+8,bottom-top+12,5,'vault-niche')
+    const e=data.episode
+    if(e){const a=xAt(e.trough),b=xAt(e.end);body+=r(a,top-6,b-a,bottom-top+12,0,'vault-span'+(e.recovered==null?' open':''))}
+    for(const v of levels(data.floor-ref,data.top-ref,most)){
+      const y=yOf(v+ref)
+      if(y<top-5||y>bottom+5)continue
       body+='<path class="vault-grid" d="M'+f(left-4)+' '+f(y)+'H'+f(right+4)+'"/><path class="vault-notch" d="M'+f(left-12)+' '+f(y)+'h7"/>'
     }
-    // The hanging mass, its equity edge in ink and the balance line.
-    for(const run of curtainRuns(data.values,xAt,v=>yOf(v))){
-      const pts=run.map(p=>f(p[0])+' '+f(p[1])).join('L')
-      const gain=run.sign>0
-      body+='<path class="vault-mass'+(gain?' gain':'')+'" d="M'+f(run[0][0])+' '+f(area.y0)+'L'+pts+'L'+f(run.at(-1)[0])+' '+f(area.y0)+'Z"/>'
-      body+='<path class="vault-edge" d="M'+pts+'"/>'
+    for(const run of bandRuns(data.hi,data.lo,xAt,v=>yOf(v))){
+      const upper=run.map(p=>[p[0],p[1]]),lower=run.map(p=>[p[0],p[2]]).reverse()
+      body+='<path class="vault-mass'+(run.sign>0?' gain':'')+'" d="'+path(upper.concat(lower))+'Z"/>'
+      // The equity edge is drawn only where the gap is wide enough to read; shallow teeth stay a wash.
+      body+='<path class="vault-edge'+(run.sign>0?' gain':'')+'" d="'+path(run.map(p=>[p[0],p[2]]))+'"/>'
     }
-    body+='<path class="vault-cord" d="M'+f(left-4)+' '+f(area.y0)+'H'+f(right+4)+'"/><path class="vault-notch" d="M'+f(left-12)+' '+f(area.y0)+'h7"/>'
-    body+='<path class="vault-notch" d="'+data.ticks.slice(0,60).map(t=>'M'+f(xAt(t.i))+' '+f(yLow-4)+'v'+(t.major?-9:-5)).join('')+'"/>'
-    const e=data.episode
     if(e){
-      const a=xAt(e.trough),b=xAt(e.end),y=bottom+ledge*.26
-      body+='<path class="vault-bracket" d="M'+f(a)+' '+f(y-7)+'V'+f(y)+'H'+f(b)+(e.recovered==null?'':'V'+f(y-7))+'"/>'
-      if(e.recovered!=null)body+='<circle class="vault-bead" r="3.5" cx="'+f(xAt(e.recovered))+'" cy="'+f(edge(e.recovered)[1])+'"/>'
+      const stop=e.recovered??e.end,climb=[]
+      for(let i=e.trough;i<=stop;i++)climb.push(at(data.lo,i))
+      if(climb.length>1)body+='<path class="vault-climb'+(e.recovered==null?' open':'')+'" d="'+path(climb)+'"/>'
+      if(e.recovered!=null)body+='<circle class="vault-bead" r="4" cx="'+f(xAt(e.recovered))+'" cy="'+f(at(data.lo,e.recovered)[1])+'"/>'
     }
-    if(data.worst!=null)body+='<circle class="vault-bead" r="3.5" cx="'+f(xAt(data.worst))+'" cy="'+f(edge(data.worst)[1])+'"/>'
+    for(const run of edgeRuns(data.hi,xAt,v=>yOf(v)))body+='<path class="vault-cord" d="'+path(run)+'"/>'
+    body+='<path class="vault-notch" d="'+data.ticks.slice(0,60).map(t=>'M'+f(xAt(t.i))+' '+f(bottom+6)+'v'+(t.major?7:4)).join('')+'"/>'
+    if(data.worst!=null)body+='<circle class="vault-bead" r="4" cx="'+f(xAt(data.worst))+'" cy="'+f(at(data.lo,data.worst)[1])+'"/>'
+    if(data.flow!=null)body+='<circle class="vault-bead flow" r="4" cx="'+f(xAt(data.flow))+'" cy="'+f(at(data.hi,data.flow)[1])+'"/>'
     base.innerHTML=body
-    axes.set({value:{min:data.floor,max:data.top,most:small?5:6,format:data.format,side:'left',at:v=>[left-10,yOf(v),0],stop:v=>[left-4,yOf(v),0]},
-      along:{side:'below',ticks:(small?data.labels.narrow:data.labels.wide).map(t=>({at:[xAt(t.i),yLow,0],text:t.text}))}})
+    axes.set({value:{min:data.floor-ref,max:data.top-ref,most,format:v=>data.format(v+ref),side:'left',at:v=>[left-10,yOf(v+ref),0],stop:v=>[left-4,yOf(v+ref),0]},
+      along:{side:'below',ticks:(small?data.labels.narrow:data.labels.wide).map(t=>({at:[xAt(t.i),bottom+14,0],text:t.text}))}})
     axes.place((x,y,z,out)=>{out[0]=x;out[1]=y;return out},w,h)
     moving()
   }
-  // The chosen and hovered snapshots, and the chips: no layout reads.
+  // The cursor, the hovered snapshot and the chips: no layout reads.
   function moving(){
     if(!area)return
-    const gap=(area.right-area.left)/Math.max(1,data.n-1),wide=Math.max(4,gap*.9)
-    const bar=(node,i)=>{
-      if(i<0){node.setAttribute('width','0');return}
-      const [x,y]=edge(i),a=Math.min(y,area.y0),b=Math.max(y,area.y0)
-      node.setAttribute('x',f(x-wide/2));node.setAttribute('y',f(a-1));node.setAttribute('width',f(wide));node.setAttribute('height',f(Math.max(3,b-a+2)))
-    }
-    bar(slice,selected)
-    bar(ghost,hovered>=0&&hovered!==selected?hovered:-1)
-    if(selected>=0){rider.setAttribute('x',f(xAt(selected)-5));rider.setAttribute('y',f(area.yTop-7));rider.setAttribute('width','10');rider.setAttribute('height','14')}
-    else rider.setAttribute('width','0')
-    const e=data.episode
-    tags.place(tagItems(targets,data,{edge,top:i=>[xAt(i),area.yTop],bracket:()=>e?[xAt(e.end)+(e.recovered==null?0:2),area.bottom+area.ledge*.26]:null,
-      span:()=>{const a=xAt(e.trough),b=xAt(e.end),y=area.bottom+area.ledge*.26;return [a-3,y-9,b-a+6,12]}},hovered),room.frame,room.avoid)
+    const rod=(node,i)=>node.setAttribute('d',i<0?'':'M'+f(xAt(i))+' '+f(area.top-6)+'V'+f(area.bottom+6))
+    rod(line,selected)
+    rod(ghost,hovered>=0&&hovered!==selected?hovered:-1)
+    if(selected>=0){const [x,y]=at(data.lo,selected);bead.setAttribute('cx',f(x));bead.setAttribute('cy',f(y));bead.setAttribute('r','5')}
+    else bead.setAttribute('r','0')
+    const e=data.episode,cursor=hovered>=0?hovered:held?selected:-1
+    if(cursor>=0)handlers.cursor(cursor)
+    tags.place(tagItems(targets,data,{
+      low:i=>at(data.lo,i),high:i=>at(data.hi,i),rim:i=>[xAt(i),area.top-6],
+      climb:()=>{const k=Math.round(e.trough+((e.recovered??e.end)-e.trough)*.5);return at(data.lo,k)}
+    },cursor),room.frame,room.avoid)
   }
   function hover(i){
     const next=i??-1
     if(next===hovered)return
     hovered=next
     handlers.preview(next<0?null:next)
-    tags.measure([targets.hover])
     moving()
   }
   const inside=event=>{
@@ -153,15 +181,15 @@ export function flatVault(host,targets,handlers){
   const count=()=>data?data.n:1
   const scrub=scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:null),()=>{
     if(!area||selected<0)return null
-    const [x,y]=edge(selected)
-    return [x,y]
-  }),relay:targets.marks,span:()=>area?[area.left,area.y0,area.right,area.y0]:[0,0,host.clientWidth,0]})
+    return at(data.lo,selected)
+  }),relay:targets.marks,span:()=>area?[area.left,area.bottom,area.right,area.bottom]:[0,0,host.clientWidth,0]})
   const watch=new ResizeObserver(layout)
   watch.observe(host)
   return {
     set(next){data=next;hovered=-1;tags.measure(targets.chips);layout()},
     remeasure(){tags.measure(targets.chips);moving()},
-    point(i){if(i!==selected){selected=i;moving()}scrub.sync()},
+    point(i,live){held=Boolean(live);selected=i;moving();scrub.sync()},
+    held(on){held=on;moving()},
     clear(){hover(null)},
     destroy(){
       watch.disconnect()

@@ -1,7 +1,6 @@
 import { amount, percent, exact, day, time, icon } from './ui.js'
 import { vaultScene } from './vault-scene.js'
 import { selectedEpisode, episodeSheet, recoveryWords } from './recovery.js'
-import { levels } from '../lib/levels.js'
 
 // lib/recovery.js counts a drawdown of 1e-12 or less as back at the peak.
 // The headline, the chips and the sheet use the same tolerance, so floating
@@ -82,26 +81,27 @@ export function vaultPanel(ctx,r) {
   const modes=[['balance','Open loss'],['recovery','Drawdown']].map(([key,name])=>
     `<button type="button" id="risk-${key}" data-mode="${key}" aria-pressed="${key===pane}">${name}</button>`).join('')
   const row=(name,key)=>`<div><dt>${name}</dt><dd data-${key}></dd></div>`
-  return `<section class="vault-stage${ctx.lite?' vault-plain':''}" id="exposure" aria-label="Open loss over time">
+  return `<section class="vault-stage${ctx.lite?' vault-plain':''}" id="exposure" aria-label="Balance and equity over time">
     <div class="vault-scene"><svg width="100%" height="100%" aria-hidden="true"></svg></div>
     <svg class="vault-ties" aria-hidden="true" width="100%" height="100%"></svg>
     <div class="vault-result" role="status" aria-live="polite" aria-atomic="true">
       <p class="vault-figure"><strong id="floating"></strong><b data-unit></b></p>
-      <p class="vault-line"><b data-rate></b><span data-when></span></p>
+      <p class="vault-line"><b data-rate></b><i data-state></i><span data-when></span></p>
     </div>
     <div class="vault-marks">
       <button type="button" class="vault-pin" data-mark="worst"></button>
       <button type="button" class="vault-pin vault-recover" data-mark="recover"></button>
-      <button type="button" class="vault-pin" data-mark="flow"></button>
+      <button type="button" class="vault-pin vault-flow" data-mark="flow"></button>
     </div>
+    <span class="vault-pin vault-name vault-balance" data-tag="balance" aria-hidden="true">Balance</span>
     <span class="vault-pin vault-name" data-tag="equity" aria-hidden="true">Equity</span>
-    <span class="vault-pin vault-tag" aria-hidden="true"></span>
-    <p class="vault-caveat">Snapshots can miss losses between observations.</p>
+    <span class="vault-pin vault-cursor-tag" aria-hidden="true"></span>
+    <p class="vault-caveat">Losses between snapshots go unseen.</p>
     <div class="vault-bar">
       <div class="vault-switch" role="group" aria-label="Measure">${modes}</div>
       <div class="vault-step">
         <button type="button" data-earlier aria-label="Previous snapshot">${chevron('m15 6-6 6 6 6')}</button>
-        <button type="button" class="vault-summary" aria-expanded="false" aria-controls="vault-detail" aria-label="Snapshot details"><b data-count></b><span data-total></span></button>
+        <button type="button" class="vault-summary" aria-expanded="false" aria-controls="vault-detail"><span data-count>Details</span></button>
         <button type="button" data-later aria-label="Next snapshot">${chevron('m9 6 6 6-6 6')}</button>
       </div>
     </div>
@@ -110,8 +110,8 @@ export function vaultPanel(ctx,r) {
       <dl>${row('Time','time')+row('Balance','balance')+row('Equity','equity')+row('Equity minus balance','float')+row('Share of balance','share')+row('Below peak equity','dd')+row('Cash flow','flow')}</dl>
       <div class="vault-episode"></div>
       <details class="vault-how"><summary>${icon('info',16)}How to read</summary>
-        <p>The top edge of the dip is the balance. Its lower edge is equity. The dip between them is the open loss, balance minus equity: the deeper it hangs, the darker the clay. Levels on the left are in account currency.</p>
-        <p>The bracket under it runs from the low of the chosen decline to the snapshot where equity is back at its earlier peak, cash flows excluded. Drawdown hangs that decline below the peak instead.</p>
+        <p>The navy cord is the balance. The lower edge of the terracotta band is equity. The band between them is the open loss, balance minus equity: the wider it is, the deeper the clay is fired. Levels on the left are in account currency.</p>
+        <p>The jade stretch on the equity edge is the chosen decline's climb back, from its low to the snapshot where equity is back at its earlier peak. Cash flows are excluded: a deposit lifts the balance cord and never counts as recovery. Drawdown shows the same decline as a fall below that peak.</p>
         <p>Drag sideways across the model, or use the arrow keys, to move through time. Gaps between snapshots are not drawn. Snapshots can miss losses between observations.</p>
       </details>
     </div>
@@ -124,13 +124,12 @@ export function clearVault() {
   close=null
 }
 
-// The equity edge is named halfway back up from the worst moment, on the
-// side it recovers, so the chip points at the line that matters and never
+// The equity edge is named halfway up the fall into the worst moment, so the chip points at the line that matters and never
 // competes with the Worst chip for one place.
 export function nameAt(values,worst){
   if(worst==null)return null
   const half=Math.abs(values[worst])/2,n=values.length
-  for(const dir of [1,-1])
+  for(const dir of [-1,1])
     for(let i=worst+dir;i>=0&&i<n;i+=dir){
       if(!Number.isFinite(values[i]))break
       if(Math.abs(values[i])<=half)return i
@@ -148,10 +147,11 @@ export function connectVault(ctx,r) {
   const host=q('.vault-scene'),goto=q('#vault-goto'),figure=q('#floating'),result=q('.vault-result'),bar=q('.vault-bar')
   const earlier=q('[data-earlier]'),later=q('[data-later]'),summary=q('.vault-summary'),sheet=q('#vault-detail')
   const modes=all('[data-mode]')
-  const chips={worst:q('[data-mark=worst]'),recover:q('[data-mark=recover]'),flow:q('[data-mark=flow]'),equity:q('[data-tag=equity]'),hover:q('.vault-tag')}
+  const chips={worst:q('[data-mark=worst]'),recover:q('[data-mark=recover]'),flow:q('[data-mark=flow]'),balance:q('[data-tag=balance]'),equity:q('[data-tag=equity]'),cursor:q('.vault-cursor-tag')}
   const gaps=points.map(p=>p.equity-p.balance),downs=series.map(row=>{const dd=settled(row.dd);return dd==null?NaN:-dd})
+  const balances=points.map(p=>p.balance),equities=points.map(p=>p.equity),peaks=downs.map(v=>Number.isFinite(v)?0:NaN)
   const axis=timeAxis(points.map(p=>p.t))
-  let mode=ctx.riskMode==='recovery'?'recovery':'balance',shown=null
+  let mode=ctx.riskMode==='recovery'?'recovery':'balance',shown=null,dated=-1,hushed={scrub:false,hover:false}
   const pick=()=>mode==='recovery'?domain.drawdown:domain.loss
   let index=Math.max(0,Math.min(last,ctx.snapshot??pick()??last))
   // Where the model and the chips may go, in host pixels: below the headline,
@@ -163,27 +163,29 @@ export function connectVault(ctx,r) {
       const b=node.getBoundingClientRect()
       return b.width?[b.left-box.left,b.top-box.top,b.width,b.height]:null
     }
-    const phone=width<700,gutter=phone?14:Math.min(40,Math.max(20,width*.028))
+    const phone=width<700,gutter=phone?10:Math.min(40,Math.max(20,width*.028))
     const head=exploring?null:rect(result),controls=exploring?null:rect(bar),explore=rect(q('.stage-explore'))
-    // On a wide screen the bar sits beside the headline; elsewhere it closes the stage.
-    const raised=controls&&controls[1]<height/2,low=raised?null:controls
-    // A cash flow is marked above the top face: leave its chip a row there.
-    const top=exploring?72:Math.max(phone?64:72,head?head[1]+head[3]+(phone?18:22):0,raised?controls[1]+controls[3]+14:0)+(domain.flow!=null?(phone?38:30):0)
+    // The cursor's date rides above the panel: leave it a row under the headline.
+    const top=exploring?84:Math.max(phone?64:72,head?head[1]+head[3]+(phone?40:44):0)
     // The dated labels hang under the set: keep a row for them above the bar,
     // the caveat and the explore button.
     const landscape=!phone&&height<520,caveat=exploring||landscape?null:rect(q('.vault-caveat'))
-    const floor=Math.min(low?low[1]:height,explore&&(phone||raised)?explore[1]:height,caveat&&getComputedStyle(q('.vault-caveat')).display!=='none'?caveat[1]:height)
-    const bottom=exploring?110:Math.max(40,height-floor+(phone?10:18)+24)
+    const floor=Math.min(controls?controls[1]:height,explore&&phone?explore[1]:height,caveat&&getComputedStyle(q('.vault-caveat')).display!=='none'?caveat[1]:height)
+    const bottom=exploring?110:Math.max(40,height-floor+(phone?8:14)+26)
     const inset={top,bottom,left:gutter+(landscape&&head?Math.min(width*.4,head[0]+head[2]):0),right:gutter}
-    if(landscape)inset.top=(exploring?72:64)+(domain.flow!=null?30:0)
-    return {inset,frame:{left:8,top:Math.max(8,inset.top-(domain.flow!=null?(phone?44:40):6)),right:width-8,bottom:height-bottom+2},avoid:[explore,head,raised?controls:null].filter(Boolean)}
+    if(landscape)inset.top=exploring?84:96
+    return {inset,frame:{left:6,top:Math.max(6,inset.top-36),right:width-6,bottom:height-bottom+2},avoid:[explore,head,controls].filter(Boolean)}
   }
   const targets={ties:q('.vault-ties'),chips:Object.values(chips),marks:[chips.worst,chips.recover,chips.flow],bar,room,...chips}
+  const speak=()=>result.setAttribute('aria-live',hushed.scrub||hushed.hover?'off':'polite')
   const handlers={
     select:(i,live)=>select(i,live),
     current:()=>index,
     preview,
-    quiet:on=>result.setAttribute('aria-live',on?'off':'polite'),
+    held:on=>scene.held(on),
+    // The date of the cursor while it is held or hovered: fixed width, written only on change.
+    cursor(i){if(i!==dated){dated=i;chips.cursor.textContent=day(points[i].t)+' · '+time(points[i].t)}},
+    quiet:on=>{hushed.scrub=on;speak()},
     clear:()=>scene.clear(),
     read(){
       const s=reading(mode,points[index],series[index])
@@ -192,45 +194,54 @@ export function connectVault(ctx,r) {
   }
   const scene=vaultScene(host,ctx.lite,targets,handlers)
   const episode=()=>selectedEpisode(r,ctx.episode)
-  // What the model shows: every open loss or every drawdown, with the chosen decline bracketed.
+  // What the model shows: balance over equity, or the peak over the
+  // drawdown, with the chosen decline's climb back drawn on the equity edge.
   function frame(regrow){
     const recovery=mode==='recovery',values=recovery?downs:gaps
-    let low=0,high=0
-    for(const v of values)if(Number.isFinite(v)){low=Math.min(low,v);high=Math.max(high,v)}
+    const hi=recovery?peaks:balances,lo=recovery?downs:equities
+    let low=Infinity,high=-Infinity
+    for(const list of [hi,lo])for(const v of list)if(Number.isFinite(v)){low=Math.min(low,v);high=Math.max(high,v)}
+    if(!Number.isFinite(low)){low=-1;high=0}
+    const span=Math.max(high-low,recovery?.01:Math.max(1,points[0].balance*.01))
+    const floor=recovery?Math.min(low,0)-span*.14:low-span*.13
+    const top=recovery?span*.07:high+span*.09
+    const format=recovery?v=>Math.abs(v)<1e-12?'Peak':(v*100).toFixed(span<.05?1:0)+'%':v=>(span<10?fraction:whole).format(v)
     const e=episode().selected,worst=pick()
-    const floor=low<0?low*1.14:recovery?-.01:-Math.max(1,points[0].balance*.01)
-    const marks=levels(floor,high>0?high*1.08:0,6),step=marks[1]-marks[0]
-    const format=recovery
-      ?v=>v===0?'Peak':(v*100).toFixed(step<.01?1:0)+'%'
-      :v=>v===0?'Balance':(step<1?fraction:whole).format(v)
     const t=i=>day(points[i].t)+' '+time(points[i].t)
     chips.worst.hidden=worst==null
-    chips.worst.innerHTML=worst==null?'':'<b>Worst</b>'
-    chips.worst.setAttribute('aria-label','Worst, '+t(worst))
+    chips.worst.innerHTML=worst==null?'':'<span>Worst</span><b>'+reading(mode,points[worst],series[worst]).figure+'</b>'
+    chips.worst.setAttribute('aria-label',worst==null?'':'Worst, '+reading(mode,points[worst],series[worst]).figure+', '+t(worst))
     chips.recover.hidden=!e
     chips.recover.innerHTML=e?'<b>'+recoveryWords(series,e)+'</b>':''
     const flow=domain.flow
     chips.flow.hidden=flow==null
     chips.flow.innerHTML=flow==null?'':'<span>'+(points[flow].flow>0?'Deposit':'Withdrawal')+'</span><b>'+signed(points[flow].flow)+'</b>'
+    chips.balance.textContent=recovery?'Peak':'Balance'
     for(const b of modes)b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
     shown={recovery,worst,e}
-    scene.set({n:points.length,values,floor,top:high>0?high*1.08:0,format,ticks:axis.ticks,labels:axis.labels,
+    scene.set({n:points.length,hi,lo,values,floor,top,anchor:recovery?0:points[0].balance,format,ticks:axis.ticks,labels:axis.labels,
       episode:e?{trough:e.trough,end:e.end,recovered:e.recovered}:null,worst,flow,named:nameAt(values,worst)},regrow)
+  }
+  // The headline: the selected snapshot, or the hovered one while a pointer rests on the model.
+  function headline(i,hovering){
+    const p=points[i],s=reading(mode,p,series[i])
+    figure.textContent=s.figure
+    figure.style.setProperty('--chars',String(Math.max(6,s.figure.length)))
+    result.classList.toggle('loss',s.sign<0)
+    result.classList.toggle('gain',s.sign>0)
+    result.classList.toggle('vault-hovering',Boolean(hovering))
+    write('unit',s.unit)
+    write('rate',s.rate)
+    write('state',i===shown?.worst?'Worst':i===last?'Now':hovering?'':'Selected')
+    write('when',day(p.t)+' '+time(p.t))
   }
   // The selected snapshot everywhere: headline, readout, sheet, chips and model.
   function select(i,live=false) {
     index=Math.max(0,Math.min(last,i))
     ctx.snapshot=index
-    const p=points[index],row=series[index],s=reading(mode,p,row),dd=settled(row.dd)
-    figure.textContent=s.figure
-    figure.style.setProperty('--chars',String(Math.max(6,s.figure.length)))
-    result.classList.toggle('loss',s.sign<0)
-    result.classList.toggle('gain',s.sign>0)
-    write('unit',s.unit)
-    write('rate',s.rate)
-    write('when',day(p.t)+' '+time(p.t))
-    write('count',String(index+1))
-    write('total','of '+points.length)
+    const p=points[index],dd=settled(series[index].dd)
+    if(hushed.hover){hushed.hover=false;speak()}
+    headline(index,false)
     earlier.disabled=index===0
     later.disabled=index===last
     goto.value=String(index+1)
@@ -247,11 +258,11 @@ export function connectVault(ctx,r) {
     chips.flow.setAttribute('aria-pressed',String(domain.flow===index))
     scene.point(index,live)
   }
+  // A resting pointer previews its snapshot in the headline; leaving restores the selection.
   function preview(i){
-    const tag=chips.hover
-    if(i===null||i===index){tag.textContent='';return}
-    const s=reading(mode,points[i],series[i])
-    tag.innerHTML='<b>'+s.figure+'</b><span>'+day(points[i].t)+' '+time(points[i].t)+'</span>'
+    const on=i!==null&&i!==index
+    if(hushed.hover!==on){hushed.hover=on;speak()}
+    headline(on?i:index,on)
   }
   // The decline chooser lives in the sheet and is rebuilt in place, so the stage never reloads.
   function list(){
@@ -316,9 +327,36 @@ export function connectVault(ctx,r) {
     host.focus({preventScroll:true})
   }
   for(const b of rows)b.addEventListener('click',jump)
+  // A vertical finger drag that starts on the stage scrolls the page (the kit
+  // leaves it to the browser). A short one is a stray: once the page comes to
+  // rest under a third of the stage down, it settles back on the stage, so a
+  // scrub that began a little off true never leaves the headline cut off.
+  const coarse=matchMedia('(pointer:coarse)'),still=matchMedia('(prefers-reduced-motion:reduce)')
+  let armed=false,down=false,timer=0
+  const settle=()=>{
+    if(!armed||root.classList.contains('stage-exploring'))return
+    armed=false
+    const y=scrollY,top=root.getBoundingClientRect().top+y
+    if(y>top&&y-top<root.offsetHeight/3)scrollTo({top,behavior:still.matches?'auto':'smooth'})
+  }
+  // Never while a finger is still down: the page must not move under it.
+  const rest=event=>{
+    if(event.type!=='scroll')down=event.touches.length>0
+    clearTimeout(timer)
+    if(armed&&!down)timer=setTimeout(settle,160)
+  }
+  const arm=()=>{if(coarse.matches){armed=down=true;clearTimeout(timer)}}
+  root.addEventListener('touchstart',arm,{passive:true})
+  addEventListener('touchend',rest,{passive:true})
+  addEventListener('touchcancel',rest,{passive:true})
+  addEventListener('scroll',rest,{passive:true})
   close=()=>{
     document.removeEventListener('pointerdown',outside,true)
     for(const b of rows)b.removeEventListener('click',jump)
+    removeEventListener('touchend',rest)
+    removeEventListener('touchcancel',rest)
+    removeEventListener('scroll',rest)
+    clearTimeout(timer)
     scene.destroy()
   }
   // The headline is written before the model is fitted, so its height counts.

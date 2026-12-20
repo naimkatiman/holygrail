@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { extremes, settled, reading, timeAxis } from '../app/vault.js'
-import { curtainRuns, tagItems } from '../app/risk-flat.js'
+import { extremes, settled, reading, timeAxis, nameAt } from '../app/vault.js'
+import { bandRuns, edgeRuns, anchored, tagItems } from '../app/risk-flat.js'
+import { levels } from '../lib/levels.js'
 import { spoken, recoveryWords, episodeSheet } from '../app/recovery.js'
 import { copyRisk } from '../lib/portfolio.js'
 import { recoveryEpisodes } from '../lib/recovery.js'
@@ -71,26 +72,52 @@ test('the time axis labels whole periods from the first snapshot, notches stay u
  assert.match(long.labels.narrow.at(-1).text,/2025/)
 })
 
-test('the hanging mass splits at every crossing of the balance line and skips unknown values',()=>{
- const runs=curtainRuns([0,-2,-4,2,NaN,-1,-1],i=>i,v=>v)
+test('the band between balance and equity splits where they cross and skips unknown values',()=>{
+ // Balance 10 throughout; equity dips, rises above, is unknown, dips again.
+ const hi=[10,10,10,10,10,10,10],lo=[10,8,6,12,NaN,9,9]
+ const runs=bandRuns(hi,lo,i=>i,v=>v)
  assert.equal(runs.length,3)
  assert.deepEqual(runs.map(r=>r.sign),[-1,1,-1])
- // The crossing between -4 and 2 lies two thirds of the way along.
- assert.ok(Math.abs(runs[0].at(-1)[0]-(2+4/6))<1e-12)
- assert.equal(runs[0].at(-1)[1],0)
- assert.equal(runs[1][0][1],0)
- const big=curtainRuns(Array.from({length:5000},(_,i)=>-Math.abs(Math.sin(i/300))-.01),i=>i,v=>v)
- assert.ok(big.reduce((n,r)=>n+r.length,0)<=730)
+ // The crossing between 6 and 12 lies two thirds of the way along, where both edges meet.
+ const cut=runs[0].at(-1)
+ assert.ok(Math.abs(cut[0]-(2+4/6))<1e-12)
+ assert.equal(cut[1],10)
+ assert.equal(cut[2],10)
+ assert.deepEqual(runs[1][0].slice(0,3),cut.slice(0,3))
+ // Each point keeps its snapshot, so the climb back can be found on the edge.
+ assert.equal(runs[0][2][3],2)
+ const n=5000,big=bandRuns(Array(n).fill(0),Array.from({length:n},(_,i)=>-Math.abs(Math.sin(i/300))-.01),i=>i,v=>v)
+ assert.ok(big.reduce((k,r)=>k+r.length,0)<=730)
+ assert.deepEqual(edgeRuns([1,2,NaN,3,4,5],i=>i,v=>v).map(r=>r.length),[2,3])
 })
 
-test('chips claim space in a fixed order and name the equity edge away from the worst moment',()=>{
- const items=tagItems({hover:'h',worst:'w',recover:'r',flow:'f',equity:'e'},{worst:3,episode:{},flow:null,named:7,n:9},{edge:i=>[i,0],top:i=>[i,1],bracket:()=>[5,5],span:()=>[3,4,2,2]},-1)
- assert.deepEqual(items.map(x=>x.node),['h','r',undefined,'w','f','e'])
+test('the money axis counts from a round level of the kit step near the opening balance',()=>{
+ const points=example().equity
+ let low=Infinity,high=-Infinity
+ for(const p of points){low=Math.min(low,p.equity,p.balance);high=Math.max(high,p.equity,p.balance)}
+ const span=high-low,floor=low-span*.13,top=high+span*.09
+ const ref=anchored(floor,top,6,points[0].balance)
+ assert.equal(ref,10000)
+ const marks=levels(floor-ref,top-ref,6).map(v=>v+ref)
+ assert.deepEqual(marks,[8000,9000,10000,11000,12000])
+ for(const v of marks)assert.ok(v>=floor&&v<=top)
+ // The phone's four levels still land on round thousands.
+ assert.deepEqual(levels(floor-anchored(floor,top,4,10000),top-anchored(floor,top,4,10000),4).map(v=>v+anchored(floor,top,4,10000)),[8000,10000,12000])
+ // A drawdown counts from the peak itself.
+ assert.equal(anchored(-.22,.01,5,0),0)
+})
+
+test('chips claim space in a fixed order: the cursor date first, the equity name on the falling side',()=>{
+ const t={cursor:'c',worst:'w',recover:'r',flow:'f',balance:'b',equity:'e'}
+ const spot={low:i=>[i,0],high:i=>[i,1],rim:i=>[i,9],climb:()=>[5,5]}
+ const items=tagItems(t,{worst:3,episode:{},flow:null,named:2,n:9},spot,-1)
+ assert.deepEqual(items.map(x=>x.node),['c','w','r','f','b','e'])
  assert.equal(items[0].at,null)
- // The bracket is reserved after its own chip and before every other one.
- assert.deepEqual(items[2].zone,[3,4,2,2])
- assert.deepEqual(items[5].at,[7,0])
- assert.equal(items[4].at,null)
+ assert.deepEqual(tagItems(t,{worst:3,episode:null,flow:4,named:2,n:9},spot,6)[0].at,[6,9])
+ assert.equal(items[3].at,null)
+ assert.deepEqual(items[5].sides[0],'left')
+ // The name sits halfway up the fall into the worst moment.
+ assert.equal(nameAt([0,-1,-2,-4,-3,-1,0],3),2)
 })
 
 test('recovery is said in plain words, low to recovery, the span the Slowest shortcut ranks by',()=>{
@@ -113,34 +140,4 @@ test('the decline shortcuts keep their own focus targets when the deepest is als
  assert.match(html,/data-shortcut="deepest"/)
  assert.match(html,/data-shortcut="slowest"/)
  assert.equal((html.match(/data-shortcut=/g)||[]).length,2)
-})
-
-test('chips leave the recovery bracket visible and the recovery chip keeps its place beside it',async()=>{
- const el=()=>({style:{},setAttribute(){},replaceChildren(){}})
- globalThis.document={createElementNS:el}
- const { tagLayer }=await import('../app/risk-labels.js')
- const node=(w,h)=>({offsetWidth:w,offsetHeight:h,style:{}})
- const t={hover:node(0,0),recover:node(120,30),worst:node(60,30),flow:node(0,0),equity:node(0,0)}
- const layer=tagLayer(el())
- layer.measure(Object.values(t))
- // A narrow phone: the trough sits just above the bracket, so "below" would cover it.
- const spot={edge:()=>[150,300],top:()=>null,bracket:()=>[180,330],span:()=>[147,318,36,16]}
- layer.place(tagItems(t,{worst:3,episode:{},flow:null,named:null,n:9},spot,-1),{left:8,top:8,right:400,bottom:400})
- delete globalThis.document
- assert.notEqual(t.recover.style.visibility,'hidden')
- assert.notEqual(t.worst.style.visibility,'hidden')
- const [wx,wy]=t.worst.style.transform.match(/-?[\d.]+/g).map(Number)
- const clear=wx>=183+6||wx+60+6<=147||wy>=334+4||wy+30+4<=318
- assert.ok(clear,'Worst chip at '+wx+','+wy+' covers the bracket')
- // No room on the right: the recovery chip must not fall back onto its own bracket.
- t.recover.style={}
- globalThis.document={createElementNS:el}
- const narrow=tagLayer(el())
- narrow.measure(Object.values(t))
- narrow.place(tagItems(t,{worst:3,episode:{},flow:null,named:null,n:9},spot,-1),{left:8,top:8,right:250,bottom:352})
- delete globalThis.document
- if(t.recover.style.visibility!=='hidden'){
-  const [rx,ry]=t.recover.style.transform.match(/-?[\d.]+/g).map(Number)
-  assert.ok(rx>=183||rx+120<=147||ry>=334||ry+30<=318,'Recovery chip at '+rx+','+ry+' covers its bracket')
- }
 })
