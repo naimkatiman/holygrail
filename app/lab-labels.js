@@ -66,7 +66,7 @@ export function mapLabels(host){
   //   a soft one (the pin) only keeps off the labels that may move or drop.
   function place(spec){
     const width=spec.width,height=spec.height,placed=[...(spec.avoid||[])]
-    const want=width>=700?large:small
+    const want=width>=700&&height>=500?large:small
     if(want!==kinds){
       kinds=want
       layer.classList.toggle('lab-big',want===large)
@@ -137,7 +137,8 @@ export function mapLabels(host){
 //    exit:{u,v,edge,gain:'before'|'after'}|null, everywhere:'gain'|'loss'|null,
 //    hover:{u,v,text,tone}|null, ghost:{u,v}|null, compact}
 export function mapSpec(d,at,{width,height,avoid=[]}){
-  const labels=[],compact=width<700
+  // A phone, upright or on its side, gets the compact set: its bar states the delay.
+  const labels=[],compact=width<700||height<500
   const nudge=(p,dx,dy)=>p?[p[0]+dx,p[1]+dy]:null
   // A phone names each axis once, short, and its marker chip is the highlighted
   // tick: the unit is in the axis name, as for every other tick on it.
@@ -170,7 +171,7 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
     const e=d.exit,p=at(e.u,e.v,e.edge)
     if(e.edge==='back'||e.edge==='front'){
       const out=e.edge==='back'?-1:1,base=nudge(p,0,out*8),valign=out<0?'bottom':'top'
-      labels.push({key:'line',kind:'line',text:'break-even',at:base,valign,lead:p,tries:[[0,out*24]]})
+      labels.push({key:'line',kind:'line',text:'break-even',at:base,valign,lead:p,tries:[[0,out*24],[0,-out*44]]})
       const before=e.gain==='before'?gainTag:lossTag,after=e.gain==='before'?lossTag:gainTag
       const v=e.edge==='back'?(d.rows-1)*.84:(d.rows-1)*.16,flip=out<0?1:-1
       labels.push({...before,at:at(e.u*.48,v,'top'),tries:inside.map(([x,y])=>[x,y*flip])})

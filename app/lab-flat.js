@@ -66,8 +66,8 @@ export function flatBoard(host,targets,handlers){
     if(width<2||height<2||!field){area=null;return}
     const inset=room(width,height),small=phone({width})
     const roomW=Math.max(0,width-inset.left-inset.right),roomH=Math.max(0,height-inset.top-inset.bottom)
-    // The map keeps the model's proportions: about as deep as wide on a phone, half as deep on a wide screen.
-    const ratio=small?.9:.5
+    // The map keeps the model's proportions: deeper than wide on a phone, half as deep on a wide screen.
+    const ratio=small?1.15:.5
     let w=roomW,h=w*ratio
     if(h>roomH){h=roomH;w=h/ratio}
     const left=inset.left+(roomW-w)/2,top=inset.top+(roomH-h)/2
@@ -87,8 +87,6 @@ export function flatBoard(host,targets,handlers){
     out+='<path class="lab-contour" d="'+levels.map(level=>path(shore(field,6,level))).join('')+'"/>'
     const zero=path(shore(field,8,0))
     out+='<path class="lab-shore-case" d="'+zero+'"/><path class="lab-shore" d="'+zero+'"/>'
-    for(let i=0;i<field.cols;i++)out+='<path class="lab-notch" d="M'+px(i).toFixed(1)+' '+(bottom+2)+'v'+(RIM-4)+'"/>'
-    for(let j=0;j<field.rows;j++)out+='<path class="lab-notch" d="M'+(right+2)+' '+py(j).toFixed(1)+'h'+(RIM-4)+'"/>'
     out+='<g class="lab-moving"></g>'
     svg.innerHTML=out
     frame=0

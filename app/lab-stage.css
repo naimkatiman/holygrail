@@ -15,7 +15,6 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-contour { fill:none; stroke:#1b2947; stroke-opacity:.2; stroke-width:1 }
 .lab-shore-case { fill:none; stroke:#1b2947; stroke-width:5.5; stroke-linecap:round; stroke-linejoin:round }
 .lab-shore { fill:none; stroke:#fff; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round }
-.lab-notch { stroke:#1b2947; stroke-width:1.5; stroke-opacity:.7 }
 .lab-cross { fill:none; stroke:#1a45cc; stroke-width:2; stroke-opacity:.9 }
 .lab-pin { fill:#1a45cc; stroke:#fff; stroke-width:3 }
 .lab-ghost { fill:#fff; stroke:#1b2947; stroke-width:2 }

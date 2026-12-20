@@ -267,7 +267,8 @@ function model(host,targets,handlers){
     meshes.stem.position.set(px,py,pz)
     meshes.stem.scale.set(thick,PIN*k+lift,thick)
     meshes.head.position.set(px,py+PIN*k+lift,pz)
-    meshes.head.scale.setScalar(k*(1+gripped*.14))
+    // Its head stays at least 16 px across, so a small map still shows a pin to grab.
+    meshes.head.scale.setScalar(stage.atLeast(.16*k,px,py+PIN*k,pz,16)/.16*(1+gripped*.14))
     surface.relief.markAt.value.set(mark.u,mark.v)
     walls.wall.markX.value=px
     walls.wall.markZ.value=pz
@@ -357,7 +358,8 @@ function model(host,targets,handlers){
     const below=Math.min(...[bar,button].filter(r=>r&&r.y>size.height*.5).map(r=>r.y),size.height)
     const top=result?result.y+result.h:80
     if(result&&bar&&bar.x+bar.w<size.width*.5&&size.width>size.height*1.5)return {top:72,bottom:28,left:Math.max(result.x+result.w,bar.x+bar.w)+24,right:92}
-    if(phone(size))return {top:top-34,bottom:size.height-below+50,left:14,right:46}
+    // A short phone keeps room over the map's back edge for the break-even tag and the delay name.
+    if(phone(size))return {top:top-(size.height<720?2:34),bottom:size.height-below+50,left:14,right:46}
     return {top:top-50,bottom:size.height-below+60,left:Math.max(40,size.width*.04),right:Math.max(110,size.width*.08)}
   }
   // Host px of a map point. 'top' is on the ground, or on the water where the
