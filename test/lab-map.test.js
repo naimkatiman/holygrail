@@ -149,6 +149,18 @@ test('a real crossing keeps its line between the last gain and the first loss',(
   assert.deepEqual([exitOf(field,segs).edge,exitOf(field,segs).gain],['back','before'])
 })
 
+// Holding the patch to the straight blend everywhere made the break-even line
+// fray: next to zero the height jumped between half and double the blend, and
+// the line is found by interpolating those heights.
+test('where the results change sign the surface is the smooth patch itself, so break-even is one clean curve',()=>{
+  const row=[.9,.35,.08,-.06,-.2,-.5,-1],field=gridOf(Array.from({length:7},()=>row))
+  const spline=(p0,p1,p2,p3,t)=>.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t*t*t)
+  for(let t=.05;t<1;t+=.05)assert.ok(Math.abs(field.at(2+t,2.5)-spline(row[1],row[2],row[3],row[4],t))<1e-12,'at '+(2+t))
+  // One crossing per lattice row, and it moves by the same amount from row to row.
+  const us=shore(field,4).flatMap(s=>[s[0],s[2]])
+  assert.ok(Math.max(...us)-Math.min(...us)<1e-9,'crossings spread '+(Math.max(...us)-Math.min(...us)))
+})
+
 test('the surface passes through every computed result exactly',()=>{
   const list=Array.from({length:5},(_,j)=>Array.from({length:6},(_,i)=>[1,.02,-.3,.6,-1,.05][(i+j)%6]*(1+j/7)))
   const field=gridOf(list)

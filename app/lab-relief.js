@@ -1,10 +1,11 @@
 // Shape of the cost map between its measured scenarios. Every scenario keeps
 // its own average. Between neighbours the form is a smooth Catmull-Rom patch
 // through the same nodes, used to place and shade things, never to state a
-// value: a stated value is always an exact replay (lab-reading.js). The patch
-// may bend to between half and double the straight blend of a cell's four
-// results, never across zero, so the ground is above water only where that
-// blend is and break-even runs only where the results themselves change sign.
+// value: a stated value is always an exact replay (lab-reading.js). In a cell
+// whose four results share a sign the patch never crosses zero: it is held to
+// at least half the straight blend of those results. Where the results change
+// sign it is the patch itself, so break-even runs only through such cells and
+// stays one clean curve.
 export function relief(cells,cols,rows){
   const known=cells.map(cell=>cell.n>0&&Number.isFinite(cell.avg))
   const value=cells.map((cell,k)=>known[k]?cell.avg:0)
@@ -27,8 +28,12 @@ export function relief(cells,cols,rows){
     return spline(row(-1),row(0),row(1),row(2),b)
   }
   function at(u,v){
-    const s=soft(u,v),line=blend(value,u,v)
-    return Math.min(Math.max(s,Math.min(line/2,line*2)),Math.max(line/2,line*2))
+    const s=soft(u,v)
+    const i=Math.min(cols-2,Math.floor(clamp(u,cols-1))),j=Math.min(rows-2,Math.floor(clamp(v,rows-1))),k=j*cols+i
+    const corners=[value[k],value[k+1],value[k+cols],value[k+cols+1]]
+    if(corners.every(n=>n>0))return Math.max(s,blend(value,u,v)/2)
+    if(corners.every(n=>n<0))return Math.min(s,blend(value,u,v)/2)
+    return s
   }
   return {
     cols,rows,value,known,low,high,
