@@ -17,7 +17,7 @@ import { markScrub } from './lab-gesture.js'
 // ticks. Text states every value; this places it.
 const S=10,SINK=.16,THICK=.3,PIN=.62
 // Footprint, height of the whole result span and camera tilt per screen.
-const frame=small=>small?{W:7.2,D:11,rim:.3,span:2.8,tilt:.8,turn:0}:{W:13,D:7.2,rim:.36,span:3,tilt:.54,turn:0}
+const frame=small=>small?{W:7.2,D:11,rim:.3,span:2.8,tilt:.8,turn:0,pin:1.3}:{W:13,D:8.2,rim:.36,span:3,tilt:.54,turn:0,pin:1.4}
 const hex=value=>new Color(value)
 
 // Matte clay whose colour is the result: pale near zero, deeper with size,
@@ -101,7 +101,7 @@ function model(host,targets,handlers){
   // Still water up to break-even: a pale film that veils the ground losing
   // money, lit at its edge where it meets the tray and the shore.
   const water=sheet.clone()
-  water.color.set('#dbe7f0');water.opacity=.3;water.roughness=.1;water.envMapIntensity=.8
+  water.color.set('#c6d9e7');water.opacity=.36;water.roughness=.1;water.envMapIntensity=.8
   water.rimColor='#f4f8fb';water.rimStrength=.5
   const labels=mapLabels(host)
   const body=new BufferGeometry(),sides=new BufferGeometry(),banks=new BufferGeometry(),lake=new PlaneGeometry(1,1).rotateX(-Math.PI/2)
@@ -266,7 +266,7 @@ function model(host,targets,handlers){
   // Everything that follows the marker, the costs in use and the pointer.
   function place(){
     // The pin grows with the map so it reads at the same size on any screen.
-    const lift=gripped*.22,k=small?1:1.4
+    const lift=gripped*.22,k=dims.pin
     const px=x(mark.u),pz=z(mark.v),py=at(mark.u,mark.v)
     // The stem never thins under two pixels, so the pin reads as one object on a phone.
     const thick=stage.atLeast(.034*k,px,py+PIN*.5,pz,2)/.034
@@ -361,8 +361,8 @@ function model(host,targets,handlers){
     const below=Math.min(...[bar,button].filter(r=>r&&r.y>size.height*.5).map(r=>r.y),size.height)
     const top=result?result.y+result.h:80
     if(result&&bar&&bar.x+bar.w<size.width*.5&&size.width>size.height*1.5)return {top:72,bottom:28,left:Math.max(result.x+result.w,bar.x+bar.w)+24,right:92}
-    if(phone(size))return {top:top-4,bottom:size.height-below+50,left:14,right:46}
-    return {top:top+10,bottom:size.height-below+70,left:Math.max(40,size.width*.04),right:Math.max(110,size.width*.08)}
+    if(phone(size))return {top:top-34,bottom:size.height-below+50,left:14,right:46}
+    return {top:top-50,bottom:size.height-below+60,left:Math.max(40,size.width*.04),right:Math.max(110,size.width*.08)}
   }
   // Host px of a map point. 'top' is on the ground, or on the water where the
   // ground is under it; 'right' sits at that height just past the right edge,

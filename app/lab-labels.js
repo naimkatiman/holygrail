@@ -24,7 +24,7 @@ export function mapLabels(host){
   const face=getComputedStyle(host).fontFamily||'system-ui,sans-serif'
   // Type per kind: [weight, size px, horizontal padding, height].
   // A wide map takes a size up so its labels keep their weight beside it.
-  const small={tick:[600,12,3,16],name:[620,12,4,16],level:[620,12,4,16],chip:[680,13,8,22],side:[640,13,9,24],line:[680,13,9,24],ghost:[640,12,7,20],hover:[650,13,9,24],span:[680,13,8,22]}
+  const small={tick:[620,13,3,16],name:[620,13,4,16],level:[620,12,4,16],chip:[680,13,8,22],side:[640,13,9,24],line:[680,13,9,24],ghost:[640,12,7,20],hover:[650,13,9,24],span:[680,13,8,22]}
   const large={tick:[600,14,4,18],name:[620,14,5,18],level:[620,13,4,18],chip:[680,15,10,26],side:[640,15,11,28],line:[680,15,11,28],ghost:[640,13,8,22],hover:[650,15,11,28],span:[680,14,9,24]}
   let kinds=small
   const items=new Map()

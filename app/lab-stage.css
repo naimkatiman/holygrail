@@ -35,8 +35,8 @@ body[data-view=lab]:has(.lab-stage) #content { gap:0 }
 .lab-big .lab-l-span { height:24px; line-height:22px; padding:0 9px; font-size:14px }
 .lab-big .lab-l-level { height:18px; line-height:18px; font-size:13px }
 .lab-l { position:absolute; left:0; top:0; box-sizing:border-box; white-space:nowrap; text-align:center; font-variant-numeric:tabular-nums; will-change:transform }
-.lab-l-tick { height:16px; line-height:16px; padding:0 3px; font-size:12px; font-weight:600; color:#3a4763 }
-.lab-l-name { height:16px; line-height:16px; padding:0 4px; font-size:12px; font-weight:620; color:#3a4763; letter-spacing:.01em }
+.lab-l-tick { height:16px; line-height:16px; padding:0 3px; font-size:13px; font-weight:620; color:#26324d }
+.lab-l-name { height:16px; line-height:16px; padding:0 4px; font-size:13px; font-weight:620; color:#3a4763; letter-spacing:.01em }
 .lab-l-chip { height:22px; line-height:22px; padding:0 8px; border-radius:11px; font-size:13px; font-weight:680; color:#fff; background:#1a45cc; box-shadow:0 3px 10px #1a45cc40 }
 .lab-l-side { height:24px; line-height:22px; padding:0 9px; border-radius:12px; font-size:13px; font-weight:640; background:#ffffffeb; border:1px solid #fff; box-shadow:0 2px 8px #1b2a4a1f }
 .lab-l-side[data-tone=gain] { color:#1c7559 }
