@@ -1,282 +1,298 @@
 import { createStage, ease } from './stage-kit.js'
-import { paint, phone, daylight, materials, bed, corners, blocks, block } from './clay-world.js'
-import { BufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, PlaneGeometry, SphereGeometry, CylinderGeometry, TorusGeometry, InstancedMesh, Matrix4, Color, DoubleSide, Vector3, Quaternion } from '../lib/three.js'
-import { engraving, slab } from './lab-ticks.js'
-import { bandStep } from './lab-relief.js'
-import { flatBoard, arrange } from './lab-flat.js'
+import { phone, daylight, materials, ground, ClayMaterial } from './clay-world.js'
+import { BufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, MeshStandardMaterial, SphereGeometry, CylinderGeometry, PlaneGeometry, Color, Vector2, Raycaster, DoubleSide } from '../lib/three.js'
+import { slab } from './lab-ticks.js'
+import { flatBoard } from './lab-flat.js'
+import { mapLabels, mapSpec } from './lab-labels.js'
+import { markScrub, heldChip } from './lab-gesture.js'
 
-// The cost landscape as a clay model on a porcelain plinth. Height is linear
-// in the average result of each scenario. Zero is the glass sheet: land that
-// averaged a gain stands above it, land that averaged a loss lies under it.
-const SPAN=2.4,S=8,THICK=.4,SINK=.34,OVER=.2,RAIL=.46,PIN=.8,GLASS=.028
-const frame=small=>small?{W:7.4,D:8.5,front:1.85,right:1.95,rim:.36,glyph:.5,lead:true}:{W:15,D:6.2,front:1.58,right:2.1,rim:.5,glyph:.4,lead:false}
-const UP=new Vector3(0,1,0)
-let rough=null,fine=null,memory=null
+// The cost map as a clay relief in a porcelain tray, filled with still water
+// up to break-even. Spread cost runs left to right, entry delay from the
+// front (none) to the back, and height is the average result per signal in R
+// on one linear scale. Ground that rises out of the water makes money; ground
+// under it loses money, and the shore is the break-even line. The front wall
+// is the cut through the map at no delay, with its result levels engraved
+// and numbered. The marker is the costs being tested: a cobalt pin whose row
+// and column are drawn on the surface and down the walls to the numbered
+// ticks. Text states every value; this places it.
+const S=10,SINK=.16,THICK=.3,PIN=.62
+// Footprint, height of the whole result span and camera tilt per screen.
+const frame=small=>small?{W:7.2,D:12,rim:.3,span:2.8,tilt:.8,turn:0,pin:1.3}:{W:13,D:8.2,rim:.36,span:3,tilt:.54,turn:0,pin:1.4}
+const hex=value=>new Color(value)
+
+// Matte clay whose colour is the result: pale near zero, deeper with size,
+// green above zero and terracotta below, grey where a scenario had no scored
+// signal. Contours, the break-even line and the marker's cross are drawn in
+// screen pixels, so they stay crisp at any distance.
+class ReliefMaterial extends ClayMaterial{
+  constructor(parameters){
+    super(parameters)
+    this.relief={reliefHigh:{value:1},reliefLow:{value:-1},levelStep:{value:.1},markAt:{value:new Vector2(-9,-9)},reliefGrow:{value:0},
+      gainPale:{value:hex('#cfe6da')},gainMid:{value:hex('#58a688')},gainDeep:{value:hex('#2a6c56')},
+      lossPale:{value:hex('#ecc3ae')},lossMid:{value:hex('#cd8565')},lossDeep:{value:hex('#963b2c')},
+      inkColor:{value:hex('#1b2947')},glazeColor:{value:hex('#1a45cc')},noneColor:{value:hex('#c9ced8')}}
+  }
+  onBeforeCompile(shader){
+    super.onBeforeCompile(shader)
+    Object.assign(shader.uniforms,this.relief)
+    shader.vertexShader='attribute vec4 relief;\nattribute float shade;\nvarying vec4 vRelief;\nvarying float vShade;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRelief=relief;vShade=shade;')
+    shader.fragmentShader=`varying vec4 vRelief;
+varying float vShade;
+uniform float reliefHigh,reliefLow,levelStep,reliefGrow;
+uniform vec2 markAt;
+uniform vec3 gainPale,gainMid,gainDeep,lossPale,lossMid,lossDeep,inkColor,glazeColor,noneColor;
+`+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+float rv=vRelief.x,known=step(.999,vRelief.w);
+float rg=clamp(rv/max(reliefHigh,1e-4),0.,1.),rl=clamp(rv/min(reliefLow,-1e-4),0.,1.);
+vec3 rUp=mix(mix(gainPale,gainMid,smoothstep(0.,.32,rg)),gainDeep,smoothstep(.5,1.,rg));
+vec3 rDown=mix(mix(lossPale,lossMid,smoothstep(0.,.3,rl)),lossDeep,smoothstep(.5,1.,rl));
+vec3 rTone=rv>=0.?rUp:rDown;
+float rq=rv/levelStep,rw=max(fwidth(rq),1e-4);
+rTone*=1.-.16*known*(1.-smoothstep(.35,1.1,abs(fract(rq+.5)-.5)/rw));
+// Faint lines on the measured columns and rows tie the ground to its ticks.
+vec2 gq=vRelief.yz,gw=max(fwidth(gq),vec2(1e-4));
+vec2 gl=1.-smoothstep(.5,1.3,abs(fract(gq+.5)-.5)/gw);
+rTone*=1.-.08*known*max(gl.x,gl.y);
+// The shore line sits on the dry side of zero, so the water never veils half of it.
+float rd=abs(rv/max(fwidth(rv),1e-6)-2.2);
+float rCase=known*(1.-smoothstep(2.2,3.,rd)),rCore=known*(1.-smoothstep(.9,1.6,rd));
+rTone=mix(rTone,inkColor,rCase);
+rTone=mix(rTone,vec3(1.),rCore);
+float rdu=abs(vRelief.y-markAt.x)/max(fwidth(vRelief.y),1e-5),rdv=abs(vRelief.z-markAt.y)/max(fwidth(vRelief.z),1e-5);
+rTone=mix(rTone,glazeColor,.88*(1.-smoothstep(.55,1.35,min(rdu,rdv))));
+rTone=mix(noneColor,rTone,max(known,.0));
+diffuseColor.rgb=rTone*mix(1.,vShade,reliefGrow);`).replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(.42)*rCore;')
+  }
+  customProgramCacheKey(){return 'lab-relief'}
+}
+
+// The walls of the relief: plain pale clay with a thin groove at zero all
+// round, tinted toward gain between zero and the surface, and the marker's
+// row and column running down them to the ticks.
+class WallMaterial extends MeshStandardMaterial{
+  constructor(parameters){
+    super(parameters)
+    this.wall={wallScale:{value:1},wallHigh:{value:1},wallLevel:{value:1},gainTint:{value:hex("#58a688")},waterTone:{value:hex('#a9c9e2')},markX:{value:-99},markZ:{value:-99},inkColor:{value:hex('#1b2947')},glazeColor:{value:hex('#1a45cc')}}
+  }
+  onBeforeCompile(shader){
+    Object.assign(shader.uniforms,this.wall)
+    shader.vertexShader='attribute float side,top;\nvarying vec3 vWall;\nvarying float vSide,vTop;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvWall=(modelMatrix*vec4(transformed,1.)).xyz;vSide=side;vTop=top;')
+    shader.fragmentShader='varying vec3 vWall;\nvarying float vSide,vTop;\nuniform float markX,markZ,wallScale,wallHigh,wallLevel;\nuniform vec3 inkColor,glazeColor,gainTint,waterTone;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+float wy=vWall.y;
+float wr=wy/wallScale;
+// The cut through dry ground is tinted like the ground it belongs to, deeper with height.
+vec3 wTone=mix(diffuseColor.rgb,gainTint,step(0.,wy)*step(wy,vTop)*(.32+.42*clamp(wr/max(wallHigh,1e-4),0.,1.)));
+// Above losing ground the cut is water, up to break-even.
+wTone=mix(wTone,waterTone,step(vTop,wy)*step(wy,0.)*.85);
+// Engraved result levels, numbered beside the wall, and the waterline at zero.
+float wq=wy/wallLevel,ww=max(fwidth(wq),1e-4);
+wTone=mix(wTone,inkColor,.16*step(wy,vTop+.001)*(1.-smoothstep(.4,1.2,abs(fract(wq+.5)-.5)/ww)));
+wTone=mix(wTone,inkColor,.6*(1.-smoothstep(.6,1.4,abs(wy)/max(fwidth(wy),1e-6))));
+float wa=vSide<.5?vWall.x:vWall.z,wm=vSide<.5?markX:markZ;
+wTone=mix(wTone,glazeColor,.88*(1.-smoothstep(.55,1.35,abs(wa-wm)/max(fwidth(wa),1e-6))));
+diffuseColor.rgb=wTone;`)
+  }
+  customProgramCacheKey(){return 'lab-wall'}
+}
 
 function model(host,targets,handlers){
-  const {glaze,porcelain,line}=materials()
-  rough||=corners(4)
-  fine||=corners(8)
-  const clay=materials().matte.clone()
-  clay.side=DoubleSide
-  const glass=new MeshPhysicalMaterial({color:new Color('#f4f7ff'),transparent:true,opacity:.07,roughness:.04,metalness:0,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:.9,depthWrite:false})
-  const edge=new MeshStandardMaterial({color:'#ffffff',emissive:'#ffffff',emissiveIntensity:.42,roughness:.25})
-  const lit=new MeshStandardMaterial({color:'#ffffff',emissive:'#ffffff',emissiveIntensity:1,roughness:.5,side:DoubleSide})
-  const print=new MeshStandardMaterial({color:'#ffffff',roughness:.74,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
-  const tones={gain:paint.gain,loss:paint.loss,none:new Color('#c5cbd6'),wall:new Color('#e3e4e8')}
-  let stage=null,data=null,dims=frame(false),small=false,flat=false,chart=null
-  let now=[],goal=[],scale=1,floor=-1,reach=1,band=1,selected=-1,hovered=-1,press=1,shapeDue=true
-  const pin={u:0,v:0,set:false}
-  const body=new BufferGeometry(),coast=new BufferGeometry(),cross=new BufferGeometry()
-  const sheet=blocks(fine,1),rim=blocks(rough,4),beads=blocks(fine,2)
-  let buffers=null,studs=null,pieces=[],prints=[]
-  const stem=new CylinderGeometry(.03,.03,1,10),head=new SphereGeometry(.17,28,18),hoop=new TorusGeometry(.26,.035,10,40),dot=new SphereGeometry(.05,12,8),ghost=new SphereGeometry(.11,20,14)
+  const {glaze,porcelain,line,sheet}=materials()
+  const surface=new ReliefMaterial({roughness:.48,metalness:0})
+  const walls=new WallMaterial({color:'#eceef3',roughness:.74,metalness:0,side:DoubleSide})
+  const veil=new MeshStandardMaterial({color:'#ffffff',roughness:.4,metalness:0,transparent:true,opacity:.86})
+  // Still water up to break-even: a pale film that veils the ground losing
+  // money, lit at its edge where it meets the tray and the shore.
+  const water=sheet.clone()
+  water.color.set('#b8d2e8');water.opacity=.42;water.roughness=.1;water.envMapIntensity=.8
+  water.rimColor='#f4f8fb';water.rimStrength=.5
+  const labels=mapLabels(host)
+  const body=new BufferGeometry(),sides=new BufferGeometry(),lake=new PlaneGeometry(1,1).rotateX(-Math.PI/2)
+  const stem=new CylinderGeometry(.034,.034,1,12),head=new SphereGeometry(.16,32,20),bead=new SphereGeometry(.1,20,14),cap=new CylinderGeometry(.15,.15,.07,32),dot=new SphereGeometry(.06,16,12)
   stem.translate(0,.5,0)
-  hoop.rotateX(Math.PI/2)
   const meshes={
-    body:new Mesh(body,clay),coast:new Mesh(coast,lit),cross:new Mesh(cross,glaze),sheet:new Mesh(sheet,glass),rim:new Mesh(rim,edge),beads:new Mesh(beads,glaze),
-    stem:new Mesh(stem,glaze),head:new Mesh(head,glaze),hoop:new Mesh(hoop,glaze),live:new Mesh(hoop,line),ghost:new Mesh(ghost,porcelain)
+    body:new Mesh(body,surface),sides:new Mesh(sides,walls),
+    stem:new Mesh(stem,glaze),head:new Mesh(head,glaze),bead:new Mesh(bead,line),
+    ghostStem:new Mesh(stem,line),ghost:new Mesh(cap,porcelain),hover:new Mesh(dot,veil),
+    lake:new Mesh(lake,water)
   }
-  for(const mesh of Object.values(meshes)){mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false}
-  meshes.sheet.castShadow=meshes.rim.castShadow=meshes.coast.castShadow=meshes.cross.castShadow=meshes.ghost.castShadow=false
-  meshes.sheet.renderOrder=2
-  // Glass is drawn in the colour pass only: depth and occlusion passes see the clay through it.
-  meshes.sheet.onBeforeRender=(renderer,scene,camera,geometry,material)=>{if(material!==glass)geometry.setDrawRange(0,0)}
-  meshes.sheet.onAfterRender=(renderer,scene,camera,geometry)=>{geometry.setDrawRange(0,Infinity)}
-  meshes.live.scale.setScalar(.72)
-  let ground=null
-  const x=u=>(u/(data.field.cols-1)-.5)*dims.W
-  const z=v=>(v/(data.field.rows-1)-.5)*dims.D
-  // Height of the model at grid position (u,v), blended from the node heights on show.
-  function high(u,v){
-    const {cols,rows}=data.field
-    const cu=Math.min(cols-1,Math.max(0,u)),cv=Math.min(rows-1,Math.max(0,v))
-    const i=Math.min(cols-2,Math.floor(cu)),j=Math.min(rows-2,Math.floor(cv)),a=cu-i,b=cv-j,k=j*cols+i
-    return (now[k]*(1-a)+now[k+1]*a)*(1-b)+(now[k+cols]*(1-a)+now[k+cols+1]*a)*b
-  }
-  const home=size=>{
-    if(data&&phone(size)!==small)queueMicrotask(()=>{if(stage&&data)api.set(data)})
-    const f=dims,peak=Math.max(.4,...goal)+PIN+.2,dock=size.width<960?84:0
-    const box=[[-f.W/2-f.rim,floor-THICK,-f.D/2-f.rim],[f.W/2+f.right,peak,f.D/2+f.front]]
-    if(!phone(size))return {azimuth:.025,elevation:.54,box,inset:{top:272,bottom:Math.max(128,size.height*.135)+dock,left:size.width*.03,right:size.width*.03}}
-    return {azimuth:.02,elevation:.6,box,inset:{top:Math.min(250,size.height*.3),bottom:Math.min(262,size.height*.31),left:2,right:2}}
-  }
-
-  // Set pieces that depend on the layout and the axes: plinth, sheet, posts, engraved ticks.
+  // No shadow falls on the relief or the pins: a cast shadow across the surface
+  // would read as a region of the data, and the pin's lay beside it as a dark
+  // blot like a second marker. The stage's VSM shadow map draws every
+  // receiver into the map as a caster too, so nothing here receives either.
+  for(const mesh of Object.values(meshes))mesh.frustumCulled=false
+  meshes.sides.castShadow=true
+  meshes.lake.renderOrder=2
+  let stage=null,data=null,dims=frame(false),small=false,flat=false,chart=null,set=null,plinth=null
+  let field=null,scale=1,floor=-1,nu=0,nv=0
+  let from=null,goal=null,now=null,grow=1,gripped=0,held=false,wall=null,finger=null
+  const mark={u:0,v:0,tu:0,tv:0,placed:false},view={ghost:null,bead:null,hover:null,text:null}
+  let box=null,avoid=[],what=null,quiet=null
+  const x=u=>(u/(field.cols-1)-.5)*dims.W
+  const z=v=>(.5-v/(field.rows-1))*dims.D
+  // The static set for this data and layout: plinth, water, floor and shadow.
   function dress(){
-    for(const item of pieces)item.dispose()
-    for(const mesh of prints)stage.scene.remove(mesh)
-    if(ground){stage.scene.remove(ground);ground.geometry.dispose()}
-    pieces=[];prints=[]
-    const f=dims,{cols,rows}=data.field
-    const base=slab(-f.W/2-f.rim,f.W/2+f.right,-f.D/2-f.rim,f.D/2+f.front,floor,THICK)
-    const plinth=new Mesh(base,porcelain)
+    set?.release()
+    if(plinth){stage.scene.remove(plinth);plinth.geometry.dispose()}
+    const f=dims,x0=-f.W/2-f.rim,x1=f.W/2+f.rim,z0=-f.D/2-f.rim,z1=f.D/2+f.rim
+    plinth=new Mesh(slab(x0,x1,z0,z1,floor,THICK,.2,.045),porcelain)
     plinth.castShadow=plinth.receiveShadow=true
-    ground=bed(floor-THICK)
-    const most=stage.renderer.capabilities.getMaxAnisotropy()
-    const pad=.9
-    const deep=f.front-RAIL-.1,wide=f.right-RAIL-.1
-    const along=engraving({along:'x',width:f.W+pad*2+.6,depth:deep,glyph:f.glyph,stretch:1.7,unit:data.unit,anisotropy:most,
-      marks:data.columns.map((n,i)=>({at:pad+i/(cols-1)*f.W,text:String(n)}))})
-    const across=engraving({along:'z',width:wide,depth:f.D+pad*2,glyph:f.glyph,stretch:1.7,unit:data.wait,lead:f.lead,anisotropy:most,
-      marks:data.delays.map((n,j)=>({at:pad+j/(rows-1)*f.D,text:String(n)}))})
-    const strip=(texture,w,d,cx,cz)=>{
-      const geometry=new PlaneGeometry(w,d)
-      geometry.rotateX(-Math.PI/2)
-      const material=print.clone()
-      material.map=texture
-      const mesh=new Mesh(geometry,material)
-      mesh.position.set(cx,floor+.004,cz)
-      mesh.receiveShadow=true
-      pieces.push(geometry,material,texture)
-      prints.push(mesh)
-      return mesh
-    }
-    const front=strip(along,f.W+pad*2+.6,deep,.3,f.D/2+RAIL+deep/2)
-    const side=strip(across,wide,f.D+pad*2,f.W/2+RAIL+wide/2,0)
-    pieces.push(base)
-    prints.push(plinth)
-    stage.add(plinth,ground,front,side)
-    // The sheet lies with its top at zero. Its polished edge is the zero line on every wall.
-    const sx=f.W/2+OVER,sz=f.D/2+OVER,bar=.022
-    block(sheet,fine,0,{x:0,y:0,z:0,hx:sx,hy:GLASS,hz:sz,r:1,g:1,b:1},.02)
-    block(rim,rough,0,{x:0,y:0,z:sz,hx:sx+bar,hy:GLASS,hz:bar,r:1,g:1,b:1},.012)
-    block(rim,rough,1,{x:0,y:0,z:-sz,hx:sx+bar,hy:GLASS,hz:bar,r:1,g:1,b:1},.012)
-    block(rim,rough,2,{x:-sx,y:0,z:0,hx:bar,hy:GLASS,hz:sz,r:1,g:1,b:1},.012)
-    block(rim,rough,3,{x:sx,y:0,z:0,hx:bar,hy:GLASS,hz:sz,r:1,g:1,b:1},.012)
-    sheet.getAttribute('position').needsUpdate=true
-    rim.getAttribute('position').needsUpdate=true
-    const nu=(cols-1)*S,nv=(rows-1)*S,bands=Math.ceil((SPAN+SINK)/band)+3
-    const count=nu*nv*18+(cols*nv+rows*nu)*6+2*(nu+nv)*bands*6
-    buffers={p:new Float32Array(count*3),n:new Float32Array(count*3),c:new Float32Array(count*3),grid:new Float32Array((nu+1)*(nv+1)*6),
-      shore:new Float32Array(nu*nv*2*18),shoreN:new Float32Array(nu*nv*2*18),line:new Float32Array((nu+nv)*36),lineN:new Float32Array((nu+nv)*36)}
-    for(const [geometry,p,n] of [[body,buffers.p,buffers.n],[coast,buffers.shore,buffers.shoreN],[cross,buffers.line,buffers.lineN]]){
-      geometry.setAttribute('position',new BufferAttribute(p,3).setUsage(DynamicDrawUsage))
-      geometry.setAttribute('normal',new BufferAttribute(n,3).setUsage(DynamicDrawUsage))
-    }
-    body.setAttribute('color',new BufferAttribute(buffers.c,3).setUsage(DynamicDrawUsage))
-    for(let k=1;k<buffers.shoreN.length;k+=3)buffers.shoreN[k]=1
-    if(studs){stage.scene.remove(studs);studs.dispose()}
-    studs=new InstancedMesh(dot,porcelain,cols*rows)
-    studs.receiveShadow=true
-    studs.frustumCulled=false
-    stage.add(studs)
-    stage.cover([f.right/2-.2,floor+1.2,f.front/2-.2],Math.hypot(f.W/2+f.right,f.D/2+f.front)+1.2)
+    stage.add(plinth)
+    // The water fills the map up to zero and never above it.
+    meshes.lake.scale.set(f.W,1,f.D)
+    meshes.lake.position.set(0,0,0)
+    meshes.lake.visible=field.low<0
+    const top=Math.max(floor+.2,field.value.reduce((a,b)=>a+b,0)/field.value.length*scale)
+    set=ground(stage,{boxes:[[x0,floor-THICK,z0,x1,floor,z1],[-f.W/2,floor,-f.D/2,f.W/2,top,f.D/2]]})
   }
-
-  // The clay body: top surface cut at the sheet, scored grid lines, banded walls.
-  function sculpt(){
-    const {cols,rows}=data.field,f=dims
-    const nu=(cols-1)*S,nv=(rows-1)*S,row=nu+1
-    const {p,n,c,grid,shore}=buffers
-    for(let b=0;b<=nv;b++)for(let a=0;a<=nu;a++){
-      const o=(b*row+a)*6
-      grid[o]=high(a/S,b/S)
-      grid[o+4]=data.field.trust(a/S,b/S)
-      grid[o+5]=1
-    }
-    // Normals from a half-cell stencil, so creases between cells stay soft.
-    const r=S/2,dx=f.W/nu,dz=f.D/nv
-    for(let b=0;b<=nv;b++)for(let a=0;a<=nu;a++){
-      const o=(b*row+a)*6
-      const a0=Math.max(0,a-r),a1=Math.min(nu,a+r),b0=Math.max(0,b-r),b1=Math.min(nv,b+r)
-      const sx=(grid[(b*row+a1)*6]-grid[(b*row+a0)*6])/((a1-a0)*dx),sz=(grid[(b1*row+a)*6]-grid[(b0*row+a)*6])/((b1-b0)*dz)
-      const l=1/Math.hypot(sx,1,sz)
-      grid[o+1]=-sx*l;grid[o+2]=l;grid[o+3]=-sz*l
-    }
-    let count=0,cuts=0
-    const put=(px,py,pz,nx,ny,nz,tone,shade)=>{
-      const o=count*3
-      p[o]=px;p[o+1]=py;p[o+2]=pz
-      n[o]=nx;n[o+1]=ny;n[o+2]=nz
-      c[o]=tone.r*shade;c[o+1]=tone.g*shade;c[o+2]=tone.b*shade
-      count++
-    }
-    const wet=y=>y>0?.82+.18*Math.min(1,y/reach):1.04-.1*Math.min(1,-y/reach)
-    const mix=new Color()
-    const corner=(v,tone)=>{
-      mix.copy(tones.none).lerp(tone,v[6])
-      put(v[0],v[1],v[2],v[3],v[4],v[5],mix,wet(v[1])*v[7])
-    }
-    const vertex=(a,b)=>{
-      const o=(b*row+a)*6
-      return [-f.W/2+a*dx,grid[o],-f.D/2+b*dz,grid[o+1],grid[o+2],grid[o+3],grid[o+4],grid[o+5]]
-    }
-    const cut=(m,q)=>{
-      const t=m[1]/(m[1]-q[1]),out=m.map((value,k)=>value+(q[k]-value)*t)
-      out[1]=0
-      return out
-    }
-    const face=(v0,v1,v2)=>{
-      const up=(v0[1]>0)+(v1[1]>0)+(v2[1]>0)
-      if(up===3||up===0){const tone=up?tones.gain:tones.loss;corner(v0,tone);corner(v1,tone);corner(v2,tone);return}
-      // One corner is alone on its side of the sheet.
-      const lone=up===1?[v0,v1,v2].findIndex(v=>v[1]>0):[v0,v1,v2].findIndex(v=>v[1]<=0)
-      const q0=[v0,v1,v2][lone],q1=[v0,v1,v2][(lone+1)%3],q2=[v0,v1,v2][(lone+2)%3]
-      const m=cut(q0,q1),w=cut(q0,q2)
-      const near=up===1?tones.gain:tones.loss,far=up===1?tones.loss:tones.gain
-      corner(q0,near);corner(m,near);corner(w,near)
-      corner(m,far);corner(q1,far);corner(q2,far)
-      corner(m,far);corner(q2,far);corner(w,far)
-      shore[cuts++]=m[0];shore[cuts++]=m[2];shore[cuts++]=w[0];shore[cuts++]=w[2]
-    }
+  // Buffers for the surface and the walls of the current grid.
+  function mould(){
+    const {cols,rows}=field
+    nu=(cols-1)*S;nv=(rows-1)*S
+    const count=(nu+1)*(nv+1)
+    const index=[]
     for(let b=0;b<nv;b++)for(let a=0;a<nu;a++){
-      const v00=vertex(a,b),v10=vertex(a+1,b),v11=vertex(a+1,b+1),v01=vertex(a,b+1)
-      face(v00,v01,v11)
-      face(v00,v11,v10)
+      const k=b*(nu+1)+a
+      index.push(k,k+1,k+nu+1,k+1,k+nu+2,k+nu+1)
     }
-    // Scored lines along every measured spread and delay.
-    const half=.016,rise=.007
-    const score=(u0,v0,u1,v1,wx,wz)=>{
-      const ends=[[u0,v0],[u1,v1]].map(([u,v])=>[x(u),high(u,v)+rise,z(v)])
-      const quad=[[ends[0],-1],[ends[0],1],[ends[1],1],[ends[0],-1],[ends[1],1],[ends[1],-1]]
-      for(const [e,s] of quad)put(e[0]+wx*s,e[1],e[2]+wz*s,0,1,0,e[1]>rise?tones.gain:tones.loss,.74)
-    }
-    for(let i=0;i<cols;i++)for(let b=0;b<nv;b++)score(i,b/S,i,(b+1)/S,half,0)
-    for(let j=0;j<rows;j++)for(let a=0;a<nu;a++)score(a/S,j,(a+1)/S,j,0,half)
-    // Walls: pale clay in bands of equal R, so the section reads against a scale.
-    const wall=(a0,b0,a1,b1,nx,nz)=>{
-      const m=vertex(a0,b0),q=vertex(a1,b1),lowest=Math.min(m[1],q[1])
-      const rect=(y0,y1,y2,y3,shade)=>{
-        put(m[0],y0,m[2],nx,0,nz,tones.wall,shade);put(q[0],y1,q[2],nx,0,nz,tones.wall,shade);put(q[0],y3,q[2],nx,0,nz,tones.wall,shade)
-        put(m[0],y0,m[2],nx,0,nz,tones.wall,shade);put(q[0],y3,q[2],nx,0,nz,tones.wall,shade);put(m[0],y2,m[2],nx,0,nz,tones.wall,shade)
+    body.dispose()
+    body.setIndex(index)
+    body.setAttribute('position',new BufferAttribute(new Float32Array(count*3),3).setUsage(DynamicDrawUsage))
+    body.setAttribute('normal',new BufferAttribute(new Float32Array(count*3),3).setUsage(DynamicDrawUsage))
+    body.setAttribute('relief',new BufferAttribute(new Float32Array(count*4),4))
+    body.setAttribute('shade',new BufferAttribute(new Float32Array(count),1))
+    // Walls: front, back, left and right, a top and a bottom vertex per sample.
+    const edges=[[nu,0],[nu,1],[nv,2],[nv,3]],total=edges.reduce((n,[m])=>n+(m+1)*2,0)
+    const p=new Float32Array(total*3),n=new Float32Array(total*3),s=new Float32Array(total),wi=[]
+    let o=0
+    wall=[]
+    for(const [m,kind] of edges){
+      const start=o
+      for(let t=0;t<=m;t++){
+        const a=kind<2?t:kind===2?0:nu,b=kind<2?(kind===0?0:nv):t
+        wall.push([a,b,o])
+        const nx=kind===2?-1:kind===3?1:0,nz=kind===0?1:kind===1?-1:0
+        for(let e=0;e<2;e++){n[(o+e)*3]=nx;n[(o+e)*3+2]=nz;s[o+e]=kind<2?0:1}
+        o+=2
       }
-      const tint=k=>(((k%2)+2)%2?.9:1)*(k<0?.93:1)
-      let from=floor,k=Math.floor(floor/band+1e-6)
-      for(;(k+1)*band<lowest;k++){rect(from,from,(k+1)*band,(k+1)*band,tint(k));from=(k+1)*band}
-      rect(from,from,m[1],q[1],tint(k))
-    }
-    for(let a=0;a<nu;a++){wall(a,nv,a+1,nv,0,1);wall(a,0,a+1,0,0,-1)}
-    for(let b=0;b<nv;b++){wall(0,b,0,b+1,-1,0);wall(nu,b,nu,b+1,1,0)}
-    body.setDrawRange(0,count)
-    for(const key of ['position','normal','color'])body.getAttribute(key).needsUpdate=true
-    // The break-even contour: a lit strip lying on the sheet.
-    const strip=buffers.shore,out=coast.getAttribute('position').array,wide=.06,y=GLASS+.008
-    // Segments were collected at the front of the same buffer the strip is written to, so copy them first.
-    const segments=strip.slice(0,cuts)
-    let o=0
-    for(let k=0;k<cuts;k+=4){
-      const ax=segments[k],az=segments[k+1],bx=segments[k+2],bz=segments[k+3]
-      const length=Math.hypot(bx-ax,bz-az)||1,ox=-(bz-az)/length*wide,oz=(bx-ax)/length*wide
-      const ex=(bx-ax)/length*.012,ez=(bz-az)/length*.012
-      for(const [px,pz] of [[ax-ex+ox,az-ez+oz],[ax-ex-ox,az-ez-oz],[bx+ex-ox,bz+ez-oz],[ax-ex+ox,az-ez+oz],[bx+ex-ox,bz+ez-oz],[bx+ex+ox,bz+ez+oz]]){out[o++]=px;out[o++]=y;out[o++]=pz}
-    }
-    coast.setDrawRange(0,o/3)
-    coast.getAttribute('position').needsUpdate=true
-    const lay=new Matrix4()
-    for(let k=0;k<cols*rows;k++){
-      const size=data.field.known[k]?1:0
-      lay.makeScale(size,size*.55,size).setPosition(x(k%cols),now[k]+.012,z(Math.floor(k/cols)))
-      studs.setMatrixAt(k,lay)
-    }
-    studs.instanceMatrix.needsUpdate=true
-  }
-
-  const slope=new Vector3(),turn=new Quaternion()
-  function lean(u,v,mesh){
-    const e=.3
-    slope.set(-(high(u+e,v)-high(u-e,v))/(x(u+e)-x(u-e)||1),1,-(high(u,v+e)-high(u,v-e))/(z(v+e)-z(v-e)||1)).normalize()
-    mesh.quaternion.copy(turn.setFromUnitVectors(UP,slope))
-  }
-  // Everything that follows the probe: pin, ring, the two lines to the axes and their beads.
-  function probe(){
-    const {cols,rows}=data.field,f=dims
-    const y=high(pin.u,pin.v),px=x(pin.u),pz=z(pin.v),tall=PIN+.5*(1-press)
-    meshes.stem.position.set(px,y,pz)
-    meshes.stem.scale.set(1,tall,1)
-    meshes.head.position.set(px,y+tall,pz)
-    meshes.hoop.position.set(px,y+.03,pz)
-    lean(pin.u,pin.v,meshes.hoop)
-    meshes.hoop.scale.setScalar(1+.5*(1-press))
-    targets.tag.classList.toggle('left',pin.u>(cols-1)*.56)
-    for(const mark of targets.marks)mark.classList.toggle('left',+mark.dataset.jump%cols>(cols-1)*.7)
-    const out=buffers.line,normal=buffers.lineN,half=.045,rise=.02
-    let o=0
-    const run=(u0,v0,u1,v1,wx,wz)=>{
-      const m=[x(u0),high(u0,v0)+rise,z(v0)],q=[x(u1),high(u1,v1)+rise,z(v1)]
-      for(const [e,s] of [[m,-1],[m,1],[q,1],[m,-1],[q,1],[q,-1]]){
-        out[o]=e[0]+wx*s;out[o+1]=e[1];out[o+2]=e[2]+wz*s
-        normal[o]=0;normal[o+1]=1;normal[o+2]=0
-        o+=3
+      for(let t=0;t<m;t++){
+        const k=start+t*2,flip=kind===1||kind===2
+        if(flip)wi.push(k,k+2,k+1,k+1,k+2,k+3);else wi.push(k,k+1,k+2,k+1,k+3,k+2)
       }
     }
-    for(let b=0;b<(rows-1)*S;b++)run(pin.u,b/S,pin.u,(b+1)/S,half,0)
-    for(let a=0;a<(cols-1)*S;a++)run(a/S,pin.v,(a+1)/S,pin.v,0,half)
-    cross.setDrawRange(0,o/3)
-    cross.getAttribute('position').needsUpdate=true
-    cross.getAttribute('normal').needsUpdate=true
-    block(beads,fine,0,{x:px,y:floor+.06,z:f.D/2+RAIL-.13,hx:.11,hy:.06,hz:.09,r:1,g:1,b:1},.05)
-    block(beads,fine,1,{x:f.W/2+RAIL-.13,y:floor+.06,z:pz,hx:.09,hy:.06,hz:.11,r:1,g:1,b:1},.05)
-    beads.getAttribute('position').needsUpdate=true
-    const live=data.live
-    meshes.live.visible=Boolean(live)
-    if(live){meshes.live.position.set(x(live.u),high(live.u,live.v)+.03,z(live.v));lean(live.u,live.v,meshes.live)}
-    meshes.ghost.visible=hovered>=0&&hovered!==selected
-    if(meshes.ghost.visible)meshes.ghost.position.set(x(hovered%cols),now[hovered]+.07,z(Math.floor(hovered/cols)))
-    stage.focus([px,y,pz])
+    sides.dispose()
+    sides.setIndex(wi)
+    sides.setAttribute('position',new BufferAttribute(p,3).setUsage(DynamicDrawUsage))
+    sides.setAttribute('normal',new BufferAttribute(n,3))
+    sides.setAttribute('side',new BufferAttribute(s,1))
+    sides.setAttribute('top',new BufferAttribute(new Float32Array(total),1).setUsage(DynamicDrawUsage))
+  }
+  // Fixed per data: the result each vertex shows, how trusted it is and how
+  // much sky the fold around it sees.
+  function paint(){
+    const rel=body.getAttribute('relief').array,shade=body.getAttribute('shade').array
+    goal=new Float32Array((nu+1)*(nv+1))
+    for(let b=0;b<=nv;b++)for(let a=0;a<=nu;a++){
+      const k=b*(nu+1)+a,u=a/S,v=b/S,r=field.at(u,v)
+      goal[k]=r*scale
+      rel[k*4]=r;rel[k*4+1]=u;rel[k*4+2]=v;rel[k*4+3]=field.trust(u,v)
+    }
+    // A fold (a point below the mean of its neighbours) sees less sky.
+    const reach=3,at=(a,b)=>goal[Math.min(nv,Math.max(0,b))*(nu+1)+Math.min(nu,Math.max(0,a))]
+    // Hillshade from the key's side: a slope that turns away from the light is
+    // darker, so the steps where a little more cost or delay costs a lot read
+    // as drops in the ground, not only as a change of colour.
+    const f=dims,dx=f.W/nu,dz=f.D/nv,L=[-.6,.66,.45],ll=Math.hypot(...L)
+    for(let b=0;b<=nv;b++)for(let a=0;a<=nu;a++){
+      const k=b*(nu+1)+a,around=(at(a-reach,b)+at(a+reach,b)+at(a,b-reach)+at(a,b+reach))/4
+      const sx=(at(a+1,b)-at(a-1,b))/(2*dx),sz=-(at(a,b+1)-at(a,b-1))/(2*dz)
+      const lit=(-sx*L[0]+L[1]-sz*L[2])/(Math.hypot(sx,1,sz)*ll)-L[1]/ll
+      const hill=Math.min(1.1,Math.max(.7,1+lit*1.5))
+      shade[k]=(1-Math.min(.22,Math.max(0,around-goal[k])*.9))*hill
+    }
+    body.getAttribute('relief').needsUpdate=true
+    body.getAttribute('shade').needsUpdate=true
+    const u=surface.relief
+    u.reliefHigh.value=Math.max(1e-4,field.high)
+    u.reliefLow.value=Math.min(-1e-4,field.low)
+    u.levelStep.value=data.step
+    walls.wall.wallScale.value=scale
+    walls.wall.wallHigh.value=Math.max(1e-4,field.high)
+    const lv=data.levels||[]
+    walls.wall.wallLevel.value=lv.length>1?(lv[1].value-lv[0].value)*scale:1e3
+  }
+  // Positions and normals of the shape on show.
+  function sculpt(){
+    const pos=body.getAttribute('position').array,nor=body.getAttribute('normal').array,f=dims
+    const dx=f.W/nu,dz=f.D/nv,row=nu+1
+    for(let b=0;b<=nv;b++)for(let a=0;a<=nu;a++){
+      const k=b*row+a
+      now[k]=from?from[k]+(goal[k]-from[k])*grow:goal[k]*grow
+      pos[k*3]=-f.W/2+a*dx;pos[k*3+1]=now[k];pos[k*3+2]=f.D/2-b*dz
+    }
+    for(let b=0;b<=nv;b++)for(let a=0;a<=nu;a++){
+      const k=b*row+a,a0=Math.max(0,a-1),a1=Math.min(nu,a+1),b0=Math.max(0,b-1),b1=Math.min(nv,b+1)
+      const sx=(now[b*row+a1]-now[b*row+a0])/((a1-a0)*dx),sz=-(now[b1*row+a]-now[b0*row+a])/((b1-b0)*dz)
+      const l=1/Math.hypot(sx,1,sz)
+      nor[k*3]=-sx*l;nor[k*3+1]=l;nor[k*3+2]=-sz*l
+    }
+    const wp=sides.getAttribute('position').array,wt=sides.getAttribute('top').array
+    for(const [a,b,o] of wall){
+      const k=b*row+a,px=-f.W/2+a*dx,pz=f.D/2-b*dz
+      // The tray's wall rises to the water wherever the ground is under it, so the
+      // cut shows the ground's profile with the water standing over it.
+      wp[o*3]=px;wp[o*3+1]=Math.max(now[k],0);wp[o*3+2]=pz
+      wp[o*3+3]=px;wp[o*3+4]=floor;wp[o*3+5]=pz
+      wt[o]=wt[o+1]=now[k]
+    }
+    body.getAttribute('position').needsUpdate=true
+    body.getAttribute('normal').needsUpdate=true
+    sides.getAttribute('position').needsUpdate=true
+    sides.getAttribute('top').needsUpdate=true
+    surface.relief.reliefGrow.value=grow
+  }
+  // Height on show at any grid point, bilinear between the sampled vertices.
+  function at(u,v){
+    if(!now)return 0
+    const fu=Math.min(nu,Math.max(0,u*S)),fv=Math.min(nv,Math.max(0,v*S))
+    const a=Math.min(nu-1,Math.floor(fu)),b=Math.min(nv-1,Math.floor(fv)),s=fu-a,t=fv-b,row=nu+1,k=b*row+a
+    return (now[k]*(1-s)+now[k+1]*s)*(1-t)+(now[k+row]*(1-s)+now[k+row+1]*s)*t
+  }
+  // Everything that follows the marker, the costs in use and the pointer.
+  function place(){
+    // The pin grows with the map so it reads at the same size on any screen.
+    const lift=gripped*.22,k=dims.pin
+    const px=x(mark.u),pz=z(mark.v),py=at(mark.u,mark.v)
+    // The stem never thins under two pixels, so the pin reads as one object on a phone.
+    const thick=stage.atLeast(.034*k,px,py+PIN*.5,pz,2)/.034
+    meshes.stem.position.set(px,py,pz)
+    meshes.stem.scale.set(thick,PIN*k+lift,thick)
+    meshes.head.position.set(px,py+PIN*k+lift,pz)
+    // Its head stays at least 16 px across, so a small map still shows a pin to grab.
+    meshes.head.scale.setScalar(stage.atLeast(.16*k,px,py+PIN*k,pz,16)/.16*(1+gripped*.14))
+    surface.relief.markAt.value.set(mark.u,mark.v)
+    walls.wall.markX.value=px
+    walls.wall.markZ.value=pz
+    const g=view.ghost
+    meshes.ghost.visible=meshes.ghostStem.visible=Boolean(g)
+    if(g){
+      // The costs in use: a white cap on an ink stem, lower than the cobalt pin.
+      const gy=at(g.u,g.v),gt=Math.max(gy,0)+PIN*.5*k,gx=x(g.u),gz=z(g.v)
+      const gs=stage.atLeast(.034*.8*k,gx,gt,gz,1.6)/.034
+      meshes.ghostStem.position.set(gx,gy,gz)
+      meshes.ghostStem.scale.set(gs,gt-gy,gs)
+      meshes.ghost.position.set(gx,gt,gz)
+      meshes.ghost.scale.setScalar(k)
+    }
+    meshes.bead.visible=view.bead!=null
+    if(view.bead!=null){meshes.bead.position.set(x(view.bead),at(view.bead,mark.v)+.02,pz);meshes.bead.scale.setScalar(k)}
+    const h=view.hover
+    meshes.hover.visible=Boolean(h)
+    // Over losing ground the hover dot floats on the water, never under it.
+    if(h)meshes.hover.position.set(x(h.u),(field&&field.low<0?Math.max(at(h.u,h.v),0):at(h.u,h.v))+.06,z(h.v))
+    stage.focus([px,py,pz])
   }
   function step(dt){
-    if(!data||!buffers)return false
+    if(!field||!goal)return false
     let moving=false
     const snap=stage.still
     const go=(value,target,speed)=>{
@@ -284,141 +300,226 @@ function model(host,targets,handlers){
       if(next!==target)moving=true
       return next
     }
-    for(let k=0;k<goal.length;k++){
-      const next=go(now[k],goal[k],5.5)
-      if(next!==now[k]){now[k]=next;shapeDue=true}
-    }
-    if(selected>=0){
-      const cols=data.field.cols
-      pin.u=go(pin.u,selected%cols,13)
-      pin.v=go(pin.v,Math.floor(selected/cols),13)
-    }
-    press=go(press,1,11)
-    if(shapeDue){sculpt();shapeDue=false}
-    probe()
+    // The first rise lands in about a second, so the stage reaches rest (and the
+    // kit compiles its at-rest shaders) before a hand is likely on the map.
+    if(grow<1){grow=snap?1:ease(grow,1,dt,6,.003);if(grow<1)moving=true;sculpt()}
+    mark.u=held?mark.tu:go(mark.u,mark.tu,16)
+    mark.v=held?mark.tv:go(mark.v,mark.tv,16)
+    gripped=go(gripped,held?1:0,14)
+    place()
     return moving
   }
-  // The scenario under a ray: where the ray meets the surface, snapped to the nearest measured node.
-  function hit(ray,strict){
-    const o=ray.origin,d=ray.direction,{cols,rows}=data.field
+  // The grid point under a pointer: where its ray meets the relief on show.
+  function locate(event,strict){
+    if(!field||!stage)return null
+    const fresh=strict||!box
+    if(fresh)box=host.getBoundingClientRect()
+    // A press, a drag or a tap: where the kit's reading chip will float. A hover is not one.
+    if(held||event.type!=='pointermove')finger=[event.clientX-box.left,event.clientY-box.top]
+    const ray=cast(event,box)
+    if(!ray)return null
+    const o=ray.origin,d=ray.direction,{cols,rows}=field
     if(Math.abs(d.y)<1e-6)return null
-    const u=t=>((o.x+d.x*t)/dims.W+.5)*(cols-1),v=t=>((o.z+d.z*t)/dims.D+.5)*(rows-1)
-    let t=-o.y/d.y
-    for(let k=0;k<8;k++)t+=(high(u(t),v(t))-(o.y+d.y*t))/d.y
-    const pu=u(t),pv=v(t)
-    if(strict&&(pu<-.45||pu>cols-.55||pv<-.45||pv>rows-.55))return null
-    return Math.min(rows-1,Math.max(0,Math.round(pv)))*cols+Math.min(cols-1,Math.max(0,Math.round(pu)))
+    const u=t=>((o.x+d.x*t)/dims.W+.5)*(cols-1),v=t=>(.5-(o.z+d.z*t)/dims.D)*(rows-1)
+    let t=(at(mark.u,mark.v)-o.y)/d.y
+    for(let k=0;k<10;k++)t+=(at(u(t),v(t))-(o.y+d.y*t))/d.y*.8
+    const pu=u(t),pv=v(t),pad=.45
+    if(strict&&(pu<-pad||pu>cols-1+pad||pv<-pad||pv>rows-1+pad))return null
+    return {u:Math.min(cols-1,Math.max(0,pu)),v:Math.min(rows-1,Math.max(0,pv))}
   }
-  function hover(i){
-    const next=i??-1
-    if(next===hovered)return
-    hovered=next
-    host.style.cursor=next<0?'':'pointer'
-    stage?.invalidate(false)
-    handlers.preview(next<0?null:next)
+  // The camera ray from client coordinates and a host box read once per press.
+  const ndc=new Vector2(),raycaster=new Raycaster()
+  function cast(event,rect){
+    if(!rect.width||!rect.height)return null
+    ndc.set((event.clientX-rect.left)/rect.width*2-1,-((event.clientY-rect.top)/rect.height)*2+1)
+    raycaster.setFromCamera(ndc,stage.camera)
+    return raycaster.ray
   }
-  const node=(k,lift,out)=>{out.set(x(k%data.field.cols),now[k]+lift,z(Math.floor(k/data.field.cols)));return true}
-  const keep=()=>phone(stage)?[Math.min(250,stage.height*.3)-4,104,stage.height*.36,104]:[120,60,136,60]
+  const home=size=>{
+    const next=phone(size)
+    if(data&&next!==small)queueMicrotask(()=>{if(stage&&data)api.set(data,true)})
+    const rect=host.getBoundingClientRect(),inset=room(rect,size)
+    const f=frame(next),peak=Math.max(.3,field?field.high*scale:1)+PIN+.2,bottom=floor-THICK
+    const b=[[-f.W/2-f.rim,bottom,-f.D/2-f.rim],[f.W/2+f.rim,peak,f.D/2+f.rim]]
+    if(stage?.exploring)return {azimuth:next?0:.1,elevation:next?.86:.64,box:b,inset:next?{top:120,bottom:120,left:16,right:48}:{top:90,bottom:110,left:60,right:110}}
+    return {azimuth:f.turn,elevation:f.tilt,box:b,inset}
+  }
+  // What the page lays over the stage, measured on resize only: the headline,
+  // the bar, the explore button. The model is fitted into what is left, and
+  // the labels keep clear of all three.
+  function room(rect,size){
+    const near=node=>{
+      if(!node||!node.getClientRects().length)return null
+      const r=node.getBoundingClientRect()
+      return {x:r.left-rect.left,y:r.top-rect.top,w:r.width,h:r.height}
+    }
+    const result=near(targets.result),bar=near(targets.bar),button=near(host.parentElement.querySelector('.stage-explore'))
+    avoid=[result,bar,button].filter(Boolean)
+    // The what-if line keeps its room in the headline. While it is empty the
+    // labels may use that room, so the break-even tag sits close under the words.
+    what=targets.result?.querySelector('.lab-what')||null
+    const line=near(what)
+    quiet=result&&line?{...result,h:Math.max(0,line.y-result.y)}:null
+    box=null
+    labels.reset()
+    const below=Math.min(...[bar,button].filter(r=>r&&r.y>size.height*.5).map(r=>r.y),size.height)
+    const top=result?result.y+result.h:80
+    if(result&&bar&&bar.x+bar.w<size.width*.5&&size.width>size.height*1.5)return {top:72,bottom:28,left:Math.max(result.x+result.w,bar.x+bar.w)+24,right:92}
+    // The fitted box reaches the pin's height over the back row, so the box's top
+    // stays under the headline and a pin at the longest delay never covers words.
+    if(phone(size))return {top:top-6,bottom:size.height-below+50,left:14,right:46}
+    return {top:top-36,bottom:size.height-below+60,left:Math.max(40,size.width*.04),right:Math.max(110,size.width*.08)}
+  }
+  // Host px of a map point. 'top' is on the ground, or on the water where the
+  // ground is under it; 'right' sits at that height just past the right edge,
+  // so each delay tick lines up with its row's end; 'front' is the foot of the
+  // front wall, the cost axis under the cut; 'level' is height u (in R) at the
+  // front wall's left edge.
+  function spot(u,v,where){
+    const f=dims
+    let p=null
+    if(where==='top')p=stage.project(x(u),Math.max(at(u,v),field.low<0?0:-1e9),z(v))
+    else if(where==='front')p=stage.project(x(u),floor,f.D/2+f.rim)
+    else if(where==='back')p=stage.project(x(u),Math.max(0,at(u,field.rows-1)),-f.D/2-f.rim)
+    else if(where==='left')p=stage.project(-f.W/2-f.rim,Math.max(0,at(0,v)),z(v))
+    else if(where==='right')p=stage.project(f.W/2+f.rim*.6,Math.max(0,at(field.cols-1,v)),z(v))
+    else if(where==='level'){
+      // Numbered on the face of the cut, only where the wall reaches that high.
+      const y=u*scale*grow
+      if(y>at(0,0)-.08||y<floor+.08)return null
+      p=stage.project(-f.W/2,y,f.D/2)
+    }
+    return p?[p[0],p[1]]:null
+  }
+  // The pin's head is kept clear too, so a tag never sits on the marker.
+  // While a finger is down the kit's reading chip floats above it: the tags
+  // that may move step out of that box instead of hiding under the chip.
+  const headAt=[0,0],pinBox={x:0,y:0,w:0,h:0,soft:true}
+  const chip=heldChip(host)
+  let recheck=0
+  function drawn(){
+    if(!field||!view.text)return
+    const p=meshes.head.position,r=small?16:22
+    const near=stage.project(p.x,p.y,p.z,headAt)
+    const rest=quiet&&!what.classList.contains('on')?avoid.map((b,i)=>i===0?quiet:b):avoid
+    const keep=near?[...rest,Object.assign(pinBox,{x:near[0]-r,y:near[1]-r,w:r*2,h:r*2})]:[...rest]
+    // While the chip shows the tags keep out of it, and a later frame puts them
+    // back once the kit has faded it.
+    const over=finger&&chip.at(finger[0],finger[1])
+    if(over){keep.push(over);clearTimeout(recheck);recheck=setTimeout(()=>stage?.invalidate(false),300)}
+    labels.place(mapSpec({...view.text,mark:{...view.text.mark,u:mark.u,v:mark.v},hover:view.hover&&view.text.hover?{...view.text.hover,u:view.hover.u,v:view.hover.v}:null,ghost:view.ghost,spans:view.spans},spot,{width:stage.width,height:stage.height,avoid:keep}))
+  }
   function start(){
     stage=createStage(host,{
-      look:{...daylight,aperture:.00012,blur:.003,drift:.02,orbit:{azimuth:.62,elevation:.17,rest:.8}},
+      look:{...daylight,drift:.03,orbit:{azimuth:.5,elevation:.2,rest:.8}},
       home,
-      pointer:{
-        hit:ray=>data?hit(ray,true):null,
-        hover,
-        press(i){hover(null);handlers.select(i)},
-        drag(ray){const i=hit(ray,false);if(i!==null&&i!==selected)handlers.select(i)}
-      },
-      drawn(){arrange(host,targets)},
+      scrub:{...markScrub(handlers,locate,()=>{
+        const p=stage&&field?stage.project(x(mark.u),at(mark.u,mark.v)+PIN,z(mark.v)):null
+        return p?[p[0],p[1]]:null
+      }),axis:()=>{
+        const v=mark.v
+        return [[x(0),at(0,v),z(v)],[x(field.cols-1),at(field.cols-1,v),z(v)]]
+      }},
+      explore:{before:targets.bar,label:'Explore the cost map in 3D'},
+      drawn,
       lost(){fallback()},
       restored(){if(flat)revive()}
     })
     if(!stage)return false
     stage.add(...Object.values(meshes))
     stage.animate(step)
-    stage.anchor(targets.tag,out=>{if(!data||selected<0)return false;out.set(x(pin.u),high(pin.u,pin.v)+PIN+.5*(1-press)+(phone(stage)?.17:0),z(pin.v));return true},keep)
-    stage.anchor(targets.hover,out=>hovered>=0&&hovered!==selected&&node(hovered,.3,out))
-    targets.marks.forEach(mark=>stage.anchor(mark,out=>Boolean(data)&&+mark.dataset.jump!==selected&&node(+mark.dataset.jump,mark.dataset.kind==='best'?.2:.05,out),keep))
-    stage.anchor(targets.now,out=>{
-      if(!data?.live)return false
-      out.set(x(data.live.u),high(data.live.u,data.live.v),z(data.live.v))
-      return true
-    },keep)
-    // The break-even chip hangs under the near edge of the glass, on the wall it cuts.
-    stage.anchor(targets.level,out=>{
-      if(!data)return false
-      out.set(-dims.W/2+.1,-GLASS,dims.D/2+OVER)
-      return true
-    })
     host.classList.add('lab-live')
     return true
   }
   function fallback(){
     flat=true
     host.classList.remove('lab-live')
+    labels.release()
     chart=flatBoard(host,targets,handlers)
-    if(data){chart.set(data);chart.point(selected)}
+    if(data){chart.set(data);chart.mark(handlers.where());chart.show(view)}
   }
-  function revive(){
-    chart?.destroy()
-    chart=null
+  function scrap(){
+    set?.release();set=null
+    if(plinth){plinth.geometry.dispose();plinth=null}
     stage?.dispose()
     stage=null
+  }
+  function revive(){
+    const had=host.ownerDocument.activeElement===host
+    chart?.destroy()
+    chart=null
+    scrap()
     flat=false
     if(!start()){fallback();return}
-    if(data){const keep=data,at=selected;data=null;selected=-1;api.set(keep);api.point(at)}
+    if(data){const keep=data;data=null;field=null;api.set(keep)}
+    if(had&&host.hasAttribute('tabindex'))host.focus({preventScroll:true})
   }
   const api={
-    set(next){
+    // data: {field, step, columns, delays, names, compact...}; the shape glides from the last one.
+    set(next,relayout){
       if(flat){data=next;chart.set(next);return}
-      const first=!data,field=next.field
+      const first=!field
+      const old=now&&field&&next.field.cols===field.cols&&next.field.rows===field.rows&&!relayout?now.slice():null
+      const kept=!first?null:memory&&memory.cols===next.field.cols&&memory.rows===next.field.rows?memory.now:null
       data=next
+      field=next.field
       small=phone(stage)
       dims=frame(small)
       const span=Math.max(0,field.high)-Math.min(0,field.low)
-      scale=span>0?SPAN/span:1
-      goal=field.value.map(value=>value*scale)
-      reach=Math.max(.2,field.high*scale,-field.low*scale)
-      band=bandStep(span||1)*scale
+      scale=span>0?dims.span/span:1
       floor=Math.min(0,field.low)*scale-SINK
-      const kept=memory&&memory.cols===field.cols&&memory.rows===field.rows?memory.now:null
-      now=first?(kept?kept.slice():goal.map(()=>0)):now.length===goal.length?now:goal.slice()
+      mould()
+      now=new Float32Array((nu+1)*(nv+1))
+      paint()
+      // A new shape glides from the last one; a first visit rises from flat,
+      // unless the same map was on show before (a re-render after Use).
+      from=old&&old.length===now.length?old:null
+      grow=relayout||kept||stage.still?1:0
+      if(grow>=1)from=null
       dress()
-      shapeDue=true
+      sculpt()
+      if(first){const w=handlers.where();mark.u=mark.tu=w.u;mark.v=mark.tv=w.v}
       stage.refit(!first)
       stage.invalidate()
     },
-    point(i){
-      if(flat){selected=i;chart.point(i);return}
-      if(i===selected||!data)return
-      const cols=data.field.cols
-      if(selected>=0)stage.settle()
-      if(!pin.set){pin.u=i%cols;pin.v=Math.floor(i/cols);pin.set=true}
-      else press=stage.still?1:0
-      selected=i
-      stage.invalidate()
+    // The marker's grid position, the costs in use, the bead on the line and the labels' texts.
+    mark(at){
+      if(flat){chart.mark(at);return}
+      mark.tu=at.u;mark.tv=at.v
+      if(!mark.placed||stage.still){mark.u=at.u;mark.v=at.v;mark.placed=true}
+      stage?.invalidate()
     },
-    clear(){if(flat)chart.clear();else hover(null)},
+    show(next){
+      if(flat){chart.show(next);return}
+      Object.assign(view,next)
+      stage?.invalidate(false)
+    },
+    sync(){if(flat)chart.sync();else stage?.synced()},
+    grip(on){
+      if(flat){chart.grip(on);return}
+      held=on
+      if(on){mark.u=mark.tu;mark.v=mark.tv}
+      stage?.invalidate()
+    },
     destroy(){
-      if(data&&!flat)memory={cols:data.field.cols,rows:data.field.rows,now:now.slice()}
+      if(field&&!flat&&now)memory={cols:field.cols,rows:field.rows,now:goal?Float32Array.from(goal):now.slice()}
       chart?.destroy()
-      stage?.dispose()
-      stage=null
-      for(const item of [body,coast,cross,sheet,rim,beads,stem,head,hoop,dot,ghost,clay,glass,edge,lit,print,...pieces])item.dispose()
-      studs?.dispose()
-      ground?.geometry.dispose()
+      clearTimeout(recheck)
+      labels.release()
+      scrap()
+      for(const item of [body,sides,lake,stem,head,bead,cap,dot,surface,walls,veil,water])item.dispose()
       host.classList.remove('lab-live')
-      host.style.cursor=''
+
     }
   }
   flat=!start()
   if(flat)fallback()
   return api
 }
+let memory=null
 
-// data: {field, columns, delays, unit, wait, live:{u,v}}
+// data: {field, step, columns, delays, names, ...}; handlers from landscape.js
 export function terrainScene(host,lite,targets,handlers){
   if(!lite)return model(host,targets,handlers)
-  const chart=flatBoard(host,targets,handlers)
-  return {set:chart.set,point:chart.point,clear:chart.clear,destroy:chart.destroy}
+  return flatBoard(host,targets,handlers)
 }
