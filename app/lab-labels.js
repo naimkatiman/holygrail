@@ -123,6 +123,9 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   const nudge=(p,dx,dy)=>p?[p[0]+dx,p[1]+dy]:null
   labels.push({key:'mark-cost',kind:'chip',text:d.mark.cost,at:nudge(at(d.mark.u,0,'front'),0,6),valign:'top',keep:true})
   labels.push({key:'mark-delay',kind:'chip',text:d.mark.delay,at:nudge(at(0,d.mark.v,'right'),6,0),align:'left',keep:true})
+  // On a phone the delay name sits over the right-hand ticks, pulled in from the
+  // screen edge, and is placed before the side tags so they step aside for it.
+  if(compact)labels.push({key:'name-delay',kind:'name',text:d.names[1],at:nudge(at(0,d.rows-1,'right'),4,-12),align:'left',valign:'bottom',keep:true,tries:[[0,-10],[0,8]]})
   // The break-even line is named where it leaves the map, and the two sides of
   // it are named along the same edge, outside the surface.
   const gainTag={key:'gain',kind:'side',text:'makes money',tone:'gain'},lossTag={key:'loss',kind:'side',text:'loses money',tone:'loss'}
@@ -150,11 +153,7 @@ export function mapSpec(d,at,{width,height,avoid=[]}){
   // Axis names, then the numbered ticks: both ends first.
   const front=at((d.cols-1)/2,0,'front'),right=at(0,d.rows-1,'right')
   labels.push({key:'name-cost',kind:'name',text:d.names[0],at:nudge(front,0,30),valign:'top',keep:true})
-  // The delay name sits over the right-hand ticks; on a phone it is pulled in
-  // from the screen edge rather than dropped.
-  labels.push(compact
-    ?{key:'name-delay',kind:'name',text:d.names[1],at:nudge(right,4,-12),align:'left',valign:'bottom',keep:true,tries:[[0,-10],[0,8]]}
-    :{key:'name-delay',kind:'name',text:d.names[1],at:nudge(right,10,-26),align:'left',valign:'bottom',tries:[[0,-12]]})
+  if(!compact)labels.push({key:'name-delay',kind:'name',text:d.names[1],at:nudge(right,10,-26),align:'left',valign:'bottom',tries:[[0,-12]]})
   const tick=(key,text,p,align,valign)=>labels.push({key,kind:'tick',text,at:p,align,valign})
   const left=at(0,0,'front'),last=at(d.cols-1,0,'front')
   const room=left&&last?Math.abs(last[0]-left[0]):width
