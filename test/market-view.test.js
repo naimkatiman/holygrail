@@ -5,7 +5,7 @@ import { span, reached, horizons, ceilingOf, keepEnd, periods, lost, tally, coun
 import { windowTable } from '../app/reference-table.js'
 import { sizes, field, modeOf, extent, ranked } from '../app/reference-parts.js'
 import { labelLayer } from '../app/reference-labels.js'
-import { scrubbing, LINGER } from '../app/reference-flat.js'
+import { scrubbing, LINGER, flatChart } from '../app/reference-flat.js'
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 const rows=JSON.parse(html.match(/<template id="ecb-fixings"[^>]*>([\s\S]*?)<\/template>/)[1])
@@ -190,6 +190,39 @@ test('Best, Worst and Latest stay aside until the finger chip has gone, after a 
   t.mock.timers.tick(LINGER)
   assert.equal(seen.at(-1),false)
   assert.ok(LINGER>1600)
+})
+
+test('leaving the view inside the linger leaves no timer to lay out the detached Lite chart',t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const was=globalThis.ResizeObserver
+  globalThis.ResizeObserver=class{observe(){}disconnect(){}}
+  t.after(()=>{globalThis.ResizeObserver=was})
+  // A zero-size host: every layout() reads its width first and stops there.
+  let reads=0
+  const host=Object.assign(new EventTarget(),{dataset:{},style:{},tabIndex:-1,clientHeight:0,
+    classList:{add(){},remove(){}},setAttribute(){},removeAttribute(){},querySelector:()=>({innerHTML:''}),
+    ownerDocument:{defaultView:{requestAnimationFrame(){}}}})
+  Object.defineProperty(host,'clientWidth',{get(){reads++;return 0}})
+  let at=0
+  const chart=flatChart(host,{marks:[],knob:{},ties:[]},{select:i=>{at=i},preview(){},quiet(){},current:()=>at})
+  chart.set({values:[.01,-.02,.03],steps:1,dates:['a','b','c','d']})
+  // A key step is a scrub that settles 450 ms later; the marks then wait LINGER.
+  const key=new Event('keydown',{cancelable:true})
+  key.key='ArrowRight'
+  host.dispatchEvent(key)
+  assert.equal(at,1)
+  t.mock.timers.tick(450)
+  chart.destroy()
+  const before=reads
+  t.mock.timers.tick(LINGER)
+  assert.equal(reads,before)
+  // and a scrubbing whose view is gone never calls hold again
+  const seen=[],s=scrubbing({quiet(){},hold:on=>seen.push(on),current:()=>0,select(){},read:()=>null},()=>59,()=>{},()=>null)
+  s.start(.5);s.end(.5)
+  s.release()
+  s.tap(.2)
+  t.mock.timers.tick(LINGER)
+  assert.deepEqual(seen,[true])
 })
 
 test('the limit handle never leaves a narrow screen',()=>{

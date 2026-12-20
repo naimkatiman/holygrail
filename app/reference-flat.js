@@ -34,17 +34,20 @@ export function frameOf(host,targets,size,mode,exploring=false){
 // silences the headline's status so only the settled reading is spoken.
 // The kit's chip stays 1.6 s after a release or a tap and then fades, so the
 // Best, Worst and Latest marks wait until it has gone before they return.
+// release() is for the view's destroy: the wait is dropped and hold is never
+// called again, so nothing lays out a chart that has left the page.
 export const LINGER=1800
 export function scrubbing(handlers,count,hover,anchor){
   const last=()=>Math.max(1,count()-1)
   const pick=p=>{const i=Math.round(p*last());if(i!==handlers.current())handlers.select(i)}
-  let timer=0
-  const hold=on=>{clearTimeout(timer);if(on)handlers.hold(true);else timer=setTimeout(()=>handlers.hold(false),LINGER)}
+  let timer=0,gone=false
+  const hold=on=>{clearTimeout(timer);if(gone)return;if(on)handlers.hold(true);else timer=setTimeout(()=>{if(!gone)handlers.hold(false)},LINGER)}
   return {
     label:'Window ending',steps:count,position:()=>Math.max(0,handlers.current())/last(),
     start(p){handlers.quiet(true);hold(true);pick(p)},move:pick,end(p){pick(p);hold(false);handlers.quiet(false)},tap(p){hold(true);pick(p);hold(false)},
     hover:(p,event)=>hover(p===null?null:Math.round(p*last()),event),
-    read:handlers.read,anchor
+    read:handlers.read,anchor,
+    release(){gone=true;clearTimeout(timer)}
   }
 }
 
@@ -129,12 +132,13 @@ export function flatChart(host,targets,handlers){
   // Sideways selects and vertical scrolls, as on the model: the same scrubber.
   const count=()=>data?data.values.length:1
   const own={...handlers,hold:on=>{held=on;layout()}}
-  const scrub=scrubber(host,{...scrubbing(own,count,(i,event)=>hover(i===null?-1:i),()=>{
+  const gestures=scrubbing(own,count,(i,event)=>hover(i===null?-1:i),()=>{
     const at=shown()
     if(at<0||!area)return null
     const v=data.values[at]
     return [area.x(at+data.steps),area.zero-Math.max(0,v)*area.K]
-  }),relay:targets.marks,span:()=>{
+  })
+  const scrub=scrubber(host,{...gestures,relay:targets.marks,span:()=>{
     if(!area||!data)return [0,0,host.clientWidth,0]
     return [area.x(data.steps),area.zero,area.x(data.dates.length-1),area.zero]
   }})
@@ -153,6 +157,7 @@ export function flatChart(host,targets,handlers){
     destroy(){
       watch.disconnect()
       scrub.destroy()
+      gestures.release()
       host.style.cursor=''
       svg.innerHTML=''
     }
