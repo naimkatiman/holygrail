@@ -18,7 +18,7 @@ function sizer(targets){
 
 export function labelLayer(host,targets){
   const size=sizer(targets),placed=[],dots=[],shown=new Map()
-  let frame=null,frameStamp=-1
+  let frame=null,frameStamp=-1,button=null
   function show(node,on){
     if(shown.get(node)===on)return
     shown.set(node,on)
@@ -83,8 +83,12 @@ export function labelLayer(host,targets){
       const base=host.getBoundingClientRect(),line=targets.line.getBoundingClientRect(),figure=targets.figure.getBoundingClientRect()
       frame={width:geo.width,height:geo.height,x:line.right-base.left,y:(line.top+line.bottom)/2-base.top,left:figure.left-base.left,under:line.bottom-base.top}
       frameStamp=targets.stamp
+      // The kit's explore button is furniture: chips keep clear of it.
+      const explore=host.parentElement.querySelector('.stage-explore:not([hidden])')?.getBoundingClientRect()
+      button=explore?.width?{x:explore.left-base.left,y:explore.top-base.top,w:explore.width,h:explore.height}:null
     }
     placed.length=dots.length=0
+    if(button)placed.push(button)
     const lines=[]
     // The limit chip goes first: it is fixed to its handle.
     const knob=geo.knob
@@ -110,10 +114,15 @@ export function labelLayer(host,targets){
     for(const k of [2,0,1])if(k!==marked&&marks[k]>=0)chip(targets.marks[k],geo,marks[k],lines)
     if(geo.hovered>=0&&geo.hovered!==selected&&!marks.includes(geo.hovered))chip(targets.tag,geo,geo.hovered,lines)
     else show(targets.tag,false)
-    // Entry and exit rates hang under the bracket on the lip.
-    if(geo.bracket){
-      const {w,h}=size(targets.rates),[bx,by]=geo.bracket
-      const x=Math.max(EDGE,Math.min(geo.width-EDGE-w,bx-w/2)),y=Math.min(geo.bottom-h,by+GAP)
+    // Entry and exit rates hang under the bracket on the lip, left of the
+    // explore button. Where the row is too narrow for both they yield: the
+    // headline's status line still speaks them.
+    const rates=geo.bracket&&size(targets.rates)
+    const ratesY=rates&&Math.min(geo.bottom-rates.h,geo.bracket[1]+GAP)
+    const clear=rates&&button&&ratesY<button.y+button.h+5&&ratesY+rates.h+5>button.y?button.x-8:geo.width-EDGE
+    if(rates&&clear-rates.w>=EDGE){
+      const {w,h}=rates,[bx,by]=geo.bracket,y=ratesY
+      const x=Math.max(EDGE,Math.min(clear-w,bx-w/2))
       put(targets.rates,x,y)
       show(targets.rates,true)
       lines.push(leader(bx,by+2,{x,y,w,h},false))

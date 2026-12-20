@@ -24,7 +24,7 @@ export function mountMarket(el,lite,save){
   const fx=options
   function rate(n){return n.toFixed(fx.pair.endsWith('JPY')?3:5)}
   el.innerHTML=`<section class="fx-stage${lite?' fx-plain':''}">
-    <div class="fx-scene" aria-hidden="true"><svg width="100%" height="100%"></svg></div>
+    <div class="fx-scene"><svg width="100%" height="100%" aria-hidden="true"></svg></div>
     <svg class="fx-ties" aria-hidden="true" width="100%" height="100%"><path/><path/><path/></svg>
     <div class="fx-result" role="status" aria-atomic="true">
       <p class="fx-figure"><strong id="fx-pnl">0.00</strong><b id="fx-quote"></b></p>
@@ -35,6 +35,7 @@ export function mountMarket(el,lite,save){
     <div class="fx-marks">${marks.map((title,k)=>`<button class="fx-pin" data-fx="jump" value="${k}"></button>`).join('')}</div>
     <div class="fx-risk fx-pin" aria-hidden="true"><b id="fx-hit"></b><span>lost <i id="fx-level"></i> or more</span></div>
     <button class="fx-knob fx-pin" role="slider" aria-orientation="vertical" aria-label="Loss limit" aria-valuemin="0.1"><i></i></button>
+    <div class="fx-marks"></div>
     <span class="fx-rates fx-pin" aria-hidden="true"><span id="fx-start"></span><b id="fx-from"></b>${icon('arrow',14)}<span id="fx-end"></span><b id="fx-to"></b></span>
     <div class="fx-bar">
       <button class="fx-summary" aria-expanded="false" aria-controls="fx-setup" aria-label="Change pair, side, position size and loss limit">
@@ -114,7 +115,14 @@ export function mountMarket(el,lite,save){
     tag.innerHTML='<b>'+signed(p.pnl)+'</b><span>'+date(p.end)+'</span>'
     targets.stamp++
   }
-  const scene=referenceScene(q('.fx-scene'),lite,targets,{select:point,preview})
+  // The reading the kit's chip shows under a finger, and the headline's
+  // status, silenced while a finger moves so only the settled value is spoken.
+  function read(){
+    const p=periods?.[current]
+    return p?{what:date(p.start)+' – '+date(p.end),value:signed(p.change*100)+'%',money:signed(p.pnl)+' '+fx.pair.slice(-3),sign:p.pnl}:null
+  }
+  const quiet=on=>targets.result.setAttribute('aria-live',on?'off':'polite')
+  const scene=referenceScene(q('.fx-scene'),lite,targets,{select:point,preview,read,quiet,current:()=>current})
   const reached=p=>p.change*100<=-fx.limit+1e-10
   // The limit changes the count and the colours. No window is recalculated.
   function count(){
@@ -152,6 +160,12 @@ export function mountMarket(el,lite,save){
     q('#fx-sum-units').innerHTML='<span>'+unit(fx.units)+'</span><span>'+fx.pair.slice(0,3)+'</span>'
     write('file',fx.pair+' · '+unit(fx.units)+' units')
     for(const b of el.querySelectorAll('[data-fx]:not([data-fx="jump"])'))b.setAttribute('aria-pressed',String(+b.value===fx[b.dataset.fx]))
+    // Tab order follows the eye: chips above the plinth, the limit handle,
+    // then the chips below it, each row left to right.
+    const gain=k=>periods[indices[k]].pnl>=0,order=[0,1,2].sort((a,b)=>indices[a]-indices[b])
+    const [above,below]=el.querySelectorAll('.fx-marks')
+    above.replaceChildren(...order.filter(gain).map(k=>jump[k]))
+    below.replaceChildren(...order.filter(k=>!gain(k)).map(k=>jump[k]))
     // Two marks on one window share a chip.
     for(const [j,b] of jump.entries()){
       const result=periods[indices[j]],first=indices.indexOf(indices[j])
@@ -236,8 +250,22 @@ export function mountMarket(el,lite,save){
       ...periods.map(p=>['ECB (TradingRail calculations)',fx.pair,fx.side===1?'long':'short',fx.units,fx.steps,p.start,p.end,p.from,p.to,(p.change*100).toFixed(6),p.pnl.toFixed(4),fx.limit,reached(p)?'yes':'no'].join(','))]
     save('tradingrail-'+fx.pair.replace('/','')+'-'+last+'.csv',csv.join('\r\n'),'text/csv')
   }
+  // The bar reads in a different order on a phone (scrubber, intervals,
+  // summary, with the source at the end of the summary row) than wider (the
+  // source opens the bottom row, then summary, intervals, scrubber). Its DOM
+  // follows, so Tab moves the way the eye does.
+  const narrow=matchMedia('(max-width:699px)')
+  function arrange(){
+    const bar=targets.bar,parts=[q('.fx-summary'),q('.fx-bar>.fx-switch'),q('.fx-scrub')]
+    bar.append(...(narrow.matches?parts.reverse():parts))
+    if(narrow.matches)bar.after(q('.fx-source'))
+    else bar.before(q('.fx-source'))
+  }
+  arrange()
+  narrow.addEventListener('change',arrange)
   update()
   return ()=>{
+    narrow.removeEventListener('change',arrange)
     document.removeEventListener('pointerdown',outside,true)
     scene.destroy()
   }

@@ -1,6 +1,10 @@
 import { WebGLRenderer, PerspectiveCamera, OrthographicCamera, Scene, Color, Vector2, Vector3, Vector4, Raycaster, DirectionalLight, HemisphereLight, PMREMGenerator, Mesh, SphereGeometry, PlaneGeometry, MeshBasicMaterial, ShaderMaterial, BackSide, DoubleSide, VSMShadowMap, NeutralToneMapping, WebGLRenderTarget, HalfFloatType, EffectComposer, RenderPass, GTAOPass, BokehPass, BufferGeometry, Float32BufferAttribute, Fog } from '../lib/three.js'
 import { studioLight, studioKey } from './studio-light.js'
 import { restSample, reveal, pace, spread, footprint, keepInFrame, bearing, worldPerPixel, minHalf, tapped, approach } from '../lib/stage-math.js'
+import { clampView } from '../lib/gesture.js'
+import { scrubber } from './scrub.js'
+import { explorer } from './explore.js'
+import { axisLayer } from './stage-axes.js'
 
 // One WebGL context serves every view. A view borrows it with createStage()
 // and returns it with dispose(). Nothing is drawn unless something moved.
@@ -322,10 +326,13 @@ export function createStage(host,options={}){
   const scene=new Scene()
   const camera=new PerspectiveCamera(look.fov,1,look.near,look.far)
   const motion=matchMedia('(prefers-reduced-motion: reduce)')
-  const updaters=new Set(),anchors=new Set(),owned=new Set(),relights=new Set()
+  const updaters=new Set(),anchors=new Set(),owned=new Set(),relights=new Set(),axes=new Set()
   const ray=new Raycaster(),ndc=new Vector2(),spot=new Vector3(),eye=new Vector3(),side=new Vector3(),rise=new Vector3(),centre=new Vector3(),focusPoint=new Vector3(),drawing=new Vector2()
   const pose={azimuth:0,elevation:.3,distance:0,shiftX:0,shiftY:0,target:new Vector3()}
   const turn={azimuth:0,elevation:0,va:0,ve:0,held:false,rest:0,drift:motion.matches?0:look.drift,age:0}
+  // Explore mode's offsets from the home camera, and the home Reset glides to.
+  const view={azimuth:0,elevation:0,zoom:1},homeView={azimuth:0,elevation:0,zoom:1}
+  let exploring=false,busy=false,coarse=false,gliding=false
   // The shadow coverage is also where the subject is: floors read it from
   // scene.userData.cover to centre their pool of light.
   const coverage={x:0,y:0,z:0,radius:10}
@@ -391,9 +398,9 @@ export function createStage(host,options={}){
     shadowsDue=true
   }
   function aim(){
-    const azimuth=pose.azimuth+turn.azimuth,elevation=pose.elevation+turn.elevation
-    const flat=Math.cos(elevation)*pose.distance
-    camera.position.set(pose.target.x+Math.sin(azimuth)*flat,pose.target.y+Math.sin(elevation)*pose.distance,pose.target.z+Math.cos(azimuth)*flat)
+    const azimuth=pose.azimuth+turn.azimuth+view.azimuth,elevation=pose.elevation+turn.elevation+view.elevation,distance=pose.distance*view.zoom
+    const flat=Math.cos(elevation)*distance
+    camera.position.set(pose.target.x+Math.sin(azimuth)*flat,pose.target.y+Math.sin(elevation)*distance,pose.target.z+Math.cos(azimuth)*flat)
     camera.lookAt(pose.target)
     camera.updateMatrixWorld()
     if(hasFocus)g.passes.lens.uniforms.focus.value=spot.copy(focusPoint).applyMatrix4(camera.matrixWorldInverse).z*-1
@@ -414,8 +421,9 @@ export function createStage(host,options={}){
     camera.updateProjectionMatrix()
     const roomW=Math.max(40,width-inset.left-inset.right),roomH=Math.max(40,height-inset.top-inset.bottom)
     const tan=Math.tan(camera.fov*Math.PI/360)
-    const saved=[turn.azimuth,turn.elevation]
+    const saved=[turn.azimuth,turn.elevation],explored={...view}
     turn.azimuth=turn.elevation=0
+    Object.assign(view,homeView)
     let low=1,high=400,bounds
     const measure=distance=>{
       pose.distance=distance
@@ -460,6 +468,7 @@ export function createStage(host,options={}){
       }
     }
     ;[turn.azimuth,turn.elevation]=saved
+    Object.assign(view,explored)
     if(glide&&!motion.matches&&keep.distance){
       Object.assign(pose,{azimuth:keep.azimuth,elevation:keep.elevation,distance:keep.distance,shiftX:keep.shiftX,shiftY:keep.shiftY})
       pose.target.set(keep.x,keep.y,keep.z)
@@ -473,7 +482,7 @@ export function createStage(host,options={}){
   }
   function seat(){
     // Depth is spent where the subject is, so far cameras keep clean occlusion.
-    camera.near=Math.max(look.near,pose.distance*.2)
+    camera.near=Math.max(look.near,pose.distance*Math.min(1,view.zoom)*.2)
     g.passes.lens.uniforms.nearClip.value=camera.near
     camera.setViewOffset(width,height,-pose.shiftX,-pose.shiftY,width,height)
     if(scene.fog){scene.fog.near=pose.distance*look.haze[0];scene.fog.far=pose.distance*look.haze[1]}
@@ -512,6 +521,7 @@ export function createStage(host,options={}){
   }
   function placed(){
     for(const anchor of anchors)place(anchor)
+    for(const axis of axes)axis.place(stage.project,width,height)
     options.drawn?.()
   }
   // Puts the camera, the sun and its filter back where the live picture has them.
@@ -546,6 +556,9 @@ export function createStage(host,options={}){
     else quad(g,null,2,{source:chain(g,false).texture,falloff:keySide(),rise:look.skyFall})
     polished=lean
     placed()
+    // The camera in use, for harnesses that check a gesture left it alone.
+    const posed=camera.matrixWorld.elements.map(v=>v.toFixed(4)).join(' ')
+    if(canvas.dataset.camera!==posed)canvas.dataset.camera=posed
   }
   // Where the key comes from on screen: the subject centre and a point toward
   // the light, projected. The falloff centre sits beyond the frame centre on
@@ -632,6 +645,41 @@ export function createStage(host,options={}){
     }
     return true
   }
+  // Reset in explore mode: the camera glides home; the selection stays.
+  function glide(dt){
+    if(!gliding)return false
+    let far=0
+    for(const key of ['azimuth','elevation','zoom']){
+      view[key]=ease(view[key],homeView[key],dt,7)
+      far=Math.max(far,Math.abs(view[key]-homeView[key]))
+    }
+    if(far<1e-4){Object.assign(view,homeView);gliding=false}
+    seat()
+    return true
+  }
+  function viewLimits(){
+    return {azimuth:1.05,low:Math.max(-.45,.04-pose.elevation),high:Math.min(1.15,1.36-pose.elevation),near:.55,far:1.7}
+  }
+  // The camera explore mode drives, in offsets from the home pose.
+  const steering={
+    get:()=>({...view}),
+    set(next){gliding=false;Object.assign(view,clampView(next,viewLimits()));seat();nudged=true;invalidate(false)},
+    home(smooth){
+      if(smooth&&!motion.matches)gliding=true
+      else{gliding=false;Object.assign(view,homeView);seat()}
+      nudged=true
+      invalidate(false)
+    },
+    busy(on){
+      if(busy===on)return
+      busy=coarse=on
+      if(width){width=0;resize()}
+      invalidate(false)
+    },
+    open(on){exploring=on;if(width){width=0;resize()}invalidate(false)},
+    get limits(){return viewLimits()}
+  }
+
   // New objects or a new environment mean new shader programs. Compiling them
   // in the middle of a frame blocks the page for up to a second on Direct3D,
   // so they are compiled first, in parallel where the browser can, while the
@@ -691,6 +739,7 @@ export function createStage(host,options={}){
     for(const update of updaters)if(update(dt,now)===true)moving=owed=true
     if(swing(dt))moving=true
     if(follow(dt))moving=true
+    if(glide(dt))moving=true
     aim()
     // The lean path redraws shadows once things stop, not on every frame.
     if(owed&&!(lean&&moving)){shadowsDue=true;owed=false}
@@ -729,7 +778,7 @@ export function createStage(host,options={}){
     // Shadows owed after motion start the convergence again.
     if(shadowsDue){samples=0;shadowsDue=false}
     // A held press is an interaction even between moves: the next move draws.
-    if(samples>=look.samples||grip){last=0;return}
+    if(samples>=look.samples||grip||busy){last=0;return}
     // Converge only once nothing has changed for a moment.
     if(now-quiet<look.settle){frame=requestAnimationFrame(tick);return}
     converge(gap)
@@ -756,7 +805,9 @@ export function createStage(host,options={}){
   }
   function resize(){
     const w=host.clientWidth,h=host.clientHeight
-    const next=Math.min(devicePixelRatio||1,lean?1.25:w*h>900000?1.5:2)
+    let next=Math.min(devicePixelRatio||1,lean?1.25:w*h>900000?1.5:2)
+    // Fewer pixels while the explore camera moves; full quality at rest.
+    if(coarse)next=Math.max(.6,next*.55)
     if(dead||!w||!h||(w===width&&h===height&&next===ratio))return
     width=w;height=h;ratio=next
     renderer.setPixelRatio(ratio)
@@ -840,11 +891,36 @@ export function createStage(host,options={}){
     invalidate(false)
   }
   const leave=event=>{if(!dead&&event.pointerType==='mouse'&&!grip)options.pointer?.hover?.(null,event)}
-  host.addEventListener('pointerdown',down)
-  host.addEventListener('pointermove',move)
-  host.addEventListener('pointerup',up)
-  host.addEventListener('pointercancel',up)
-  host.addEventListener('pointerleave',leave)
+  // A view that scrubs hands pointer, touch and keys to the scrubber: a
+  // sideways drag selects, a vertical one scrolls the page, and the camera
+  // moves only in explore mode. Other views keep the press, drag and orbit path.
+  let scrubs=null,explore=null
+  if(options.scrub){
+    const s=options.scrub
+    const span=()=>{
+      if(s.span)return s.span()
+      const [a,b]=s.axis(),p=stage.project(a[0],a[1],a[2],[0,0]),q=stage.project(b[0],b[1],b[2],[0,0])
+      return p&&q?[p[0],p[1],q[0],q[1]]:[0,height/2,width,height/2]
+    }
+    scrubs=scrubber(host,{...s,span})
+    host.classList.add('stage-host')
+    if(options.explore!==false){
+      const e=options.explore||{}
+      explore=explorer({host,frame:e.frame||host.parentElement,before:e.before,label:e.label,scrub:s,paused:scrubs,camera:steering})
+    }
+  }else{
+    host.addEventListener('pointerdown',down)
+    host.addEventListener('pointermove',move)
+    host.addEventListener('pointerup',up)
+    host.addEventListener('pointercancel',up)
+    host.addEventListener('pointerleave',leave)
+  }
+  function unscrub(){
+    explore?.destroy()
+    scrubs?.destroy()
+    explore=scrubs=null
+    host.classList.remove('stage-host')
+  }
   const calm=()=>{if(motion.matches){turn.drift=0;turn.azimuth=0}invalidate(false)}
   motion.addEventListener('change',calm)
 
@@ -852,6 +928,10 @@ export function createStage(host,options={}){
     scene,camera,renderer,sun,sky,width:0,height:0,slow:false,stale:true,
     get still(){return motion.matches},
     get turning(){return turn.held},
+    // True while explore mode holds the stage over the page.
+    get exploring(){return exploring},
+    // The scrubbed reading changed outside a gesture: update the slider's value.
+    synced(){scrubs?.sync();explore?.sync()},
     // The key light direction in use, after keepShadow lifted it if needed.
     get light(){return light.slice()},
     // Calls back with the new key direction whenever a resize moves it (for
@@ -863,6 +943,13 @@ export function createStage(host,options={}){
     cover,invalidate,
     animate(update){updaters.add(update);invalidate();return ()=>updaters.delete(update)},
     anchor(node,at,pad){const anchor={node,at,pad,shown:null,edge:null};anchors.add(anchor);invalidate(false);return anchor},
+    // Numbered axes (see stage-axes.js): set(spec) whenever the data or its
+    // scale changes; the kit places the labels on every drawn frame.
+    axes(){
+      const layer=axisLayer(host)
+      axes.add(layer)
+      return {set(spec){layer.set(spec);invalidate(false)},release(){axes.delete(layer);layer.release()}}
+    },
     focus(point){focusPoint.set(point[0],point[1],point[2]);hasFocus=true},
     // Canvas pixel position of a world point, or null when it is behind the camera.
     project(x,y,z,out=[0,0]){
@@ -883,10 +970,23 @@ export function createStage(host,options={}){
       return minHalf(half,Math.max(camera.near,depth),camera.fov,height||1,least)
     },
     pick(event,items){cast(event);return ray.intersectObjects(items,true)[0]||null},
+    // The camera ray under a pointer event.
+    ray(event){return cast(event)},
     refit(glide=true){rest(glide);invalidate(false)},
     // Stops idle camera motion: an arrival in progress springs home at once.
     settle(){if(turn.drift){turn.drift=0;turn.rest=look.orbit.rest}},
-    fail(){dead=true;cancelAnimationFrame(frame);options.lost?.()},
+    // A lost context. Focus on the slider, the Explore button or inside the
+    // open overlay goes back to the host once the view's fallback has taken it
+    // (a flat chart scrubs the same host), so the keys keep working.
+    fail(){
+      dead=true
+      cancelAnimationFrame(frame)
+      const doc=host.ownerDocument,held=doc.activeElement
+      const had=Boolean(scrubs)&&held!==doc.body&&(host.contains(held)||held===explore?.button||Boolean(explore?.open))
+      unscrub()
+      options.lost?.()
+      if(had&&host.isConnected&&host.hasAttribute('tabindex'))host.focus({preventScroll:true})
+    },
     dispose(){
       if(gone)return
       gone=dead=true
@@ -900,12 +1000,14 @@ export function createStage(host,options={}){
       host.removeEventListener('pointerup',up)
       host.removeEventListener('pointercancel',up)
       host.removeEventListener('pointerleave',leave)
+      unscrub()
       unring()
       sun.shadow.map?.dispose()
       sun.dispose()
       sky.dispose()
       for(const item of owned)item.dispose()
-      owned.clear();updaters.clear();anchors.clear();relights.clear()
+      for(const axis of axes)axis.release()
+      owned.clear();updaters.clear();anchors.clear();relights.clear();axes.clear()
       if(canvas.parentNode===host)canvas.remove()
       delete canvas.dataset.rest
       if(owner?.stage===stage)owner=null

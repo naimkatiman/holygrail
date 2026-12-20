@@ -1,11 +1,14 @@
-import { moved } from './stage-kit.js'
+import { scrubber } from './scrub.js'
 import { labelLayer } from './reference-labels.js'
 import { calendar } from './reference-parts.js'
 
 // Space the floating result and the control bar claim, measured from the page
-// so the model and the flat chart always clear them.
-export function frameOf(host,targets,size,compact){
+// so the model and the flat chart always clear them. In explore mode the
+// headline and the bar step aside: the model fills the screen between the
+// kit's Close button and its strip.
+export function frameOf(host,targets,size,compact,exploring=false){
   const base=host.getBoundingClientRect(),result=targets.result.getBoundingClientRect(),bar=targets.bar.getBoundingClientRect()
+  if(exploring)return {top:compact?134:100,bottom:112,left:compact?8:Math.max(236,size.width*.172),right:compact?8:Math.max(40,size.width*.035)}
   const top=Math.max(120,result.bottom-base.top)+(compact?64:44),bottom=Math.max(60,base.top+size.height-bar.top)+58
   return compact?{top,bottom,left:8,right:8}:{top,bottom,left:Math.max(236,size.width*.172),right:Math.max(40,size.width*.035)}
 }
@@ -20,12 +23,26 @@ export function lens(slots,focus,swell,reach,start,length,centre,pitch){
   return sum
 }
 
+// What both the model and the flat chart hand to the kit's scrubber: p runs
+// from the first window (0) to the latest (1), one stop per window. A press
+// silences the headline's status so only the settled reading is spoken.
+export function scrubbing(handlers,count,hover,anchor){
+  const last=()=>Math.max(1,count()-1)
+  const pick=p=>{const i=Math.round(p*last());if(i!==handlers.current())handlers.select(i)}
+  return {
+    label:'Window ending',steps:count,position:()=>Math.max(0,handlers.current())/last(),
+    start(p){handlers.quiet(true);pick(p)},move:pick,end(p){pick(p);handlers.quiet(false)},tap:pick,
+    hover:(p,event)=>hover(p===null?null:Math.round(p*last()),event),
+    read:handlers.read,anchor
+  }
+}
+
 // Flat chart for Lite, for browsers without WebGL and after a lost context.
 // Same slots, same scale, same limit, same chips, same selection.
 export function flatChart(host,targets,handlers){
-  const svg=host.querySelector('svg'),seen={x:NaN,y:NaN},labels=labelLayer(host,targets)
+  const svg=host.querySelector('svg'),labels=labelLayer(host,targets)
   const centre=new Float32Array(120),pitch=new Float32Array(120)
-  let data=null,selected=-1,hovered=-1,area=null,held=false,from=null
+  let data=null,selected=-1,hovered=-1,area=null,held=false
   function layout(){
     const w=host.clientWidth,h=host.clientHeight
     if(!w||!h||!data)return
@@ -86,11 +103,6 @@ export function flatChart(host,targets,handlers){
     }
     labels.place({width:w,height:h,compact,bar,knob:[railX,on?limitY:zero+rise],post:zero,gutter:zero+rise+7,bracket,selected,hovered,indices:data.indices,top:compact?inset.top-58:74,bottom:h-inset.bottom+52})
   }
-  const index=event=>{
-    const x=event.clientX-host.getBoundingClientRect().left,steps=data.steps
-    for(let t=steps;t<area.slots;t++)if(Math.abs(x-centre[t])<=pitch[t]/2)return t-steps
-    return x<area.left?0:data.values.length-1
-  }
   const inside=event=>{
     const box=host.getBoundingClientRect(),x=event.clientX-box.left,y=event.clientY-box.top
     return area&&x>=area.left-6&&x<=area.right+6&&y>=area.top-30&&y<=area.bottom+6
@@ -102,36 +114,29 @@ export function flatChart(host,targets,handlers){
     layout()
     handlers.preview(i<0?null:i)
   }
-  host.onpointerdown=event=>{
-    if(!event.isPrimary||event.button>0||!inside(event))return
-    try{host.setPointerCapture(event.pointerId)}catch{}
-    hover(-1)
-    const i=index(event)
-    from={slot:i,x:event.clientX,step:(area.right-area.left)/(area.slots+(area.compact?10.4:2.2))}
-    handlers.select(i)
-  }
-  host.onpointermove=event=>{
-    if(host.hasPointerCapture(event.pointerId)){
-      if(area&&from)handlers.select(Math.max(0,Math.min(data.values.length-1,Math.round(from.slot+(event.clientX-from.x)/from.step))))
-      return
-    }
-    if(event.pointerType!=='mouse'||!moved(event,seen))return
-    hover(inside(event)?index(event):-1)
-  }
-  host.onpointerup=host.onpointercancel=()=>{from=null}
-  host.onpointerleave=()=>hover(-1)
+  // Sideways selects and vertical scrolls, as on the model: the same scrubber.
+  // The axis runs over the slots of the windows as they stand without the lens.
+  const count=()=>data?data.values.length:1
+  const scrub=scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:-1),()=>{
+    const bar=selected>=0&&area?centre[selected+data.steps]:null
+    return bar===null?null:[bar,area.zero-Math.max(0,data.values[selected])/data.level*area.rise]
+  }),relay:targets.marks,span:()=>{
+    if(!area)return [0,0,host.clientWidth,0]
+    const u=(area.right-area.left)/area.slots
+    return [area.left+(data.steps+.5)*u,area.zero,area.right-u/2,area.zero]
+  }})
   const watch=new ResizeObserver(layout)
   watch.observe(host)
   return {
     set(next){data=next;layout()},
-    point(i){if(i!==selected){selected=i;layout()}},
+    point(i){if(i!==selected){selected=i;layout()}scrub.sync()},
     limit(value){data.limit=value;layout()},
     grip(on){held=on;layout()},
     reach(clientY){return area?(clientY-host.getBoundingClientRect().top-area.zero)/area.rise:0},
     clear(){hover(-1)},
     destroy(){
       watch.disconnect()
-      host.onpointerdown=host.onpointermove=host.onpointerleave=host.onpointerup=host.onpointercancel=null
+      scrub.destroy()
       host.style.cursor=''
       svg.innerHTML=''
     }
