@@ -32,7 +32,7 @@ export function mountMarket(el,lite,save){
     <div class="fx-head">
       <div class="fx-result" role="status" aria-live="polite" aria-atomic="true">
         <p class="fx-figure"><strong id="fx-pnl">0.00</strong><b id="fx-quote"></b></p>
-        <p class="fx-line"><span id="fx-say"></span><b class="tone" id="fx-pct">0%</b><span class="fx-dot" aria-hidden="true">·</span><span id="fx-when"></span><span class="fx-say" id="fx-rates"></span></p>
+        <p class="fx-line"><span id="fx-say"></span><b class="tone" id="fx-pct">0%</b><span class="fx-dot" aria-hidden="true"></span><span id="fx-when"></span><span class="fx-say" id="fx-rates"></span></p>
       </div>
       <div class="fx-row">
         <button type="button" class="fx-position" aria-expanded="false" aria-controls="fx-setup">
@@ -128,11 +128,13 @@ export function mountMarket(el,lite,save){
   // A preview never changes the selection. It shows the window under the
   // pointer the way a finger shows it, and the selection comes back after.
   function preview(i){show(i===null?current:i)}
-  // The reading the kit's chip shows under a finger, and the headline's
-  // status, silenced while a finger moves so only the settled value is spoken.
+  // The reading the kit's chip shows under a finger: only the window's days,
+  // since the headline above already carries its money and percentage live.
+  // The headline's status is silenced while a finger moves so only the
+  // settled value is spoken.
   function read(){
     const p=windows[current]
-    return p?{what:span(p.start,p.end)+' · '+days(fx.steps),value:signed(p.change*100)+'%',money:signed(p.pnl)+' '+fx.pair.slice(-3),sign:p.pnl}:null
+    return p?{what:span(p.start,p.end)+' · '+days(fx.steps),sign:p.pnl}:null
   }
   const quiet=on=>result.setAttribute('aria-live',on?'off':'polite')
   const scene=referenceScene(q('.fx-scene'),lite,targets,{select:point,preview,read,quiet,hold(){},current:()=>current})

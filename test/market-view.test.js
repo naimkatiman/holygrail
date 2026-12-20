@@ -106,8 +106,9 @@ test('Best sits just above its bar and Worst just below its bar, in fixed lanes,
     assert.equal(worst[1],440+5)
     // a loss Latest takes the lane under the lowest bar
     assert.equal(latest[1],440+5)
-    // chips stay inside the dated field and never overlap each other
-    for(const p of [worst,best,latest])assert.ok(p[0]>=90&&p[0]+80<=690)
+    // chips stay inside the frame's window (their lanes are clear of every
+    // bar, ranked ones included) and never overlap each other
+    for(const p of [worst,best,latest])assert.ok(p[0]>=80&&p[0]+80<=720)
     assert.ok(Math.abs(worst[0]-latest[0])>=80)
   }
   // a finger down hides Best, Worst and Latest; the handle stays

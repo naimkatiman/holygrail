@@ -56,7 +56,9 @@ export function labelLayer(host,targets){
     const {w,h}=size(node,geo)
     if(!w){show(node,false);return null}
     const y=lane==='top'?geo.lanes.top-STEM-h:geo.lanes.bottom+STEM
-    const low=Math.max(EDGE,geo.plot.left),high=Math.min(geo.width-EDGE,geo.plot.right)-w
+    // The lanes lie above the highest and below the lowest bar, so a chip may
+    // slide over the ranked field too without covering data.
+    const low=Math.max(EDGE,geo.field.left),high=Math.min(geo.width-EDGE,geo.field.right)-w
     const x=high<low?null:slot(bar.x-w/2,w,low,high,lane)
     if(x===null){show(node,false);return null}
     const box={x,y,w,h,lane}

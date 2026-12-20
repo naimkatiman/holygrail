@@ -19,7 +19,7 @@ export function sizes(mode,aspect=0){
   // The field takes the height the screen offers: tall on a portrait phone,
   // low on a landscape one, in quarter steps so a small resize keeps the set.
   if(aspect>0){
-    const [low,high]=compact?[4,20]:mode==='short'?[3.4,14]:[4.2,10]
+    const [low,high]=compact?[4,20]:mode==='short'?[3.4,14]:[4.2,18]
     const want=(s.L+s.gap+s.S+2*(s.mx+s.bw))/aspect-(s.mt+s.mb+s.bw+s.lip)
     s.H=Math.round(Math.max(low,Math.min(high,want))*(compact?8:4))/(compact?8:4)
   }
