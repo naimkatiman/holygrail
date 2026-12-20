@@ -4,6 +4,7 @@ import { restSample, reveal, pace, spread, footprint, keepInFrame, bearing, worl
 import { clampView } from '../lib/gesture.js'
 import { scrubber } from './scrub.js'
 import { explorer } from './explore.js'
+import { axisLayer } from './stage-axes.js'
 
 // One WebGL context serves every view. A view borrows it with createStage()
 // and returns it with dispose(). Nothing is drawn unless something moved.
@@ -325,7 +326,7 @@ export function createStage(host,options={}){
   const scene=new Scene()
   const camera=new PerspectiveCamera(look.fov,1,look.near,look.far)
   const motion=matchMedia('(prefers-reduced-motion: reduce)')
-  const updaters=new Set(),anchors=new Set(),owned=new Set(),relights=new Set()
+  const updaters=new Set(),anchors=new Set(),owned=new Set(),relights=new Set(),axes=new Set()
   const ray=new Raycaster(),ndc=new Vector2(),spot=new Vector3(),eye=new Vector3(),side=new Vector3(),rise=new Vector3(),centre=new Vector3(),focusPoint=new Vector3(),drawing=new Vector2()
   const pose={azimuth:0,elevation:.3,distance:0,shiftX:0,shiftY:0,target:new Vector3()}
   const turn={azimuth:0,elevation:0,va:0,ve:0,held:false,rest:0,drift:motion.matches?0:look.drift,age:0}
@@ -520,6 +521,7 @@ export function createStage(host,options={}){
   }
   function placed(){
     for(const anchor of anchors)place(anchor)
+    for(const axis of axes)axis.place(stage.project,width,height)
     options.drawn?.()
   }
   // Puts the camera, the sun and its filter back where the live picture has them.
@@ -941,6 +943,13 @@ export function createStage(host,options={}){
     cover,invalidate,
     animate(update){updaters.add(update);invalidate();return ()=>updaters.delete(update)},
     anchor(node,at,pad){const anchor={node,at,pad,shown:null,edge:null};anchors.add(anchor);invalidate(false);return anchor},
+    // Numbered axes (see stage-axes.js): set(spec) whenever the data or its
+    // scale changes; the kit places the labels on every drawn frame.
+    axes(){
+      const layer=axisLayer(host)
+      axes.add(layer)
+      return {set(spec){layer.set(spec);invalidate(false)},release(){axes.delete(layer);layer.release()}}
+    },
     focus(point){focusPoint.set(point[0],point[1],point[2]);hasFocus=true},
     // Canvas pixel position of a world point, or null when it is behind the camera.
     project(x,y,z,out=[0,0]){
@@ -986,7 +995,8 @@ export function createStage(host,options={}){
       sun.dispose()
       sky.dispose()
       for(const item of owned)item.dispose()
-      owned.clear();updaters.clear();anchors.clear();relights.clear()
+      for(const axis of axes)axis.release()
+      owned.clear();updaters.clear();anchors.clear();relights.clear();axes.clear()
       if(canvas.parentNode===host)canvas.remove()
       delete canvas.dataset.rest
       if(owner?.stage===stage)owner=null
