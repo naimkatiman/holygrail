@@ -72,3 +72,38 @@ test('the signals headline states one scope and never claims every exit cleared 
   assert.doesNotMatch(html,/above break-even/)
   assert.equal(html.match(/data-action="units"/g).length,1)
 })
+
+// The CopyRisk page for an account of [balance, equity] snapshots, and its table rows: snapshot, equity minus balance, below peak.
+const account=rows=>{
+  const d={...data,equity:rows.map(([balance,equity],i)=>({t:i*3600000,balance,equity,flow:0}))}
+  return risk({...ctx,view:'risk',data:d},analyze('risk',d))
+}
+const losses=html=>Array.from(html.slice(html.indexOf('Largest open losses')).matchAll(/<tr><td><button type="button" data-snapshot="(\d+)"[^>]*>[^<]*<\/button><\/td>((?:<td>[^<]*<\/td>)+)<\/tr>/g),
+  m=>{const c=m[2].slice(4,-5).split('</td><td>');return [+m[1],c[3],c[4]]})
+
+test('open losses are listed by the equity minus balance they show, deepest first, and a gain carries a plus',()=>{
+  const rows=losses(account([[100,100],[100,120],[100,100],[100,90]]))
+  assert.deepEqual(rows.map(r=>r[1]),['-10.00','0.00','0.00','+20.00'])
+  assert.deepEqual(rows.map(r=>r[0]),[3,0,2,1])
+  // Rows with an open loss keep the order they had when sorted by the loss itself.
+  const equity=[100,95,80,95,110,70,99.5,100]
+  const shown=losses(account(equity.map(e=>[100,e]))).map(r=>r[0])
+  const before=equity.map((e,i)=>({i,loss:Math.max(0,100-e)})).sort((a,b)=>b.loss-a.loss).filter(x=>x.loss>0).map(x=>x.i)
+  assert.deepEqual(shown.slice(0,before.length),before)
+  assert.deepEqual(shown.slice(before.length),[0,7,4])
+})
+
+test('a figure that rounds to zero at the precision shown carries no sign',()=>{
+  const metric=(html,label)=>html.match(new RegExp('<span>'+label+'</span><div class="metric-number[^"]*"><strong>([^<]*)</strong>'))[1]
+  const never=account([[100,100],[100,120],[100,100.004]])
+  assert.equal(metric(never,'Largest open loss'),'0.00')
+  assert.deepEqual(losses(never).map(r=>r[1]),['0.00','0.00','+20.00'])
+  const tiny=account([[100000,100000],[100000,99999.996],[100000,99999.99]])
+  assert.equal(metric(tiny,'Largest open loss'),'-0.01')
+  assert.match(tiny,/<dt>Largest open loss, share of balance<\/dt><dd>0\.0%<\/dd>/)
+  const rows=losses(tiny)
+  assert.deepEqual(rows.map(r=>r[1]),['-0.01','0.00','0.00'])
+  // 1e-7 and 4e-8 below the peak: past the at-peak residue, under half a tenth of a percent.
+  assert.deepEqual(rows.map(r=>r[2]),['0.0%','0.0%','0.0%'])
+  assert.deepEqual(losses(never).map(r=>r[2]),['0.0%','-16.7%','0.0%'])
+})

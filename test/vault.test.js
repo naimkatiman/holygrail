@@ -182,18 +182,47 @@ test('the relief stands out in proportion to the gap, faces the viewer and keeps
  assert.ok(profile(0)>.5&&profile(.5)>profile(0))
 })
 
-test('a scrub lands on the worst, recovered or deposit snapshot when it passes within one of it',()=>{
- assert.equal(detent(41,[42,60,null]),42)
- assert.equal(detent(43,[42,60,null]),42)
- assert.equal(detent(44,[42,60,null]),44)
- assert.equal(detent(59,[null,60,70]),60)
- assert.equal(detent(5,[]),5)
+test('every snapshot of a file whose snapshots stand apart on screen can be picked with a pointer',()=>{
+ // Five snapshots, worst at 2 and Now at 4: 3 used to land on 2 and 3 on Now.
+ for(const gap of [6,12,80])for(let i=0;i<5;i++){
+  assert.equal(detent(i,[2,null,null,4],gap),i,'snapshot '+i+' at '+gap+' px apart')
+  assert.equal(detent(i+.4,[2,null,null,4],gap),i,'just right of snapshot '+i)
+ }
+ for(let i=0;i<61;i++)assert.equal(detent(i,[30,31,59,60],8),i)
+ assert.equal(detent(5,[],2),5)
+ assert.equal(detent(5.2,[6],NaN),5,'an unknown spacing never snaps')
+})
+
+test('on a dense file a pointer a few pixels from the worst or the latest snapshot lands on it, the nearer one winning',()=>{
+ const gap=300/399,x=px=>px/gap
+ assert.equal(detent(150+x(4),[150,null,null,399],gap),150)
+ assert.equal(detent(150-x(3),[150,null,null,399],gap),150)
+ assert.equal(detent(399-x(5),[150,null,null,399],gap),399)
+ assert.equal(detent(150+x(20),[150,null,null,399],gap),Math.round(150+x(20)),'too far from Worst to snap')
+ assert.equal(detent(399-x(1),[395,null,null,399],gap),399)
+ assert.equal(detent(395+x(1),[395,null,null,399],gap),395)
+})
+
+test('a hovering pointer previews the snapshot a press at the same place commits',()=>{
+ for(const [n,px,keys] of [[5,320,[2,null,null,4]],[401,300,[150,null,null,400]],[101,300,[42,null,null,100]]]){
+  let at=0,hovered=null
+  const h={current:()=>at,select:i=>{at=i},quiet(){},clear(){},held(){},read(){},detent:(x,gap)=>detent(x,keys,gap)}
+  const s=scrubbing(h,()=>n,i=>{hovered=i},null,()=>px)
+  for(let k=0;k<=400;k++){
+   const p=k/400
+   s.hover(p,{type:'pointermove'})
+   s.tap(p,{type:'pointerup'})
+   assert.equal(at,hovered,n+' snapshots at p='+p)
+   s.end(p,{type:'pointerup'})
+   assert.equal(at,hovered)
+  }
+ }
 })
 
 test('keys step past a named snapshot one at a time; a pointer is drawn to it and stays on release',()=>{
  let at=40,picked=[]
- const h={current:()=>at,select:(i,live)=>{picked.push([i,live]);at=i},quiet(){},clear(){},held(){},read(){},detent:i=>detent(i,[42])}
- const s=scrubbing(h,()=>101,()=>{})
+ const h={current:()=>at,select:(i,live)=>{picked.push([i,live]);at=i},quiet(){},clear(){},held(){},read(){},detent:(x,gap)=>detent(x,[42],gap)}
+ const s=scrubbing(h,()=>101,()=>{},null,()=>300)
  const key={type:'keydown'},drag={type:'pointermove'}
  s.move(.41,key);s.move(.42,key);s.move(.43,key)
  assert.deepEqual(picked.map(p=>p[0]),[41,42,43])

@@ -324,6 +324,10 @@ function model(host,targets,handlers){
       scrub:{...scrubbing(handlers,()=>data?data.n:1,(i,event)=>hover(i!==null&&over(stage.ray(event))?i:null),()=>{
         if(!data||selected<0)return null
         return p0(slide,yAt(data.lo,selected),d.face)
+      },()=>{
+        if(!data)return 0
+        const a=p0(xAt(0),bottom(),d.face),b=p0(xAt(data.n-1),bottom(),d.face)
+        return a&&b?Math.hypot(b[0]-a[0],b[1]-a[1]):0
       }),axis:()=>[[xAt(0),bottom(),d.face],[xAt(data?data.n-1:1),bottom(),d.face]],relay:targets.marks},
       explore:{before:targets.bar,label:'Explore the account in 3D'},
       drawn(){place()},

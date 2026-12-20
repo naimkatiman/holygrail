@@ -6,17 +6,18 @@ import { tagLayer } from './risk-labels.js'
 // What both the model and the flat drawing hand to the kit's scrubber: p
 // runs from the first snapshot (0) to the latest (1), one stop per snapshot.
 // A press silences the headline so only the settled reading is spoken.
-export function scrubbing(handlers,count,hover,anchor){
+// length() is the axis on screen in px. A hover previews the snapshot a press at the same place picks.
+export function scrubbing(handlers,count,hover,anchor,length=()=>0){
   const last=()=>Math.max(1,count()-1)
   // Keys step one snapshot at a time; only a finger or pointer is drawn to a named moment.
-  const at=(p,e)=>{const i=Math.round(p*last());return e&&!String(e.type).startsWith('key')&&handlers.detent?handlers.detent(i):i}
+  const at=(p,e,still)=>{const x=p*last();return e&&!String(e.type).startsWith('key')&&handlers.detent?handlers.detent(x,length()/last(),!still):Math.round(x)}
   const pick=(p,live,e)=>{const i=at(p,e);if(i!==handlers.current())handlers.select(i,live);else handlers.held?.(live)}
   return {
     label:'Snapshot',steps:count,position:()=>Math.max(0,handlers.current())/last(),
     start(p,e){handlers.quiet(true);handlers.clear();pick(p,true,e)},move:(p,e)=>pick(p,true,e),
     // The settled reading is written with the headline speaking again.
     end(p,e){handlers.quiet(false);handlers.select(at(p,e),false)},tap:(p,e)=>pick(p,false,e),
-    hover:(p,event)=>hover(p===null?null:Math.round(p*last()),event),
+    hover:(p,event)=>hover(p===null?null:at(p,event,true),event),
     read:handlers.read,anchor
   }
 }
@@ -204,7 +205,7 @@ export function flatVault(host,targets,handlers){
   const scrub=scrubber(host,{...scrubbing(handlers,count,(i,event)=>hover(i!==null&&inside(event)?i:null),()=>{
     if(!area||selected<0)return null
     return at(data.lo,selected)
-  }),relay:targets.marks,span:()=>area?[area.left,area.bottom,area.right,area.bottom]:[0,0,host.clientWidth,0]})
+  },()=>area?area.right-area.left:0),relay:targets.marks,span:()=>area?[area.left,area.bottom,area.right,area.bottom]:[0,0,host.clientWidth,0]})
   const watch=new ResizeObserver(layout)
   watch.observe(host)
   return {
