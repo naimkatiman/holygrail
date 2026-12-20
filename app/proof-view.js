@@ -54,7 +54,9 @@ export function slider(key,label,min,max,step,value,unit='') {
 
 function compareBar(ctx,s) {
   const ref=ctx.comparison
-  if(!ref) return `<div class="compare-net idle">${icon('settings',15)} <span>Adjust costs to compare</span></div>`
+  // Assumptions moved back to where they started: nothing to compare.
+  const same=ref&&Object.keys(ref.costs).every(key=>ref.costs[key]===ctx.controls.costs[key])
+  if(!ref||same) return `<div class="compare-net idle">${icon('settings',15)} <span>Adjust costs to compare</span></div>`
   const delta=s.net-ref.net
   const changed=ref.n!==s.n
   const comparison=!ref.n||!s.n?'Scored results changed':delta===0?'No change':(delta>0?'Up ':'Down ')+multiple(Math.abs(delta),false)
