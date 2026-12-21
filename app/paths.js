@@ -1,22 +1,26 @@
 import { stressPaths,breachSummary } from '../lib/research.js'
 import { percent } from './ui.js'
+import { riskScene,clearField } from './risk-field.js'
 
 export function pathSlot(r) {
   if(!r.stress)return '<section class="panel intro" id="paths">At least 10 scored results are needed for stress tests.</section>'
   return `<section class="panel drop-study" id="paths">
    <div class="drop-field">
-    <p class="drop-count" role="status"></p>
-    <div class="risk-flat"><div class="risk-bars" role="img" aria-label="One column per simulated path, ordered from the smallest to the largest drawdown"></div>
-     <span class="risk-line" aria-hidden="true"><b></b></span></div>
-    <div class="drop-axis"><span data-least></span><span data-most></span></div>
+    <div class="drop-head"><h2>Drawdown stress</h2><div class="segmented">
+     <button data-risk-volume type="button" aria-pressed="true">3D</button><button data-risk-flat type="button" aria-pressed="false">Flat</button></div></div>
+    <button class="drop-count" type="button" aria-live="polite"></button>
+    <div class="risk-board" aria-label="1,000 simulated paths ordered by maximum drawdown" role="img"></div>
+    <div class="risk-flat" hidden></div>
+    <div class="drop-axis"><span data-least></span><span>One bar per path</span><span data-most></span></div>
+    <label class="path-rank">Drawdown rank <input type="range" id="rank" min="1" max="1000" step="1"><output for="rank"></output></label>
    </div>
    <div class="path-settings">
+    <div class="drop-head"><h2>Simulated path <span data-order></span></h2><span class="tag" data-breach></span></div>
     <div class="path-readout"></div>
-    <div class="presets" role="group" aria-label="Jump to a path"><button type="button" data-rank="500">Median</button>
+    <div class="presets"><button type="button" data-rank="500">Median</button>
      <button type="button" data-rank="950">95th</button>
      <button type="button" data-rank="1000">Worst</button></div>
     <div class="stress-sliders">
-     <label>Path rank <output for="rank"></output><input type="range" id="rank" min="1" max="1000" step="1"></label>
      <label>Risk per trade <output for="risk-size"></output><input type="range" id="risk-size" min="0.1" max="5" step="0.1"></label>
      <label>Drawdown limit <output for="risk-limit"></output><input type="range" id="risk-limit" min="1" max="100" step="1"></label>
     </div>
@@ -24,7 +28,7 @@ export function pathSlot(r) {
    </div></section>`
 }
 
-function pathShape(p,k,hit) {
+function pathShape(p) {
   const hi=Math.max(...p.curve),lo=Math.min(...p.curve)
   const x=i=>i/(p.curve.length-1)*300
   const y=v=>86-78*(v-lo)/(hi-lo||1)
@@ -39,12 +43,12 @@ function pathShape(p,k,hit) {
   return `<div class="path-numbers"><span>Max drawdown<b class="down">${percent(p.worst)}</b></span>
      <span>Finish vs start<b>${p.finish>0?'+':''}${percent(p.finish)}</b></span></div>
     <svg viewBox="0 0 300 94" role="img" aria-label="Simulated capital, with its largest peak-to-trough loss highlighted">
-      <rect x="${x(a)}" width="${x(b)-x(a)}" y="1" height="92" rx="4" fill="#f6e3da"/>
-      <path d="M0 ${y(1)}H300" stroke="#a9b3c6" stroke-dasharray="3 4"/>
-      <path d="${d}" stroke="#1b2947" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
-      <path d="${span}" stroke="#b4472c" stroke-dasharray="4 3" stroke-width="2.3" stroke-linecap="round"/>
+      <rect x="${x(a)}" width="${x(b)-x(a)}" y="1" height="92" fill="#ffe9df"/>
+      <path d="M0 ${y(1)}H300" stroke="#829e97" stroke-dasharray="3 4"/>
+      <path d="${d}" stroke="#0e7760" stroke-width="1.8" fill="none"/>
+      <path d="${span}" stroke="#bd4137" stroke-dasharray="4 3" stroke-width="2.3" stroke-linecap="round"/>
     </svg>
-    <small>Path ${k+1} · ${hit?'reached the limit':'stayed inside the limit'} · ${loss>0?'largest decline over trades '+(a+1)+' to '+b:'no decline'}</small>`
+    <small>${loss>0?'Largest decline · trades '+(a+1)+' to '+b:'No decline in this path'}</small>`
 }
 
 function range(node,value) {
@@ -53,38 +57,55 @@ function range(node,value) {
   node.style.setProperty('--pct',size+'%')
 }
 
-// Columns hang from the top edge: the deeper the column, the larger the drawdown.
-const DEEP=150
-const reachOf=paths=>Math.max(.02,paths.at(-1).worst)
 function drawFlat(paths,limit,k) {
-  const most=reachOf(paths)
-  const bars=paths.map((p,i)=>`<rect x="${i}" y="0" width="1.1" height="${(1+(DEEP-1)*p.worst/most).toFixed(2)}" fill="${i===k?'#1a45cc':p.worst>=limit/100?'#c98466':'#b9c3d4'}"/>`).join('')
-  return `<svg viewBox="0 0 1000 ${DEEP}" preserveAspectRatio="none" aria-hidden="true">${bars}
-    <rect x="${Math.max(0,k-2)}" y="0" width="5" height="${(1+(DEEP-1)*paths[k].worst/most).toFixed(2)}" fill="#1a45cc"/></svg>`
+  const bars=paths.map((p,i)=>{
+    const height=1+150*p.worst
+    return `<rect x="${i}" y="${156-height}" width="1.2" height="${height}" fill="${p.worst>=limit/100?'#ff9072':'#46cba4'}"/>`
+  }).join('')
+  return `<svg viewBox="0 0 1000 165" preserveAspectRatio="none" role="img" aria-label="One column per simulated drawdown ordered from smallest to largest">
+    ${bars}<path d="M${k} 0V156" stroke="#ffe8ab" stroke-width="5"/>
+    <path d="M0 ${155-1.5*limit}H1000" stroke="white" stroke-width="1.5" stroke-dasharray="5 4"/>
+    </svg>`
 }
 
 export function connectPaths(ctx,r) {
+  clearField()
   const host=document.getElementById('paths')
   if(!host||!r?.stress)return
   const q=s=>host.querySelector(s)
-  const flat=q('.risk-flat'),bars=q('.risk-bars'),mark=q('.risk-line')
+  const stage=q('.risk-board'), flat=q('.risk-flat'), volume=q('[data-risk-volume]'), fallback=q('[data-risk-flat]')
   const rank=q('#rank'),size=q('#risk-size'),threshold=q('#risk-limit')
   const switches=host.querySelectorAll('button[data-rank]')
   let risk=ctx.controls.riskPct
   let paths=stressPaths(r.rows,risk).paths
+  let paint
   function choose(index) {
     ctx.rank=Math.max(0,Math.min(paths.length-1,index))
+    update()
+  }
+  function mode(isFlat) {
+    if(!ctx.lite)ctx.flatRisk=isFlat
+    volume.setAttribute('aria-pressed',String(!isFlat))
+    fallback.setAttribute('aria-pressed',String(isFlat))
+    flat.hidden=!isFlat
+    stage.hidden=isFlat
     update()
   }
   function update() {
     const idx=ctx.rank,limit=ctx.limit
     const sample=paths[idx]
     const counts=breachSummary(paths,limit)
+    const count=q('.drop-count')
     const hit=sample.worst>=limit/100
-    q('.drop-count').innerHTML='<strong>'+counts.count+'</strong><span>of 1,000 paths fell '+limit+'% or more</span><b>'+percent(counts.fraction)+'</b>'
-    q('[data-least]').textContent='Smallest '+percent(paths[0].worst)
-    q('[data-most]').textContent='Largest '+percent(paths.at(-1).worst)
-    q('.path-readout').innerHTML=pathShape(sample,idx,hit)
+    count.disabled=counts.count===0
+    count.innerHTML='<strong>'+counts.count+' <span>/ 1,000</span></strong><span><b>'+percent(counts.fraction)+'</b> reached at least '+limit+'% drawdown</span>'+
+      (counts.count?'<span class="at-risk">View worst →</span>':'')
+    q('[data-order]').textContent='· '+(idx+1)
+    q('[data-breach]').textContent=hit?'Hit limit':'Below limit'
+    q('[data-breach]').className='tag '+(hit?'negative':'neutral')
+    q('[data-least]').textContent='Min '+percent(paths[0].worst)
+    q('[data-most]').textContent='Max '+percent(paths.at(-1).worst)
+    q('.path-readout').innerHTML=pathShape(sample)
     q('[for=rank]').textContent=idx+1
     q('[for=risk-limit]').textContent=limit+'%'
     q('[for=risk-size]').textContent=risk.toFixed(1)+'%'
@@ -92,54 +113,17 @@ export function connectPaths(ctx,r) {
     range(threshold,limit)
     range(rank,idx+1)
     switches.forEach(btn=>btn.setAttribute('aria-pressed',String(+btn.getAttribute('data-rank')===idx+1)))
-    bars.innerHTML=drawFlat(paths,limit,idx)
-    // The limit is a line across the columns. Beyond the deepest path it rests on the bottom edge.
-    const depth=Math.min(1,limit/100/reachOf(paths))
-    // The line keeps its 2px inside the box at the bottom edge, and the 30px
-    // pill on it stays whole inside the clipped box at either edge.
-    mark.style.top=depth>=1?'calc(100% - 2px)':depth*100+'%'
-    mark.classList.toggle('beyond',limit/100>reachOf(paths))
-    const pill=mark.querySelector('b'),tall=flat.clientHeight||0,line=Math.min(tall-2,depth*tall)
-    pill.textContent=limit+'%'
-    pill.style.top=(tall?Math.max(2-line,Math.min(-15,tall-line-32)):-15)+'px'
+    if(!stage.hidden && paint)paint(paths,limit,idx)
+    else flat.innerHTML=drawFlat(paths,limit,idx)
   }
-  // Drag near the line to move the limit. Anywhere else picks the path under the pointer.
-  let grip=null
-  const box=()=>flat.getBoundingClientRect()
-  const pick=event=>choose(Math.floor((event.clientX-box().left)*paths.length/box().width))
-  const lift=event=>{
-    const next=Math.max(1,Math.min(100,Math.round(100*reachOf(paths)*(event.clientY-box().top)/box().height)))
-    if(next!==ctx.limit){ctx.limit=next;update()}
-  }
-  // A finger only picks once it is known not to be scrolling the page: on a
-  // sideways move or a lift without travel. A scroll the browser takes over
-  // (pointercancel) puts back the path that was selected before the press.
-  let press=null
-  flat.onpointerdown=event=>{
-    if(!event.isPrimary||event.button>0)return
-    const line=box().top+box().height*Math.min(1,ctx.limit/100/reachOf(paths))
-    grip=Math.abs(event.clientY-line)<=14&&event.pointerType!=='touch'||event.target.closest('.risk-line b')?'limit':'path'
-    press=event.pointerType==='touch'&&grip==='path'?{x:event.clientX,y:event.clientY,rank:ctx.rank,sure:false}:null
-    try{flat.setPointerCapture(event.pointerId)}catch{}
-    if(grip==='path'&&!press)pick(event)
-  }
-  flat.onpointermove=event=>{
-    if(!grip||!flat.hasPointerCapture(event.pointerId))return
-    if(grip==='limit')return lift(event)
-    if(press&&!press.sure){
-      const dx=Math.abs(event.clientX-press.x),dy=Math.abs(event.clientY-press.y)
-      if(dx<7||dx<=dy)return
-      press.sure=true
-    }
-    pick(event)
-  }
-  flat.onpointerup=event=>{
-    if(press&&!press.sure&&Math.hypot(event.clientX-press.x,event.clientY-press.y)<8)pick(event)
-    grip=press=null
-  }
-  flat.onpointercancel=()=>{
-    if(press&&ctx.rank!==press.rank)choose(press.rank)
-    grip=press=null
+  try{if(!ctx.lite)paint=riskScene(stage,choose)}catch{clearField()}
+  if(!paint){volume.disabled=true;volume.textContent='3D off'}
+  q('.drop-count').onclick=()=>choose(paths.length-1)
+  volume.onclick=()=>mode(false)
+  fallback.onclick=()=>mode(true)
+  flat.onclick=e=>{
+    const b=flat.getBoundingClientRect()
+    choose(Math.floor((e.clientX-b.left)*paths.length/b.width))
   }
   rank.oninput=()=>choose(+rank.value-1)
   threshold.oninput=()=>{ctx.limit=+threshold.value;update()}
@@ -150,12 +134,8 @@ export function connectPaths(ctx,r) {
       paths=simulated.paths
       ctx.controls.riskPct=risk
       update()
-    }catch{
-      range(size,risk)
-      q('[for=risk-size]').textContent=risk.toFixed(1)+'%'
-      q('.drop-count').innerHTML='<span>Risk too large for this sample. Check the stop distances.</span>'
-    }
+    }catch{range(size,risk);q('.drop-count').textContent='Risk too large for this sample. Check the stop distances.'}
   }
   switches.forEach(btn=>btn.addEventListener('click',()=>choose(+btn.getAttribute('data-rank')-1)))
-  update()
+  mode(!paint||ctx.flatRisk===true)
 }

@@ -1,38 +1,30 @@
-import { connections, connectDemo } from './connections.js'
-import { connectReview } from './trade-review.js'
-import { mountMarket } from './reference-market.js'
-import { openSpread } from './spread-review.js'
 import { toggleExperiment,restoreExperiment,editExperiment,arrangeFiles } from './experiment.js'
-import { navigation,updateTools,toolKeys,railMore,connectMore } from './navigation.js'
-import { describe, keep, settle, guardDialog } from './focus.js'
-import { mountDesk } from './replay-desk.js'
-import { connectVault, clearVault } from './vault.js'
+import { navigation,updateTools,toolKeys } from './navigation.js'
+import { clearCandles } from './candle-scene.js'
+import { connectRecovery } from './recovery.js'
+import { connectVault } from './vault.js'
 import { connectPattern } from './position-review.js'
 import { connectWeek } from './week.js'
 import { connectPaths, pathSlot } from './paths.js'
 import { splitPanel,splitContent,connectDivider } from './periods.js'
-import { mountLandscape, landscapeSlot, releaseLandscape } from './landscape.js'
+import { mountLandscape, landscapeSlot } from './landscape.js'
 import { bindSignalMap } from './outcome-map.js'
 import { connectDial } from './dial.js'
 import { releaseRelief } from './relief.js'
-import { signalStage } from './signals-stage.js'
 import { defaults, verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
 import { analyze, available, loadFiles, views } from '../lib/workspace.js'
 import { decode, FILE_LIMIT } from '../lib/files.js'
-import { exampleWithCharges as example, template } from '../lib/examples.js'
+import { example, template } from '../lib/examples.js'
 import { advance, begin } from '../lib/practice.js'
 import { report, checkReport, rowCSV } from '../lib/reports.js'
 import { escape, icon, small, button, names, badge, date } from './ui.js'
 import { chartData, plot } from './charts.js'
 import { ledger, research, resultPanel, strategyControls } from './proof-view.js'
 import { risk, trader } from './portfolio-view.js'
-import { replay } from './desk.js'
-import { startDesk } from './replay-model.js'
+import { replay, orderRuler } from './desk.js'
 import { openDialog, fields, requirements, syncImport } from './dialogs.js'
 import { checkFiles, verificationResult } from './record-view.js'
-import { cardInfo } from './card-data.js'
-import { shareSummary } from './scorecard.js'
 
 const el = id => document.getElementById(id)
 const dialog = document.querySelector('dialog')
@@ -42,31 +34,19 @@ function inputById(id) {
   return input
 }
 const titles = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA', risk:'CopyRisk', replay:'MarketReplay' }
-const hashView = () => location.hash==='#market' ? 'market' : views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
+const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
 const ctx = {
   lite:new URLSearchParams(location.search).get('lite')==='1',
   data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
-  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'review',review:null, pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'periods', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, practiceSample:null, playing:false, speed:1,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, practiceSide:1, advanced:false
+  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'week', pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1,orderExpanded:false,flatPractice:false,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
 }
-let closeMarket, closeReview, desk, current, timer, notice, generation=0
+let current, timer, notice, generation=0
 
-// A toast sits under the top bar; it moves above the dock (data-place=bottom) when it would cover the control that caused it.
 function toast(message) {
-  const box=el('toast')
   clearTimeout(notice)
-  box.textContent=message
-  box.hidden=false
-  box.removeAttribute('data-place')
-  const cause=document.activeElement
-  if(cause instanceof HTMLElement&&cause!==document.body&&cause.id!=='page'){
-    const covers=r=>{const t=box.getBoundingClientRect();return r.width>0&&t.left<r.right&&r.left<t.right&&t.top<r.bottom+12&&r.top-12<t.bottom}
-    // The floating bar that holds the control counts too, unless it is a whole stage.
-    let bar=cause
-    while(bar&&!['fixed','absolute','sticky'].includes(getComputedStyle(bar).position))bar=bar.parentElement
-    const strip=bar&&bar.getBoundingClientRect().height<innerHeight/3?bar.getBoundingClientRect():null
-    if(covers(cause.getBoundingClientRect())||(strip&&covers(strip)))box.dataset.place='bottom'
-  }
-  notice=setTimeout(()=>{box.hidden=true},4500)
+  el('toast').textContent=message
+  el('toast').hidden=false
+  notice=setTimeout(()=>{el('toast').hidden=true},4500)
 }
 function problem(err) {
   if (dialog.open && el('problem')) {
@@ -79,110 +59,81 @@ function intervalText(market) {
   if (!market.step) return 'Bid/ask ticks'
   return (market.step%60000?market.step/1000+'s':market.step/60000+'m')+' candles'
 }
-// The shell owns the top bar: menu (below 960px), view title, dataset chip, Lite, Export and one primary action.
-// Views receive #heading for their caption line and place nothing inside the top bar.
 function header() {
   const { data:d, view }=ctx
   const m=d.market
-  const source=d.broker?d.broker.currency:view==='risk'||view==='journal'?'Account':m?.symbol??'Account'
+  const source=view==='risk'||view==='journal'?'Account':m?.symbol??'Account'
   if(!el('rail').querySelector('nav')) {
     el('rail').querySelector('.brand').insertAdjacentHTML('beforeend',small('menu','Close menu','close'))
     el('rail').insertAdjacentHTML('beforeend',`<nav aria-label="Tools">${navigation()}</nav>
-    <div class="rail-view" role="group" aria-label="This view"></div>
-    ${railMore()}`)
-    connectMore(el('rail'))
+    <div class="rail-bottom">
+      ${button('records','Public records','signals','rail-link')}
+      ${button('guide','Guide & methods','book','rail-link')}
+      <a class="rail-link source-link" href="https://github.com/naimkatiman/holygrail" target="_blank" rel="noopener noreferrer">${icon('code')}Source on GitHub</a>
+      ${button('clear','Clear workspace','trash','rail-link')}
+      <div class="privacy">${icon('lock',16)}<div><b>Local only</b><small>Files stay on this device</small></div></div>
+    </div>`)
   }
   updateTools(ctx)
   el('rail').querySelector('button[data-action="clear"]').toggleAttribute('hidden',d.demo)
   document.body.dataset.view=view
-  document.body.classList.toggle('lite',ctx.lite)
-  const lite=`<button type="button" id="lite" class="lite-switch" data-action="lite" aria-pressed="${ctx.lite}"
-    title="Flat charts without WebGL" aria-label="Lite view, flat charts"><i aria-hidden="true"></i><span>Lite</span></button>`
-  const menuButton=`<button type="button" class="small menu-button" data-action="menu" aria-label="Open navigation" title="Open navigation" aria-controls="rail" aria-expanded="${!el('backdrop').hidden}">${icon('menu')}</button>`
-  const exporting=view!=='market'
-  const invite=view==='market'?'Use my data':view==='signals'?'Test my signals':view==='journal'?'Import trades':view==='risk'?'Import equity':'Import'
-  // Below 960px the button shows only "Import", so its accessible name starts with that word at every width.
-  const named=invite.startsWith('Import')?invite:'Import: '+invite
-  el('rail').querySelector('.rail-view').innerHTML=`<h2>This view</h2>
-    <button type="button" id="menu-lite" class="rail-link lite-switch" data-action="lite" aria-pressed="${ctx.lite}" aria-label="Lite view, flat charts">${icon('chart',20)}<span class="tool-title">Lite view</span><i aria-hidden="true"></i></button>
-    ${exporting?`<button type="button" class="rail-link" data-action="export" ${current?'':'disabled'}>${icon('export',20)}<span class="tool-title">Export report</span></button>`:''}`
-  const key=JSON.stringify([view,source,Boolean(d.broker),d.demo,Boolean(current),ctx.lite])
-  if (key!==el('topbar').dataset.key) {
-    const kind=d.broker?'StocksTrader demo':d.demo?'Synthetic':'Local files'
-    const chip=view==='market'?connections():`<button class="asset" data-action="source" aria-label="Select dataset. Current ${escape(source)}, ${kind}" title="Choose a dataset">
-      <span class="asset-symbol">${icon(source.startsWith('BTC')?'btc':source.includes('XAU')?'gold':'stack',18)}</span>
-      <span class="asset-name"><b>${escape(source)}</b>${badge(kind,d.demo||d.broker?'sample':'positive')}</span>${icon('down',15)}
-    </button>`
-    const tools=`<div class="bar-tools">${lite}${exporting?`<button type="button" class="btn quiet" data-action="export" aria-label="Export report" title="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export</span></button>`:''}</div>`
-    el('topbar').innerHTML=`${menuButton}<h1 class="view-title">${titles[view]??names[view]}</h1>${chip}<span class="spacer"></span>${tools}
-      <button type="button" class="btn primary" data-action="import" aria-label="${named}" title="${invite}">${icon('import')}<span>${invite}</span><b class="bar-short" aria-hidden="true">Import</b></button>`
-    el('topbar').dataset.key=key
-  }
-  document.title=names[view]+' · TradingRail'
-  if(view==='market'){
-    el('heading').innerHTML=''
-    return
-  }
+  document.body.classList.toggle("lite",ctx.lite)
+  const invite=view==='signals'?'Test my signals':view==='journal'?'Import trades':view==='risk'?'Import equity':'Import data'
+  const key=JSON.stringify([source,d.demo,Boolean(current),invite])
+  if (key!==el('topbar').dataset.key) el('topbar').innerHTML=`${small('menu','Open navigation','menu')}
+    <button class="asset" data-action="source" aria-label="Select dataset. Current ${escape(source)}">
+      <span class="asset-symbol">${icon(source.startsWith('BTC')?'btc':source.includes('XAU')?'gold':'stack',20)}</span>
+      <b>${escape(source)}</b> ${icon('down',15)}
+      ${badge(d.demo?'Synthetic data':'Local files',d.demo?'sample':'positive')}
+    </button>
+    <span class="spacer"></span>
+    <button class="btn" data-action="export" aria-label="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export</span></button>
+    <button class="btn primary" data-action="import">${icon('import')}<span>${invite}${view==='signals'?'<small>Price CSV + signals</small>':''}</span></button>`
+  el('topbar').dataset.key=key
+  document.title=names[view]+' · HolyGrail'
   const rows=view==='journal'?d.trades:view==='risk'?d.equity:m?.bars
-  const count={ journal:d.trades.length+(d.broker?' settled deals':' positions'),risk:d.equity.length+' snapshots',replay:'Practice session',
+  const count={ journal:d.trades.length+' positions',risk:d.equity.length+' snapshots',replay:'Practice session',
     signals:d.signals.length+' signals', lab:(current?.rows?.length??0)+' candidates' }[view]
   const sub=[names[view]===titles[view]?'':names[view],count,!['journal','risk'].includes(view)&&m?intervalText(m):'','UTC'].filter(Boolean)
   const last=view==='replay'&&ctx.practice?ctx.practice.cursor-1:rows?.length-1
   const start=rows?.length?date(rows[0].t):'',end=rows?.length?date(rows[last].t):''
   const period=start?`<span class="period">${icon('calendar',16)} ${start}${end===start?'':' – '+end}</span>`:''
   const privacy=view==='signals'?'<span class="on-device">'+icon('lock',13)+'Local only</span>':''
-  el('heading').innerHTML=`<div><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}${privacy}</div></div><div class="view-tools">${period}</div>`
+  const lite=`<button type="button" id="lite" data-action="lite" aria-pressed="${ctx.lite}"
+    title="Use flat charts across the workspace without WebGL" aria-label="Lite view, use flat charts">
+    <i></i>Lite${ctx.lite?' on':''}</button>`
+  el('heading').innerHTML=`<div><h1><span class="phone-brand">HolyGrail</span>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}${privacy}</div></div><div class="view-tools">${period}${lite}</div>`
 }
 
-const exitSelection={id:null}
 function refreshChart(r=current) {
   const node=document.querySelector('.plot')
   releaseRelief()
+  clearCandles()
   if (!node || !r) return
   const openRow = id => {
     const i=r.rows.findIndex(r=>r.id===id)
     if(i>=0) openDialog(dialog,'detail',ctx,r,i)
   }
-  if(ctx.view==='signals')return signalStage(node,chartData(ctx,r),openRow,ctx.lite,exitSelection)
-  plot(node,chartData(shown(),r),['lab','signals'].includes(ctx.view)?openRow:null,!shown().lite&&ctx.chart==='3d',exitSelection)
+  plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,!ctx.lite&&ctx.chart==='3d',ctx.view==='replay'?ctx:null)
 }
-// The lab owns the one 3D stage of its screen, so its result panel and dial use their flat forms.
-const shown=()=>ctx.view==='lab'?{...ctx,lite:true}:ctx
 function labPanel(r) {
-  const modes=[['periods','Holdout','history'],['paths','Stress','bars']]
+  const modes=[['cost','Cost surface','lab'],['periods','Holdout','history'],['paths','Stress','bars']]
   const tabs=modes.map(([key,label,ico])=>`<button id="mode-${key}" type="button" data-action="study" data-key="${key}" aria-pressed="${ctx.labPane===key}">${icon(ico,16)}${label}</button>`).join('')
-  const experiment=ctx.labPane==='periods'?splitPanel(r.rows,ctx.controls.fraction):pathSlot(r)
-  return landscapeSlot()+`<div class="lab-below lite"><div class="lab-modes" role="group" aria-label="Research checks">${tabs}</div>`+experiment+resultPanel(shown(),r)+
-    `<details class="lab-extra"><summary>${icon('table',17)}Sensitivity and regimes${icon('down',15)}</summary>${research(r)}</details>`+ledger(ctx,r)+'</div>'
+  const experiment=ctx.labPane==='cost'?landscapeSlot():ctx.labPane==='periods'?splitPanel(r.rows,ctx.controls.fraction):pathSlot(r)
+  return `<div class="lab-modes" role="group" aria-label="Research view">${tabs}</div>`+experiment+strategyControls(ctx)
 }
 
 function render(focus='') {
-  const memo=describe(document.activeElement)
   let html
   current=null
-  closeReview?.()
-  closeReview=null
-  closeMarket?.()
-  closeMarket=null
-  desk?.destroy()
-  desk=null
-  if(ctx.view==='market'){
-    releaseRelief()
-    releaseLandscape()
-    clearVault()
-    header()
-    closeMarket=mountMarket(el('content'),ctx.lite,download)
-    markStage()
-    keep(focus,memo)
-    return
-  }
   if (!available(ctx.data)[ctx.view]) {
     html=`<section class="panel intro">${icon(ctx.view,34)}<h2>${names[ctx.view]} needs data</h2><p>${requirements[ctx.view]}</p>${button('import','Import data','import','btn primary')} ${button('source','Try a sample','stack')}</section>`
   } else {
     try {
       current=analyze(ctx.view,ctx.data,ctx.controls,ctx.practice)
       if (ctx.view==='signals'||ctx.view==='lab') {
-        html=ctx.view==='lab'?labPanel(current):resultPanel(ctx,current)+ledger(ctx,current)
+        html=(ctx.view==='lab'?labPanel(current):'')+resultPanel(ctx,current)+
+          (ctx.view==='lab'?research(current):'')+ledger(ctx,current)
       } else html=({journal:trader,risk,replay})[ctx.view](ctx,current)
     } catch(err) {
       if(ctx.experiment){
@@ -197,49 +148,34 @@ function render(focus='') {
   }
   header()
   el('content').innerHTML=html
-  if(ctx.view==='journal')el('heading').insertAdjacentHTML('beforeend',connections(true))
   refreshChart()
-  connectDial(shown().lite)
+  connectDial(ctx.lite)
   connectDivider()
   connectPaths(ctx,current)
   connectWeek(ctx,current,render)
   connectPattern(ctx,current,render)
-  closeReview=connectReview(ctx,current,download)
   connectVault(ctx,current)
-  if(ctx.view==='replay'&&current)desk=mountDesk(el('content'),ctx,current)
+  connectRecovery(ctx,current,render)
+  const plan=document.querySelector('.plan-order')
+  if(plan instanceof HTMLDetailsElement){
+    plan.open=matchMedia('(min-width:851px)').matches||ctx.orderExpanded
+    plan.ontoggle=()=>{if(plan.isConnected&&matchMedia('(max-width:850px)').matches)ctx.orderExpanded=plan.open}
+  }
   bindSignalMap()
-  mountLandscape(ctx,current,(costs,from)=>{
+  mountLandscape(ctx,current,costs=>{
     if(!ctx.comparison) ctx.comparison={costs:{...ctx.controls.costs},n:current.summary.n,net:current.summary.net}
     ctx.controls.costs=costs
     ctx.page=0
-    // Applying a scenario disables its own button, so focus moves on to the scenario probe.
-    render(from==='lab-apply'?['lab-apply','lab-probe']:from)
-    toast('Scenario in use. Results below now use it.')
+    render()
+    document.querySelector('.stage').scrollIntoView({block:'start'})
   })
-  markStage()
-  keep(focus,memo)
-}
-// A view whose first block is a full-height stage starts under the floating top bar (body.staged).
-function markStage() {
-  const first=el('content').firstElementChild
-  const stage=first&&(first.matches('[class*="-stage"]')||first.firstElementChild?.matches('[class*="-stage"]'))
-  document.body.classList.toggle('staged',Boolean(stage))
-}
-// The practice desk updates in place, so its stage and focus survive a step.
-function redraw(focus='') {
-  if(ctx.view!=='replay'||!desk||!current)return render(focus)
-  const memo=describe(document.activeElement)
-  current=analyze('replay',ctx.data,ctx.controls,ctx.practice)
-  desk.update(current)
-  updateTools(ctx)
-  keep(focus,memo)
+  if (focus) el(focus)?.focus({preventScroll:true})
 }
 function stop() {
   clearInterval(timer)
   ctx.playing=false
 }
 function clearFilters() {
-  exitSelection.id=null
   restoreExperiment(ctx)
   ctx.subset=null
   ctx.scenarioIndex=null
@@ -251,8 +187,7 @@ function replace(data) {
   dialog.close()
   stop()
   clearFilters()
-  ctx.journalMode='review'
-  ctx.review=null
+  ctx.journalMode='week'
   ctx.pattern=ctx.record=null
   ctx.snapshot=null
   ctx.riskMode='balance'
@@ -260,45 +195,37 @@ function replace(data) {
   ctx.segment=null
   ctx.offset=0
   ctx.data=data
-  ctx.labPane='periods'
+  ctx.labPane='cost'
   ctx.rank=499
   ctx.limit=15
   ctx.controls={costs:{...defaults},rule:data.signals.length?'import':'breakout',length:12,reward:1.5,stopBps:30,riskPct:1,fraction:0.3}
-  const first=startDesk(data,ctx.controls.costs)
-  ctx.practice=first.practice
-  ctx.practiceSample=first.sample
+  ctx.practice=data.market?begin(data.market):null
   ctx.advanced=false
   ctx.practiceStop=30
   ctx.practiceReward=1.5
-  ctx.practiceSide=1
   ctx.speed=1
+  ctx.orderExpanded=false
   ctx.candles=null
-  if (ctx.view!=='market'&&!available(data)[ctx.view]) {
+  if (!available(data)[ctx.view]) {
     ctx.view=views.find(k=>available(data)[k])
     history.replaceState(null,'','#'+ctx.view)
   }
   render()
   window.scrollTo(0,0)
 }
-// A rebuilt list keeps focus on the same pager button, or its neighbour when that button is now disabled.
 function drawLedger() {
-  if(ctx.view==='replay')return redraw()
   const box=document.querySelector('.ledger')
   if(!box) return render()
-  const memo=describe(document.activeElement)
   box.outerHTML=ledger(ctx,current)
   bindSignalMap()
-  keep('',memo)
 }
 function menu(show) {
   if(show)pausePractice()
   el('backdrop').hidden=!show
   el('rail').classList.toggle('open',show)
   el('shell').inert=show
-  for(const b of document.querySelectorAll('.menu-button'))b.setAttribute('aria-expanded',String(show))
   if(show) el('rail').querySelector('button').focus()
-  // From 960px the menu button is gone and the drawer is the rail again: focus its current view instead.
-  else settle([el('topbar').querySelector('.menu-button'),el('rail').querySelector('nav a[aria-current]')],describe(document.activeElement))
+  else el('topbar').querySelector('button')?.focus({preventScroll:true})
 }
 async function textFile(file) {
   if (file.size>FILE_LIMIT) throw Error('Limit each file to 24 MiB.')
@@ -311,8 +238,8 @@ function isFileDrag(event) {
 window.addEventListener('dragover',event=>{
   if(!isFileDrag(event)||dialog.open||ctx.view!=='signals')return
   event.preventDefault()
-  const over=event.target instanceof Element&&event.target.closest('.sp-stage')
-  document.querySelector('.sp-stage')?.classList.toggle('receiving',!!over)
+  const over=event.target instanceof Element&&event.target.closest('.stage')
+  document.querySelector('.stage')?.classList.toggle('receiving',!!over)
   if(event.dataTransfer)event.dataTransfer.dropEffect=over?'copy':'none'
 })
 window.addEventListener('dragleave',event=>{
@@ -322,7 +249,7 @@ window.addEventListener('drop',async event=>{
   if(!isFileDrag(event)||dialog.open||ctx.view!=='signals')return
   event.preventDefault()
   document.querySelector('.receiving')?.classList.remove('receiving')
-  if(!(event.target instanceof Element)||!event.target.closest('.sp-stage'))return
+  if(!(event.target instanceof Element)||!event.target.closest('.stage'))return
   const files=Array.from(event.dataTransfer.files)
   openDialog(dialog,'import',ctx,current,0)
   const form=el('import-form')
@@ -413,27 +340,25 @@ const activeReport=()=>report(ctx.view,ctx.data,ctx.controls,ctx.practice)
 function pausePractice(){
   if(!ctx.playing)return
   stop()
-  redraw('desk-play')
+  render('desk-play')
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pausePractice()})
 window.addEventListener('pagehide',pausePractice)
 
 function practice(order) {
   const focused=document.activeElement
+  const focus=focused instanceof HTMLElement && focused.closest('.practice-desk')?focused.id:''
   const previous=ctx.practice.history.length
   ctx.practice=advance(ctx.practice,ctx.data.market,order,{...ctx.controls.costs,stopBps:ctx.practiceStop,reward:ctx.practiceReward})
   if(ctx.practice.history.length>previous) { ctx.page=0;stop() }
   const done=ctx.practice.cursor===ctx.data.market.bars.length
   if(done)stop()
-  if(order!=='next')ctx.practiceSide=1
-  redraw(done?'desk-restart':order==='next'?'':'desk-step')
-  // A control that left the desk with this step hands its focus to Step.
-  if(focused instanceof HTMLElement&&!focused.isConnected)el('desk-step')?.focus({preventScroll:true})
+  render(done?'desk-restart':focus&&!['desk-buy','desk-sell'].includes(focus)?focus:'desk-step')
 }
 function play() {
   if(ctx.playing)return pausePractice()
   ctx.playing=true
-  redraw('desk-play')
+  render('desk-play')
   timer=setInterval(()=>{
     if(document.hidden||dialog.open||!el('backdrop').hidden)return pausePractice()
     try {practice('next')} catch(e) {stop();problem(e)}
@@ -467,17 +392,9 @@ async function action(btn) {
     render('lite')
     return
   }
-  if(a==='connect-demo')return connectDemo(dialog,data=>{
-    ctx.view='journal'
-    history.replaceState(null,'','#journal')
-    replace(data)
-    el('page').focus({preventScroll:true})
-  })
-  if(a==='spread-review')return openSpread(dialog,download)
-  if(a==='review-file')return openDialog(dialog,'import',{...ctx,view:'journal'},current,0)
   if(a==='dismiss') {dialog.close();return}
   if(a==='play') return play()
-  if(ctx.playing) {stop();redraw()}
+  if(ctx.playing) {stop();render()}
   if(a==='sample'||a==='confirm-clear') return replace(example(key||'XAUUSD'))
   if(a==='remove-file') {
     const input=inputById('file-'+key)
@@ -490,7 +407,7 @@ async function action(btn) {
   if(a==='png') {
     const canvas=el('evidence-image')
     if(!(canvas instanceof HTMLCanvasElement))return
-    const file='tradingrail-'+ctx.view+'.png'
+    const file='holygrail-'+ctx.view+'.png'
     const mark=generation
     const label=canvas.getAttribute('aria-label')
     btn.disabled=true
@@ -502,30 +419,8 @@ async function action(btn) {
     }finally{btn.disabled=false}
     return
   }
-  if(a==='copy-png') {
-    const canvas=el('evidence-image')
-    if(!(canvas instanceof HTMLCanvasElement))return
-    btn.disabled=true
-    try{
-      if(!navigator.clipboard?.write || typeof ClipboardItem==='undefined') throw Error('Image copy is unavailable in this browser. Use Save PNG instead.')
-      const image=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
-      if(!image)throw Error('Could not encode this image. Use Save PNG instead.')
-      await navigator.clipboard.write([new ClipboardItem({'image/png':image})])
-      toast('PNG copied to clipboard.')
-    }finally{btn.disabled=false}
-    return
-  }
-  if(a==='copy-summary') {
-    if(!current)return
-    const counts=dialog.querySelector('button[data-card-mode="counts"]')?.getAttribute('aria-pressed')==='true'
-    const text=shareSummary(cardInfo(ctx.view,ctx.data.demo,current,counts,!!ctx.data.broker))
-    if(!navigator.clipboard?.writeText) throw Error('Clipboard access is unavailable here. Use Save PNG or Save JSON instead.')
-    await navigator.clipboard.writeText(text)
-    toast('Summary copied to clipboard.')
-    return
-  }
-  if(a==='save') return download('tradingrail-'+ctx.view+'.json',JSON.stringify(await activeReport(),null,2),'application/json')
-  if(a==='rows') return download('tradingrail-results.csv',rowCSV(current.rows),'text/csv')
+  if(a==='save') return download('holygrail-'+ctx.view+'.json',JSON.stringify(await activeReport(),null,2),'application/json')
+  if(a==='rows') return download('holygrail-results.csv',rowCSV(current.rows),'text/csv')
   if(a==='print') {dialog.close();window.print();return}
   if(a==='increase'||a==='decrease') return nudge(a==='increase'?1:-1)
   if(a==='risk-mode'){
@@ -571,7 +466,7 @@ async function action(btn) {
   if(a==='chart') {
     ctx.chart=key
     render()
-    const active=document.querySelector('.plot-panel button[aria-pressed="true"],.sp-switch button[aria-pressed="true"]')
+    const active=document.querySelector('.plot-panel button[aria-pressed="true"]')
     if(active instanceof HTMLElement) active.focus({preventScroll:true})
     return
   }
@@ -595,7 +490,6 @@ async function action(btn) {
   if(a==='unscored') {
     ctx.filter='unscored';ctx.query='';ctx.page=0;drawLedger()
     document.querySelector('.ledger').scrollIntoView({block:'start'})
-    settle(['filter',document.querySelector('.ledger [data-row],.ledger button')],null)
     return
   }
   if(a==='prev'||a==='next') {
@@ -609,8 +503,7 @@ async function action(btn) {
     if (!(start instanceof HTMLSelectElement)) throw Error('Select a starting point.')
     const i=Math.max(1,Math.floor(ctx.data.market.bars.length*Number(start.value)/100))
     ctx.practice=begin(ctx.data.market,i)
-    ctx.practiceSample=null
-    ctx.page=0;dialog.close();return redraw('desk-step')
+    ctx.page=0;dialog.close();return render()
   }
   openDialog(dialog,a==='restart'?'reset-session':a,ctx,current,Number(index))
 }
@@ -633,7 +526,6 @@ document.addEventListener('click',event=>{
   }
 })
 document.addEventListener('keydown',toolKeys)
-guardDialog(dialog)
 dialog.addEventListener('submit',event=>load(event).catch(problem))
 dialog.addEventListener('close',()=>{
   if(dialog.open) return
@@ -642,7 +534,7 @@ dialog.addEventListener('close',()=>{
 })
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!el('backdrop').hidden)menu(false)})
 window.addEventListener('hashchange',()=>{
-  if(location.hash&&location.hash!=='#market'&&!views.includes(location.hash.slice(1))) return
+  if(!views.includes(location.hash.slice(1))) return
   dialog.close()
   stop()
   clearFilters()
@@ -666,8 +558,8 @@ function compareCost(input) {
       const rows=verifySignals(current.inputs,ctx.data.market,costs)
       const trial={...current,rows,summary:summary(rows)}
       const template=document.createElement('template')
-      template.innerHTML=resultPanel({...shown(),controls:{...ctx.controls,costs}},trial)
-      for (const q of ['.equation','.cost-total','.chart-foot','.metrics','.compare-net','.price-probe','.cost-lab','.track-host','.sp-result','.sp-foot','.sp-sum']) {
+      template.innerHTML=resultPanel({...ctx,controls:{...ctx.controls,costs}},trial)
+      for (const q of ['.equation','.cost-total','.chart-foot','.metrics','.compare-net','.price-probe','.cost-lab']) {
         const original=document.querySelector(q), fresh=template.content.querySelector(q)
         if (original&&fresh) original.replaceWith(fresh)
       }
@@ -705,6 +597,11 @@ document.addEventListener('input',event=>{
     if(input.dataset.field==='fraction' && el('periods')){
       el('periods').querySelector('.era-result').innerHTML=splitContent(current.rows,Number(input.value)/100)
     }
+    const ruler=el('content').querySelector('.order-ruler')
+    if(ruler&&input.dataset.field.startsWith('practice')){
+      const last=ctx.data.market.bars[ctx.practice.cursor-1]
+      ruler.innerHTML=orderRuler(last.c,+inputById('ctrl-practiceStop').value,+inputById('ctrl-practiceReward').value)
+    }
     if(input.id==='ctrl-spread'){
       const rate=input.parentElement.querySelector('.rate-hint')
       if(rate)rate.textContent=(+input.value/100).toFixed(3)+'%'
@@ -727,7 +624,7 @@ async function change(input) {
     if (!(key in defaults)) ctx.comparison=null
     ctx.advanced=Boolean(document.querySelector('.model-more[open]'))
     if (key in defaults) ctx.controls.costs[key]=+input.value
-    else if(key.startsWith('practice')) {ctx[key]=+input.value;return redraw(input.id)}
+    else if(key.startsWith('practice')) ctx[key]=+input.value
     else ctx.controls[key]=key==='fraction'?+input.value/100:+input.value
     ctx.page=0;render(input.id)
   }
@@ -737,7 +634,7 @@ async function change(input) {
   if(input.id==='desk-window') {
     stop()
     ctx.candles=+input.value
-    redraw('desk-window')
+    render('desk-window')
   }
   if(input.id==='speed') {ctx.speed=+input.value;if(ctx.playing){stop();play()}}
   if(input.id==='rule') {ctx.controls.rule=input.value;clearFilters();render('rule')}
@@ -753,6 +650,8 @@ async function change(input) {
 document.addEventListener('change',event=>change(event.target).catch(problem))
 window.addEventListener('resize',()=>{
   if(window.innerWidth>=960&&!el('backdrop').hidden)menu(false)
+  const plan=document.querySelector('.plan-order')
+  if(plan instanceof HTMLDetailsElement)plan.open=window.innerWidth>850||ctx.orderExpanded
   refreshChart()
 })
 window.addEventListener('beforeprint',()=>refreshChart())

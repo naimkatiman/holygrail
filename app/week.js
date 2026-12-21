@@ -1,7 +1,6 @@
-import { escape,icon,option,percent } from './ui.js'
-import { segment,tileTint,ringPosition } from './week-face.js'
+import { amount,escape,icon,option,percent,tone } from './ui.js'
+import { segment,tileTint,renderWeek,clearWeek,ringPosition } from './week-face.js'
 import { tradingWeek } from '../lib/portfolio.js'
-import { money,shade,trend,unnamed } from './trade-review.js'
 
 const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
 const windowName=slot=>String(slot*4).padStart(2,'0')+':00 – '+String(slot*4+4).padStart(2,'0')+':00'
@@ -18,13 +17,12 @@ export function clockLabel(cell) {
   return days[cell.day]+' · '+windowName(cell.slot)
 }
 
-function face(week,selected,scale,broker) {
+function face(week,selected,scale) {
   const glyphs=week.groups.map(c=>{
-    const label=clockLabel(c)+', '+c.items.length+(broker?' deals':' positions')+(c.items.length?', P&L '+money(c.net):'')
-    // A window that prints 0.00 is tinted and marked as flat, never as a gain or a loss.
-    const fill=tileTint(shade(c.net)?c:{...c,net:0},scale)
+    const label=clockLabel(c)+', '+c.items.length+' positions'+(c.items.length?', net '+amount(c.net):'')
+    const fill=tileTint(c,scale)
     const [x,y]=ringPosition(6*c.day,67+18*c.slot)
-    const mark=!c.items.length?'':{positive:'+',negative:'−'}[shade(c.net)]||'0'
+    const mark=!c.items.length?'':c.net>0?'+':c.net<0?'−':'0'
     const angle=c.day*360/7
     const rotation=angle>90&&angle<270?angle+180:angle
     const openHour=String(c.slot*4).padStart(2,'0')
@@ -48,20 +46,19 @@ function face(week,selected,scale,broker) {
 }
 
 export function weekPanel(ctx,rows){
-  const broker=ctx.data?.broker
   const week=tradingWeek(rows,ctx.offset??0)
   const chosen=ctx.segment??week.worst??week.busy
   if(chosen==null)return ''
   const cell=week.groups[chosen]
   const scale=Math.max(1,...week.groups.map(c=>Math.abs(c.net)))
   const n=cell.items.length
-  const quick=[[broker?'Lowest P&L':'Lowest net',week.worst],['Busiest',week.busy],[broker?'Highest P&L':'Highest net',week.best]]
+  const quick=[['Lowest net',week.worst],['Busiest',week.busy],['Highest net',week.best]]
   return `<section class="panel time-wheel" id="week-panel">
    <div class="dial-week">
     <header><h2>Trading week</h2>
      <select id="timezone" aria-label="Trading week UTC offset">${offsets.map(x=>option(x,formattedOffset(x),week.offset)).join('')}</select>
     </header>
-    ${face(week,chosen,scale,broker)}
+    ${face(week,chosen,scale)}
     <div class="hour-rail" aria-label="Ring start hour, from center to rim">
      ${Array.from({length:6},(_,i)=>`<button type="button" data-hour="${i}" aria-label="Entry window ${windowName(i)}" aria-pressed="${cell.slot===i}">${String(4*i).padStart(2,'0')}</button>`).join('')}
     </div>
@@ -73,27 +70,31 @@ export function weekPanel(ctx,rows){
      <select id="weekday" aria-label="Entry day">${days.map((d,i)=>option(i,d,cell.day)).join('')}</select>
      <select id="daytime" aria-label="Entry time">${Array.from({length:6},(_,i)=>option(i,windowName(i),cell.slot)).join('')}</select></div>
     <div class="week-numbers" aria-live="polite">
-      <div><small>${broker?'Settled P&L':'Net P&L'}<span class="currency"> · ${broker?'account currency':unnamed.toLowerCase()}</span></small><b class="${n?trend(cell.net):''}">${n?money(cell.net):'–'}</b></div>
-      <div><small>${broker?'Deals':'Positions'}</small><b>${n}</b></div>
+      <div><small>Net P&L<span class="currency"> · account currency</span></small><b class="${n?tone(cell.net):''}">${n?amount(cell.net):'–'}</b></div>
+      <div><small>Positions</small><b>${n}</b></div>
       <div><small>Positive</small><b>${n?percent(cell.wins/n):'–'}</b></div>
       <div><small>Flags</small><b>${n?cell.flags:'–'}</b></div>
     </div>
-    <button class="btn primary" data-open-group ${!n?'disabled':''}>${n?'Review '+n+(broker?(n===1?' deal':' deals'):(n===1?' position':' positions')):'No trades in this window'} ${icon('arrow',16)}</button>
+    <button class="btn primary" data-open-group ${!n?'disabled':''}>${n?'Review '+n+(n===1?' position':' positions'):'No trades in this window'} ${icon('arrow',16)}</button>
     <small>Entry time · midnight at center, evening at rim. The journal below stays in UTC.</small>
    </div>
   </section>`
 }
 
 export function connectWeek(ctx,r,refresh) {
+  clearWeek()
   const panel=document.getElementById('week-panel')
   if(!panel)return
   const time=panel.querySelector('#timezone'),day=panel.querySelector('#weekday'),hours=panel.querySelector('#daytime')
   if(!(time instanceof HTMLSelectElement && day instanceof HTMLSelectElement && hours instanceof HTMLSelectElement))return
+  const week=tradingWeek(r.rows,ctx.offset)
   const update=(index,focus='')=>{
     ctx.segment=index;ctx.subset=null;ctx.page=0
     refresh(focus)
   }
   const selected=()=>Number(day.value)*6+Number(hours.value)
+  const area=panel.querySelector('.week-face')
+  if(!ctx.lite)renderWeek(area,week,selected(),Math.max(1,...week.groups.map(c=>Math.abs(c.net))))
   day.onchange=()=>update(selected(),'weekday')
   hours.onchange=()=>update(selected(),'daytime')
   time.onchange=()=>{ctx.offset=Number(time.value);update(null,'timezone')}

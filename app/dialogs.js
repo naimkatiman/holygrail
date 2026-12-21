@@ -37,7 +37,6 @@ function importForm(view) {
       </label>
       <div class="file-alt">
         <button type="button" data-action="template" data-key="${key}">${icon('export',14)} CSV example</button>
-        ${key==='trades'?'<button data-action="template" data-key="itemized" type="button">With charges</button>':''}
         ${key==='prices'?'<button data-action="template" data-key="ticks" type="button">Tick example</button>':''}
         <button class="remove-file" data-action="remove-file" data-key="${key}" type="button" hidden>Remove</button>
       </div>
@@ -52,7 +51,7 @@ function importForm(view) {
         <label>Local offset in minutes<input type="number" name="offset" value="0" min="-840" max="840" step="1"></label>
         <label>Bar length in seconds<input type="number" name="interval" value="0" min="0" max="2678400"></label>
       </div>
-      <p class="helper">Minutes east of UTC. Use 480 for Kuala Lumpur. Explicit timezones take priority. A bar length of zero infers the interval. Supply paired bid/ask ticks or midpoint candles. For MT5 ticks, use the broker UTC offset and symbol. Each row needs both prices. Split files at clock changes.</p>
+      <p class="helper">Minutes east of UTC. Use 480 for Kuala Lumpur. Explicit timezones take priority. A bar length of zero infers the interval. Supply paired bid/ask ticks or midpoint candles.</p>
     </details>
     <details class="telegram-help"><summary>Telegram format ${icon('down',16)}</summary>
       <p>Use one exported chat. Example <code>BUY XAUUSD @ 2500 SL 2490 TP 2520</code>. Replies, zones and multiple targets are skipped. Edited signals remain unscored. Exports cannot prove deleted posts or receipt time.</p>
@@ -90,13 +89,13 @@ export function dialogContent(action,ctx,r,index) {
   switch(action) {
     case 'review-costs':return ['What changed?',impactPanel(ctx,r)]
     case 'records':return ['Public records',recordTour+recordsForm]
-    case 'import':return ['Use my data',importForm(ctx.view==='market'?'all':ctx.view)]
-    case 'review-attempt':return ['Practice review',index<0?attemptReview([ctx.practiceSample],0,ctx.data.market):attemptReview(r.history,index,ctx.data.market)]
+    case 'import':return ['Use my data',importForm(ctx.view)]
+    case 'review-attempt':return ['Practice review',attemptReview(r.history,index,ctx.data.market)]
     case 'detail':return ['Signal '+escape(r.rows[index].id),detail(r.rows[index],ctx.data.market)]
     case 'source':return ['Choose a dataset',`<p>Switching datasets clears the current files and practice session. Export a report first if you need a record.</p>
       <div class="choices">${['XAUUSD','BTCUSDT'].map((key,i)=>`<button data-action="sample" data-key="${key}">${icon(i?'btc':'gold',22)} <span>${key}<small>${i?'Bitcoin / Tether':'Gold / US dollar'} · Synthetic</small></span>${icon('right')}</button>`).join('')}
       ${button('import','Import your files','import')}</div>`]
-    case 'patterns':return ['How we flag positions',`<p>Compare trade sizes with the median of up to 20 positions in the same market closed before the next entry. At least five earlier positions are required.</p>
+    case 'patterns':return ['How we flag positions',`<p>Compare lots with the median of up to 20 positions in the same market closed before the next entry. At least five earlier positions are required.</p>
       <p>The size flag means at least twice that median. A larger entry after loss needs at least 1.5 times the median and an entry within 15 minutes of a loss.</p>
       <p>No recorded stop means a supplied stop column is blank or zero. A missing column is unknown. These observations do not establish why someone traded.</p>`]
     case 'units':return ['Risk and costs',`<p>1R is the absolute distance between planned entry and stop. If entry is 100 and stop is 98, a favorable move of 3 is +1.5R before costs.</p>
@@ -124,12 +123,8 @@ export function dialogContent(action,ctx,r,index) {
         <div><button class="btn" type="button" data-action="save" aria-describedby="json-info">${icon('export')} Save JSON</button>
           <small id="json-info">Always full results${['journal','risk'].includes(ctx.view)?'':', symbol'} and fingerprint.</small></div>
       </div>
-      <div class="share-actions">
-        <button class="btn" type="button" data-action="copy-png">${icon('chart',15)} Copy PNG</button>
-        <button class="btn" type="button" data-action="copy-summary">${icon('code',15)} Copy verdict</button>
-      </div>
       <details><summary>Verify a JSON report ${icon('down',16)}</summary>
-        <p>Compare results against the original files and settings. A match cannot authenticate a publisher or broker. ${ctx.view==='journal'?'The fingerprint covers the net ledger. It cannot verify a charge breakdown at the same net.':''}</p>
+        <p>Compare results against the original files and settings. A match cannot authenticate a publisher or broker.</p>
         <input id="check-report" type="file" accept=".json" aria-label="Select report to verify">
       </details>
       <details><summary>${['signals','lab'].includes(ctx.view)?'Detailed CSV and print':'Print or save PDF'} ${icon('down',16)}</summary>
@@ -144,7 +139,7 @@ export function dialogContent(action,ctx,r,index) {
     case 'reset-session':return ['Restart practice?',`<p>Clear practice orders and conceal the future again. Imported files stay loaded.</p>
       <label>Start at<select id="start-at">${[10,25,50,75].map(n=>option(n,n+'% through history',25)).join('')}</select></label>
       <div class="dialog-actions">${button('dismiss','Cancel')}${button('restart-confirm','Restart','reset','btn primary')}</div>`]
-    case 'guide':return ['Research guide',`<p>FX exposure uses dated ECB reference rates. MT5 spreads uses your own paired quotes. Other tools let you replace the labelled examples with local files. Synthetic data includes deliberate trends and losses and follows no exchange calendar.</p>
+    case 'guide':return ['Research guide',`<p>Start with the synthetic example or import your own records. Synthetic data includes deliberate trends and losses and follows no exchange calendar.</p>
       ${Object.entries(names).map(([key,label])=>`<h3>${icon(key,17)} ${label}</h3><p>${requirements[key]}</p>`).join('')}
       <p>No broker account or keys are needed. The app stores no files after reload. Results are conditional simulations or summaries of user-supplied history. Past performance cannot predict future returns.</p>
       <a href="./docs/methodology.md" target="_blank" rel="noopener">Read the calculation methods ${icon('arrow',14)}</a>`]
@@ -157,7 +152,7 @@ export function openDialog(el,action,ctx,r,index) {
   el.innerHTML='<header><h2 id="dialog-title">'+title+'</h2>'+small('dismiss','Close window','close')+'</header><div class="dialog-body">'+contents+'</div>'
   if(action==='import')syncImport(el.querySelector('form'))
   if(action==='detail')bindTimeline(el)
-  if(action==='review-attempt')bindAttempt(el,index<0?ctx.practiceSample:r.history[index],ctx.data.market)
+  if(action==='review-attempt')bindAttempt(el,r.history[index],ctx.data.market)
   if (!el.open) el.showModal()
   if(action==='review-costs')bindImpact(el,ctx,r)
   if(action==='records')connectTour(el,ctx.lite)

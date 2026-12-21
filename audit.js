@@ -5,7 +5,7 @@ import { example } from './lib/examples.js'
 import { loadFiles, available } from './lib/workspace.js'
 import { report, checkReport } from './lib/reports.js'
 
-const usage = `TradingRail · local research
+const usage = `HolyGrail · local research
   node audit.js --demo XAUUSD
   node audit.js --prices quotes.csv --signals ideas.csv
   node audit.js --prices bars.csv --view lab --rule breakout

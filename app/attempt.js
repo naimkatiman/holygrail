@@ -1,20 +1,7 @@
-import { icon, date, exact, multiple, escape, tone } from './ui.js'
+import { icon, price, date, exact, multiple, escape, tone } from './ui.js'
 import { states, direction, resultBadge } from './proof-view.js'
 import { timeline, bindTimeline } from './timeline.js'
 import { explanations } from '../lib/proof.js'
-import { formatter, precision } from './replay-model.js'
-
-// Prices in the review use the desk's format: the decimals of the quotes
-// revealed when the trade closed, never fewer than two. The shared price
-// path writes its own numbers, so they are rewritten to the same format.
-const quotes=(row,market)=>formatter(precision(market.bars.slice(Math.max(0,(row.observedCount||market.bars.length)-200),row.observedCount||market.bars.length)))
-function tidy(html,show) {
-  const fix=(match,head,value,tail)=>head+show(Number(value.replace(/,/g,'')))+tail
-  return html.replace(/(data-price=")(-?[\d,]+(?:\.\d+)?)(")/g,fix)
-    .replace(/(<b>)(-?[\d,]+(?:\.\d+)?)(<\/b>)/g,fix)
-    .replace(/(<span style="top:[^"]*">)(-?[\d,]+(?:\.\d+)?)(<\/span>)/g,fix)
-    .replace(/( · )(-?[\d,]+(?:\.\d+)?)(<\/(?:span|output)>)/g,fix)
-}
 
 function outcomeRoute(row,market) {
   const bar=market.bars[row.observedCount-1]
@@ -66,12 +53,11 @@ export function attemptReview(history,index,market) {
   const decision=market.step?row.t:row.t-1
   const oneDay=[row.entryAt,row.at].every(t=>t==null||date(t)===date(decision))
   const clock=t=>t==null?'Unresolved':exact(t).replace('.000','').slice(oneDay?11:0,-4)
-  const show=quotes(row,market)
-  const event=(name,p,t)=>`<div><span>${name}</span><strong>${p==null?'–':show(p)}</strong>
+  const event=(name,p,t)=>`<div><span>${name}</span><strong>${price(p)}</strong>
     <small title="${exact(t)}">${clock(t)}</small></div>`
-  const proof=tidy(timeline(row,market,true),show)
+  const proof=timeline(row,market,true)
   return `<article class="inspect practice-review">
-    ${row.sample?'<div class="order-strip"><div><h3>Sample trade</h3></div></div>':reviewStrip(history,index)}
+    ${reviewStrip(history,index)}
     <div class="inspect-head">
       <div class="row">${direction(row.dir)} <strong>${escape(row.symbol)}</strong> ${resultBadge(row)}</div>
       <div><span>Net</span><strong class="${tone(row.net)}">${row.net==null?'Unscored':multiple(row.net)}</strong></div>
@@ -93,7 +79,7 @@ export function bindAttempt(dialog,row,market) {
     if(!fit)return
     const at=body.querySelector('#trace-at')?.value
     const mode=fit.getAttribute('data-fit')!=='true'
-    body.querySelector('.trace').outerHTML=tidy(timeline(row,market,mode),quotes(row,market))
+    body.querySelector('.trace').outerHTML=timeline(row,market,mode)
     bindTimeline(body)
     if(at!=null){
       const slider=body.querySelector('#trace-at')

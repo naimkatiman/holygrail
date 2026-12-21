@@ -1,19 +1,25 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { extremes, settled, reading, timeAxis, nameAt, detent, moment } from '../app/vault.js'
-import { bandRuns, edgeRuns, anchored, tagItems, scrubbing } from '../app/risk-flat.js'
-import { levels } from '../lib/levels.js'
-import { spoken, recoveryWords, episodeSheet } from '../app/recovery.js'
-import { tagLayer } from '../app/risk-labels.js'
-import { relief, profile } from '../app/risk-relief.js'
+import { layers } from '../app/vault-scene.js'
+import { extremes } from '../app/vault.js'
 import { copyRisk } from '../lib/portfolio.js'
-import { recoveryEpisodes } from '../lib/recovery.js'
-import { example } from '../lib/examples.js'
+import { ingot } from '../lib/ingot.js'
 
-const account=rows=>rows.map(([balance,equity,flow],t)=>({t:t*3600000,balance,equity,flow}))
-
+test('heights preserve fractional balances and share a true zero',()=>{
+ for (const v of [0,1,35.1,499.999,500,1000]){
+   const segments=layers(v,1000)
+   assert.ok(segments.length<=20)
+   assert.ok(Math.abs(segments.reduce((sum,p)=>sum+p.h,0)-v/1000*3)<1e-10)
+ }
+ assert.equal(layers(0,1000).length,0)
+ assert.throws(()=>layers(-1,1000))
+ assert.throws(()=>layers(5,4))
+ assert.equal(ingot.length,126*9)
+ assert.ok(ingot.every(Number.isFinite))
+})
 test('largest open loss, worst linked drawdown and cash flow locate the correct raw samples',()=>{
- const points=account([[100,100,0],[90,65,0],[200,155,110],[180,180,-20]])
+ const points=[[100,100,0],[90,65,0],[200,155,110],[180,180,-20]]
+   .map(([balance,equity,flow],t)=>({t,balance,equity,flow}))
  const stats=copyRisk(points)
  const result=extremes(points,stats.series)
  assert.equal(result.loss,2)
@@ -22,230 +28,4 @@ test('largest open loss, worst linked drawdown and cash flow locate the correct 
  assert.equal(result.latest,3)
  const mixed=points.concat({t:4,equity:-11,balance:85,flow:0})
  assert.equal(extremes(mixed,copyRisk(mixed).series).min,-11)
-})
-
-test('a drawdown residue from floating point reads as back at the peak, as lib/recovery.js counts it',()=>{
- const points=account([[1000,1000,0],[1000,908,0],[1000,1000,0]])
- const {series}=copyRisk(points)
- assert.ok(series[2].dd>0&&series[2].dd<=1e-12,'copyRisk leaves a residue here')
- assert.equal(recoveryEpisodes(series).ranked[0].recovered,2)
- assert.equal(settled(series[2].dd),0)
- const back=reading('recovery',points[2],series[2])
- assert.equal(back.figure,'0.0%')
- assert.equal(back.unit,'at peak')
- assert.ok(!(back.sign<0),'not drawn as a loss')
- const low=reading('recovery',points[1],series[1])
- assert.equal(low.figure,'-9.2%')
- assert.ok(low.sign<0)
- // A residue alone never earns a drawdown mark.
- const flat=account([[1000,1000,0],[1000,1000,0]])
- const rows=copyRisk(flat).series.map(row=>({...row,dd:1e-16}))
- assert.equal(extremes(flat,rows).drawdown,null)
-})
-
-test('the open loss carries one sign and one named percentage everywhere',()=>{
- const points=example().equity,r=copyRisk(points)
- const worst=extremes(points,r.series).loss
- const s=reading('balance',points[worst],r.series[worst])
- assert.equal(s.figure,'-1,851.12')
- assert.equal(s.unit,'below balance')
- assert.equal(s.rate,'-18.6% of balance')
- assert.equal(s.rate.slice(0,5),'-'+(r.floatRate*100).toFixed(1))
- const even=reading('balance',{balance:100,equity:100},r.series[0])
- assert.equal(even.rate,'')
- assert.equal(even.unit,'equity = balance')
-})
-
-test('the time axis labels whole periods from the first snapshot, notches stay under 60',()=>{
- const points=example().equity,axis=timeAxis(points.map(p=>p.t))
- assert.ok(axis.ticks.length>0&&axis.ticks.length<=60)
- assert.equal(axis.labels.narrow[0].i,0)
- assert.equal(axis.labels.narrow[0].text,'05 Jan')
- assert.ok(axis.labels.narrow.length<=4&&axis.labels.narrow.length>=3)
- assert.ok(axis.labels.wide.length<=8&&axis.labels.wide.length>axis.labels.narrow.length)
- for(const list of [axis.labels.narrow,axis.labels.wide]){
-   const at=list.map(l=>l.i).sort((a,b)=>a-b)
-   assert.equal(new Set(at).size,at.length)
- }
- // A year of daily snapshots steps up to months.
- const year=Array.from({length:365},(_,i)=>Date.UTC(2025,0,1)+i*86400000)
- const long=timeAxis(year)
- assert.ok(long.ticks.length<=60)
- assert.match(long.labels.narrow.at(-1).text,/2025/)
-})
-
-test('the band between balance and equity splits where they cross and skips unknown values',()=>{
- // Balance 10 throughout; equity dips, rises above, is unknown, dips again.
- const hi=[10,10,10,10,10,10,10],lo=[10,8,6,12,NaN,9,9]
- const runs=bandRuns(hi,lo,i=>i,v=>v)
- assert.equal(runs.length,3)
- assert.deepEqual(runs.map(r=>r.sign),[-1,1,-1])
- // The crossing between 6 and 12 lies two thirds of the way along, where both edges meet.
- const cut=runs[0].at(-1)
- assert.ok(Math.abs(cut[0]-(2+4/6))<1e-12)
- assert.equal(cut[1],10)
- assert.equal(cut[2],10)
- assert.deepEqual(runs[1][0].slice(0,3),cut.slice(0,3))
- // Each point keeps its snapshot, so the climb back can be found on the edge.
- assert.equal(runs[0][2][3],2)
- const n=5000,big=bandRuns(Array(n).fill(0),Array.from({length:n},(_,i)=>-Math.abs(Math.sin(i/300))-.01),i=>i,v=>v)
- assert.ok(big.reduce((k,r)=>k+r.length,0)<=730)
- assert.deepEqual(edgeRuns([1,2,NaN,3,4,5],i=>i,v=>v).map(r=>r.length),[2,3])
-})
-
-test('the money axis counts from a round level of the kit step near the opening balance',()=>{
- const points=example().equity
- let low=Infinity,high=-Infinity
- for(const p of points){low=Math.min(low,p.equity,p.balance);high=Math.max(high,p.equity,p.balance)}
- const span=high-low,floor=low-span*.13,top=high+span*.09
- const ref=anchored(floor,top,6,points[0].balance)
- assert.equal(ref,10000)
- const marks=levels(floor-ref,top-ref,6).map(v=>v+ref)
- assert.deepEqual(marks,[8000,9000,10000,11000,12000])
- for(const v of marks)assert.ok(v>=floor&&v<=top)
- // The phone's four levels still land on round thousands.
- assert.deepEqual(levels(floor-anchored(floor,top,4,10000),top-anchored(floor,top,4,10000),4).map(v=>v+anchored(floor,top,4,10000)),[8000,10000,12000])
- // A drawdown counts from the peak itself.
- assert.equal(anchored(-.22,.01,5,0),0)
-})
-
-test('chips claim space in a fixed order: the cursor date first, the equity name on the falling side',()=>{
- const t={cursor:'c',worst:'w',recover:'r',flow:'f',balance:'b',equity:'e'}
- const spot={low:i=>[i,0],high:i=>[i,1],rim:i=>[i,9],climb:()=>[5,5],post:()=>[0,0,60,400]}
- const all=tagItems(t,{worst:3,episode:{},flow:null,named:2,n:9},spot,-1)
- // The level labels' column is claimed before any chip, so no chip covers a number.
- assert.deepEqual(all[0].zone,[0,0,60,400])
- const items=all.slice(1)
- assert.deepEqual(items.map(x=>x.node),['c','w','r','f','b','e'])
- assert.equal(items[0].at,null)
- assert.deepEqual(tagItems(t,{worst:3,episode:null,flow:4,named:2,n:9},spot,6)[1].at,[6,9])
- assert.equal(items[3].at,null)
- assert.deepEqual(items[5].sides[0],'left')
- // The name sits halfway up the fall into the worst moment.
- assert.equal(nameAt([0,-1,-2,-4,-3,-1,0],3),2)
-})
-
-test('recovery is said in plain words, low to recovery, the span the Slowest shortcut ranks by',()=>{
- assert.equal(spoken(2*86400000),'2 days')
- assert.equal(spoken(140*3600000),'5 days 20 hours')
- assert.equal(spoken(3600000),'1 hour')
- assert.equal(spoken(30000),'under a minute')
- assert.equal(spoken(null),'not observed')
- const points=example().equity,r=copyRisk(points)
- const {ranked}=recoveryEpisodes(r.series)
- assert.equal(recoveryWords(r.series,ranked[0]),'Recovered in 2 days')
- const open={trough:1,end:3,recovered:null}
- assert.equal(recoveryWords([{t:0},{t:0},{t:0},{t:2*3600000}],open),'Not recovered after 2 hours')
-})
-
-test('the decline shortcuts keep their own focus targets when the deepest is also the slowest',()=>{
- const points=account([[100,100,0],[100,80,0],[100,100,0],[100,99,0]])
- const r=copyRisk(points)
- const html=episodeSheet(r,0)
- assert.match(html,/data-shortcut="deepest"/)
- assert.match(html,/data-shortcut="slowest"/)
- assert.equal((html.match(/data-shortcut=/g)||[]).length,2)
-})
-
-test('a chip above the rim slides past the level column instead of vanishing near the left edge',()=>{
- const svg=()=>({setAttribute(){}})
- globalThis.document={createElementNS:svg}
- const node=()=>({offsetWidth:158,offsetHeight:32,style:{}})
- const cursor=node(),name=node()
- const layer=tagLayer({replaceChildren(){}})
- layer.measure([cursor,name])
- const zone=[0,40,70,300]
- // The cursor sits just right of the level labels; centred, its handle would cover them.
- layer.place([{zone},{node:cursor,at:[72,36],sides:['above','below'],gap:4},{node:name,at:[90,120],sides:['above','below']}],{left:6,top:0,right:390,bottom:400})
- for(const chip of [cursor,name]){
-   assert.equal(chip.style.visibility,'','shown')
-   const [x,y]=chip.style.transform.match(/-?[\d.]+/g).map(Number)
-   const overlaps=x<zone[0]+zone[2]&&x+158>zone[0]&&y<zone[1]+zone[3]&&y+32>zone[1]
-   assert.ok(!overlaps,'never over a level label')
- }
- delete globalThis.document
-})
-
-test('the relief stands out in proportion to the gap, faces the viewer and keeps both edges true',()=>{
- // Balance 10 throughout; equity dips to 9, 6 and back.
- const runs=bandRuns([10,10,10,10,10],[10,9,6,9,10],i=>i,v=>v)
- const r=relief(runs,4,{wall:0,thin:.03,full:.6,ink:.05})
- const rows=r.rows,col=k=>Array.from({length:rows},(_,j)=>k*rows+j)
- const z=v=>r.position[v*3+2],y=v=>r.position[v*3+1]
- const most=k=>Math.max(...col(k).map(z))
- assert.ok(most(2)>most(1)*2,'the deepest moment stands out most')
- for(let v=0;v<r.position.length/3;v++)assert.ok(r.normal[v*3+2]>=-1e-9||Math.abs(r.normal[v*3+1])>.99,'faces the viewer or is the shelf')
- // The first row is on the balance against the wall, the last on equity.
- assert.equal(y(col(2)[0]),10);assert.equal(z(col(2)[0]),0)
- assert.equal(y(col(2).at(-1)),6)
- assert.equal(profile(1),0)
- assert.ok(profile(0)>.5&&profile(.5)>profile(0))
-})
-
-test('every snapshot of a file whose snapshots stand apart on screen can be picked with a pointer',()=>{
- // Five snapshots, worst at 2 and Now at 4: 3 used to land on 2 and 3 on Now.
- for(const gap of [6,12,80])for(let i=0;i<5;i++){
-  assert.equal(detent(i,[2,null,null,4],gap),i,'snapshot '+i+' at '+gap+' px apart')
-  assert.equal(detent(i+.4,[2,null,null,4],gap),i,'just right of snapshot '+i)
- }
- for(let i=0;i<61;i++)assert.equal(detent(i,[30,31,59,60],8),i)
- assert.equal(detent(5,[],2),5)
- assert.equal(detent(5.2,[6],NaN),5,'an unknown spacing never snaps')
-})
-
-test('on a dense file a pointer a few pixels from the worst or the latest snapshot lands on it, the nearer one winning',()=>{
- const gap=300/399,x=px=>px/gap
- assert.equal(detent(150+x(4),[150,null,null,399],gap),150)
- assert.equal(detent(150-x(3),[150,null,null,399],gap),150)
- assert.equal(detent(399-x(5),[150,null,null,399],gap),399)
- assert.equal(detent(150+x(20),[150,null,null,399],gap),Math.round(150+x(20)),'too far from Worst to snap')
- assert.equal(detent(399-x(1),[395,null,null,399],gap),399)
- assert.equal(detent(395+x(1),[395,null,null,399],gap),395)
-})
-
-test('a hovering pointer previews the snapshot a press at the same place commits',()=>{
- for(const [n,px,keys] of [[5,320,[2,null,null,4]],[401,300,[150,null,null,400]],[101,300,[42,null,null,100]]]){
-  let at=0,hovered=null
-  const h={current:()=>at,select:i=>{at=i},quiet(){},clear(){},held(){},read(){},detent:(x,gap)=>detent(x,keys,gap)}
-  const s=scrubbing(h,()=>n,i=>{hovered=i},null,()=>px)
-  for(let k=0;k<=400;k++){
-   const p=k/400
-   s.hover(p,{type:'pointermove'})
-   s.tap(p,{type:'pointerup'})
-   assert.equal(at,hovered,n+' snapshots at p='+p)
-   s.end(p,{type:'pointerup'})
-   assert.equal(at,hovered)
-  }
- }
-})
-
-test('keys step past a named snapshot one at a time; a pointer is drawn to it and stays on release',()=>{
- let at=40,picked=[]
- const h={current:()=>at,select:(i,live)=>{picked.push([i,live]);at=i},quiet(){},clear(){},held(){},read(){},detent:(x,gap)=>detent(x,[42],gap)}
- const s=scrubbing(h,()=>101,()=>{},null,()=>300)
- const key={type:'keydown'},drag={type:'pointermove'}
- s.move(.41,key);s.move(.42,key);s.move(.43,key)
- assert.deepEqual(picked.map(p=>p[0]),[41,42,43])
- at=40;picked=[]
- s.move(.41,drag);s.end(.43,{type:'pointerup'})
- assert.deepEqual(picked,[[42,true],[42,false]])
-})
-
-test('a recovery with a cash flow inside it says the flow was left out of the measure',()=>{
- const series=[0,1,2,3,4].map(i=>({t:i*86400000})),e={peak:0,trough:1,end:3,recovered:3,recovery:2*86400000}
- assert.equal(recoveryWords(series,e,2),'Recovered in 2 days, cash flows excluded')
- assert.equal(recoveryWords(series,e,4),'Recovered in 2 days')
- assert.equal(recoveryWords(series,e,null),'Recovered in 2 days')
-})
-
-test('the headline names the worst, recovered, deposit and latest snapshots and calls any other one Selected',()=>{
- const o={worst:10,e:{end:20,recovered:true},flow:30,flowSign:1,last:40,hovering:false}
- assert.equal(moment(10,o),'Worst')
- assert.equal(moment(20,o),'Recovered')
- assert.equal(moment(20,{...o,e:{end:20,recovered:false}}),'Selected')
- assert.equal(moment(30,o),'Deposit')
- assert.equal(moment(30,{...o,flowSign:-1}),'Withdrawal')
- assert.equal(moment(40,o),'Now')
- assert.equal(moment(5,o),'Selected')
- assert.equal(moment(5,{...o,hovering:true}),'')
 })

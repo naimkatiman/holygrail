@@ -1,19 +1,13 @@
-TradingRail contributor instructions
+HolyGrail contributor instructions
 ===================================
 
 Read README.md and docs/methodology.md before changing calculations.
-Keep the main workspace and download offline after loading. Only the opt-in quote page and isolated demo frame may connect to their respective providers. Use synthetic examples for simulated trades. Attribute official public ECB observations separately from simulations. Never commit statements, private messages, credentials, vendor prices or screenshots containing personal data.
+Keep the browser offline after loading the site. Use synthetic examples. Never commit statements, private messages, credentials, vendor prices or screenshots containing personal data.
 
 Run npm test before a change and after each implementation step. Add a regression test whenever a calculation changes. Check a phone layout and a desktop layout when changing the interface. Do not add dependencies without approval.
 
 Past mistakes
 -------------
-
-2026-12-18. The journal retained only net, losing reported charges. Keep explicit zero distinct from missing fields and preserve the original order of fields for legacy net fingerprints. A modeled cap includes reduced winners and losers. Test same-instant closes, partial fees, credits and the exact trade ID opened from a sorted result.
-
-2026-12-18. MT5 tick exports can end in empty optional fields. Keep the last tab, validate the quote pair and preserve the broker clock offset. Verify dates with millisecond fixtures and reject partial quotes.
-
-2026-12-18. A stationary pointer could leave the previous tooltip visible when the keyboard changed the selected exit. Check Home, hover, ArrowRight and Enter together. Preserve the signal ID across compatible cost and chart changes and clear it on a new dataset.
 
 2026-12-17. A results table with no buttons was inaccessible to keyboard users on narrow screens. Give each scroll region a visible focus state. Check portfolio tables at phone widths.
 

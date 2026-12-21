@@ -30,4 +30,4 @@ createServer(async (req, res) => {
   } catch {
     reply(404, 'Missing file')
   }
-}).listen(port, '127.0.0.1', () => console.log('TradingRail is ready at http://127.0.0.1:' + port))
+}).listen(port, '127.0.0.1', () => console.log('HolyGrail is ready at http://127.0.0.1:' + port))
