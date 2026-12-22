@@ -1,7 +1,7 @@
 HolyGrail
 =========
 
-[Open HolyGrail](https://naimkatiman.github.io/holygrail/) · [Use Lite without WebGL](https://naimkatiman.github.io/holygrail/?lite=1) · [Download V21 for offline use](https://github.com/naimkatiman/holygrail/releases/download/hg-v21/HolyGrail.html) · [Browse all 21 versions](docs/releases.md)
+[Open HolyGrail](https://naimkatiman.github.io/holygrail/) · [HolyGrail in 30 seconds](https://naimkatiman.github.io/trading/holygrail/) · [Use Lite without WebGL](https://naimkatiman.github.io/holygrail/?lite=1) · [Download V21 for offline use](https://github.com/naimkatiman/holygrail/releases/download/hg-v21/HolyGrail.html) · [Browse all 21 versions](docs/releases.md)
 
 Would a published trade have worked at the price available when you could act?
 
