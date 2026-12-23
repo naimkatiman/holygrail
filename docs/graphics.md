@@ -3,7 +3,17 @@ Charts and 3D views
 
 Every chart is drawn as SVG by this repository. There is no graphics library, model file or WebGL. The build needs no network or external assets.
 
-The flat chart is the default on every screen. It shows the result before and after costs on one scale, with the cost between them shaded. Arrow keys, a slider and a finger or pointer all move the same marker.
+Each screen opens with one dark green panel that answers its own question. Tables and controls stay light. The panel's colours are the same tokens with other values, set by the `instrument` class in app/base.css, and printing uses the light values.
+
+| Screen | Question | Lead chart |
+| --- | --- | --- |
+| SignalProof | What is left after costs? | Result before and after costs on one scale, with the cost shaded |
+| Strategy Lab | Do the results hold up later? | Every result in time order, split into the earlier and later sample |
+| TraderDNA | Did size increase after a loss? | Each position as a multiple of its prior median size |
+| CopyRisk | Did the balance hide open losses? | Equity and balance, with equity below balance shaded |
+| MarketReplay | What would I do next? | The candles revealed so far |
+
+Flat charts are the default. In SignalProof and TraderDNA, arrow keys, a slider and a finger or pointer all move the same marker. In Strategy Lab they move the split between the samples.
 
 Four views have a 3D option beside the flat one. In each of them depth is data, never decoration:
 

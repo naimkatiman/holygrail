@@ -149,7 +149,8 @@ export function ledger(ctx,r) {
   const search=`<div class="table-controls"><label class="search">${icon('search',16)}
     <input id="query" type="search" aria-label="Search signal ID or market" placeholder="Search signals" maxlength="60" value="${escape(query)}"></label>
     <select id="filter" aria-label="Filter outcomes">${[['all','All outcomes'],['wins','Profitable'],['losses','Losses'],['flat','Flat'],['streak','Longest losing run'],['unscored','Unscored'],['target','Target'],['stop','Stopped'],['time','Time exit']].map(([k,v])=>option(k,v,filter)).join('')}</select></div>`
-  const details=card('Signal ledger',(rows?table:'<p class="empty">No matching signals.</p>')+pager(ctx,list.length),search,'entries')
+  const details=card('Signal ledger',(rows?table:'<p class="empty">No matching signals.</p>')+pager(ctx,list.length)+
+    (ctx.view==='signals'?`<button class="drop-hint" type="button" data-action="import">${icon('lock',16)}Drop CSV or Telegram JSON</button>`:''),search,'entries')
   return '<div class="ledger">'+signalMap(ctx,r.rows,list,run)+details+'</div>'
 }
 

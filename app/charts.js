@@ -34,10 +34,12 @@ export function legend(data) {
 }
 
 function axisLabel(v,format) {
-  if (format==='pct') return +(v*100).toPrecision(4)+'%'
+  // The same minus sign as every figure beside the chart.
+  const minus=n=>String(n).replace('-','−')
+  if (format==='pct') return minus(+(v*100).toPrecision(4))+'%'
   if (format==='candle') return price(v)
   const value = Math.abs(v)>9999 ? Intl.NumberFormat('en',{notation:'compact'}).format(v) : +v.toPrecision(4)
-  return value + (format==='r'?'R':'')
+  return minus(value) + (format==='r'?'R':'')
 }
 
 function shape(points,key,x,y,width) {
