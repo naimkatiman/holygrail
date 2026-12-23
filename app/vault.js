@@ -1,4 +1,4 @@
-import { amount, percent, exact, tone, icon } from './ui.js'
+import { amount, cash, change, percent, exact, tone, icon } from './ui.js'
 
 export function extremes(points,rows) {
   let min=0,max=0,loss=0,drawdown=0,flow=0
@@ -101,12 +101,12 @@ export function connectVault(ctx,r) {
     bar('equity',0,raw.equity,'equity')
     bar('gap',raw.balance,raw.equity,gap<0?'loss':'gain')
     q('[data-gap-name]').textContent=gap===0?'No gap':gap<0?'Open loss':'Open gain'
-    q('[data-gap]').textContent=(gap>0?'+':'')+amount(gap)
-    q('#floating').textContent=(gap>0?'+':'')+amount(gap)
+    q('[data-gap]').textContent=cash(gap)
+    q('#floating').textContent=cash(gap)
     q('#floating').className=tone(gap)
-    q('[data-rate]').textContent=raw.balance>0?percent(gap/raw.balance):'–'
+    q('[data-rate]').textContent=raw.balance>0?change(gap/raw.balance):'–'
     q('[data-dd]').textContent=result.dd==null?'–':percent(-result.dd)
-    q('[data-flow]').textContent=amount(raw.flow)
+    q('[data-flow]').textContent=cash(raw.flow)
     q('.vault-date').textContent=exact(raw.t).slice(0,10)+' · Snapshot '+(index+1)+' of '+data.length
   }
   size.oninput=()=>select(Number(size.value))

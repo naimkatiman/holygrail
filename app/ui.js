@@ -40,6 +40,9 @@ const num = new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFracti
 export const amount = n => !Number.isFinite(n) ? '–' : num.format(n)
 export const multiple = (n, sign=true) => !Number.isFinite(n) ? '–' : (sign && n>0 ? '+' : '') + amount(n) + 'R'
 export const percent = n => !Number.isFinite(n) ? '–' : (n*100).toFixed(1) + '%'
+// Money and returns that are a gain or a loss always carry a sign.
+export const cash = n => (n>0?'+':'')+amount(n)
+export const change = n => (n>0?'+':'')+percent(n)
 export const tone = n => n > 0 ? 'up' : n < 0 ? 'down' : ''
 const dateFormat = new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',timeZone:'UTC'})
 const dateLong = new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'})

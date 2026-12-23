@@ -18,7 +18,8 @@ import { example, template } from '../lib/examples.js'
 import { advance, begin } from '../lib/practice.js'
 import { report, checkReport, rowCSV } from '../lib/reports.js'
 import { escape, icon, button, mirror, names, badge, date } from './ui.js'
-import { ledger, research, resultPanel, strategyControls } from './proof-view.js'
+import { connectSizes } from './size-history.js'
+import { ledger, research, luckTest, resultPanel, strategyControls } from './proof-view.js'
 import { risk, trader } from './portfolio-view.js'
 import { replay, orderRuler } from './desk.js'
 import { openDialog, fields, requirements, syncImport } from './dialogs.js'
@@ -123,9 +124,9 @@ function refreshChart(r=current) {
   } else if(node) plot(node,data,['lab','signals'].includes(ctx.view)?openRow:null,ctx.view==='replay'?ctx:null)
 }
 function labPanel(r) {
-  const modes=[['cost','Cost surface'],['periods','Holdout'],['paths','Stress']]
+  const modes=[['cost','Cost and delay'],['paths','Drawdown stress']]
   const tabs=modes.map(([key,label])=>`<button id="mode-${key}" type="button" data-action="study" data-key="${key}" aria-pressed="${ctx.labPane===key}">${label}</button>`).join('')
-  const experiment=ctx.labPane==='cost'?landscapeSlot():ctx.labPane==='periods'?splitPanel(r.rows,ctx.controls.fraction):pathSlot(r)
+  const experiment=ctx.labPane==='cost'?landscapeSlot():pathSlot(r)
   return `<div class="lab-modes" role="group" aria-label="Research view">${tabs}</div>`+experiment
 }
 
@@ -139,7 +140,8 @@ function render(focus='') {
       current=analyze(ctx.view,ctx.data,ctx.controls,ctx.practice)
       if (ctx.view==='signals'||ctx.view==='lab') {
         const lab=ctx.view==='lab'
-        html=resultPanel(ctx,current,lab?strategyControls(ctx):'')+(lab?labPanel(current)+research(current):'')+ledger(ctx,current)
+        html=(lab?splitPanel(current.rows,ctx.controls.fraction,luckTest(current))+labPanel(current):'')+
+          resultPanel(ctx,current,lab?strategyControls(ctx):'')+(lab?research(current):'')+ledger(ctx,current)
       } else html=({journal:trader,risk,replay})[ctx.view](ctx,current)
     } catch(err) {
       if(ctx.experiment){
@@ -157,6 +159,7 @@ function render(focus='') {
   refreshChart()
   connectDivider()
   connectPaths(ctx,current)
+  if(ctx.view==='journal'&&current)connectSizes(current)
   connectWeek(ctx,current,render)
   connectPattern(ctx,current,render)
   connectVault(ctx,current)
@@ -596,9 +599,14 @@ function compareCost(input) {
       const trial={...current,rows,summary:summary(rows)}
       const template=document.createElement('template')
       template.innerHTML=resultPanel({...ctx,controls:{...ctx.controls,costs}},trial)
-      for (const q of ['.equation','.luck','.cost-total','.chart-foot','.metrics','.compare-net','.price-probe','.cost-lab']) {
+      for (const q of ['.plot-panel .equation','.plot-panel .luck','.cost-total','.metrics','.compare-net','.price-probe','.cost-lab']) {
         const original=document.querySelector(q), fresh=template.content.querySelector(q)
         if (original&&fresh) original.replaceWith(fresh)
+      }
+      const lead=el('periods')
+      if(lead){
+        lead.querySelector('.era-result').innerHTML=splitContent(rows,ctx.controls.fraction)
+        lead.querySelector('.luck').outerHTML=luckTest(trial)
       }
       refreshChart(trial)
     } catch (err) {problem(err)}

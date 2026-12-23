@@ -22,7 +22,7 @@ export function replay(ctx,r) {
   const interval=!market.step?from:openTime+' to '+(sameDate?stopTime:clock)
   const opts=ctx.controls.costs
   const review=(i,label)=>`<button type="button" class="review-link" data-action="review-attempt" data-index="${i}">${label} ${icon('right',14)}</button>`
-  const quote=`<header class="desk-quote">
+  const quote=`<header class="desk-quote instrument">
     <div><small>${escape(market.symbol)} · ${market.step?'Close':'Midpoint'}</small>
       <strong>${price(last.c)}</strong>
       <time datetime="${new Date(last.t+(market.step||0)).toISOString()}" title="${market.step?'Close ':'Tick '}${clock}">${interval}</time></div>
@@ -39,7 +39,7 @@ export function replay(ctx,r) {
     <select id="speed" aria-label="Playback speed">${[1,2,5].map(x=>'<option '+(ctx.speed===x?'selected':'')+' value="'+x+'">'+x+'×</option>').join('')}</select>
   </div>`
   const total=market.bars.length
-  const graph=`<section class="desk-glass" aria-label="Revealed market history">
+  const graph=`<section class="desk-glass instrument" aria-label="Revealed market history">
     <div class="desk-chartbar">
       <div><span class="desk-status">${atEnd?'Finished':ctx.playing?'Playing':'Paused'}</span>
         <span>Revealed <b data-revealed="${r.cursor}">${r.cursor}</b> of ${total}</span>

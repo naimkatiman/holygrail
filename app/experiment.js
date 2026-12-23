@@ -8,7 +8,7 @@ export function netNote(ctx,s) {
     const diff=s.n&&previous.n?multiple(s.net-previous.net)+' · ':''
     return `<button type="button" class="net-note changed" data-action="restore-model">${icon('reset',14)} ${diff}Restore inputs</button>`
   }
-  if(!base)return '<button type="button" class="net-note" data-action="units">1R = planned risk '+icon('info',14)+'</button>'
+  if(!base)return ''
   const delta=base.n&&s.n?multiple(s.net-base.net):'No comparison'
   const amount=base.n?multiple(base.net):'Unscored'
   return `<button type="button" class="net-note changed" data-action="review-costs" title="Compare the original and tested results">

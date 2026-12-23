@@ -4,6 +4,10 @@
 .card-head h2 { overflow-wrap:anywhere }
 .head-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
 .pair { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:var(--space); align-items:stretch }
+.metrics .metrics,.panel>.metrics { border:0; border-top:1px solid var(--line); border-radius:0 }
+.panel-note { padding:14px var(--pad) 16px; border-top:1px solid var(--line); font-size:15px; color:var(--ink-2) }
+.grid-three { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space) }
+.grid-three :is(td,th) { padding-inline:6px } .grid-three :is(td,th):first-child { padding-left:var(--pad) } .grid-three :is(td,th):last-child { padding-right:var(--pad) }
 .grid-two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space) }
 .split { display:grid; grid-template-columns:minmax(0,1fr) 340px }
 .split>:last-child { border-left:1px solid var(--line); padding:14px var(--pad) var(--pad); min-width:0 }
@@ -61,7 +65,6 @@
 .metric>span { font-size:14px; color:var(--ink-2) }
 .metric-number { display:flex; align-items:center; justify-content:space-between; gap:8px }
 .metric strong { font-size:24px; line-height:1.35; letter-spacing:-.01em; overflow-wrap:anywhere }
-.metrics.lead .metric:first-child strong { font-size:32px; line-height:1.2 }
 .metric small { display:block }
 .metric .spark { width:64px; height:26px }
 
@@ -106,23 +109,27 @@ dd { font-weight:600; text-align:right; overflow-wrap:anywhere; min-width:0 }
 .plot svg { display:block; position:absolute; inset:0 }
 svg text { font-size:13px; fill:var(--ink-3) }
 svg .grid { stroke:var(--line); stroke-width:1; fill:none; vector-effect:non-scaling-stroke }
-svg .zero { stroke:#7d8883; stroke-width:1; fill:none; vector-effect:non-scaling-stroke }
+svg .zero { stroke:var(--axis); stroke-width:1; fill:none; vector-effect:non-scaling-stroke }
 svg .line { fill:none; stroke-width:1.75; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke }
-svg .line.ink-main { stroke:var(--brand); stroke-width:2.25 }
-svg .line.ink-second { stroke:#5b6671; stroke-width:1.5 }
+svg .line.ink-main { stroke:var(--brand); stroke-width:2.5 }
+svg .line.ink-second { stroke:var(--second); stroke-width:1.5 }
 svg .line.ink-loss { stroke:var(--loss) }
-svg .cost-band { fill:var(--cost-weak) }
+svg .cost-band { fill:var(--band) }
+svg .gap-band { fill:var(--gap) }
 svg .loss-band { fill:var(--loss-weak) }
 svg .end { stroke:var(--surface); stroke-width:1.5 }
-svg .end.ink-main { fill:var(--brand) } svg .end.ink-second { fill:#5b6671 } svg .end.ink-loss { fill:var(--loss) }
+svg .end.ink-main { fill:var(--brand) } svg .end.ink-second { fill:var(--second) } svg .end.ink-loss { fill:var(--loss) }
 svg .direct { fill:var(--ink-2) }
 svg .direct tspan { font-size:15px; font-weight:600; fill:var(--ink) }
+.instrument svg .direct tspan { font-size:16px }
 svg .direct.ink-main tspan,svg .direct.ink-main { fill:var(--brand) }
 svg .direct.ink-loss tspan { fill:var(--loss) }
 .legend { display:flex; flex-wrap:wrap; gap:4px 20px; padding:0 var(--pad) 8px; font-size:13px; color:var(--ink-2) }
 .legend span { display:inline-flex; align-items:center; gap:8px }
 .legend i { width:18px; border-top:2px solid var(--brand) }
-.legend i.ink-second { border-color:#5b6671 }
+.legend i.ink-second { border-color:var(--second) }
+.legend i.gap { height:10px; border:0; background:var(--gap) }
+.card-head .legend { padding:0 }
 .candle path { stroke-width:1; vector-effect:non-scaling-stroke }
 .candle.rise path { stroke:var(--gain) } .candle.rise rect { fill:var(--surface); stroke:var(--gain); vector-effect:non-scaling-stroke }
 .candle.fall path { stroke:var(--loss) } .candle.fall rect { fill:var(--loss); stroke:var(--loss); vector-effect:non-scaling-stroke }
@@ -151,14 +158,15 @@ svg .price-label.gain { fill:var(--gain) } svg .price-label.loss { fill:var(--lo
 .space .space-title { fill:var(--ink-2) }
 .space-floor { fill:var(--sunk); stroke:var(--line-2) }
 .space-grid { stroke:var(--line); fill:none }
-.space-grid.zero { stroke:#7d8883 }
-.space-plane { fill:#5d69640f; stroke:#7d8883 }
+.space-grid.zero { stroke:var(--axis) }
+.space-plane { fill:#5d69640f; stroke:var(--axis) }
 .slice-fill { fill:#7f8c86; fill-opacity:.07 }
-.slice-line { fill:none; stroke:#8a958f; stroke-width:1.25; stroke-linejoin:round }
+.instrument .slice-fill { fill:#dfe9e4; fill-opacity:.05 } .instrument .slice.over .slice-line { stroke:var(--cost) }
+.slice-line { fill:none; stroke:var(--axis); stroke-width:1.25; stroke-linejoin:round }
 .slice-foot { stroke:var(--line-2); fill:none }
 .slice-drop { stroke:var(--ink-3); stroke-dasharray:2 3 }
 .drop-study .slice.quiet .slice-line { stroke-width:.8 } .drop-study .slice:not(.now) .slice-fill { fill-opacity:.025 } .drop-study .slice:not(.now) .slice-foot { stroke:none }
-.slice circle { fill:#5d6964; stroke:var(--surface) }
+.slice circle { fill:var(--ink-3); stroke:var(--surface) }
 .slice.over .slice-line { stroke:#a87b3a } .slice.over .slice-fill { fill:var(--cost) } .slice.over circle { fill:var(--cost) }
 .drop-study .slice.over .slice-line { stroke:var(--loss-strong) } .drop-study .slice.over .slice-fill { fill:var(--loss) }
 .slice.now .slice-line { stroke:var(--brand); stroke-width:2.5 } .slice.now .slice-fill { fill:var(--brand); fill-opacity:.16 } .slice.now circle { fill:var(--brand) }
@@ -190,7 +198,7 @@ svg .pick-label { font-size:14px; font-weight:600; fill:var(--ink); paint-order:
 .value-grid button:focus-visible { outline:2px solid var(--focus); outline-offset:1px }
 .value-grid button[aria-pressed=true] { box-shadow:inset 0 0 0 2px var(--ink); font-weight:600 }
 
-@media(max-width:1180px) { .pair { grid-template-columns:minmax(0,1fr) 300px } .split { grid-template-columns:minmax(0,1fr) 310px } }
+@media(max-width:1180px) { .grid-three { grid-template-columns:minmax(0,1fr) } .pair { grid-template-columns:minmax(0,1fr) 300px } .split { grid-template-columns:minmax(0,1fr) 310px } }
 @media(max-width:859px) {
   .pair,.grid-two,.split { grid-template-columns:minmax(0,1fr) }
   .split>:last-child { border-left:0; border-top:1px solid var(--line) }
@@ -201,8 +209,7 @@ svg .pick-label { font-size:14px; font-weight:600; fill:var(--ink); paint-order:
   .metric:nth-child(odd) { border-left:0 }
   .metric:nth-child(n+3) { border-top:1px solid var(--line) }
   .metric strong { font-size:20px }
-  .metrics.lead .metric:first-child strong { font-size:28px }
-  .metric .spark { display:none }
+    .metric .spark { display:none }
   .card-head { padding-block:8px; min-height:52px }
   .plot { height:230px; margin-inline:6px 8px }
   .pair .plot { height:230px }

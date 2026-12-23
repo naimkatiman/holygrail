@@ -2,8 +2,9 @@ import { recoveryPanel } from './recovery.js'
 import { vaultPanel } from './vault.js'
 import { patternPanel } from './position-review.js'
 import { weekPanel,filteredPositions } from './week.js'
-import { small, badge, escape, metric, card, note, tone, percent, amount, stamp, statsTable, tr } from './ui.js'
-import { direction, pager } from './proof-view.js'
+import { badge, cash, change, escape, metric, card, note, tone, percent, amount, stamp, statsTable, tr } from './ui.js'
+import { direction, pager, readout } from './proof-view.js'
+import { sizePanel } from './size-history.js'
 import { frame, legend, chartData } from './charts.js'
 import { flagLabels } from '../lib/portfolio.js'
 
@@ -14,46 +15,46 @@ export function trader(ctx,r) {
     `<button type="button" data-journal-mode="${key}" data-action="journal-mode" id="journal-${key}"
       aria-pressed="${key===pane}">${name}</button>`).join('')+'</div>'
   const visual=pane==='pattern'?patternPanel(ctx,r):weekPanel(ctx,r.rows)
-  const m = metric('Reported net',amount(r.net),'Account currency',tone(r.net))+
+  const m = metric('Reported net',cash(r.net),'Account currency',tone(r.net))+
     metric('Win rate',percent(r.rate),r.wins+' of '+r.rows.length+' positions')+
-    metric('Flagged positions',r.flagged,'Each counted once')+
-    metric('Max drawdown',amount(-r.drawdown),'Closed positions only','down')
+    metric('Flagged positions',r.flagged+' of '+r.rows.length,'Each counted once')+
+    metric('Max drawdown',cash(-r.drawdown||0),'Account currency · closed positions only',r.drawdown?'down':'')
   const graph = card('Cumulative P&L',legend(chartData(ctx,r))+frame)
-  const flags=card('Patterns to review',r.flags.map(x=>`<div class="flag">
-    <strong>${flagLabels[x.key]}</strong> ${badge(x.coverage?x.n+' of '+x.coverage:'No evidence','neutral')}
-    <p>${x.coverage?'Combined P&L '+amount(x.sum):'No comparable records'}</p></div>`).join('')+
-    '<p class="helper">Flags can overlap. A missing recorded stop does not establish intent.</p>',small('patterns','Explain patterns','info'))
   const sessions=card('Entry time · UTC',statsTable(['Entry window','Positions','Avg. net','Total net'],
-    r.sessions.map(x=>tr([String(x.hour).padStart(2,'0')+':00 – '+String(x.hour+8).padStart(2,'0')+':00',x.n,amount(x.avg),x.n?amount(x.net):'–'])).join('')))
+    r.sessions.map(x=>tr([String(x.hour).padStart(2,'0')+':00 – '+String(x.hour+8).padStart(2,'0')+':00',x.n,x.n?cash(x.avg):'–',x.n?cash(x.net):'–'])).join('')))
   const {chosen:group,label}=filteredPositions(ctx,r)
   const chosen=ctx.flagged?group.filter(x=>x.flags.length):group
   const filter=label?`<div class="subset">${label}<button data-action="all-positions" type="button">All positions</button></div>`:''
   const rows=[...chosen].reverse().slice(ctx.page*10,ctx.page*10+10).map(x=>tr([
     stamp(x.open),stamp(x.t),escape(x.symbol),direction(x.dir),x.lots,
-    '<b class="'+tone(x.net)+'">'+amount(x.net)+'</b>',x.flags.map(key=>badge(flagLabels[key],'neutral')).join(' ')||'–',
+    '<b class="'+tone(x.net)+'">'+cash(x.net)+'</b>',x.flags.map(key=>badge(flagLabels[key],'neutral')).join(' ')||'–',
     `<button class="review-position" type="button" data-action="inspect-position" data-index="${r.rows.indexOf(x)}" aria-label="Review position ${escape(x.id)}">Review</button>`
   ])).join('')
   const table=card('Position journal',filter+(rows?statsTable(['Opened','Closed','Market','Side','Lots','Net','Flags','Review'],rows):'<p class="empty">No matching positions.</p>')+pager(ctx,chosen.length),
     '<label class="checkbox"><input type="checkbox" id="flagged" '+(ctx.flagged?'checked':'')+'> Flagged only</label>','journal-table')
-  return `<div class="metrics lead">${m}</div><div class="pair">${graph+flags}</div>`+switches+visual+sessions+table
+  return sizePanel(r)+`<div class="metrics">${m}</div>`+switches+visual+`<div class="pair">${graph+sessions}</div>`+table
 }
 
 export function risk(ctx,r) {
-  const m=metric('Equity change',percent(r.equityReturn),'Adjusted for cash flows',tone(r.equityReturn))+
-    metric('Equity drawdown',percent(-r.maxDD),'Largest observed decline','down')+
-    metric('Balance drawdown',percent(-r.balanceDD),'Closed balance only')+
-    metric('Largest floating loss',amount(r.worstFloat),'Account currency')
-  const graph=card('Equity versus balance',legend(chartData(ctx,r))+frame)
-  const flags=card('Exposure review',`<dl>
-    <div><dt>Peak floating loss / balance</dt><dd>${percent(r.floatRate)}</dd></div>
-    <div><dt>Equity below balance</dt><dd>${r.under} / ${r.series.length}</dd></div>
-    <div><dt>Net cash flow</dt><dd>${amount(r.flow)}</dd></div>
-    <div><dt>Longest gap</dt><dd>${amount(r.interval)} hours</dd></div>
-    </dl><p class="helper">Losses between observations can be larger. Balance and equity by themselves cannot establish position sizing or future risk.</p>`)
+  // A floating loss is stored as a size, so it is shown with its minus sign.
+  const loss=n=>n==null?'–':cash(-n||0)
+  const summary=readout({label:'Largest floating loss',key:'gap',value:loss(r.worstFloat),cls:r.worstFloat?'down':'',
+    notes:'<p class="headline-note">Account currency</p>',terms:[
+    {label:'Equity drawdown',value:change(-r.maxDD||0),detail:'Largest observed decline'},
+    {label:'Balance drawdown',value:change(-r.balanceDD||0),detail:'Closed balance only'},
+    {label:'Equity change',value:change(r.equityReturn),cls:tone(r.equityReturn),detail:'Adjusted for cash flows'}]})
+  const lead=`<section class="panel instrument account"><div class="card-head"><h2>Equity versus balance</h2>${legend(chartData(ctx,r))}</div>
+    <div class="result-body">${summary}<div class="result-chart">${frame}</div></div></section>`
+  const exposure=card('Exposure review',`<div class="metrics">${
+    metric('Peak floating loss / balance',r.floatRate==null?'–':change(-r.floatRate||0),'At its worst snapshot')+
+    metric('Equity below balance',r.under+' of '+r.series.length,'Snapshots')+
+    metric('Net cash flow',cash(r.flow),'Account currency')+
+    metric('Longest gap',amount(r.interval)+' h','Between snapshots')}</div>
+    <p class="panel-note">Losses between observations can be larger. Balance and equity by themselves cannot establish position sizing or future risk.</p>`)
   const data=ctx.data.equity
   const list=r.series.map((x,i)=>({...x,raw:data[i],index:i})).sort((a,b)=>b.floating-a.floating)
   const table=card('Largest open losses',statsTable(['Time · UTC','Balance','Equity','Cash flow','Floating loss','Drawdown'],
-    list.slice(10*ctx.page,10*ctx.page+10).map(x=>tr([`<button type="button" data-snapshot="${x.index}">${stamp(x.t)}</button>`,amount(x.raw.balance),amount(x.raw.equity),amount(x.raw.flow),amount(x.floating),percent(x.dd)])).join(''))+pager(ctx,list.length))
+    list.slice(10*ctx.page,10*ctx.page+10).map(x=>tr([`<button type="button" data-snapshot="${x.index}">${stamp(x.t)}</button>`,amount(x.raw.balance),amount(x.raw.equity),cash(x.raw.flow),loss(x.floating),x.dd==null?'–':change(-x.dd||0)])).join(''))+pager(ctx,list.length))
   const warning=r.lossOfCapital||r.unknownBalance?note('Capital reached zero or less, or an external flow exhausted the observed balance. Returns stop at that point.'):''
   const pane=ctx.riskMode||'balance'
   const modes=[['balance','Snapshot'],['recovery','Recovery']]
@@ -61,5 +62,5 @@ export function risk(ctx,r) {
     `<button type="button" data-risk-mode="${key}" data-action="risk-mode" id="risk-${key}"
       aria-pressed="${key===pane}">${name}</button>`).join('')+'</div>'
   const visual=pane==='recovery'?recoveryPanel(ctx,r):vaultPanel(ctx,r)
-  return `<div class="metrics lead">${m}</div>${warning}<div class="pair">${graph+flags}</div>`+switches+visual+table
+  return lead+warning+exposure+switches+visual+table
 }

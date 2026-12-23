@@ -1,4 +1,4 @@
-import { amount,escape,icon,option,percent,tone } from './ui.js'
+import { cash,escape,icon,option,percent,tone } from './ui.js'
 import { box, columns, spaceTools, connectSpace } from './space.js'
 import { niceScale } from './scale.js'
 import { tradingWeek } from '../lib/portfolio.js'
@@ -23,7 +23,7 @@ function board(week,selected,scale) {
   const cells=Array.from({length:6},(_,slot)=>`<span>${windowName(slot).slice(0,5)}</span>`+days.map((_,day)=>{
     const c=week.groups[day*6+slot],n=c.items.length
     return `<button type="button" id="window-${c.index}" data-window="${c.index}" class="${n?strength(c.net,scale):'none'}" aria-pressed="${c.index===selected}"
-      aria-label="${clockLabel(c)}, ${n} position${n===1?'':'s'}${n?', net '+amount(c.net):''}">${n?`<b>${compact(c.net)}</b><small>${n}</small>`:'<b>·</b>'}</button>`
+      aria-label="${clockLabel(c)}, ${n} position${n===1?'':'s'}${n?', net '+cash(c.net):''}">${n?`<b>${compact(c.net)}</b><small>${n}</small>`:'<b>·</b>'}</button>`
   }).join('')).join('')
   return `<div class="value-grid week-grid" role="group" aria-label="Net result by weekday and entry time. Arrow keys move between windows.">${head+cells}</div>`
 }
@@ -63,7 +63,7 @@ export function weekPanel(ctx,rows){
    <div class="slot-details">
     <h2>${clockLabel(cell)}</h2>
     <div class="week-numbers" aria-live="polite">
-      <div class="lead"><small>Net P&L<span class="currency"> · account currency</span></small><b class="${n?tone(cell.net):''}">${n?amount(cell.net):'–'}</b></div>
+      <div class="lead"><small>Net P&L<span class="currency"> · account currency</span></small><b class="${n?tone(cell.net):''}">${n?cash(cell.net):'–'}</b></div>
       <div><small>Positions</small><b>${n}</b></div>
       <div><small>Positive</small><b>${n?percent(cell.wins/n):'–'}</b></div>
       <div><small>Flags</small><b>${n?cell.flags:'–'}</b></div>

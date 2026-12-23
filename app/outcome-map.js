@@ -23,6 +23,8 @@ function line(r) {
   return escape(r.id)+' · '+stamp(r.t)+' UTC · '+(r.net==null?r.state:multiple(r.net))
 }
 
+// The same sign stands on the tile and on its filter button.
+const signs={wins:'+',losses:'−',flat:'=',unscored:'?'}
 const keys={all:'All',wins:'Wins',losses:'Losses',flat:'Flat',unscored:'Unscored'}
 
 export function signalMap(ctx,rows,list,run) {
@@ -40,11 +42,11 @@ export function signalMap(ctx,rows,list,run) {
   const at=cells.findIndex(x=>x.index===list[ctx.page*10]?.index)
   const selected=cells[at]
   const chips=Object.keys(keys).filter(k=>counts[k]||k==='unscored').map(k=>
-    `<button data-action="outcomes" data-key="${k}" aria-pressed="${ctx.filter===k}" class="${k}">${keys[k]} <b>${counts[k]}</b></button>`).join('')
+    `<button data-action="outcomes" data-key="${k}" aria-pressed="${ctx.filter===k}" class="${k}">${signs[k]?'<i class="sign '+k+'" aria-hidden="true">'+signs[k]+'</i>':''}${keys[k]} <b>${counts[k]}</b></button>`).join('')
   const tiles=cells.map(({item:r,index},i)=>{
     const label=line(r)
     const state=bucket(r)
-    const glyph=active&&runOrder.has(index)?runOrder.get(index):state==='unscored'?'?':state==='wins'?'+':state==='losses'?'−':'='
+    const glyph=active&&runOrder.has(index)?runOrder.get(index):signs[state]
     const outside=active&&!runOrder.has(index)
     return `<span class="trade-tile ${state}" role="option" id="tile-${index}" data-signal="${index}" ${outside?'aria-disabled="true"':''}
       aria-label="${label}" aria-selected="${i===at}">${glyph}</span>`

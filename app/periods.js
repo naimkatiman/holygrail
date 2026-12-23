@@ -1,5 +1,5 @@
 import { holdout } from '../lib/research.js'
-import { badge,control,day,multiple,percent,stamp } from './ui.js'
+import { badge,control,day,multiple,percent,stamp,tone } from './ui.js'
 
 // Preserve publication order in the display. Every row crossing the cutoff
 // stays out of the earlier score, even if its entry was known at the cutoff.
@@ -29,13 +29,13 @@ function outcomeBars(samples,boundary) {
       <path class="zero" d="M0 84H900"/>${bars}
     </svg>
     <span class="divider" data-cut="${day(samples[boundary].time)}" aria-hidden="true"></span>
-    <div class="split-days"><span>${day(samples[0].time)}</span><span>${day(samples.at(-1).time)}</span></div>
+    <div class="split-days"><span>${day(samples[0].time)}</span><span>${day(samples[samples.length>>1].time)}</span><span>${day(samples.at(-1).time)}</span></div>
   </div>`
 }
 
 function metricSet(label,values) {
   return `<div><span>${label}</span>
-    <strong>${multiple(values.avg)}</strong>
+    <strong class="${tone(values.avg)}">${multiple(values.avg)}</strong>
     <small>${values.n} scored · ${percent(values.rate)} positive</small></div>`
 }
 
@@ -43,20 +43,20 @@ export function splitContent(rows,fraction) {
   const {samples,split,boundary}=periods(rows,fraction)
   if(!samples.length)return '<p>No comparable entries in this market.</p>'
   const delta=split.test.n && split.train.n?split.test.avg-split.train.avg:null
-  return `<div class="era-info">${metricSet('Earlier sample',split.train)}<span class="era-delta">Change <b>${multiple(delta)}</b></span>${metricSet('Later sample',split.test)}</div>
-    ${outcomeBars(samples,boundary)}
-    <div class="era-summary">
-      <span>${stamp(split.cutoff)} UTC · ${split.purged} excluded at cutoff</span>
-      ${badge(split.status,'neutral')}
-    </div>`
+  return `<div class="era-info">${metricSet('Earlier sample',split.train)}
+      <div class="era-delta"><span>Change</span><b>${multiple(delta)}</b>${badge(split.status,'neutral')}
+        <small>${stamp(split.cutoff)} UTC · ${split.purged} excluded at cutoff</small></div>
+      ${metricSet('Later sample',split.test)}</div>
+    ${outcomeBars(samples,boundary)}`
 }
 
-export function splitPanel(rows,fraction) {
-  return `<section class="panel split-panel" id="periods">
-    <header><h2>Earlier vs later</h2><span>Net R per signal</span></header>
+export function splitPanel(rows,fraction,verdict='') {
+  return `<section class="panel split-panel instrument" id="periods">
+    <div class="card-head"><h2>Average result, earlier vs later</h2><span>Net R per signal</span></div>
     <div class="era-result">${splitContent(rows,fraction)}</div>
-    ${control({id:'ctrl-fraction',label:'Later share',hint:'Or drag the divider',min:15,max:50,step:5,value:Math.round(100*fraction),unit:'%',attrs:'data-field="fraction"'})}
-    <p class="helper">Changing a rule after seeing these outcomes makes the later sample exploratory. Test again on new observations.</p>
+    <div class="era-control">${control({id:'ctrl-fraction',label:'Later share',hint:'Or drag the divider',min:15,max:50,step:5,value:Math.round(100*fraction),unit:'%',attrs:'data-field="fraction"'})}
+    <p class="helper">Changing a rule after seeing these outcomes makes the later sample exploratory. Test again on new observations.</p></div>
+    ${verdict}
   </section>`
 }
 

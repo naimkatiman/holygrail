@@ -26,21 +26,27 @@ function metrics(s) {
   </div>`
 }
 
-function outcomeLine(ctx,s) {
-  const draw=ctx.chart==='drawdown'
-  const title=draw?'Deepest decline':ctx.experiment?'After costs at '+(ctx.data.market.step?'2× spread & slippage':'2× slippage'):'After costs'
-  const show=(n)=>s.n?multiple(n):'–'
+// One figure leads. The lines under it show how it is made up.
+export function readout({label,value,cls='',key='',notes='',terms}) {
+  return `<div class="equation">
+    <div class="headline"><span class="headline-label">${key?'<i class="key '+key+'"></i>':''}${label}</span>
+      <strong class="${cls}">${value}</strong>${notes}</div>
+    <div class="terms">${terms.map(t=>`<div class="term ${t.key??''}"><span>${t.key?'<i class="key '+t.key+'"></i>':''}${t.label}</span>
+      <b class="${t.cls??''}">${t.value}</b><small>${t.detail}</small></div>`).join('')}</div></div>`
+}
+
+function outcomeLine(ctx,r) {
+  const s=r.summary,draw=ctx.chart==='drawdown'
+  const label=draw?'Deepest decline':ctx.experiment?'After costs at '+(ctx.data.market.step?'2× spread & slippage':'2× slippage'):'After costs'
+  const show=n=>s.n?multiple(n):'–'
   const share=s.gross>0&&Number.isFinite(s.cost/s.gross)?percent(s.cost/s.gross)+' of gross':'Spread, slippage, fees'
   const value=draw?-s.drawdown:s.net
-  const term=(label,number,detail,cls='')=>`<div class="term ${cls}"><span>${cls?'<i class="key '+cls+'"></i>':''}${label}</span><b>${number}</b><small>${detail}</small></div>`
-  return `<div class="equation">
-    <div class="headline"><span><i class="key ${draw?'fall':'net'}"></i>${title}</span>
-    <strong class="${s.n?tone(value):''}">${show(value)}</strong>${netNote(ctx,s)}</div>
-    <div class="terms">${draw?
-      term('After costs',show(s.net),'Full period')+term('Worst streak',s.n?s.longest:'–','Consecutive losses'):
-      term('Before costs',show(s.gross),'Same entries and exits','gross')+term('Costs',show(-s.cost||0),share,'fee-label')}
-      ${term('Scored',s.n+' of '+s.total,s.total-s.n?s.total-s.n+' unscored':'All signals')}
-    </div></div>`
+  const missing=s.total-s.n?`<button type="button" data-action="unscored">${s.total-s.n} unscored</button>`:'All signals'
+  const terms=draw?[{label:'After costs',value:show(s.net),detail:'Full period'},{label:'Worst streak',value:s.n?s.longest:'–',detail:'Consecutive losses'}]:
+    [{label:'Before costs',value:show(s.gross),detail:'Same entries and exits',key:'gross'},{label:'Costs',value:show(-s.cost||0),detail:share,key:'fee-label'}]
+  terms.push({label:'Scored',value:s.n+' of '+s.total,detail:missing+(r.skipped?' · '+r.skipped+' skipped messages':'')})
+  return readout({label,value:show(value),cls:s.n?tone(value):'',key:draw?'fall':'net',terms,
+    notes:'<button type="button" class="net-note units" data-action="units">1R = planned risk '+icon('info',14)+'</button>'+netNote(ctx,s)})
 }
 
 const hints={delay:'After publication',slip:'Each fill'}
@@ -88,9 +94,9 @@ export function model(ctx,r) {
 }
 
 // The verdict on chance stands with the result it qualifies.
-function luckTest(r) {
+export function luckTest(r) {
   const luck=edgeSentence(edgeTest(asBets(r.rows)))
-  return `<p class="luck"><b>Luck test.</b> ${luck} This assumes one version was tried. If you tried 20 settings and kept the best, it needs 20 times the evidence.</p>`
+  return `<p class="luck"><b>Luck test.</b> <strong>${luck}</strong> <span>This assumes one version was tried. If you tried 20 settings and kept the best, it needs 20 times the evidence.</span></p>`
 }
 
 export function resultPanel(ctx,r,rules='') {
@@ -108,15 +114,12 @@ export function resultPanel(ctx,r,rules='') {
     <button type="button" class="btn open-probe">Inspect ${icon('arrow',14)}</button>
   </div>`:'<div class="price-probe" hidden></div>'
   const signal=ctx.view==='signals'
-  const impact=signal&&ctx.experiment
-  const foot = `<div class="chart-foot"><span>${s.n} scored</span>
-    ${s.total-s.n?`<button data-action="unscored">${s.total-s.n} unscored</button>`:'<span>0 unscored</span>'}
-    ${r.skipped ? `<span>${r.skipped} skipped messages</span>`:''}
-    <button data-action="${impact?'review-costs':'units'}">${impact?'Compare exits':'What is R?'}</button>
-    ${signal?`<button class="push" type="button" data-action="import">${icon('lock',14)}Drop CSV or Telegram JSON</button>`:''}</div>`
-  const plot = card(ctx.chart==='drawdown'?'Net drawdown':active==='3d'?'Cumulative result by cost level':'Cumulative result',
-    outcomeLine(ctx,s)+(active==='3d'?levelsSlot:frame)+probe+luckTest(r)+foot,`<div class="segmented" role="group" aria-label="Chart view">${buttons}</div>`,'plot-panel')
-  return `<div class="stage${signal?' workbench':''}">${plot}${rules}${model(ctx,r)}</div>`+metrics(s)+
+  const title=ctx.chart==='drawdown'?'Net drawdown':active==='3d'?'Cumulative result by cost level':'Cumulative result'
+  const chart=`<div class="result-chart">${active==='3d'?levelsSlot:frame}${probe}</div>`
+  const plot=card(title,`<div class="result-body">${outcomeLine(ctx,r)}${chart}</div>`+(signal?luckTest(r):''),
+    `<div class="segmented" role="group" aria-label="Chart view">${buttons}</div>`,'plot-panel'+(signal?' instrument':''))
+  // Strategy Lab leads with its own holdout, so its controls come first here.
+  return `<div class="stage${signal?' workbench':''}">${signal?plot+model(ctx,r):rules+model(ctx,r)+plot}</div>`+metrics(s)+
     (s.n<30 ? note('Fewer than 30 scored signals. Treat these results as a small sample.'):'')
 }
 
@@ -188,25 +191,20 @@ export function detail(x,market=null) {
 }
 
 export function strategyControls(ctx) {
-  const {rule,length,reward,stopBps,fraction,riskPct}=ctx.controls
+  const {rule,length,reward,stopBps,riskPct}=ctx.controls
   const rules=[]
   if(ctx.data.signals.length) rules.push(['import','Supplied signals'])
   if(ctx.data.market.step) rules.push(['breakout','Range breakout'],['reversion','Fade breakout'],['cross','Mean crossover'])
   const select=`<select id="rule" aria-label="Strategy rule">${rules.map(([k,v])=>option(k,v,rule)).join('')}</select>`
   return `<section class="panel rules"><div class="card-head"><h2>Strategy rules</h2>${select}</div><div class="rule-fields">
     ${rule!=='import'?slider('length','Lookback',3,50,1,length,' bars')+slider('stopBps','Stop distance',5,150,1,stopBps,' bps')+slider('reward','Target',0.5,5,0.1,reward,'R'):''}
-    ${ctx.labPane==='periods'?'':slider('fraction','Later holdout',15,50,5,Math.round(fraction*100),'%')}
     ${ctx.labPane==='paths'?'':slider('riskPct','Stress risk per trade',0.1,5,0.1,riskPct,'%')}</div>
     <p class="helper">${rule==='import'?'Reuses the current signals and execution settings.':rule==='cross'?'Enter after the close crosses the mean of previous closes.':
       'Enter '+(rule==='reversion'?'against':'with')+' a close outside the previous high–low range.'} Adjusting a rule after you see the holdout makes the result exploratory.</p></section>`
 }
 
 export function research(r) {
-  const { split, stress, regimes, sensitivity }=r
-  const periods = [['Earlier',split.train],['Later',split.test]].map(([label,x])=>tr([label,x.n,percent(x.rate),multiple(x.avg)])).join('')
-  const a=card('Chronological holdout',statsTable(['Period','Scored','Wins','Avg. net'],periods)+
-    `<p class="helper">${split.cutoff==null?'No entries.':'Split at '+stamp(split.cutoff)+' UTC.'} ${split.purged} earlier outcomes excluded at the boundary.</p>`,
-    badge(split.status,'neutral'))
+  const { stress, regimes, sensitivity }=r
   const b=card('Execution sensitivity',statsTable(['Costs and delay','Scored','Avg. net','Drawdown'],
     sensitivity.map(x=>tr([x.name,x.n,multiple(x.avg),x.n?multiple(-x.drawdown):'–'])).join(''))+
     '<p class="helper">The delayed case waits one extra bar or 30 seconds for ticks. Observed bid/ask spreads remain in every tick test.</p>')
@@ -221,5 +219,5 @@ export function research(r) {
     <div><dt>5th to 95th percentile</dt><dd>${percent(stress.p05)} to ${percent(stress.p95)}</dd></div></dl>
     <p class="helper">1,000 resampled paths of ${stress.horizon} sequential trades. Overlapping exposure and margin are excluded.</p>`:
     '<p class="empty">At least 10 scored results are required.</p>',badge('Simulation','neutral'))
-  return `<div class="grid-two">${a+b+c+d}</div>`
+  return `<div class="grid-three">${b+c+d}</div>`
 }

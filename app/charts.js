@@ -1,10 +1,10 @@
-import { day, time, exact, price, multiple, amount, percent, escape } from './ui.js'
+import { day, time, exact, price, multiple, amount, cash, change, percent, escape } from './ui.js'
 import { niceScale } from './scale.js'
 
 // Colours live in base.css. A line's role is its class.
 export const frame = '<div class="plot" tabindex="0" role="group" aria-label="Interactive chart. Use left and right arrow keys to inspect values."></div>'
 const formats = { r:v=>multiple(v,false), pct:percent, money:amount, candle:price }
-const signed = { r:v=>multiple(v), pct:percent, money:amount }
+const signed = { r:v=>multiple(v), pct:change, money:cash }
 
 export function chartData(ctx,r) {
   if (ctx.view === 'replay') {
@@ -13,7 +13,7 @@ export function chartData(ctx,r) {
       lines:[], levels:r.position?.signal, fill:r.position?.entry, step:ctx.data.market.step }
   }
   if (ctx.view === 'risk') {
-    return { points:r.series, format:'pct',lines:[['equity','Equity','ink-main'],['balance','Balance','ink-second']] }
+    return { points:r.series, format:'pct',gap:r.series.every(p=>Number.isFinite(p.equity)&&Number.isFinite(p.balance)),lines:[['equity','Equity','ink-main'],['balance','Balance','ink-second']] }
   }
   if (ctx.view === 'journal') {
     return { points:r.series, format:'money',lines:[['net','Net P&L','ink-main']] }
@@ -30,7 +30,7 @@ export function chartData(ctx,r) {
 
 export function legend(data) {
   return '<div class="legend">'+data.lines.map(([,name,ink])=>
-    '<span><i class="'+ink+'"></i>'+name+'</span>').join('')+'</div>'
+    '<span><i class="'+ink+'"></i>'+name+'</span>').join('')+(data.gap?'<span><i class="gap"></i>Equity below balance</span>':'')+'</div>'
 }
 
 function axisLabel(v,format) {
@@ -144,7 +144,7 @@ export function plot(el,data,openRow=null,practice=null) {
   const svg=['<svg width="100%" height="100%" viewBox="0 0 '+width+' '+height+'" aria-hidden="true">']
   for(const v of rows)svg.push('<path class="'+(v===0?'zero':'grid')+'" d="M'+left+' '+y(v)+'H'+right+'"/>',
     '<text x="'+(left-10)+'" y="'+(y(v)+4)+'" text-anchor="end">'+axisLabel(v,format)+'</text>')
-  const ticks=Math.min(points.length,Math.max(2,Math.floor(size/96)))
+  const ticks=Math.min(points.length,Math.max(3,Math.floor(size/96)))
   const singleDay = points.at(-1).t-points[0].t<86400000
   for(let i=0;i<ticks;i++) {
     const index=Math.round(i*(points.length-1)/(ticks-1||1))
@@ -176,6 +176,11 @@ export function plot(el,data,openRow=null,practice=null) {
       // The band between the two lines is the cost, drawn at true size.
       const edge=shape([...points].reverse(),main,i=>x(points.length-1-i),y,size).replace('M','L')
       svg.push('<path class="cost-band" d="'+shape(points,'gross',x,y,size)+edge+'Z"/>')
+    } else if(data.gap&&whole){
+      // Where equity stands below balance, the space between them is open loss.
+      const low=points.map((p,i)=>({...p,low:Math.min(p.equity,p.balance)}))
+      const edge=shape([...low].reverse(),'low',i=>x(points.length-1-i),y,size).replace('M','L')
+      svg.push('<path class="gap-band" d="'+shape(points,'balance',x,y,size)+edge+'Z"/>')
     } else if(main==='drawdown'&&whole)svg.push('<path class="loss-band" d="'+path+'L'+right+' '+y(0)+'L'+left+' '+y(0)+'Z"/>')
     for(let j=lines.length-1;j>=0;j--) {
       const [key,,ink]=lines[j]
