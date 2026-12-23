@@ -3,6 +3,8 @@ HolyGrail
 
 [Open HolyGrail](https://naimkatiman.github.io/holygrail/) · [HolyGrail in 30 seconds](https://naimkatiman.github.io/trading/holygrail/) · [Use Lite without WebGL](https://naimkatiman.github.io/holygrail/?lite=1) · [Download V21 for offline use](https://github.com/naimkatiman/holygrail/releases/download/hg-v21/HolyGrail.html) · [Browse all 21 versions](docs/releases.md)
 
+> **New here? Start with [TradingRail](https://github.com/naimkatiman/tradingrail).** It continues HolyGrail and gets the new features. HolyGrail still works as it is.
+
 Would a published trade have worked at the price available when you could act?
 
 HolyGrail replays time-stamped signals against a price history. See the cost of execution, inspect a trade at its recorded time, or try a different assumption. The workbench runs in your browser with no broker login, API key or subscription. It places no orders.
