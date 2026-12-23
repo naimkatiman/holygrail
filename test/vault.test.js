@@ -1,22 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { layers } from '../app/vault-scene.js'
-import { extremes } from '../app/vault.js'
+import { extremes, vaultPanel } from '../app/vault.js'
 import { copyRisk } from '../lib/portfolio.js'
-import { ingot } from '../lib/ingot.js'
+import { example } from '../lib/examples.js'
 
-test('heights preserve fractional balances and share a true zero',()=>{
- for (const v of [0,1,35.1,499.999,500,1000]){
-   const segments=layers(v,1000)
-   assert.ok(segments.length<=20)
-   assert.ok(Math.abs(segments.reduce((sum,p)=>sum+p.h,0)-v/1000*3)<1e-10)
- }
- assert.equal(layers(0,1000).length,0)
- assert.throws(()=>layers(-1,1000))
- assert.throws(()=>layers(5,4))
- assert.equal(ingot.length,126*9)
- assert.ok(ingot.every(Number.isFinite))
-})
 test('largest open loss, worst linked drawdown and cash flow locate the correct raw samples',()=>{
  const points=[[100,100,0],[90,65,0],[200,155,110],[180,180,-20]]
    .map(([balance,equity,flow],t)=>({t,balance,equity,flow}))
@@ -28,4 +15,14 @@ test('largest open loss, worst linked drawdown and cash flow locate the correct 
  assert.equal(result.latest,3)
  const mixed=points.concat({t:4,equity:-11,balance:85,flow:0})
  assert.equal(extremes(mixed,copyRisk(mixed).series).min,-11)
+})
+
+test('the balance and equity amounts are not hidden inside a picture',()=>{
+ const {equity}=example()
+ const html=vaultPanel({data:{equity}},copyRisk(equity))
+ const pair=html.match(/<div class="vault-pair"[^>]*>/)[0]
+ assert.match(pair,/role="group"/)
+ assert.match(pair,/aria-label="[^"]+"/)
+ assert.doesNotMatch(html,/role="img"/)
+ for(const key of ['balance','equity','gap'])assert.ok(html.includes('<b data-'+key+'>'))
 })

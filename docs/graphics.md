@@ -1,19 +1,41 @@
-Offline graphics
-================
+Charts and 3D views
+===================
 
-HolyGrail uses a local subset of [Three.js](https://github.com/mrdoob/three.js) 0.187.0 under the MIT license. The copyright and permission notice are in lib/three.js and the embedded module. The build needs no network or external assets.
+Every chart is drawn as SVG by this repository. There is no graphics library, model file or WebGL. The build needs no network or external assets.
 
-The spread dial is original geometry. Its 48 grip flutes, scale marks and recessed indicator are modeled in models/dial.sculta. The editable model is in millimeters. A strict export from [Sculta](https://github.com/wrong-nebula/sculta) 0.4.7 produces the indexed triangles for a display model. Sculta is a separate build tool. Its executable and WASM code are not embedded. The instrument is intended for the screen and has no fabrication certification.
+Each screen opens with one dark green panel that answers its own question. Tables and controls stay light. The panel's colours are the same tokens with other values, set by the `instrument` class in app/base.css, and printing uses the light values.
 
-Maintainers can regenerate the pinned outputs with separately installed tools. Set THREE_ROOT and ESBUILD_ROOT to the absolute package folders for three 0.187.0 and esbuild 0.21.5. Set SCULTA_CLI to the absolute path of sculta-3d 0.4.7 bin/sculta.mjs. Then run
+| Screen | Question | Lead chart |
+| --- | --- | --- |
+| SignalProof | What is left after costs? | Result before and after costs on one scale, with the cost shaded |
+| Strategy Lab | Do the results hold up later? | The running average of the earlier and later sample over every result, with each sample's share of results at the same height |
+| TraderDNA | Did size increase after a loss? | Each position as a multiple of its prior median size |
+| CopyRisk | Did the balance hide open losses? | Equity and balance, with equity below balance shaded |
+| MarketReplay | What would I do next? | The candles revealed so far |
 
-    node scripts/three.mjs
-    node scripts/dial.mjs --check
+Flat charts are the default. In SignalProof and TraderDNA, arrow keys, a slider and a finger or pointer all move the same marker. In Strategy Lab they move the split between the samples.
 
-Omit --check to regenerate the dial. The script validates topology and places intermediate studio previews under dist/instrument. End users can use the committed output directly.
+One mark is shared by every tool: the caliper, in app/caliper.js. It spans two values at their true distance and names it.
 
-The flat chart remains available with keyboard inspection. The spatial view places both data edges on the same numerical scale. The tilt changes how the cut face catches the light. No hidden practice observations enter the visible geometry.
+| Screen | The caliper measures |
+| --- | --- |
+| SignalProof | The cost at the chosen exit, or the deepest decline |
+| Strategy Lab | The change from the earlier to the later average, and 0R to the chosen scenario on the cost surface |
+| TraderDNA | From the prior median, 1×, to the size of the chosen position |
+| CopyRisk | Balance down to equity at the largest floating loss |
+| MarketReplay | 1R: the stop distance around the last price, or from entry to stop |
 
-The original account comparison bars use models/ingot.sculta. Use node scripts/ingot.mjs --check with the same SCULTA_CLI to verify the 126-triangle asset. The bars represent a relative height at a single timestamp. They are not currency denominations or a claim about holdings.
+The space between two lines is ruled with one upright per observation, so it stays exact and does not outweigh the result. In Strategy Lab a dense row of results is named only when at least five targets or stops end within one narrow band. The cost grid and the cost surface both draw the break-even line.
 
-The interactive public-record example uses three instances of models/link.sculta. Rebuild the original swept link with node scripts/link.mjs, then use node scripts/link.mjs --check. Both mesh generators enforce the Sculta version and verify the watertight topology. The highlighted link is the selected example. Changing a value tests the same local check used with supplied files.
+Four views have a 3D option beside the flat one. In each of them depth is data, never decoration:
+
+| View | Across | Depth | Height |
+| --- | --- | --- | --- |
+| 3D by cost, SignalProof and Strategy Lab | Time | Multiple of your spread and slippage, 0× to 2×. With bid/ask ticks, slippage only | Cumulative R |
+| Cost surface | Spread | Entry delay | Average R per signal |
+| Stress, 3D curves | Trade number | Drawdown rank | Change in capital |
+| Trading week | Weekday | Entry window | Net result |
+
+app/space.js holds the one projection they share. It is orthographic, so equal values keep equal heights at any depth and any turn, and turning never changes the scale. Drag sideways, use the slider or press Face front. A vertical swipe still scrolls the page. The tests in test/space.test.js check equal heights, the turn limits and that the 1× and 2× cost levels equal separate replays.
+
+Lite hides the 3D options and keeps the flat charts. Hidden practice observations never enter a chart.

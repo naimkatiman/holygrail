@@ -1,4 +1,4 @@
-import { names, multiple, amount, percent } from './ui.js'
+import { names, multiple, amount, cash, change, percent } from './ui.js'
 
 // Build the image from a fixed list of aggregates. Never pass source labels,
 // timestamps, symbols or individual orders to the canvas.
@@ -8,15 +8,15 @@ export function cardInfo(view,demo,r,counts) {
     const n=r.series.length
     const linked=r.series.filter(x=>Number.isFinite(x.dd)).length
     return {...base,title:counts?'Observations':'Adjusted equity change',
-      value:counts?String(n):percent(r.equityReturn),negative:!counts&&r.equityReturn<0,
+      value:counts?String(n):change(r.equityReturn),negative:!counts&&r.equityReturn<0,
       gauge:'Below balance',part:r.under,total:n,
       details:counts?[['Equity below',r.under],['At or above',n-r.under],['Linked samples',linked]]:
-        [['Equity drawdown',percent(-r.maxDD)],['Balance drawdown',percent(-r.balanceDD)],['Max open loss',amount(r.worstFloat)]],
+        [['Equity drawdown',percent(-r.maxDD)],['Balance drawdown',percent(-r.balanceDD)],['Max open loss',cash(-r.worstFloat||0)]],
       foot:counts?'Observed snapshots only':n+' snapshots · Account currency · Snapshots only'}
   }
   if(view==='journal'){
     const n=r.rows.length
-    return {...base,title:counts?'Closed positions':'Reported net result',value:counts?String(n):amount(r.net),
+    return {...base,title:counts?'Closed positions':'Reported net result',value:counts?String(n):cash(r.net),
       negative:!counts&&r.net<0,gauge:'Positive',part:r.wins,total:n,
       details:counts?[['Positive',r.wins],['Zero or loss',n-r.wins],['Flagged',r.flagged]]:
         [['Positions',n],['Drawdown',amount(-r.drawdown)],['Flagged',r.flagged]],

@@ -1,4 +1,4 @@
-import { amount,escape,icon,option,price,stamp,tone } from './ui.js'
+import { cash,escape,icon,option,price,stamp,tone } from './ui.js'
 import { positionContext } from '../lib/portfolio.js'
 
 const labels={ quick:'Larger after loss',size:'≥ 2× median',stop:'No recorded stop',all:'All positions' }
@@ -9,7 +9,7 @@ function historyPlot(entry, history) {
   const max=Math.max(...rows.map(x=>x.lots))
   const bars=rows.map((tr,index)=>{
     const active=index===history.length
-    const label=stamp(tr.t)+' UTC · '+price(tr.lots)+' lots · '+amount(tr.net)
+    const label=stamp(tr.t)+' UTC · '+price(tr.lots)+' lots · '+cash(tr.net)
     return `<span class="size-column ${active?'current':''}" style="--h:${tr.lots/max*100}%" title="${escape(label)}"></span>`
   }).join('')
   const marker=entry.baseline?`<span class="typical" style="bottom:${entry.baseline/max*100}%"><b>Median ${price(entry.baseline)}</b></span>`:''
@@ -46,7 +46,7 @@ export function patternPanel(ctx,r) {
     <h2>Trade sequence</h2>
     <div class="event">
       <small>Last ${escape(e.symbol)} close</small>
-      <strong class="${tone(prior?.net)}">${prior?amount(prior.net):'–'}</strong>
+      <strong class="${tone(prior?.net)}">${prior?cash(prior.net):'–'}</strong>
       <span>${prior?stamp(prior.t)+' UTC · '+price(prior.lots)+' lots':'No prior close'}</span>
     </div>
     <div class="elapsed">${icon('clock',15)} ${prior?minutes(elapsed)+' later':'First observed entry'}</div>
@@ -56,7 +56,7 @@ export function patternPanel(ctx,r) {
       <span class="entry-sizes">${compared}${vsMedian?' · '+vsMedian:''}</span>
     </div>
     <div class="event end"><small>Closed result</small>
-      <strong class="${tone(e.net)}">${amount(e.net)}</strong>
+      <strong class="${tone(e.net)}">${cash(e.net)}</strong>
       <span>${stamp(e.t)} UTC</span>
     </div>
     <small>${ratio==null?'Five earlier closes are needed for a size comparison.':e.flags.map(k=>labels[k]).join(' · ')||'No pattern flagged.'}</small>

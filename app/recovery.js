@@ -37,14 +37,13 @@ function seriesShape(series,end,episode){
   const rebound=x(episode.end)-x(episode.trough)
   return `<div class="submersion">
     <svg viewBox="0 0 900 204" preserveAspectRatio="none" role="img" aria-label="Cash-flow-adjusted equity decline below previous peaks, by elapsed time">
-     <defs><linearGradient id="sink" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#fdd385" stop-opacity=".16"/><stop offset="1" stop-color="#ff805f" stop-opacity=".9"/></linearGradient></defs>
-     <rect x="${x(episode.peak)}" width="${fall}" height="204" fill="#ffad76" opacity=".16"/>
-     <rect x="${x(episode.trough)}" width="${rebound}" height="204" fill="${episode.recovered==null?'#a7b9c1':'#75ebc4'}" opacity=".18"/>
-     <path d="M${x(episode.trough)} 0v204" stroke="#fee5bf" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/>
-     <path d="M0 12H900" stroke="#91e8c0" stroke-width="2"/>
-     <path d="M0 101H900M0 190H900" stroke="#91e8c0" stroke-dasharray="4 6" opacity=".28"/>
-     <path d="${path}L900 12H0Z" fill="url(#sink)"/>
-     <path d="${path}" stroke="#ffc69a" fill="none" stroke-linejoin="round" stroke-width="2" vector-effect="non-scaling-stroke"/>
+     <rect x="${x(episode.peak)}" width="${fall}" height="204" class="phase-fall"/>
+     <rect x="${x(episode.trough)}" width="${rebound}" height="204" class="${episode.recovered==null?'phase-open':'phase-rise'}"/>
+     <path d="M${x(episode.trough)} 0v204" class="phase-low"/>
+     <path class="zero" d="M0 12H900"/>
+     <path d="M0 101H900M0 190H900" class="grid"/>
+     <path d="${path}L900 12H0Z" class="loss-band"/>
+     <path d="${path}" class="line ink-loss"/>
     </svg>
     <span class="depth-zero">Peak</span><span class="depth-half">${percent(-episode.maximum/2)}</span>
     <span class="depth-max">${percent(-episode.maximum)}</span>
@@ -64,22 +63,22 @@ export function recoveryPanel(ctx,r){
   const label=i=>(i+1)+' · '+day(r.series[ranked[i].trough].t)+' · '+percent(-ranked[i].depth)
   const options=ranked.slice(0,100).map((t,i)=>option(i,label(i),idx))
   if(idx>=100)options.push(option(idx,label(idx),idx))
-  return `<section class="panel recovery" id="recovery">
+  return `<section class="panel split recovery" id="recovery">
    <div class="recovery-plot">
-    <div class="drop-head"><h2>Below the peak</h2><span>Adjusted equity</span></div>
-    <div class="recovery-sample" aria-live="polite"><strong></strong><span></span></div>
+    <div class="card-head"><div><h2>Below the peak</h2><p class="card-note">Cash-flow-adjusted equity</p></div>
+      <div class="recovery-sample" aria-live="polite"><strong></strong><span></span></div></div>
     ${seriesShape(r.series,end,{...e,maximum:ranked[0].depth})}
     <div class="depth-navigation"><label for="probe">Inspect observation</label>
       <input id="probe" type="range" min="0" max="${end}" value="${e.trough}" step="1">
-      <button type="button" id="inspect-balance">View balance ${icon('arrow',15)}</button>
+      <button type="button" class="btn" id="inspect-balance">View balance ${icon('arrow',15)}</button>
     </div>
     <small>Shading follows the selected period. Cash flows excluded.</small>
    </div>
    <div class="episode">
-    <div class="drop-head"><h2>Recovery</h2>
+    <div class="card-head"><h2>Recovery</h2>
       <select aria-label="Choose a drawdown" id="cycle">${options.join('')}</select>
     </div>
-    <div class="episode-choice">
+    <div class="presets episode-choice" role="group" aria-label="Choose a decline">
       <button type="button" data-cycle="0" aria-pressed="${idx===0}">Deepest</button>
       <button type="button" data-cycle="${slowest}" ${slowest==null?'disabled':''} aria-pressed="${idx===slowest&&slowest!==0}">${slowest===0?'Also slowest':'Slowest recovery'}</button>
     </div>

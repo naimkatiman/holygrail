@@ -1,7 +1,7 @@
 HolyGrail
 =========
 
-[Open HolyGrail](https://naimkatiman.github.io/holygrail/) · [HolyGrail in 30 seconds](https://naimkatiman.github.io/trading/holygrail/) · [Use Lite without WebGL](https://naimkatiman.github.io/holygrail/?lite=1) · [Download V21 for offline use](https://github.com/naimkatiman/holygrail/releases/download/hg-v21/HolyGrail.html) · [Browse all 21 versions](docs/releases.md)
+[Open HolyGrail](https://naimkatiman.github.io/holygrail/) · [HolyGrail in 30 seconds](https://naimkatiman.github.io/trading/holygrail/) · [Use Lite with flat charts only](https://naimkatiman.github.io/holygrail/?lite=1) · [Download V21 for offline use](https://github.com/naimkatiman/holygrail/releases/download/hg-v21/HolyGrail.html) · [Browse all 21 versions](docs/releases.md)
 
 Would a published trade have worked at the price available when you could act?
 
@@ -28,7 +28,7 @@ Open http://127.0.0.1:4173 in your browser. To build a self-contained copy, run 
 
     npm run build
 
-Lite uses flat charts throughout the workspace. It works with keyboard navigation, has a dated exit selector and skips WebGL initialization. To start in this mode, add ?lite=1 before the route fragment.
+Lite uses flat charts throughout the workspace. It works with keyboard navigation, has a dated exit selector and hides the 3D options. To start in this mode, add ?lite=1 before the route fragment.
 
 Five tools
 ----------
@@ -76,7 +76,7 @@ Before interpreting a chart
 
 The included examples use artificial paths. No result establishes a profitable strategy, a safe account, an independently verified publication time or actual fills. This is research software. Past and simulated outcomes cannot predict future returns.
 
-[Design brief](docs/PROMPT.md) · [Original Sculta models and Three.js graphics](docs/graphics.md) · [File formats and methodology](docs/methodology.md) · [How to contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Design brief](docs/PROMPT.md) · [Charts and 3D views](docs/graphics.md) · [File formats and methodology](docs/methodology.md) · [How to contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 Run the test suite with npm test. The license covers this software. Third-party datasets and user files keep their own terms.
 

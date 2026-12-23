@@ -93,7 +93,7 @@ export function dialogContent(action,ctx,r,index) {
     case 'review-attempt':return ['Practice review',attemptReview(r.history,index,ctx.data.market)]
     case 'detail':return ['Signal '+escape(r.rows[index].id),detail(r.rows[index],ctx.data.market)]
     case 'source':return ['Choose a dataset',`<p>Switching datasets clears the current files and practice session. Export a report first if you need a record.</p>
-      <div class="choices">${['XAUUSD','BTCUSDT'].map((key,i)=>`<button data-action="sample" data-key="${key}">${icon(i?'btc':'gold',22)} <span>${key}<small>${i?'Bitcoin / Tether':'Gold / US dollar'} · Synthetic</small></span>${icon('right')}</button>`).join('')}
+      <div class="choices">${['XAUUSD','BTCUSDT'].map((key,i)=>`<button data-action="sample" data-key="${key}"><span>${key}<small>${i?'Bitcoin / Tether':'Gold / US dollar'} · Synthetic</small></span>${icon('right')}</button>`).join('')}
       ${button('import','Import your files','import')}</div>`]
     case 'patterns':return ['How we flag positions',`<p>Compare lots with the median of up to 20 positions in the same market closed before the next entry. At least five earlier positions are required.</p>
       <p>The size flag means at least twice that median. A larger entry after loss needs at least 1.5 times the median and an entry within 15 minutes of a loss.</p>
@@ -155,7 +155,7 @@ export function openDialog(el,action,ctx,r,index) {
   if(action==='review-attempt')bindAttempt(el,r.history[index],ctx.data.market)
   if (!el.open) el.showModal()
   if(action==='review-costs')bindImpact(el,ctx,r)
-  if(action==='records')connectTour(el,ctx.lite)
+  if(action==='records')connectTour(el)
   if(action==='export')connectCard(el,ctx,r)
   el.scrollTop=0
   el.querySelector('.small').focus()

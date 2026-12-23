@@ -11,9 +11,6 @@ const paths = {
   export:'M12 3v13m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
   down:'M6 9l6 6 6-6',right:'m9 6 6 6-6 6',left:'m15 6-6 6 6 6',menu:'M3 5h18M3 12h18M3 19h18',
   close:'m6 6 12 12M6 18 18 6', plus:'M4 12h16M12 4v16',
-  calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2',
-  gold:'M3 17l3-9h8l4 9H3Zm11-9h3l4 9h-3M5 12h10',
-  btc:'m9 4 8 2a3 3 0 1 1-2 6l-7-2m7 2a3 3 0 0 1-1 7l-9-2m6-13L7 17m6-14-1 2m4-1-.5 2M10 18l-.5 2m4-1-.5 2',
   settings:'M4 6h10m4 0h2M4 12h3m4 0h9M4 18h8m4 0h4M14 4v4m-6 2v4m6 2v4',
   reset:'M4 10a8 8 0 1 1 1 7M4 4v6h6',check:'m5 12 4 4L19 6',
   chart:'M4 4v16h17M7 15l5-5 3 3 6-7',
@@ -29,10 +26,10 @@ const paths = {
   clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2',
   stack:'m3 7 9-4 9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4',
   target:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-5 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
-  bars:'M5 19V9m7 10V4m7 15v-6'
+  bars:'M5 19V9m7 10V4m7 15v-6',minus:'M4 12h16'
 }
 export function icon(key,size=18) {
-  return '<svg class="icon" aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>'
+  return '<svg class="icon" aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>'
 }
 export const names = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA', risk:'CopyRisk', replay:'MarketReplay' }
 export function escape(value) {
@@ -40,9 +37,12 @@ export function escape(value) {
 }
 
 const num = new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
-export const amount = n => !Number.isFinite(n) ? '–' : num.format(n)
+export const amount = n => !Number.isFinite(n) ? '–' : num.format(n).replace('-','−')
 export const multiple = (n, sign=true) => !Number.isFinite(n) ? '–' : (sign && n>0 ? '+' : '') + amount(n) + 'R'
-export const percent = n => !Number.isFinite(n) ? '–' : (n*100).toFixed(1) + '%'
+export const percent = n => !Number.isFinite(n) ? '–' : (n*100).toFixed(1).replace('-','−') + '%'
+// Money and returns that are a gain or a loss always carry a sign.
+export const cash = n => (n>0?'+':'')+amount(n)
+export const change = n => (n>0?'+':'')+percent(n)
 export const tone = n => n > 0 ? 'up' : n < 0 ? 'down' : ''
 const dateFormat = new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',timeZone:'UTC'})
 const dateLong = new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'})
@@ -80,3 +80,25 @@ export function statsTable(headers,body) {
 export const tr = cells => '<tr>'+cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>'
 export const note = text => '<div class="note">'+icon('info',16)+'<span>'+text+'</span></div>'
 export const badge = (text,cls='') => '<span class="tag '+cls+'">'+text+'</span>'
+
+// One precise control for every adjustable number: type it, step it or drag it.
+// The range input holds the value. The number field mirrors it.
+export function control({id,label,min,max,step,value,unit='',hint='',name=label,attrs=''}) {
+  const pct=(value-min)/(max-min)*100
+  const nudge=(dir,ico,word)=>`<button type="button" id="${dir>0?'inc':'dec'}-${id}" data-action="nudge" data-for="${id}" data-dir="${dir}"
+    aria-label="${word} ${name.toLowerCase()} by ${step}${unit}">${icon(ico,14)}</button>`
+  return `<div class="slider">
+    <label for="num-${id}">${label}${hint?'<small class="rate-hint">'+hint+'</small>':''}</label>
+    <span class="stepper">${nudge(-1,'minus','Decrease')}<span class="figure"><input type="number" id="num-${id}" data-range="${id}"
+      inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${value}">${unit?'<i>'+unit.trim()+'</i>':''}</span>${nudge(1,'plus','Increase')}</span>
+    <input type="range" id="${id}" aria-label="${name}${unit?', '+unit.trim():''}" ${attrs} style="--pct:${pct}%" min="${min}" max="${max}" step="${step}" value="${value}">
+  </div>`
+}
+
+// Show a range value on its track and in the matching number field. A field
+// that is being typed in keeps its text until the change is committed.
+export function mirror(range,force=false) {
+  range.style.setProperty('--pct',100*(range.value-range.min)/(range.max-range.min||1)+'%')
+  const field=document.getElementById('num-'+range.id)
+  if(field instanceof HTMLInputElement&&(force||field!==document.activeElement))field.value=range.value
+}

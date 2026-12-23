@@ -22,13 +22,13 @@ export function replay(ctx,r) {
   const interval=!market.step?from:openTime+' to '+(sameDate?stopTime:clock)
   const opts=ctx.controls.costs
   const review=(i,label)=>`<button type="button" class="review-link" data-action="review-attempt" data-index="${i}">${label} ${icon('right',14)}</button>`
-  const quote=`<header class="desk-quote">
+  const quote=`<header class="desk-quote instrument">
     <div><small>${escape(market.symbol)} · ${market.step?'Close':'Midpoint'}</small>
       <strong>${price(last.c)}</strong>
       <time datetime="${new Date(last.t+(market.step||0)).toISOString()}" title="${market.step?'Close ':'Tick '}${clock}">${interval}</time></div>
     <div class="desk-stat">
       <small>${signal?'Entry '+price(position.entry):'Simulated position'}</small>
-      <b class="${signal&&signal.dir===1?'up':signal?'down':''}">${side}</b>
+      <b>${side}</b>
       ${r.history.length?review(r.history.length-1,'Review '+(r.history.at(-1).net==null?'attempt':multiple(r.history.at(-1).net))):'<small>No scored exits</small>'}
     </div>
   </header>`
@@ -39,13 +39,12 @@ export function replay(ctx,r) {
     <select id="speed" aria-label="Playback speed">${[1,2,5].map(x=>'<option '+(ctx.speed===x?'selected':'')+' value="'+x+'">'+x+'×</option>').join('')}</select>
   </div>`
   const total=market.bars.length
-  const graph=`<section class="desk-glass" aria-label="Revealed market history">
+  const graph=`<section class="desk-glass instrument" aria-label="Revealed market history">
     <div class="desk-chartbar">
       <div><span class="desk-status">${atEnd?'Finished':ctx.playing?'Playing':'Paused'}</span>
         <span>Revealed <b data-revealed="${r.cursor}">${r.cursor}</b> of ${total}</span>
       </div>
       <select aria-label="Visible observations" id="desk-window"></select>
-      <div class="segmented"><button type="button" data-depth>3D</button><button type="button" data-paper>2D</button></div>
     </div>
     <div class="desk-chart" data-proof="replay-plot">${frame}</div>
     <div class="desk-playbar" data-running="${Boolean(ctx.playing)}">${transport}</div>
