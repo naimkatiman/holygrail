@@ -21,13 +21,13 @@ Past mistakes
 
 2026-12-18. A signal inspector must label a closing price with its actual close time, not the start of the candle. Keep only the opening observation at an opening fill and replay the boundary cases in test/timeline.test.js.
 
-2026-12-18. A global 3D preference sent journal, account and practice prices to a mesh requiring gross and net R. Enforce the chart format and finite two-edge data before extrusion. Test every top-level view with real WebGL and forced fallback.
+2026-12-18. A global 3D preference sent journal, account and practice prices to a view requiring gross and net R. Enforce the chart format and finite two-edge data before drawing 3D by cost. Test every top-level view with 3D selected and in Lite.
 
 2026-12-18. Rebuilding the practice screen after each step dropped keyboard focus. Opening mobile navigation also left playback running behind it. Press Enter twice on Step, pause behind the menu and compare the chart and header when only unrevealed data changes.
 
 2026-12-18. A live cost change cleared the headline but left an old scored exit visible until pointer release. Replace the inspector even when no results exist. Drag across a one-to-zero-to-one scoring transition without dispatching change.
 
-2026-12-18. Crossing the doubled-cost limit moved the dial by 51 pixels during a drag. Keep the unavailable state in the existing control, show comparisons after the inputs, and track a gesture from its initial bounds. Verify a 16.7 to 3.3 to 10 bps gesture at 320, 390 and 1440 pixels.
+2026-12-18. Crossing the doubled-cost limit moved the cost control by 51 pixels during a drag. Keep the unavailable state in the existing control, show comparisons after the inputs, and track a gesture from its initial bounds. Verify a 16.7 to 3.3 to 10 bps gesture at 320, 390 and 1440 pixels.
 
 2026-12-18. A file edit during a slow price read could mix selections. Read files from the same submit snapshot and keep the form open if any input changes. In Lite, capture the visible ID before closing the tooltip. Test a delayed price read with a changed signal file and Enter on a hovered point when the slider is elsewhere.
 

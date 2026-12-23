@@ -3,6 +3,9 @@ import { caliper } from './caliper.js'
 import { niceScale } from './scale.js'
 import { badge,control,day,multiple,percent,stamp,tone } from './ui.js'
 
+// Display only. Saved reports fingerprint the original status, so it stays as it is in lib.
+const statusNames={'Positive holdout':'Later sample above zero'}
+
 // Preserve publication order in the display. Every row crossing the cutoff
 // stays out of the earlier score, even if its entry was known at the cutoff.
 export function periods(rows,fraction) {
@@ -93,7 +96,7 @@ function comparison(samples,split,boundary) {
   return `<div class="era-info"><table>
       <thead><tr><td></td><th scope="col"><i></i>Earlier sample</th><th scope="col"><i class="later"></i>Later sample</th></tr></thead>
       <tbody>${row('Average',average(split.train),average(split.test),'averages')}
-      <tr class="era-delta"><th scope="row">Change</th><td colspan="2">${badge(split.status,'neutral')}<b>${multiple(delta)}</b></td></tr>
+      <tr class="era-delta"><th scope="row">Change</th><td colspan="2">${badge(statusNames[split.status]??split.status,'neutral')}<b>${multiple(delta)}</b></td></tr>
       ${row('Positive',percent(split.train.rate),percent(split.test.rate))}
       ${row('Target exits',ended('target',false),ended('target',true))}
       ${row('Stop exits',ended('stop',false),ended('stop',true))}
