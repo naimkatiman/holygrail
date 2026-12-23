@@ -8,12 +8,14 @@ Each screen opens with one dark green panel that answers its own question. Table
 | Screen | Question | Lead chart |
 | --- | --- | --- |
 | SignalProof | What is left after costs? | Result before and after costs on one scale, with the cost shaded |
-| Strategy Lab | Do the results hold up later? | Every result in time order, split into the earlier and later sample |
+| Strategy Lab | Do the results hold up later? | The running average of the earlier and later sample over every result, with each sample's share of results at the same height |
 | TraderDNA | Did size increase after a loss? | Each position as a multiple of its prior median size |
 | CopyRisk | Did the balance hide open losses? | Equity and balance, with equity below balance shaded |
 | MarketReplay | What would I do next? | The candles revealed so far |
 
 Flat charts are the default. In SignalProof and TraderDNA, arrow keys, a slider and a finger or pointer all move the same marker. In Strategy Lab they move the split between the samples.
+
+A caliper marks where a headline figure was read: the cost at the last exit, the deepest decline and the snapshot with the largest floating loss.
 
 Four views have a 3D option beside the flat one. In each of them depth is data, never decoration:
 

@@ -303,10 +303,10 @@
   .price-probe { grid-template-columns:minmax(0,1fr) auto }
   .probe-controls { grid-column:1/-1 }
   .luck { grid-template-columns:230px minmax(0,1fr); gap:4px 20px; min-height:134px }
-  .split-panel .luck { grid-template-columns:290px minmax(0,1fr); min-height:134px }
-  .era-body { grid-template-columns:290px minmax(0,1fr); column-gap:16px }
-  .era-chart { grid-template-columns:42px minmax(0,1fr) 110px; column-gap:10px }
-  .era-info table { font-size:14px }
+  .split-panel .luck { grid-template-columns:310px minmax(0,1fr); min-height:134px }
+  .era-body { grid-template-columns:310px minmax(0,1fr); column-gap:16px }
+  .era-chart { grid-template-columns:36px minmax(0,1fr) 96px; column-gap:8px }
+  .era-info table { font-size:14px } .era-info :is(th,td):first-child { width:74px } .era-info .averages b { font-size:27px }
   .share-scale span:nth-child(2) { display:none }
 }
 @media(max-width:1180px) { .practice-desk { grid-template-columns:minmax(0,1fr) 300px } .probe-detail { min-width:0 } }
@@ -348,9 +348,6 @@
   .instrument.plot-panel .result-chart .plot { height:214px }
   .luck,.split-panel .luck { grid-template-columns:minmax(0,1fr); gap:4px; min-height:218px; padding-block:14px }
   .luck strong { font-size:20px } .split-panel .luck strong { font-size:22px } .luck span { font-size:16px }
-  /* The comparison comes first on a phone, its verdict right after it. */
-  .split-panel .luck { order:1; border-top:1px solid var(--line-2) }
-  .split-panel .era { border:0 }
   .era-body { grid-template-columns:minmax(0,1fr); grid-template-rows:none; padding-bottom:12px }
   .era-info :is(th,td) { padding-block:6px } .era-info .averages b { font-size:26px }
   .era-chart { grid-column:1; grid-row:auto; grid-template-columns:36px minmax(0,1fr) 84px; grid-template-rows:auto 200px auto; column-gap:8px }
@@ -395,3 +392,9 @@
 .result-chart .space-tools { padding-left:0 } .result-chart .space-tools small { width:100%; margin:0; padding-bottom:6px; font-size:14px; color:var(--ink-2) }
 .result-chart .level-readout { padding-left:0; font-size:14px }
 @media(max-width:699px) { .result-chart :is(.space-tools,.level-readout) { padding-inline:var(--pad) } }
+/* Where the first screen is short the comparison leads and its verdict follows. */
+@media(max-width:699px),(max-height:500px) {
+  .split-panel .luck { order:1; border-top:1px solid var(--line-2) }
+  .split-panel .era { border:0 }
+}
+@media(max-width:379px) { .era-chart .legend { gap:4px 9px; font-size:12.5px } .era-chart .legend i { margin-right:5px } }

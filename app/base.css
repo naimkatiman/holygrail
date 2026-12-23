@@ -5,7 +5,7 @@
   --brand:#0d5c46; --brand-dark:#084433; --brand-weak:#e7f0ec;
   --gain:#0f7551; --gain-weak:#dfeee6; --gain-mid:#9ccdb6; --gain-strong:#2f8f6b;
   --loss:#ad382a; --loss-weak:#f8e6e2; --loss-mid:#e3a99e; --loss-strong:#c8604e;
-  --cost:#87540f; --cost-weak:#f1e2c8; --band:#e6bd74; --gap:#dc8a7b; --second:#5b6671; --axis:#7d8883; --none:#b9c0bc; --focus:#1d5fc4;
+  --cost:#87540f; --cost-weak:#f1e2c8; --band:#efbb52; --gap:#dc8a7b; --second:#5b6671; --axis:#7d8883; --none:#b9c0bc; --focus:#1d5fc4;
   --space:16px; --pad:20px; --edge:28px; --rail:212px; --bar:56px; --hit:34px; --radius:4px;
   font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
   color:var(--ink); background:var(--page); font-variant-numeric:tabular-nums lining-nums;

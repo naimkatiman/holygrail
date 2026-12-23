@@ -145,7 +145,9 @@ svg .price-label.gain { fill:var(--gain) } svg .price-label.loss { fill:var(--lo
 .exit-pointer i { position:absolute; left:-.5px; width:9px; height:9px; border-radius:50%; background:var(--brand); border:1.5px solid var(--surface); transform:translate(-50%,-50%) }
 .caliper { fill:none; stroke:var(--ink); stroke-width:1.5 }
 svg .measure { font-size:14px; font-weight:600; fill:var(--ink); paint-order:stroke; stroke:var(--surface); stroke-width:4px; stroke-linejoin:round }
-.fee-span { position:absolute; width:5px; border:solid var(--cost); border-width:1px 1px 1px 0; pointer-events:none }
+/* Away from the last exit the bracket stands on the band itself. */
+.fee-span.inside { border-color:var(--ink) } .instrument .fee-span.inside { border-color:var(--surface) }
+.fee-span { position:absolute; width:5px; border:solid var(--cost); border-width:1.5px 1.5px 1.5px 0; pointer-events:none }
 .tooltip { position:absolute; z-index:2; top:14px; width:max-content; min-width:180px; max-width:240px; padding:9px 12px; background:var(--surface); border:1px solid var(--line-2); border-radius:var(--radius); font-size:13px; line-height:1.6; color:var(--ink-2); pointer-events:none }
 .tooltip b { font-weight:400; color:var(--ink-3) }
 .tooltip div { display:flex; justify-content:space-between; gap:16px }

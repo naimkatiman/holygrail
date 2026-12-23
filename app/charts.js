@@ -224,6 +224,7 @@ export function plot(el,data,openRow=null,practice=null) {
     if(!bracket)return
     const p=points[i],cost=y(p.net)-y(p.gross)
     bracket.hidden=cost<3
+    bracket.classList.toggle('inside',i<points.length-1)
     bracket.style.cssText='left:'+(x(i)+6)+'px;top:'+y(p.gross)+'px;height:'+cost+'px'
   }
   setBracket(points.length-1)
