@@ -11,7 +11,6 @@ const paths = {
   export:'M12 3v13m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
   down:'M6 9l6 6 6-6',right:'m9 6 6 6-6 6',left:'m15 6-6 6 6 6',menu:'M3 5h18M3 12h18M3 19h18',
   close:'m6 6 12 12M6 18 18 6', plus:'M4 12h16M12 4v16',
-  calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2',
   settings:'M4 6h10m4 0h2M4 12h3m4 0h9M4 18h8m4 0h4M14 4v4m-6 2v4m6 2v4',
   reset:'M4 10a8 8 0 1 1 1 7M4 4v6h6',check:'m5 12 4 4L19 6',
   chart:'M4 4v16h17M7 15l5-5 3 3 6-7',

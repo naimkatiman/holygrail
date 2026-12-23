@@ -146,3 +146,4 @@ footer { margin-top:28px; padding-top:14px; border-top:1px solid var(--line); fo
   #tools { position:fixed }
 }
 @media(prefers-reduced-motion:reduce) { *,*:before,*:after { transition:none!important; animation:none!important; scroll-behavior:auto!important } }
+@media(max-width:349px) { .brand img { display:none } }

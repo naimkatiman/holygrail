@@ -12,7 +12,7 @@
 .panel>.helper+.helper { padding-top:0; margin-top:-8px }
 .empty,.intro { padding:40px var(--pad); color:var(--ink-2) }
 .intro { display:grid; gap:12px; justify-items:start }
-.intro .icon { color:var(--brand) }
+.intro>.icon { color:var(--brand) }
 .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:max(36px,var(--hit)); padding:4px 14px; font-size:14px; font-weight:600; line-height:1.25; background:var(--surface); border:1px solid var(--line-2) }
 .btn:enabled:hover,.small:enabled:hover { background:var(--hover) }
 .btn:disabled { background:var(--sunk); border-color:var(--line) }
@@ -28,6 +28,7 @@
 .side { display:inline-flex; align-items:center; gap:5px; color:var(--ink-2) }
 .note { display:flex; gap:10px; padding:12px var(--pad); font-size:14px; color:var(--ink-2); background:var(--sunk); border:1px solid var(--line); border-radius:6px }
 .note .icon { margin-top:3px }
+:is(.panel,dialog) .note { padding:4px 0; background:none; border:0 }
 
 .segmented,.lab-modes,.presets,.map-filters { display:inline-flex; border:1px solid var(--line-2); border-radius:var(--radius); overflow:hidden; background:var(--surface) }
 .segmented button,.lab-modes button,.presets button,.map-filters button { min-height:var(--hit); min-width:44px; padding:0 13px; font-size:14px; color:var(--ink-2); border-radius:0; text-align:center; white-space:nowrap }
@@ -117,7 +118,6 @@ svg .end.ink-main { fill:var(--brand) } svg .end.ink-second { fill:#5b6671 } svg
 svg .direct { fill:var(--ink-2) }
 svg .direct tspan { font-size:15px; font-weight:600; fill:var(--ink) }
 svg .direct.ink-main tspan,svg .direct.ink-main { fill:var(--brand) }
-svg .direct.ink-cost tspan,svg .direct.ink-cost { fill:var(--cost) }
 svg .direct.ink-loss tspan { fill:var(--loss) }
 .legend { display:flex; flex-wrap:wrap; gap:4px 20px; padding:0 var(--pad) 8px; font-size:13px; color:var(--ink-2) }
 .legend span { display:inline-flex; align-items:center; gap:8px }
