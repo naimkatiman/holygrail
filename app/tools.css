@@ -312,6 +312,7 @@
   .practice-history :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(4),:nth-child(5)) { display:none }
 }
 @media(max-width:379px) {
+  .recovery-sample { text-align:left }
   .term { padding-left:8px }
 }
 @media(max-width:999px) and (max-height:480px) {
