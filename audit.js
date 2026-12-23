@@ -4,6 +4,7 @@ import { decode, FILE_LIMIT, number } from './lib/files.js'
 import { example } from './lib/examples.js'
 import { loadFiles, available } from './lib/workspace.js'
 import { report, checkReport } from './lib/reports.js'
+import { edgeSentence } from './lib/edge.js'
 
 const usage = `HolyGrail · local research
   node audit.js --demo XAUUSD
@@ -20,6 +21,8 @@ Options
   --spread 1.2 --slip 0.4 --fee 0.5 (basis points)
   --rule import|breakout|cross|reversion  --length 12 --stopBps 30 --reward 1.5
   --fraction 0.3 (holdout)  --riskPct 1 (stress only)
+  --trials 1 (versions you tried before keeping this one)
+  --require-edge  Return exit code 3 unless the result is unlikely to be luck
   --verify report.json  Compare with a saved report. A mismatch returns exit code 2.`
 
 async function file(path) {
@@ -31,10 +34,10 @@ async function file(path) {
 
 async function main() {
   const kinds=['prices','signals','trades','equity']
-  const numeric=['offset','interval','gap','delay','minutes','spread','slip','fee','length','stopBps','reward','fraction','riskPct']
+  const numeric=['offset','interval','gap','delay','minutes','spread','slip','fee','length','stopBps','reward','fraction','riskPct','trials']
   const text=/** @type {const} */ ({type:'string',multiple:false})
   const { values:v }=parseArgs({allowPositionals:false,options:{
-    help:{type:'boolean',short:'h'},
+    help:{type:'boolean',short:'h'},'require-edge':{type:'boolean'},trials:text,
     prices:text,signals:text,trades:text,equity:text,view:text,rule:text,symbol:text,demo:text,verify:text,
     offset:text,interval:text,gap:text,delay:text,minutes:text,spread:text,slip:text,fee:text,
     length:text,stopBps:text,reward:text,fraction:text,riskPct:text
@@ -58,7 +61,13 @@ async function main() {
     const check=await checkReport((await file(v.verify)).replace(/^\uFEFF/,''),doc)
     console.log(check.reason)
     if (!check.ok) process.exitCode=2
-  } else console.log(JSON.stringify(doc,null,2))
+  } else {
+    console.log(JSON.stringify(doc,null,2))
+    if (v['require-edge'] && doc.evidence?.status!=='proven') {
+      console.error(doc.evidence ? edgeSentence(doc.evidence) : '--require-edge needs the signals or lab view.')
+      process.exitCode=3
+    }
+  }
 }
 
 main().catch(err=>{console.error(err.message);process.exitCode=1})
