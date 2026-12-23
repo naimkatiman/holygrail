@@ -1,10 +1,10 @@
 /* Shared parts: panels, buttons, number controls, tables, charts and 3D views. */
-.panel,.metrics { background:var(--surface); border:1px solid var(--line); border-radius:6px; min-width:0 }
+.panel,.metrics { background:var(--surface); border-radius:10px; min-width:0 }
 .card-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px; padding:12px var(--pad); min-height:58px }
 .card-head h2 { overflow-wrap:anywhere }
 .head-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
 .pair { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:var(--space); align-items:stretch }
-.metrics .metrics,.panel>.metrics { border:0; border-top:1px solid var(--line); border-radius:0 }
+.panel>.metrics { border-radius:0 } .panel>.metrics .metric { padding-top:0 }
 .panel-note { padding:14px var(--pad) 16px; border-top:1px solid var(--line); font-size:15px; color:var(--ink-2) }
 .grid-three { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space) }
 .grid-three :is(td,th) { padding-inline:6px } .grid-three :is(td,th):first-child { padding-left:var(--pad) } .grid-three :is(td,th):last-child { padding-right:var(--pad) }
@@ -17,12 +17,13 @@
 .empty,.intro { padding:40px var(--pad); color:var(--ink-2) }
 .intro { display:grid; gap:12px; justify-items:start }
 .intro>.icon { color:var(--brand) }
-.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:max(36px,var(--hit)); padding:4px 14px; font-size:14px; font-weight:600; line-height:1.25; background:var(--surface); border:1px solid var(--line-2) }
-.btn:enabled:hover,.small:enabled:hover { background:var(--hover) }
-.btn:disabled { background:var(--sunk); border-color:var(--line) }
-.btn.primary { background:var(--brand); border-color:var(--brand); color:#fff }
-.btn.primary:enabled:hover { background:var(--brand-dark) }
-.btn.primary:disabled { background:var(--hover); border-color:var(--line); color:var(--ink-3) }
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:max(36px,var(--hit)); padding:4px 14px; font-size:14px; font-weight:600; line-height:1.25; background:var(--fill) }
+.btn:enabled:hover { background:var(--fill-2) } .small:enabled:hover { background:var(--fill) }
+.btn:disabled { background:var(--hover) }
+.btn.primary { background:var(--on); color:var(--on-ink) }
+.btn.primary:enabled:hover { background:var(--brand-dark); color:var(--surface) }
+.btn.primary:disabled { background:var(--hover); color:var(--ink-3) }
+#topbar .btn:not(.primary) { background:var(--surface) }
 .btn.full { width:100% }
 .small { display:grid; place-items:center; width:max(36px,var(--hit)); height:max(36px,var(--hit)); color:var(--ink-2); flex:none }
 .tag { display:inline-flex; align-items:center; gap:6px; padding:2px 7px; font-size:13px; line-height:1.4; border-radius:3px; background:var(--hover); color:var(--ink-2); font-weight:400; white-space:nowrap }
@@ -30,16 +31,16 @@
 .tag.negative { background:var(--loss-weak); color:#8f2b1f }
 .tag.sample { background:var(--cost-weak); color:#6a400a }
 .side { display:inline-flex; align-items:center; gap:5px; color:var(--ink-2) }
-.note { display:flex; gap:10px; padding:12px var(--pad); font-size:14px; color:var(--ink-2); background:var(--sunk); border:1px solid var(--line); border-radius:6px }
+.note { display:flex; gap:10px; padding:12px var(--pad); font-size:14px; color:var(--ink-2); background:var(--sunk); border-radius:10px }
 .note .icon { margin-top:3px }
 :is(.panel,dialog) .note { padding:4px 0; background:none; border:0 }
 
-.segmented,.lab-modes,.presets,.map-filters { display:inline-flex; border:1px solid var(--line-2); border-radius:var(--radius); overflow:hidden; background:var(--surface) }
-.segmented button,.lab-modes button,.presets button,.map-filters button { min-height:var(--hit); min-width:44px; padding:0 13px; font-size:14px; color:var(--ink-2); border-radius:0; text-align:center; white-space:nowrap }
-:is(.segmented,.lab-modes,.presets,.map-filters) button+button { border-left:1px solid var(--line) }
-:is(.segmented,.lab-modes,.presets,.map-filters) button:enabled:hover { background:var(--hover) }
-:is(.segmented,.lab-modes,.presets,.map-filters) button[aria-pressed=true] { background:var(--brand-weak); color:var(--brand-dark); font-weight:600; box-shadow:inset 0 -2px var(--brand) }
+.segmented,.lab-modes,.presets,.map-filters { display:inline-flex; gap:2px; padding:3px; border-radius:8px; background:var(--fill) }
+.segmented button,.lab-modes button,.presets button,.map-filters button { min-height:var(--hit); min-width:44px; padding:0 14px; font-size:14px; color:var(--ink-2); text-align:center; white-space:nowrap }
+:is(.segmented,.lab-modes,.presets,.map-filters) button[aria-pressed=false]:enabled:hover { background:var(--fill-2) }
+:is(.segmented,.lab-modes,.presets,.map-filters) button[aria-pressed=true] { background:var(--on); color:var(--on-ink); font-weight:600 }
 :is(.segmented,.lab-modes,.presets,.map-filters) :focus-visible { outline-offset:-2px }
+.lab-modes { background:var(--fill-2) }
 .lab-modes { justify-self:start }
 .lab-modes button { padding-inline:18px }
 .presets { display:flex }
@@ -50,21 +51,20 @@
 .slider label { font-size:14px; line-height:1.3 }
 .rate-hint { display:block }
 .slider>input[type=range] { grid-column:1/-1 }
-.stepper { display:inline-flex; border:1px solid var(--line-2); border-radius:var(--radius); background:var(--surface) }
+.stepper { display:inline-flex; border-radius:var(--radius); background:var(--fill) }
 .stepper button { width:max(30px,var(--hit)); display:grid; place-items:center; color:var(--ink-2) }
-.stepper button:hover { background:var(--hover) }
-.figure { display:flex; align-items:center; border-inline:1px solid var(--line); padding-right:7px }
+.stepper button:hover { background:var(--fill-2) }
+.figure { display:flex; align-items:center; box-shadow:inset 0 0 0 2px var(--fill); padding-right:8px; border-radius:4px; background:var(--surface) }
 .figure:focus-within { outline:2px solid var(--focus); outline-offset:-1px }
-.figure input[type=number] { width:52px; height:max(32px,var(--hit)); border:0; padding:0 4px 0 6px; text-align:right; font-weight:600; background:none; outline:none; border-radius:0 }
+.figure input[type=number] { width:52px; height:var(--hit); border:0; padding:0 4px 0 6px; text-align:right; font-weight:600; background:none; outline:none; border-radius:0 }
 .figure i { font-style:normal; font-size:13px; color:var(--ink-3) }
 
 /* Figures */
 .metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
-.metric { padding:14px var(--pad); min-width:0 }
-.metric+.metric { border-left:1px solid var(--line) }
+.metric { padding:16px var(--pad) 18px; min-width:0 }
 .metric>span { font-size:14px; color:var(--ink-2) }
 .metric-number { display:flex; align-items:center; justify-content:space-between; gap:8px }
-.metric strong { font-size:24px; line-height:1.35; letter-spacing:-.01em; overflow-wrap:anywhere }
+.metric strong { font-family:var(--display); font-size:30px; line-height:1.3; letter-spacing:-.005em; overflow-wrap:anywhere }
 .metric small { display:block }
 .metric .spark { width:64px; height:26px }
 
@@ -197,7 +197,7 @@ svg .pick-label { font-size:14px; font-weight:600; fill:var(--ink); paint-order:
 .space-tools { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:4px var(--pad); border-top:1px solid var(--line); font-size:14px }
 .space-tools input { width:150px }
 .space-tools output { min-width:36px; text-align:right }
-.space-tools button { min-height:var(--hit); padding:0 10px; border:1px solid var(--line-2); font-size:14px }
+.space-tools button { min-height:var(--hit); padding:0 12px; background:var(--fill); font-size:14px }
 .space-tools button:enabled:hover { background:var(--hover) }
 .space-tools small { margin-left:auto }
 
@@ -219,9 +219,7 @@ svg .pick-label { font-size:14px; font-weight:600; fill:var(--ink); paint-order:
 @media(max-width:699px) {
   .metrics { grid-template-columns:1fr 1fr }
   .metric { padding:10px var(--pad) }
-  .metric:nth-child(odd) { border-left:0 }
-  .metric:nth-child(n+3) { border-top:1px solid var(--line) }
-  .metric strong { font-size:20px }
+  .metric strong { font-size:23px }
     .metric .spark { display:none }
   .card-head { padding-block:8px; min-height:52px }
   .plot { height:230px; margin-inline:6px 8px }

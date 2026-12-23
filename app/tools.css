@@ -8,13 +8,13 @@
 .equation { display:flex; flex-direction:column; gap:20px; padding-bottom:20px; min-width:0 }
 .headline { display:grid; justify-items:start }
 .headline-label { font-size:16px; color:var(--ink-2) }
-.headline strong { font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; font-size:64px; line-height:1.12; letter-spacing:-.008em; margin-left:-2px; white-space:nowrap }
+.headline strong { font-family:var(--display); font-size:66px; font-weight:700; line-height:1.12; letter-spacing:-.008em; margin-left:-2px; white-space:nowrap }
 .headline strong small { font-size:.45em; letter-spacing:-.01em; color:var(--ink-2); font-weight:600 }
 .headline-note { font-size:15px; color:var(--ink-2) } .headline-note b { color:var(--ink) }
 .net-note { display:inline-flex; align-items:center; gap:6px; min-height:var(--hit); font-size:14px; color:var(--ink-2); text-align:left }
 .net-note:hover { color:var(--ink) }
 .net-note.changed { color:var(--brand) }
-.terms { display:grid; flex:1; max-height:330px; grid-auto-rows:1fr }
+.terms { display:grid; flex:1; max-height:260px; grid-auto-rows:1fr }
 .term { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; align-content:center; gap:0 12px; padding:10px 0; border-top:1px solid var(--line); font-size:15px }
 .term>span { color:var(--ink-2) }
 .term b { font-size:20px; line-height:1.3; text-align:right }
@@ -62,8 +62,8 @@
 .model-foot { display:flex; align-items:center; justify-content:space-between; gap:4px 24px; min-height:52px; padding:4px var(--pad); border-top:1px solid var(--line); font-size:14px }
 .compare-net { display:flex; align-items:center; gap:4px 20px; color:var(--ink-2); min-width:0 }
 .compare-net>div { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 14px }
-.compare-net button { display:inline-flex; align-items:center; gap:6px; min-height:var(--hit); padding:0 10px; border:1px solid var(--line-2); font-size:14px; flex:none }
-.compare-net button:hover { background:var(--hover) }
+.compare-net button { display:inline-flex; align-items:center; gap:6px; min-height:var(--hit); padding:0 12px; background:var(--fill); font-size:14px; flex:none }
+.compare-net button:hover { background:var(--fill-2) }
 .cost-total { color:var(--ink-2); white-space:nowrap }
 .cost-total b { color:var(--ink); margin-left:6px }
 .model-more { border-top:1px solid var(--line) }
@@ -71,10 +71,10 @@
 .model-more .model-body { padding-top:4px }
 .model-more .helper { padding:0 var(--pad) 14px }
 .cost-lab { display:flex; gap:8px; flex-wrap:wrap }
-.cost-lab.testing #stress-costs { background:var(--cost-weak); border-color:#c9a76c }
+.cost-lab.testing #stress-costs { background:var(--cost-weak) }
 .outcome-panel .map-run { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; padding:0 var(--pad) 10px }
-.map-run button { min-height:var(--hit); padding:0 12px; font-size:14px; border:1px solid var(--line-2) }
-.map-run button:hover { background:var(--hover) }
+.map-run button { min-height:var(--hit); padding:0 12px; font-size:14px; background:var(--fill) }
+.map-run button:hover { background:var(--fill-2) }
 .map-scale { display:flex; justify-content:space-between; padding:0 var(--pad) 6px; font-size:13px; color:var(--ink-3) }
 .trade-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(28px,1fr)); gap:3px; margin:0 var(--pad) 14px; cursor:pointer; touch-action:pan-y; user-select:none; -webkit-user-select:none }
 .trade-tile { display:grid; place-items:center; height:28px; border-radius:2px; font-size:14px; font-weight:600; line-height:1 }
@@ -204,7 +204,7 @@
 .typical b { position:absolute; left:0; bottom:2px; font-size:13px; background:var(--surface); padding:0 4px }
 .size-axis { display:flex; justify-content:space-between; padding:4px var(--pad); font-size:13px; color:var(--ink-3) }
 .pattern-pager { display:flex; align-items:center; justify-content:center; gap:12px; padding:8px; border-top:1px solid var(--line); margin-top:8px; font-size:14px }
-.pattern-pager button { display:grid; place-items:center; width:max(36px,var(--hit)); height:max(36px,var(--hit)); border:1px solid var(--line-2) }
+.pattern-pager button { display:grid; place-items:center; width:max(36px,var(--hit)); height:max(36px,var(--hit)); background:var(--fill) }
 .sequence { display:grid; align-content:start }
 .event { display:grid; padding:10px 0 10px 20px; border-left:1px solid var(--line-2); position:relative; font-size:14px; color:var(--ink-2) }
 .event:before { content:""; position:absolute; left:-5px; top:15px; width:9px; height:9px; background:var(--surface); border:2px solid var(--brand); border-radius:50% }
@@ -214,7 +214,7 @@
 .elapsed { display:flex; align-items:center; gap:8px; padding:4px 0 4px 20px; border-left:1px solid var(--line-2); font-size:13px; color:var(--ink-3) }
 .sequence>small { margin-top:12px }
 .subset { display:flex; align-items:center; gap:12px; padding:0 var(--pad) 8px; font-size:14px }
-.subset button { min-height:var(--hit); padding:0 12px; border:1px solid var(--line-2) }
+.subset button { min-height:var(--hit); padding:0 12px; background:var(--fill) }
 
 /* CopyRisk */
 .vault-pair { display:grid; gap:10px; padding:4px var(--pad) 20px }
@@ -237,8 +237,7 @@
 .amount-line { display:grid }
 .amount-line strong { font-size:32px; line-height:1.25 }
 .amount-line .observed { font-size:13px; color:var(--ink-2) }
-.vault-shortcuts { display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--line) }
-.vault-shortcuts button { background:var(--surface) }
+.vault-shortcuts { display:grid; grid-template-columns:1fr 1fr }
 .vault-shortcuts button+button { border-left:0!important }
 .coincide:empty { display:none }
 .recovery-sample { text-align:right }
@@ -274,7 +273,7 @@
 .practice-desk { display:grid; grid-template-columns:minmax(0,1fr) 340px; grid-template-rows:auto 1fr }
 .practice-desk { overflow:hidden }
 .desk-quote { grid-column:1/-1; display:flex; justify-content:space-between; gap:16px; padding:14px var(--pad); border-bottom:1px solid var(--line) }
-.desk-quote strong { display:block; font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; font-size:56px; line-height:1.12; letter-spacing:-.008em }
+.desk-quote strong { display:block; font-family:var(--display); font-size:56px; line-height:1.12; letter-spacing:-.008em }
 .desk-quote time { font-size:13px; color:var(--ink-2) }
 .desk-quote small { display:block }
 .desk-stat { display:grid; justify-items:end; align-content:start; text-align:right }
@@ -358,7 +357,7 @@
   .era-body { grid-template-columns:minmax(0,1fr); grid-template-rows:none; padding-bottom:12px }
   .era-info :is(th,td) { padding-block:6px } .era-info .averages b { font-size:26px }
   .era-chart { grid-column:1; grid-row:auto; grid-template-columns:36px minmax(0,1fr) 92px; grid-template-rows:auto auto 200px auto; column-gap:8px }
-  .era-chart>.legend { grid-column:1/-1; padding:4px 0 8px } .share-head { grid-column:3 }
+  .era-chart>.legend { grid-column:1/-1; padding:4px 0 8px } .share-head { grid-column:3; margin-left:0!important; font-size:12.5px; white-space:nowrap }
   .share-plot,.share-head,.share-scale { margin-left:10px } .share-plot em,.row-name i,.split-plot .caliper b { display:none }
   .split-panel .legend { gap:4px 14px; font-size:13px }
   .ratio-plot { flex:none; height:210px; min-height:0 }

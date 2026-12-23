@@ -79,6 +79,7 @@ function header() {
   if(!el('rail').querySelector('nav')) {
     el('rail').insertAdjacentHTML('beforeend',`<nav aria-label="Tools">${navigation()}</nav>
     <div class="rail-bottom">
+      ${button('export','Export report','export','rail-link phone-only')}
       ${button('records','Public records','file','rail-link')}
       ${button('guide','Guide & methods','book','rail-link')}
       <a class="rail-link source-link" href="https://github.com/naimkatiman/holygrail" target="_blank" rel="noopener noreferrer">${icon('code')}Source on GitHub</a>
@@ -90,6 +91,7 @@ function header() {
   updateTools(ctx)
   el('lite').setAttribute('aria-pressed',String(ctx.lite))
   el('rail').querySelector('button[data-action="clear"]').toggleAttribute('hidden',d.demo)
+  el('rail').querySelector('button[data-action="export"]').toggleAttribute('disabled',!current)
   document.body.dataset.view=view
   document.body.classList.toggle("lite",ctx.lite)
   const invite=view==='signals'?'Test my signals':view==='journal'?'Import trades':view==='risk'?'Import equity':'Import data'
