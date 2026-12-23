@@ -139,7 +139,7 @@ function render(focus='') {
       current=analyze(ctx.view,ctx.data,ctx.controls,ctx.practice)
       if (ctx.view==='signals'||ctx.view==='lab') {
         const lab=ctx.view==='lab'
-        html=(lab?strategyControls(ctx):'')+resultPanel(ctx,current)+(lab?labPanel(current)+research(current):'')+ledger(ctx,current)
+        html=resultPanel(ctx,current,lab?strategyControls(ctx):'')+(lab?labPanel(current)+research(current):'')+ledger(ctx,current)
       } else html=({journal:trader,risk,replay})[ctx.view](ctx,current)
     } catch(err) {
       if(ctx.experiment){
@@ -384,6 +384,15 @@ function nudge(id,direction,trigger) {
   el(trigger)?.focus({preventScroll:true})
 }
 
+let pressed=false
+document.addEventListener('pointerdown',()=>pressed=true,true)
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,()=>pressed=false,true)
+// Tab applies the number first, so focus moves on from the redrawn field.
+document.addEventListener('keydown',event=>{
+  const field=event.target
+  if(event.key==='Tab'&&field instanceof HTMLInputElement&&field.dataset.range&&field.value!==field.defaultValue)typeNumber(field,true)
+},true)
+
 // A typed number drives its range input. The range enforces limits and step.
 function typeNumber(field,commit) {
   const range=inputById(field.dataset.range)
@@ -398,10 +407,17 @@ function typeNumber(field,commit) {
   if(!commit)return
   if(value<Number(range.min)||value>Number(range.max))toast(range.getAttribute('aria-label')+': enter '+range.min+' to '+range.max+'.')
   field.value=range.value
-  const id=field.id
-  const next=document.activeElement
-  range.dispatchEvent(new Event('change',{bubbles:true}))
-  if(next===field)el(id)?.focus({preventScroll:true})
+  const id=field.id,stay=document.activeElement===field
+  const apply=()=>{
+    if(!range.isConnected)return
+    range.dispatchEvent(new Event('change',{bubbles:true}))
+    if(stay)el(id)?.focus({preventScroll:true})
+  }
+  // Applying redraws the page, which would swallow a click already under way.
+  // Wait for that click and apply just before its own action runs.
+  if(!pressed)return apply()
+  document.addEventListener('click',apply,{once:true,capture:true})
+  document.addEventListener('pointerup',()=>setTimeout(()=>{document.removeEventListener('click',apply,true);apply()}),{once:true})
 }
 
 async function action(btn) {
@@ -580,7 +596,7 @@ function compareCost(input) {
       const trial={...current,rows,summary:summary(rows)}
       const template=document.createElement('template')
       template.innerHTML=resultPanel({...ctx,controls:{...ctx.controls,costs}},trial)
-      for (const q of ['.equation','.cost-total','.chart-foot','.metrics','.compare-net','.price-probe','.cost-lab']) {
+      for (const q of ['.equation','.luck','.cost-total','.chart-foot','.metrics','.compare-net','.price-probe','.cost-lab']) {
         const original=document.querySelector(q), fresh=template.content.querySelector(q)
         if (original&&fresh) original.replaceWith(fresh)
       }

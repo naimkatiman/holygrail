@@ -32,9 +32,9 @@ function outcomeLine(ctx,s) {
   const show=(n)=>s.n?multiple(n):'–'
   const share=s.gross>0&&Number.isFinite(s.cost/s.gross)?percent(s.cost/s.gross)+' of gross':'Spread, slippage, fees'
   const value=draw?-s.drawdown:s.net
-  const term=(label,number,detail,cls='')=>`<div class="term ${cls}"><span>${label}</span><b>${number}</b><small>${detail}</small></div>`
+  const term=(label,number,detail,cls='')=>`<div class="term ${cls}"><span>${cls?'<i class="key '+cls+'"></i>':''}${label}</span><b>${number}</b><small>${detail}</small></div>`
   return `<div class="equation">
-    <div class="headline"><span>${title}</span>
+    <div class="headline"><span><i class="key ${draw?'fall':'net'}"></i>${title}</span>
     <strong class="${s.n?tone(value):''}">${show(value)}</strong>${netNote(ctx,s)}</div>
     <div class="terms">${draw?
       term('After costs',show(s.net),'Full period')+term('Worst streak',s.n?s.longest:'–','Consecutive losses'):
@@ -87,7 +87,13 @@ export function model(ctx,r) {
   return card('Execution costs',body,`<div class="head-tools">${ctx.view==='signals'?comparisonControl(ctx,r.summary):''}${small('reset-costs','Reset assumptions','reset')}</div>`,'model')
 }
 
-export function resultPanel(ctx,r) {
+// The verdict on chance stands with the result it qualifies.
+function luckTest(r) {
+  const luck=edgeSentence(edgeTest(asBets(r.rows)))
+  return `<p class="luck"><b>Luck test.</b> ${luck} This assumes one version was tried. If you tried 20 settings and kept the best, it needs 20 times the evidence.</p>`
+}
+
+export function resultPanel(ctx,r,rules='') {
   const s=r.summary
   const active=ctx.lite&&ctx.chart==='3d'?'result':ctx.chart
   const modes=[['result','Result'],['drawdown','Drawdown'],...(ctx.lite?[]:[['3d','3D by cost']])]
@@ -109,8 +115,8 @@ export function resultPanel(ctx,r) {
     <button data-action="${impact?'review-costs':'units'}">${impact?'Compare exits':'What is R?'}</button>
     ${signal?`<button class="push" type="button" data-action="import">${icon('lock',14)}Drop CSV or Telegram JSON</button>`:''}</div>`
   const plot = card(ctx.chart==='drawdown'?'Net drawdown':active==='3d'?'Cumulative result by cost level':'Cumulative result',
-    outcomeLine(ctx,s)+(active==='3d'?levelsSlot:frame)+probe+foot,`<div class="segmented" role="group" aria-label="Chart view">${buttons}</div>`,'plot-panel')
-  return `<div class="stage${signal?' workbench':''}">${plot}${model(ctx,r)}</div>`+metrics(s)+
+    outcomeLine(ctx,s)+(active==='3d'?levelsSlot:frame)+probe+luckTest(r)+foot,`<div class="segmented" role="group" aria-label="Chart view">${buttons}</div>`,'plot-panel')
+  return `<div class="stage${signal?' workbench':''}">${plot}${rules}${model(ctx,r)}</div>`+metrics(s)+
     (s.n<30 ? note('Fewer than 30 scored signals. Treat these results as a small sample.'):'')
 }
 
@@ -197,11 +203,9 @@ export function strategyControls(ctx) {
 
 export function research(r) {
   const { split, stress, regimes, sensitivity }=r
-  const luck=edgeSentence(edgeTest(asBets(r.rows)))
   const periods = [['Earlier',split.train],['Later',split.test]].map(([label,x])=>tr([label,x.n,percent(x.rate),multiple(x.avg)])).join('')
   const a=card('Chronological holdout',statsTable(['Period','Scored','Wins','Avg. net'],periods)+
-    `<p class="helper">${split.cutoff==null?'No entries.':'Split at '+stamp(split.cutoff)+' UTC.'} ${split.purged} earlier outcomes excluded at the boundary.</p>
-    <p class="helper"><b>Luck test.</b> ${luck} This assumes one version was tried. If you tried 20 settings and kept the best, it needs 20 times the evidence.</p>`,
+    `<p class="helper">${split.cutoff==null?'No entries.':'Split at '+stamp(split.cutoff)+' UTC.'} ${split.purged} earlier outcomes excluded at the boundary.</p>`,
     badge(split.status,'neutral'))
   const b=card('Execution sensitivity',statsTable(['Costs and delay','Scored','Avg. net','Drawdown'],
     sensitivity.map(x=>tr([x.name,x.n,multiple(x.avg),x.n?multiple(-x.drawdown):'–'])).join(''))+

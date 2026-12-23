@@ -86,7 +86,7 @@ export function connectProbe(panel,points,openRow,onMove,drawdown=false) {
     track.setAttribute('aria-valuetext',index+' · '+exact(p.t)+' · '+values)
     probe.querySelector('[data-probe-index]').textContent=index
     probe.querySelector('time').textContent=exact(p.t).replace('.000','').replace(/:00 UTC$/,' UTC')
-    probe.querySelector('output').textContent=values
+    probe.querySelector('output').innerHTML=values.split(' · ').map(v=>'<span>'+v+'</span>').join(' ')
     const details=probe.querySelector('.open-probe')
     const name='Inspect '+p.id+' · This signal '+multiple(p.order.net)
     details.setAttribute('aria-label',name)
@@ -136,7 +136,7 @@ export function plot(el,data,openRow=null,practice=null) {
   const {min,max,ticks:rows}=niceScale(low,high,height<220?4:5,candle?.01:1)
   const costs=format==='r'&&lines.length===2
   const axis=(candle?Math.min(100,Math.max(52,price(high).length*7.6+12)):format==='r'?46:58)
-  const room=candle?(levels?54:14):format==='pct'||format==='money'?(narrow?16:104):narrow?80:150
+  const room=candle?(levels?54:14):(narrow&&!costs)||lines[0][0]==='drawdown'?16:costs?84:78
   const left=axis,right=width-room,top=14,bottom=height-28,size=right-left
   const unit=size/(points.length-(candle?0:1)||1)
   const x=i=>left+(i+(candle?0.5:0))*unit
@@ -183,16 +183,13 @@ export function plot(el,data,openRow=null,practice=null) {
       if(Number.isFinite(last[key])) svg.push('<circle class="end '+ink+'" cx="'+x(points.length-1)+'" cy="'+y(last[key])+'" r="3.5"/>')
     }
     // Direct labels at the last value, spread apart when the lines are close.
-    const gap=narrow?17:34
-    const tags=(narrow&&!costs?[]:lines).filter(([key])=>Number.isFinite(last[key])).map(([key,name,ink])=>({name,ink,value:signed[format](last[key]),at:y(last[key])})).sort((a,b)=>a.at-b.at)
-    if(costs&&!narrow&&last.cost)tags.push({name:'Costs',ink:'ink-cost',value:multiple(-last.cost),at:(y(last.net)+y(last.gross))/2})
-    tags.sort((a,b)=>a.at-b.at)
+    // The figures above the chart name the lines, so only the values stand here.
+    const gap=17
+    const tags=((narrow&&!costs)||main==='drawdown'?[]:lines).filter(([key])=>Number.isFinite(last[key])).map(([key,,ink])=>({ink,value:signed[format](last[key]),at:y(last[key])})).sort((a,b)=>a.at-b.at)
     const total=(tags.length-1)*gap
-    let from=tags.length?Math.max(top+6,Math.min(bottom-total-(narrow?0:14),tags.reduce((s,t)=>s+t.at,0)/tags.length-total/2)):0
+    let from=tags.length?Math.max(top+6,Math.min(bottom-total,tags.reduce((s,t)=>s+t.at,0)/tags.length-total/2)):0
     for(const tag of tags){
-      const tx=right+(costs&&!narrow?20:11)
-      svg.push(narrow?'<text class="direct '+tag.ink+'" x="'+tx+'" y="'+(from+4)+'"><tspan>'+tag.value+'</tspan></text>':
-        '<text class="direct '+tag.ink+'" x="'+tx+'" y="'+(from-2)+'">'+escape(tag.name)+'<tspan x="'+tx+'" dy="15">'+tag.value+'</tspan></text>')
+      svg.push('<text class="direct '+tag.ink+'" x="'+(right+(costs?15:11))+'" y="'+(from+4)+'"><tspan>'+tag.value+'</tspan></text>')
       from+=gap
     }
   }

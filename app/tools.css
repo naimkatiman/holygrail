@@ -24,6 +24,14 @@
 .level-readout { display:flex; flex-wrap:wrap; gap:2px 22px; padding:9px var(--pad); border-top:1px solid var(--line); font-size:13px; color:var(--ink-2) }
 .level-readout b { color:var(--ink) }
 .level-readout .now,.level-readout .now b { color:var(--brand) }
+.probe-detail output span { white-space:nowrap } .probe-detail output span+span:before { content:"· " }
+/* Room for the longest sentence, so a cost change never moves the controls. */
+.luck { min-height:calc(2lh + 21px); padding:10px var(--pad); border-top:1px solid var(--line); font-size:14px; color:var(--ink-2) }
+.luck b { color:var(--ink) }
+.key { display:inline-block; vertical-align:middle; width:16px; margin:-2px 7px 0 0; border-top:2.5px solid var(--brand) }
+.key.gross { border-top:1.5px solid #5b6671 }
+.key.fee-label { height:10px; border:0; background:#e6cfa2 }
+.key.fall { border-color:var(--loss) }
 .chart-foot { display:flex; flex-wrap:wrap; align-items:center; gap:0 20px; padding:2px var(--pad); min-height:42px; border-top:1px solid var(--line); font-size:13px; color:var(--ink-2) }
 .chart-foot button { display:inline-flex; align-items:center; gap:6px; min-height:var(--hit); min-width:44px; text-decoration:underline; text-decoration-color:var(--line-2); text-underline-offset:3px }
 .chart-foot button:hover { text-decoration-color:currentColor }
@@ -239,6 +247,7 @@
 .practice-history .tag { font-size:13px }
 
 @media(max-width:1120px) {
+  .luck { min-height:calc(3lh + 21px) }
   .headline { width:100% }
   .term:first-child { border:0; padding-left:0 }
 }
@@ -252,6 +261,10 @@
 @media(max-width:699px) {
   .equation { padding-bottom:8px; gap:8px 0 }
   .plot-panel .card-head { padding-bottom:6px }
+  /* The pressed button names the chart, so the heading gives its room to the result. */
+  .plot-panel .card-head h2 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .plot-panel .plot { height:204px }
+  .probe-detail output span { margin-right:9px } .probe-detail output span+span:before { content:none }
   .plot-panel .card-head .segmented { width:100% }
   .plot-panel .segmented button { flex:1; padding-inline:6px }
   .headline { width:100%; padding:0; grid-template-columns:auto 1fr }
@@ -265,6 +278,7 @@
   .price-probe { grid-template-columns:minmax(0,1fr) auto; gap:0 10px }
   .probe-controls { grid-column:1/-1 }
   .chart-foot { gap:0 16px }
+  .luck { min-height:calc(6lh + 17px); padding-block:8px; font-size:13px; line-height:1.4 }
   .chart-foot .push { margin-left:0 }
   .model-body,.rule-fields { grid-template-columns:minmax(0,1fr); gap:6px }
   .model .card-head { padding-bottom:4px }
