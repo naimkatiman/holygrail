@@ -35,8 +35,8 @@ dialog code { font-size:14px; background:var(--hover); padding:1px 4px; overflow
 .file-alt button { display:inline-flex; align-items:center; gap:6px; min-height:var(--hit); color:var(--brand); text-decoration:underline; text-underline-offset:3px }
 .remove-file { margin-left:auto; color:var(--loss)!important }
 .settings-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin:8px 0 }
-.settings-grid label,#records-form>label { display:grid; align-content:end; gap:4px; font-size:14px; color:var(--ink-2) }
-.settings-grid input { width:100% }
+.settings-grid label,#records-form>label { min-width:0; display:grid; align-content:end; gap:4px; font-size:14px; color:var(--ink-2) }
+.settings-grid input { width:100%; min-width:0 }
 input[type=file] { width:100%; min-width:0; min-height:var(--hit); font-size:14px }
 input::file-selector-button { min-height:calc(var(--hit) - 4px); margin-right:12px; padding:0 12px; border:1px solid var(--line-2); border-radius:var(--radius); background:var(--surface); color:var(--ink); font:inherit; cursor:pointer }
 .import-bottom { position:sticky; bottom:0; margin:12px calc(-1*var(--pad)) calc(-1*var(--pad)); padding:12px var(--pad); background:var(--surface); border-top:1px solid var(--line) }
@@ -61,8 +61,9 @@ input::file-selector-button { min-height:calc(var(--hit) - 4px); margin-right:12
 .trace-levels div:first-child b { color:var(--loss) } .trace-levels div:last-child b { color:var(--gain) }
 .trace svg { display:block; width:100%; height:220px; margin:8px 0; background:var(--sunk) }
 .entry-line { stroke:var(--ink-2); stroke-dasharray:3 3; vector-effect:non-scaling-stroke }
-.entry-mark,.entry-dot { fill:var(--ink) }
-.exit-ring { fill:var(--surface); stroke:var(--ink); stroke-width:1.75 } .exit-dot { fill:var(--ink) }
+.entry-mark { fill:var(--ink) }
+.entry-dot,.exit-ring,.exit-dot { stroke:var(--ink); stroke-width:14; stroke-linecap:round; vector-effect:non-scaling-stroke }
+.entry-dot { stroke-width:9 } .exit-ring.inner { stroke:var(--surface); stroke-width:10.5 } .exit-dot { stroke-width:4.5 }
 #trace-cursor { fill:var(--ink); fill-opacity:.07 }
 .path-candle { cursor:crosshair }
 .trace-labels { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 14px; font-size:13px; color:var(--ink-2) }

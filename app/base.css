@@ -135,10 +135,12 @@ footer { margin-top:28px; padding-top:14px; border-top:1px solid var(--line); fo
   #topbar [data-action=export] span { display:none }
   #topbar .btn { padding-inline:12px }
 }
-@media(max-width:379px) { #topbar { gap:6px } }
+@media(max-width:379px) { #topbar { gap:6px } #topbar [data-action=import] .icon { display:none } #topbar .btn { white-space:nowrap } }
 @media(max-width:999px) and (max-height:480px) {
   :root { --bar:48px }
-  #tools a { grid-auto-flow:column; gap:8px; height:46px }
+  #tools a { display:flex; justify-content:center; align-items:center; gap:8px; height:46px }
+  .tool-name p { display:none }
+  #page { padding-top:10px }
   #shell { padding-bottom:46px }
   #masthead,#tools { position:static }
   #tools { position:fixed }

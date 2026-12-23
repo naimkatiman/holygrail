@@ -90,7 +90,7 @@ export function model(ctx,r) {
 export function resultPanel(ctx,r) {
   const s=r.summary
   const active=ctx.lite&&ctx.chart==='3d'?'result':ctx.chart
-  const modes=[['result','Result'],['drawdown','Drawdown'],...(ctx.lite?[]:[['3d','3D by cost level']])]
+  const modes=[['result','Result'],['drawdown','Drawdown'],...(ctx.lite?[]:[['3d','3D by cost']])]
   const buttons=modes.map(([k,label])=>`<button data-action="chart" data-key="${k}" aria-pressed="${active===k}">${label}</button>`).join('')
   const probe=s.n?`<div class="price-probe">
     <div class="probe-controls">

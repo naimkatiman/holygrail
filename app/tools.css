@@ -238,6 +238,10 @@
 .desk-orders .btn { min-height:44px; font-size:15px }
 .practice-history .tag { font-size:13px }
 
+@media(max-width:1120px) {
+  .headline { width:100% }
+  .term:first-child { border:0; padding-left:0 }
+}
 @media(max-width:1180px) { .practice-desk { grid-template-columns:minmax(0,1fr) 300px } .probe-detail { min-width:0 } }
 @media(max-width:859px) {
   .practice-desk { grid-template-columns:minmax(0,1fr) }

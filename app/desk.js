@@ -28,7 +28,7 @@ export function replay(ctx,r) {
       <time datetime="${new Date(last.t+(market.step||0)).toISOString()}" title="${market.step?'Close ':'Tick '}${clock}">${interval}</time></div>
     <div class="desk-stat">
       <small>${signal?'Entry '+price(position.entry):'Simulated position'}</small>
-      <b class="${signal&&signal.dir===1?'up':signal?'down':''}">${side}</b>
+      <b>${side}</b>
       ${r.history.length?review(r.history.length-1,'Review '+(r.history.at(-1).net==null?'attempt':multiple(r.history.at(-1).net))):'<small>No scored exits</small>'}
     </div>
   </header>`

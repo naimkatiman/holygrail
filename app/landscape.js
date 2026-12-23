@@ -10,7 +10,7 @@ const signedCell=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2)
 export function shade(value,range) {
   const u=Math.min(1,Math.sqrt(Math.abs(value)/(range||1)))
   const mix=(a,b)=>Math.round(a+(b-a)*u)
-  const [r,g,b]=value<0?[200,96,78]:[72,150,121]
+  const [r,g,b]=value<0?[216,122,105]:[90,164,136]
   return `rgb(${mix(243,r)},${mix(244,g)},${mix(242,b)})`
 }
 

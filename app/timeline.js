@@ -64,11 +64,10 @@ export function timeline(row,market,fit=false) {
     <path d="M${x(entered)-6} 3h12l-6 8Z" class="entry-mark"/>`
   const exit=Number.isFinite(row.exit)?`<g class="exit-mark" pointer-events="none">
     ${mode?`<path d="M${x(bars.length-1)} ${y(row.exit)}V192" class="entry-line"/>`:''}
-    <circle cx="${x(bars.length-1)}" cy="${y(row.exit)}" r="${mode?7:6}" class="exit-ring"/>
-    <circle cx="${x(bars.length-1)}" cy="${y(row.exit)}" r="2.3" class="exit-dot"/>
+    <path d="M${x(bars.length-1)} ${y(row.exit)}h.01" class="exit-ring"/><path d="M${x(bars.length-1)} ${y(row.exit)}h.01" class="exit-ring inner"/><path d="M${x(bars.length-1)} ${y(row.exit)}h.01" class="exit-dot"/>
     </g>`:''
   const cursor=`<rect id="trace-cursor" x="${x(bars.length-1)-w}" width="${2*w}" y="0" height="192" data-radius="${w}"/>`
-  const mark=mode&&entered>=0&&Number.isFinite(row.entry)?`<circle cx="${x(entered)}" cy="${y(row.entry)}" r="5" class="entry-dot" pointer-events="none"/>`:''
+  const mark=mode&&entered>=0&&Number.isFinite(row.entry)?`<path d="M${x(entered)} ${y(row.entry)}h.01" class="entry-dot" pointer-events="none"/>`:''
   const timeAt=t=>exact(t).slice(11,t%1000?23:t%60000?19:16)
   const from=mark?`<span class="trade-in" style="--anchor:${100*x(entered)/420}%">Entry ${timeAt(row.entryAt)} · ${price(row.entry)}</span>`:''
   const to=mode&&exit?`<span class="trade-out" style="--anchor:${100*x(bars.length-1)/420}%">Exit ${timeAt(row.at)} · ${price(row.exit)}</span>`:''

@@ -77,7 +77,7 @@ export function connectProbe(panel,points,openRow,onMove,drawdown=false) {
     const index=api.index=Math.max(1,Math.min(points.length-1,i)),p=points[index]
     track.value=index
     track.style.setProperty('--pct',(points.length===2?100:100*(index-1)/(points.length-2))+'%')
-    const values=drawdown?'Drawdown '+multiple(p.drawdown):
+    const values=drawdown?'Drawdown '+multiple(Math.abs(p.drawdown)<5e-7?0:p.drawdown):
       'Gross '+multiple(p.gross)+' · Costs '+multiple(-p.cost||0)+' · Net '+multiple(p.net)
     for(const b of probe.querySelectorAll('[data-probe-step]')){
       const next=index+Number(b.dataset.probeStep)
