@@ -1,4 +1,5 @@
 import { flagLabels } from '../lib/portfolio.js'
+import { caliper } from './caliper.js'
 import { cash, icon, price, small, stamp } from './ui.js'
 import { readout } from './proof-view.js'
 import { niceScale } from './scale.js'
@@ -31,7 +32,7 @@ export function sizePanel(r) {
         <div class="ratio-plot">
           ${scale.ticks.map(v=>`<span class="${v===1?'typical':''}" style="top:${y(v)}%">${+v.toFixed(2)}×</span>`).join('')}
           ${scale.ticks.includes(1)?'':`<span class="typical" style="top:${y(1)}%">1×</span>`}
-          <div class="ratio-bars" role="img" aria-label="Size of ${shown.length} positions as a multiple of the median of up to 20 earlier positions">${bars}</div>
+          <div class="ratio-bars" role="img" aria-label="Size of ${shown.length} positions as a multiple of the median of up to 20 earlier positions">${bars}</div><div class="calipers"></div>
         </div>
         <div class="split-days"><span>${stamp(shown[0]?.row.open).split(' · ')[0]}</span><span>${rowsNote(r.rows.length,shown.length)}</span><span>${stamp(shown.at(-1)?.row.open).split(' · ')[0]}</span></div>
         <div class="price-probe">
@@ -54,7 +55,7 @@ const rowsNote=(all,shown)=>all>shown?`Latest ${shown} of ${all} positions`:`${a
 export function connectSizes(r) {
   const root=document.getElementById('sizes')
   if(!root)return
-  const {shown,quick}=sizeHistory(r.rows)
+  const {shown,scale,quick}=sizeHistory(r.rows)
   const slider=root.querySelector('#size-at'),plot=root.querySelector('.ratio-bars'),bars=Array.from(plot.children)
   const steps=Array.from(root.querySelectorAll('[data-size-step]'))
   let at=-1
@@ -64,6 +65,9 @@ export function connectSizes(r) {
     bars[at]?.classList.remove('selected')
     bars[at=i].classList.add('selected')
     const {row,ratio}=shown[i]
+    // The caliper runs from the usual size, 1×, to the size of this position.
+    const x=100*(i+.5)/shown.length,top=v=>100*(1-v/scale.max)
+    root.querySelector('.calipers').innerHTML=ratio==null?'':caliper({left:x+'%',top:top(Math.max(1,ratio))+'%',height:Math.abs(top(ratio)-top(1))+'%',label:times(ratio),side:x>85?'left':'right'})
     slider.value=String(i)
     slider.style.setProperty('--pct',100*i/(shown.length-1||1)+'%')
     const facts=[ratio==null?'No prior median':times(ratio)+' prior median',price(row.lots)+' lots','Net '+cash(row.net),...row.flags.includes('quick')?['After a loss']:[]]

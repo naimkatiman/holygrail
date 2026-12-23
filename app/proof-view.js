@@ -27,10 +27,10 @@ function metrics(s) {
 }
 
 // One figure leads. The lines under it show how it is made up.
-export function readout({label,value,cls='',key='',notes='',terms}) {
+export function readout({label,value,cls='',key='',notes='',bar='',terms}) {
   return `<div class="equation">
     <div class="headline"><span class="headline-label">${key?'<i class="key '+key+'"></i>':''}${label}</span>
-      <strong class="${cls}">${value}</strong>${notes}</div>
+      <strong class="${cls}">${value}</strong>${notes}</div>${bar}
     <div class="terms">${terms.map(t=>`<div class="term ${t.key??''}"><span>${t.key?'<i class="key '+t.key+'"></i>':''}${t.label}</span>
       <b class="${t.cls??''}">${t.value}</b><small>${t.detail}</small></div>`).join('')}</div></div>`
 }
@@ -45,7 +45,10 @@ function outcomeLine(ctx,r) {
   const terms=draw?[{label:'After costs',value:show(s.net),detail:'Full period'},{label:'Worst streak',value:s.n?s.longest:'–',detail:'Consecutive losses'}]:
     [{label:'Before costs',value:show(s.gross),detail:'Same entries and exits',key:'gross'},{label:'Costs',value:show(-s.cost||0),detail:share,key:'fee-label'}]
   terms.push({label:'Scored',value:s.n+' of '+s.total,detail:missing+(r.skipped?' · '+r.skipped+' skipped messages':'')})
-  return readout({label,value:show(value),cls:s.n?tone(value):'',key:draw?'fall':'net',terms,
+  // One bar is the whole gross result. Costs take their share from the right.
+  const part=s.gross>0?Math.max(0,Math.min(1,s.net/s.gross)):0
+  const bar=draw?'':`<div class="share-bar${s.gross>0?'':' none'}" aria-hidden="true"><i style="width:${100*part}%"></i></div>`
+  return readout({label,bar,value:show(value),cls:s.n?tone(value):'',key:draw?'fall':'net',terms,
     notes:'<button type="button" class="net-note units" data-action="units">1R = planned risk '+icon('info',14)+'</button>'+netNote(ctx,s)})
 }
 
@@ -96,10 +99,11 @@ export function model(ctx,r) {
 // The verdict on chance stands with the result it qualifies.
 export function luckTest(r) {
   const luck=edgeSentence(edgeTest(asBets(r.rows)))
-  // The sentence opens with its verdict. Both stay in order and word for word.
+  // One sentence, word for word. Only its verdict is set heavier.
   const end=luck.indexOf(':')+1||luck.length
-  return `<div class="luck"><div><b>Luck test</b> <strong>${luck.slice(0,end)}</strong></div>
-    <div><span>${luck.slice(end).trim()}</span> <small>This assumes one version was tried. If you tried 20 settings and kept the best, it needs 20 times the evidence.</small></div></div>`
+  return `<div class="luck"><h3>Luck test</h3>
+    <p><strong>${luck.slice(0,end)}</strong>${luck.slice(end)}</p>
+    <small>This assumes one version was tried. If you tried 20 settings and kept the best, it needs 20 times the evidence.</small></div>`
 }
 
 export function resultPanel(ctx,r,rules='') {

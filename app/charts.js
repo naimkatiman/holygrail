@@ -1,4 +1,5 @@
 import { day, time, exact, price, multiple, amount, cash, change, percent, escape } from './ui.js'
+import { between } from './caliper.js'
 import { niceScale } from './scale.js'
 
 // Colours live in base.css. A line's role is its class.
@@ -128,13 +129,19 @@ export function plot(el,data,openRow=null,practice=null) {
     return
   }
   const width=Math.max(230,el.clientWidth), height=Math.max(140,el.clientHeight)
-  const candle=format==='candle',narrow=width<560
+  const candle=format==='candle',narrow=width<560,last=points.at(-1)
   const fields=candle?['h','l']:lines.map(line=>line[0])
   let low=candle?Infinity:0, high=candle?-Infinity:0
   for(const p of points) for(const key of fields) if (Number.isFinite(p[key])) {
     low=Math.min(low,p[key]); high=Math.max(high,p[key])
   }
   if (levels) { low=Math.min(low,levels.stop,levels.target); high=Math.max(high,levels.stop,levels.target) }
+  // The planned risk stands beside the candles while it fits their range.
+  let planned=candle&&practice?levels?[levels.entry,levels.stop]:[last.c*(1+practice.practiceStop/10000),last.c*(1-practice.practiceStop/10000)]:null
+  if(planned&&!levels){
+    if(planned[0]-planned[1]>2*(high-low||1))planned=null
+    else { low=Math.min(low,planned[1]); high=Math.max(high,planned[0]) }
+  }
   if(candle&&low===high) {
     const padding=Math.abs(low)*.0005 || .01
     low-=padding
@@ -143,12 +150,13 @@ export function plot(el,data,openRow=null,practice=null) {
   const {min,max,ticks:rows}=niceScale(low,high,height<220?4:5,candle?.01:1)
   const costs=format==='r'&&lines.length===2
   const axis=(candle?Math.min(100,Math.max(52,price(high).length*7.6+12)):format==='r'?46:58)
-  const room=candle?(levels?54:14):narrow||lines[0][0]==='drawdown'?16:costs?84:78
+  const room=candle?(levels?74:planned?36:14):narrow?22:lines[0][0]==='drawdown'?12:costs?116:74
   const left=axis,right=width-room,top=14,bottom=height-28,size=right-left
   const unit=size/(points.length-(candle?0:1)||1)
   const x=i=>left+(i+(candle?0.5:0))*unit
   const y=v=>bottom-(v-min)/(max-min||1)*(bottom-top)
   const svg=['<svg width="100%" height="100%" viewBox="0 0 '+width+' '+height+'" aria-hidden="true">']
+  const ground=svg.length
   for(const v of rows)svg.push('<path class="'+(v===0?'zero':'grid')+'" d="M'+left+' '+y(v)+'H'+right+'"/>',
     '<text x="'+(left-10)+'" y="'+(y(v)+4)+'" text-anchor="end">'+axisLabel(v,format)+'</text>')
   const ticks=Math.min(points.length,Math.max(3,Math.floor(size/96)))
@@ -158,7 +166,6 @@ export function plot(el,data,openRow=null,practice=null) {
     const label=singleDay?time(points[index].t):day(points[index].t)
     svg.push('<text x="'+x(index)+'" y="'+(height-7)+'" text-anchor="'+(i===0?'start':i===ticks-1?'end':'middle')+'">'+label+'</text>')
   }
-  const last=points.at(-1)
   if (candle) {
     if(practice&&!data.step)svg.push('<path d="'+shape(points,'c',x,y,size)+'" class="line ink-second"/>')
     points.forEach((p,i)=>{
@@ -174,60 +181,59 @@ export function plot(el,data,openRow=null,practice=null) {
     for(const [i,[label,level,tone]] of tags.entries()) {
       if(!Number.isFinite(level))continue
       labelY=Math.min(bottom+4-(tags.length-i-1)*16,Math.max(labelY+16,y(level)+4))
-      svg.push('<path class="level '+tone+'" d="M'+left+' '+y(level)+'H'+right+'"/><text class="price-label '+tone+'" x="'+(right+7)+'" y="'+labelY+'">'+label+'</text>')
+      svg.push('<path class="level '+tone+'" d="M'+left+' '+y(level)+'H'+right+'"/><text class="price-label '+tone+'" x="'+(right+28)+'" y="'+labelY+'">'+label+'</text>')
     }
   } else {
+    // One upright per observation, or per 4 px where they stand closer.
+    const rule=(top,foot)=>points.filter((p,i)=>i%Math.ceil(4/unit)===0&&p[top]>p[foot]).map(p=>{
+      const at=x(points.indexOf(p)).toFixed(1)
+      return 'M'+at+' '+y(p[top]).toFixed(1)+'V'+y(p[foot]).toFixed(1)
+    }).join('')
     const main=lines[0][0],path=shape(points,main,x,y,size)
     const whole=points.length>1&&points.every(p=>Number.isFinite(p[main]))
     if(costs&&whole){
-      // The band between the two lines is the cost, drawn at true size.
+      // What is left after costs is the filled mass. The cost above it is ruled
+      // exit by exit, so it stays exact without outweighing the result.
+      svg.splice(ground,0,'<path class="net-area" d="'+path+'L'+right+' '+y(0)+'L'+left+' '+y(0)+'Z"/>')
       const edge=shape([...points].reverse(),main,i=>x(points.length-1-i),y,size).replace('M','L')
-      svg.push('<path class="cost-band" d="'+shape(points,'gross',x,y,size)+edge+'Z"/>')
+      svg.push('<path class="cost-band" d="'+shape(points,'gross',x,y,size)+edge+'Z"/><path class="cost-rule" d="'+rule('gross','net')+'"/>')
     } else if(data.gap&&whole){
       // Where equity stands below balance, the space between them is open loss.
       const low=points.map((p,i)=>({...p,low:Math.min(p.equity,p.balance)}))
       const edge=shape([...low].reverse(),'low',i=>x(points.length-1-i),y,size).replace('M','L')
-      svg.push('<path class="gap-band" d="'+shape(points,'balance',x,y,size)+edge+'Z"/>')
+      svg.push('<path class="gap-band" d="'+shape(points,'balance',x,y,size)+edge+'Z"/><path class="gap-rule" d="'+rule('balance','equity')+'"/>')
     } else if(main==='drawdown'&&whole)svg.push('<path class="loss-band" d="'+path+'L'+right+' '+y(0)+'L'+left+' '+y(0)+'Z"/>')
     for(let j=lines.length-1;j>=0;j--) {
       const [key,,ink]=lines[j]
       svg.push('<path class="line '+ink+'" d="'+shape(points,key,x,y,size)+'"/>')
       if(Number.isFinite(last[key])) svg.push('<circle class="end '+ink+'" cx="'+x(points.length-1)+'" cy="'+y(last[key])+'" r="3.5"/>')
     }
-    // A caliper marks the headline figure at the place it was read.
-    if(data.measure) {
-      const {index:at,from:a,to:b,name}=data.measure
-      const px=x(at),flip=px>left+size*.6,words=(narrow?'':name+' · ')+(singleDay?time(points[at].t):day(points[at].t))
-      svg.push('<path class="caliper" d="M'+(px-5)+' '+y(a)+'h10m-5 0V'+y(b)+'m-5 0h10"/><text class="measure" x="'+(px+(flip?-13:13))+
-        '" y="'+Math.min(bottom-6,y(b)+4)+'" text-anchor="'+(flip?'end':'start')+'">'+words+'</text>')
-    }
     // Direct labels at the last value, spread apart when the lines are close.
     // The figures above the chart name the lines, so only the values stand here.
-    const gap=17
     const tags=(narrow||main==='drawdown'?[]:lines).filter(([key])=>Number.isFinite(last[key])).map(([key,,ink])=>({ink,value:signed[format](last[key]),at:y(last[key])})).sort((a,b)=>a.at-b.at)
-    const total=(tags.length-1)*gap
-    let from=tags.length?Math.max(top+6,Math.min(bottom-total,tags.reduce((s,t)=>s+t.at,0)/tags.length-total/2)):0
-    for(const tag of tags){
-      svg.push('<text class="direct '+tag.ink+'" x="'+(right+(costs?15:11))+'" y="'+(from+4)+'"><tspan>'+tag.value+'</tspan></text>')
-      from+=gap
-    }
+    let floor=top+6
+    tags.forEach((tag,i)=>{ tag.at=floor=Math.max(floor,Math.min(bottom-18*(tags.length-1-i),tag.at)); floor+=18 })
+    for(const tag of tags)svg.push('<text class="direct '+tag.ink+'" x="'+(right+(costs?24:11))+'" y="'+(tag.at+5)+'"><tspan>'+tag.value+'</tspan></text>')
   }
   el.innerHTML=svg.join('')+'</svg><div class="cross" hidden></div><div class="tooltip" aria-live="polite" hidden></div>'
   const boxNode=el.querySelector('.tooltip'), ruler=el.querySelector('.cross')
-  const bracket=costs?document.createElement('span'):null
-  if(bracket){
-    bracket.className='fee-span'
-    bracket.setAttribute('aria-hidden','true')
-    el.append(bracket)
-  }
+  // The caliper: the cost at the chosen exit, or where the headline was read.
+  const span=document.createElement('div')
+  span.className='calipers'
+  el.append(span)
   const setBracket=i=>{
-    if(!bracket)return
-    const p=points[i],cost=y(p.net)-y(p.gross)
-    bracket.hidden=cost<3
-    bracket.classList.toggle('inside',i<points.length-1)
-    bracket.style.cssText='left:'+(x(i)+6)+'px;top:'+y(p.gross)+'px;height:'+cost+'px'
+    if(!costs)return
+    const p=points[i],a=y(p.gross),b=y(p.net),end=i===points.length-1
+    const label=narrow||end&&b-a<54?'':'Costs '+multiple(-p.cost||0)
+    span.innerHTML=b-a<3?'':between(x(i)+(end?12:0),a,b,{label,side:end?'right':'above',tone:'cost'})
   }
   setBracket(points.length-1)
+  if(data.measure) {
+    const {index:at,from:a,to:b,name}=data.measure,singleDay=last.t-points[0].t<86400000
+    const words=(narrow?'':name+' · ')+(singleDay?time(points[at].t):day(points[at].t))
+    span.innerHTML=between(x(at),y(a),y(b),{label:words,side:(x(at)>left+size*.6?'left':'right')+' foot'})
+  }
+  if(planned)span.innerHTML=between(right+(levels?14:20),y(planned[0]),y(planned[1]),{label:levels?'1R':'1R each way',side:levels?'above':'above edge'})
   const pin=openRow?document.createElement('span'):null
   if(pin){
     pin.className='exit-pointer'

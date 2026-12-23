@@ -1,4 +1,5 @@
 import { holdout } from '../lib/research.js'
+import { caliper } from './caliper.js'
 import { niceScale } from './scale.js'
 import { badge,control,day,multiple,percent,stamp,tone } from './ui.js'
 
@@ -9,19 +10,13 @@ export function periods(rows,fraction) {
   const split=holdout(all,fraction)
   const boundary=all.findIndex(r=>r.t>=split.cutoff)
   const samples=all.map(row=>({
-    time:row.t, net:row.net, later:row.t>=split.cutoff,
+    time:row.t, net:row.net, state:row.state, later:row.t>=split.cutoff,
     purged:row.t<split.cutoff && (row.at==null || row.at>=split.cutoff)
   }))
   return { samples, split, boundary }
 }
 
 const scored=(samples,later)=>samples.filter(p=>p.later===later&&!p.purged&&Number.isFinite(p.net))
-
-// Nearest-rank quartiles, so both ends are results that really happened.
-export function middleHalf(values) {
-  const v=[...values].sort((a,b)=>a-b)
-  return v.length?[v[Math.ceil(v.length*.25)-1],v[Math.ceil(v.length*.75)-1]]:null
-}
 
 // Shares, not counts, so two samples of different size compare at one scale.
 // Zero is always a bin edge. A result of exactly zero sits above the line.
@@ -50,12 +45,24 @@ function compareChart(samples,split,boundary) {
   const parts=[shares(before.map(p=>p.net),scale),shares(after.map(p=>p.net),scale)]
   const top=Math.ceil(Math.max(.1,...parts.flat())*20-1e-9)/20
   const height=100/parts[0].length
-  const bars=(bins,side)=>bins.map((share,i)=>share?`<i class="${side}" style="top:${100-(i+1)*height}%;height:${height}%;width:${50*share/top}%"></i>`:'').join('')
+  const bars=(bins,side)=>bins.map((share,i)=>share?`<i class="${side}" style="top:${100-(i+1)*height}%;height:${height}%;width:${50*share/top}%">${share>=.15?'<em>'+Math.round(100*share)+'%</em>':''}</i>`:'').join('')
   const zero=scale.ticks.indexOf(0)
   const labels=scale.ticks.map((v,i)=>scale.ticks.length>6&&(i-zero)%2?'':`<span style="top:${y(v)}%">${v>0?'+':''}${String(v).replace('-','−')}R</span>`).join('')
-  const edge=Math.round(100*top)+'%'
+  // Targets and stops end most signals at almost one R each. Where they do,
+  // the dense row is named by what it is.
+  const row=(state,word,side)=>{
+    const nets=[...before,...after].filter(p=>p.state===state).map(p=>p.net)
+    const least=Math.min(...nets),most=Math.max(...nets)
+    if(nets.length<5||most-least>.05*(scale.max-scale.min))return ''
+    const each=(multiple(least)===multiple(most)?'':'about ')+multiple(nets.reduce((a,b)=>a+b,0)/nets.length)+' each'
+    return `<span class="row-name ${side}" style="top:${y((least+most)/2)}%">${nets.length} ${word} exits<i>, ${each}</i></span>`
+  }
+  const a=split.train.avg,b=split.test.avg
+  const change=split.train.n&&split.test.n?caliper({left:'calc(100% + 18px)',top:y(Math.max(a,b))+'%',height:Math.abs(y(a)-y(b))+'%',label:'Change '+multiple(b-a),side:'above'}):''
+  const axis=[1,.5,0,.5,1].map((v,i)=>`<span style="left:${25*i}%">${percent(v*top).replace('.0','')}</span>`).join('')
   return `<div class="era-chart">
     <div class="legend"><span><i class="dot"></i>One result</span><span><i class="ink-second"></i>Average so far</span><span><i class="dash"></i>Earlier average</span></div>
+    <div class="share-head"><b>Share of results</b><span>Earlier</span><span>Later</span></div>
     <div class="era-scale" aria-hidden="true">${labels}</div>
     <div class="split-plot" style="--cut:${cut}%">
       <svg viewBox="0 0 1000 100" preserveAspectRatio="none" role="img" aria-label="Average net R so far in each sample, over every single result, in order of publication">
@@ -65,19 +72,20 @@ function compareChart(samples,split,boundary) {
         <path class="average earlier" d="${running(before)}"/><path class="average later" d="${running(after)}"/>
       </svg>
       <span class="divider" data-cut="${day(samples[boundary].time)}" aria-hidden="true"></span>
+      ${row('target','target','over')}${row('stop','stop','under')}${change}
     </div>
     <div class="share-plot" role="img" aria-label="Share of results at each level, earlier sample left, later sample right">
       <span style="top:${y(0)}%"></span>${bars(parts[0],'earlier')}${bars(parts[1],'later')}</div>
     <div class="split-days"><span>${day(samples[0].time)}</span><span>${day(samples[samples.length>>1].time)}</span><span>${day(samples.at(-1).time)}</span></div>
-    <div class="split-days share-scale"><span>${edge}</span><span>Share of results</span><span>${edge}</span></div>
+    <div class="share-scale" aria-hidden="true">${axis}</div>
   </div>`
 }
 
 function comparison(samples,split,boundary) {
   const delta=split.test.n && split.train.n?split.test.avg-split.train.avg:null
-  const half=later=>{
-    const range=middleHalf(scored(samples,later).map(p=>p.net))
-    return range?range.map(v=>multiple(v).replace('R','')).join(' to ')+'R':'–'
+  const ended=(state,later)=>{
+    const list=scored(samples,later)
+    return list.length?percent(list.filter(p=>p.state===state).length/list.length):'–'
   }
   const row=(name,a,b,cls='')=>`<tr class="${cls}"><th scope="row">${name}</th><td>${a}</td><td>${b}</td></tr>`
   const average=v=>`<b class="${tone(v.avg)}">${multiple(v.avg)}</b>`
@@ -86,7 +94,8 @@ function comparison(samples,split,boundary) {
       <tbody>${row('Average',average(split.train),average(split.test),'averages')}
       <tr class="era-delta"><th scope="row">Change</th><td colspan="2">${badge(split.status,'neutral')}<b>${multiple(delta)}</b></td></tr>
       ${row('Positive',percent(split.train.rate),percent(split.test.rate))}
-      ${row('Middle half',half(false),half(true))}
+      ${row('Target exits',ended('target',false),ended('target',true))}
+      ${row('Stop exits',ended('stop',false),ended('stop',true))}
       ${row('Scored',split.train.n+' of '+boundary,split.test.n+' of '+(samples.length-boundary))}</tbody></table>
     <p>Split at ${stamp(split.cutoff)} UTC · ${split.purged} excluded at cutoff</p></div>`
 }

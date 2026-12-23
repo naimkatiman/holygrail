@@ -22,11 +22,14 @@
 .term small button { text-decoration:underline; text-underline-offset:3px; min-height:var(--hit); margin-block:calc((24px - var(--hit))/2) }
 .term.fee-label b { color:var(--cost) }
 .result-chart { min-width:0; display:flex; flex-direction:column }
-.result-chart .plot { flex:1; height:auto; min-height:360px; margin-left:0 }
+.result-chart .plot { flex:1; height:auto; min-height:360px; margin-left:0; margin-right:var(--pad) }
 .key { display:inline-block; vertical-align:middle; width:18px; margin:-2px 8px 0 0; border-top:3px solid var(--brand) }
 .key.gross { border-top:2px solid var(--second) }
-.key:is(.fee-label,.gap,.quick,.size) { width:12px; height:12px; border:0; background:var(--band) }
-.key.gap { background:var(--gap) } .key.quick { background:var(--cost) } .key.size { background:var(--second) }
+.key:is(.fee-label,.gap,.quick,.size) { width:13px; height:13px; border:0; background:repeating-linear-gradient(to right,var(--band) 0 1.5px,transparent 1.5px 4px) }
+.share-bar { height:10px; border-radius:2px; overflow:hidden; background:var(--band) }
+.share-bar i { display:block; height:100%; background:var(--brand); border-right:2px solid var(--surface) }
+.share-bar.none { background:var(--line-2) }
+.key.quick { background:var(--cost) } .key.size { background:var(--second) }
 .key.fall { border-color:var(--loss) }
 /* The lab shows the same result once more, small and below its own answer. */
 .plot-panel:not(.instrument) .headline strong { font-size:36px }
@@ -43,16 +46,14 @@
    is reserved, so a cost change never moves the controls. */
 .drop-hint { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:48px; border-top:1px solid var(--line); font-size:15px; color:var(--ink-2) }
 .drop-hint:hover { background:var(--hover); color:var(--ink) }
-.luck { display:grid; grid-template-columns:300px minmax(0,1fr); gap:4px 28px; align-items:start; min-height:112px; padding:18px var(--pad); border-top:1px solid var(--line-2); line-height:1.45 }
-.luck>div { display:grid; text-wrap:balance }
-.luck b { font-size:14px; font-weight:400; color:var(--ink-2) }
-.luck strong { font-size:21px; line-height:1.3; color:var(--ink) }
-.luck span { max-width:76ch; font-size:17px; color:var(--ink) }
-.luck small { max-width:84ch; margin-top:4px; font-size:15px; color:var(--ink-2) }
+.luck { display:grid; align-content:start; gap:4px; min-height:140px; padding:16px var(--pad) 18px; border-top:1px solid var(--line-2) }
+.luck h3 { font-size:14px; font-weight:400; color:var(--ink-2) }
+.luck p { max-width:64ch; font-size:20px; line-height:1.4; color:var(--ink) }
+.luck strong { font-weight:700 }
+.luck small { max-width:90ch; font-size:15px; line-height:1.45; color:var(--ink-2) }
 /* In the lab this verdict is the first answer, so it opens the panel. */
 .split-panel { display:flex; flex-direction:column }
-.split-panel .luck { grid-template-columns:330px minmax(0,1fr); border:0; min-height:118px }
-.split-panel .luck strong { font-size:28px; line-height:1.25 }
+.split-panel .luck { border:0 }
 .split-panel .era { border-top:1px solid var(--line-2) }
 .level-readout { display:flex; flex-wrap:wrap; gap:2px 22px; padding:9px var(--pad); border-top:1px solid var(--line); font-size:13px; color:var(--ink-2) }
 .level-readout b { color:var(--ink) }
@@ -118,10 +119,18 @@
 .legend i.dot { width:6px; height:6px; border:0; border-radius:50%; background:var(--ink-3) }
 .legend i.dash { border-top:1.5px dashed var(--ink-2) }
 /* One vertical scale for both: results in time order, then how they pile up. */
-.era-chart { grid-column:2; grid-row:1/3; display:grid; grid-template-columns:42px minmax(0,1fr) 190px; grid-template-rows:auto minmax(330px,1fr) auto; gap:4px 14px }
-.era-chart .legend { grid-column:2/-1; padding:0 0 18px }
+.era-chart { grid-column:2; grid-row:1/3; display:grid; grid-template-columns:42px minmax(0,1fr) 220px; grid-template-rows:auto minmax(330px,1fr) auto; column-gap:14px }
+.era-chart>.legend { grid-column:2; padding:0 0 26px }
+.share-plot,.share-head,.share-scale { margin-left:22px }
+.share-head { display:grid; grid-template-columns:1fr 1fr; align-content:end; padding-bottom:5px; text-align:center; font-size:13px; line-height:1.4; color:var(--ink-2) }
+.share-head b { grid-column:1/-1; color:var(--ink) }
+.share-scale { position:relative; height:24px; font-size:13px; color:var(--ink-3) } .share-scale span { position:absolute; top:4px; transform:translateX(-50%) } .share-scale span:first-child { transform:none } .share-scale span:last-child { transform:translateX(-100%) }
+.row-name { position:absolute; left:8px; padding:0 5px; font-size:13px; line-height:18px; font-weight:600; color:var(--ink); background:var(--sunk) } .row-name i { font-style:normal; font-weight:400 }
+.row-name.over { transform:translateY(calc(-100% - 6px)) } .row-name.under { transform:translateY(6px) }
+.share-plot em { position:absolute; inset:0 5px auto; top:50%; transform:translateY(-50%); font-style:normal; font-size:12.5px; line-height:1; font-weight:600; color:#0b3127 }
+.share-plot .later em { text-align:right }
 .era-scale { position:relative } .era-scale span { position:absolute; right:-4px; transform:translateY(-50%); font-size:13px; color:var(--ink-3) }
-.split-plot { position:relative; cursor:ew-resize; touch-action:pan-y; user-select:none; -webkit-user-select:none; background:linear-gradient(to right,var(--sunk) var(--cut),var(--hover) var(--cut)) }
+.split-plot { position:relative; z-index:1; cursor:ew-resize; touch-action:pan-y; user-select:none; -webkit-user-select:none; background:linear-gradient(to right,var(--sunk) var(--cut),var(--hover) var(--cut)) }
 .split-plot svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible }
 .split-plot path { fill:none; vector-effect:non-scaling-stroke }
 .split-plot .earlier { stroke:var(--second) } .split-plot .later { stroke:var(--brand) }
@@ -137,7 +146,7 @@
 .divider:before { content:attr(data-cut); position:absolute; bottom:100%; left:-1px; transform:translateX(-50%); font-size:13px; font-weight:600; white-space:nowrap; padding-bottom:2px }
 .divider:after { content:""; position:absolute; left:-9px; top:calc(100% - 44px); width:16px; height:32px; border:1px solid var(--ink); border-radius:3px; background:var(--surface) linear-gradient(to right,transparent 6px,var(--ink) 6px 7px,transparent 7px 9px,var(--ink) 9px 10px,transparent 10px) }
 .split-days { display:flex; justify-content:space-between; gap:12px; font-size:13px; color:var(--ink-3); padding-top:4px }
-.era-chart .split-days { grid-column:2 } .era-chart .share-scale { grid-column:3 }
+.era-chart .split-days { grid-column:2 }
 .drop-count { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 12px; width:calc(100% - 2*var(--pad)); min-height:var(--hit); margin:0 var(--pad) 8px; font-size:14px; color:var(--ink-2) }
 .drop-count strong { font-size:28px; line-height:1.2; color:var(--ink) }
 .drop-count strong span { font-size:15px; font-weight:400; color:var(--ink-3) }
@@ -169,7 +178,7 @@
 .ratio-bars i:before { content:""; position:absolute; inset:auto 0 0; height:var(--h); background:#5f8c7c }
 .ratio-bars .size:before { background:var(--second) } .ratio-bars .quick:before { background:var(--cost) }
 .ratio-bars .none:before { height:6px; background:none; border:1px solid var(--none) }
-.ratio-bars .selected:after { content:""; position:absolute; inset:0 -2px; background:#ffffff1f; border:solid #ffffffa0; border-width:0 1px }
+.ratio-bars .selected:after { content:""; position:absolute; inset:0 -2px; background:#ffffff1f }
 #sizes .split-days { margin:0 var(--pad) 0 44px }
 .week-grid button { display:grid; align-content:center; line-height:1.25; min-height:46px }
 .week-grid b { font-size:14px }
@@ -303,12 +312,10 @@
   .result-chart .plot { min-height:330px }
   .price-probe { grid-template-columns:minmax(0,1fr) auto }
   .probe-controls { grid-column:1/-1 }
-  .luck { grid-template-columns:230px minmax(0,1fr); gap:4px 20px; min-height:134px }
-  .split-panel .luck { grid-template-columns:310px minmax(0,1fr); min-height:134px }
   .era-body { grid-template-columns:310px minmax(0,1fr); column-gap:16px }
-  .era-chart { grid-template-columns:36px minmax(0,1fr) 96px; column-gap:8px }
+  .era-chart { grid-template-columns:36px minmax(0,1fr) 140px; column-gap:8px }
   .era-info table { font-size:14px } .era-info :is(th,td):first-child { width:74px } .era-info .averages b { font-size:27px }
-  .share-scale span:nth-child(2) { display:none }
+  .share-scale span:nth-child(even) { display:none }
 }
 @media(max-width:1180px) { .practice-desk { grid-template-columns:minmax(0,1fr) 300px } .probe-detail { min-width:0 } }
 @media(max-width:859px) {
@@ -347,12 +354,12 @@
   .plot-panel .term b,.plot-panel .term small { display:block; text-align:left; font-size:17px }
   .plot-panel .term small { font-size:12.5px } .plot-panel .key { margin-right:5px; width:12px }
   .instrument.plot-panel .result-chart .plot { height:214px }
-  .luck,.split-panel .luck { grid-template-columns:minmax(0,1fr); gap:4px; min-height:218px; padding-block:14px }
-  .luck strong { font-size:20px } .split-panel .luck strong { font-size:22px } .luck span { font-size:16px }
+  .luck { min-height:214px; padding-block:14px } .luck p { font-size:18px }
   .era-body { grid-template-columns:minmax(0,1fr); grid-template-rows:none; padding-bottom:12px }
   .era-info :is(th,td) { padding-block:6px } .era-info .averages b { font-size:26px }
-  .era-chart { grid-column:1; grid-row:auto; grid-template-columns:36px minmax(0,1fr) 84px; grid-template-rows:auto 200px auto; column-gap:8px }
-  .era-chart .legend { grid-column:1/-1; padding:4px 0 18px }
+  .era-chart { grid-column:1; grid-row:auto; grid-template-columns:36px minmax(0,1fr) 92px; grid-template-rows:auto auto 200px auto; column-gap:8px }
+  .era-chart>.legend { grid-column:1/-1; padding:4px 0 8px } .share-head { grid-column:3 }
+  .share-plot,.share-head,.share-scale { margin-left:10px } .share-plot em,.row-name i,.split-plot .caliper b { display:none }
   .split-panel .legend { gap:4px 14px; font-size:13px }
   .ratio-plot { flex:none; height:210px; min-height:0 }
   .plot-panel .card-head { padding-bottom:6px }
@@ -398,4 +405,4 @@
   .split-panel .luck { order:1; border-top:1px solid var(--line-2) }
   .split-panel .era { border:0 }
 }
-@media(max-width:379px) { .era-chart .legend { gap:4px 9px; font-size:12.5px } .era-chart .legend i { margin-right:5px } }
+@media(max-width:379px) { .era-chart>.legend { gap:4px 9px; font-size:12.5px } .era-chart .legend i { margin-right:5px } }

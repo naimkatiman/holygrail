@@ -5,7 +5,7 @@
   --brand:#0d5c46; --brand-dark:#084433; --brand-weak:#e7f0ec;
   --gain:#0f7551; --gain-weak:#dfeee6; --gain-mid:#9ccdb6; --gain-strong:#2f8f6b;
   --loss:#ad382a; --loss-weak:#f8e6e2; --loss-mid:#e3a99e; --loss-strong:#c8604e;
-  --cost:#87540f; --cost-weak:#f1e2c8; --band:#efbb52; --gap:#dc8a7b; --second:#5b6671; --axis:#7d8883; --none:#b9c0bc; --focus:#1d5fc4;
+  --cost:#87540f; --cost-weak:#f1e2c8; --band:#d9a033; --area:#d3e8de; --gap:#dc8a7b; --second:#5b6671; --axis:#7d8883; --none:#b9c0bc; --focus:#1d5fc4;
   --space:16px; --pad:20px; --edge:28px; --rail:212px; --bar:56px; --hit:34px; --radius:4px;
   font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
   color:var(--ink); background:var(--page); font-variant-numeric:tabular-nums lining-nums;
@@ -59,10 +59,11 @@ input[type=range]:hover::-webkit-slider-thumb { background:var(--brand-weak) }
   .instrument {
     --surface:#0b3127; --sunk:#0f3a2f; --hover:#174a3c; --ink:#f4f8f5; --ink-2:#cbdbd3; --ink-3:#a5bdb2; --line:#23493d; --line-2:#4a7365;
     --brand:#86dcb3; --brand-dark:#effaf4; --brand-weak:#1d5545; --gain:#86dcb3; --gain-weak:#1d5545; --gain-mid:#4d9a7a; --loss:#ffab9a; --loss-weak:#5b332b; --loss-mid:#c4705f;
-    --cost:#ffc857; --cost-weak:#5a4315; --band:#f2b134; --gap:#e0705c; --second:#dfe9e4; --axis:#8fa89d; --none:#5f7d71; --focus:#a9cbff;
+    --cost:#ffc857; --cost-weak:#5a4315; --band:#f2b134; --area:#17614c; --gap:#e0705c; --second:#dfe9e4; --axis:#8fa89d; --none:#5f7d71; --focus:#a9cbff;
     background:var(--surface); border-color:var(--surface); color:var(--ink);
   }
 }
+@media screen { .instrument .tag.neutral { background:var(--second); color:#0b3127; font-weight:600 } }
 .up { color:var(--gain) }
 .down { color:var(--loss) }
 .row { display:flex; flex-wrap:wrap; align-items:center; gap:8px }

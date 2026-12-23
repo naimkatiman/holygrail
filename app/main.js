@@ -645,6 +645,8 @@ document.addEventListener('input',event=>{
     const ruler=el('content').querySelector('.order-ruler')
     if(ruler&&input.dataset.field.startsWith('practice')){
       const last=ctx.data.market.bars[ctx.practice.cursor-1]
+      ctx[input.dataset.field]=+input.value
+      refreshChart()
       ruler.innerHTML=orderRuler(last.c,+inputById('ctrl-practiceStop').value,+inputById('ctrl-practiceReward').value)
     }
     if(input.id==='ctrl-spread'){

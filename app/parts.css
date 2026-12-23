@@ -111,11 +111,12 @@ svg text { font-size:13px; fill:var(--ink-3) }
 svg .grid { stroke:var(--line); stroke-width:1; fill:none; vector-effect:non-scaling-stroke }
 svg .zero { stroke:var(--axis); stroke-width:1; fill:none; vector-effect:non-scaling-stroke }
 svg .line { fill:none; stroke-width:1.75; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke }
-svg .line.ink-main { stroke:var(--brand); stroke-width:2.5 }
+svg .line.ink-main { stroke:var(--brand); stroke-width:3.5 }
 svg .line.ink-second { stroke:var(--second); stroke-width:1.5 }
 svg .line.ink-loss { stroke:var(--loss) }
-svg .cost-band { fill:var(--band) }
-svg .gap-band { fill:var(--gap) }
+svg .net-area { fill:var(--area) }
+svg .cost-band { fill:var(--band); fill-opacity:.13 } svg .gap-band { fill:var(--gap); fill-opacity:.2 }
+svg .cost-rule { stroke:var(--band); stroke-width:1.4; fill:none } svg .gap-rule { stroke:var(--gap); stroke-width:1.4; fill:none }
 svg .loss-band { fill:var(--loss-weak) }
 svg .end { stroke:var(--surface); stroke-width:1.5 }
 svg .end.ink-main { fill:var(--brand) } svg .end.ink-second { fill:var(--second) } svg .end.ink-loss { fill:var(--loss) }
@@ -128,7 +129,7 @@ svg .direct.ink-loss tspan { fill:var(--loss) }
 .legend span { display:inline-flex; align-items:center; gap:8px }
 .legend i { width:18px; border-top:2px solid var(--brand) }
 .legend i.ink-second { border-color:var(--second) }
-.legend i.gap { height:10px; border:0; background:var(--gap) }
+.legend i.gap { height:12px; border:0; background:repeating-linear-gradient(to right,var(--gap) 0 1.5px,transparent 1.5px 4px) }
 .card-head .legend { padding:0 }
 .candle path { stroke-width:1; vector-effect:non-scaling-stroke }
 .candle.rise path { stroke:var(--gain) } .candle.rise rect { fill:var(--surface); stroke:var(--gain); vector-effect:non-scaling-stroke }
@@ -143,11 +144,18 @@ svg .price-label.gain { fill:var(--gain) } svg .price-label.loss { fill:var(--lo
 .cross,.exit-pointer { position:absolute; top:14px; bottom:28px; border-left:1px solid var(--ink-3); pointer-events:none }
 .exit-pointer { border-left-style:dashed }
 .exit-pointer i { position:absolute; left:-.5px; width:9px; height:9px; border-radius:50%; background:var(--brand); border:1.5px solid var(--surface); transform:translate(-50%,-50%) }
-.caliper { fill:none; stroke:var(--ink); stroke-width:1.5 }
-svg .measure { font-size:14px; font-weight:600; fill:var(--ink); paint-order:stroke; stroke:var(--surface); stroke-width:4px; stroke-linejoin:round }
-/* Away from the last exit the bracket stands on the band itself. */
-.fee-span.inside { border-color:var(--ink) } .instrument .fee-span.inside { border-color:var(--surface) }
-.fee-span { position:absolute; width:5px; border:solid var(--cost); border-width:1.5px 1.5px 1.5px 0; pointer-events:none }
+/* The caliper, one mark for every tool: true distance, square jaws, a name. */
+.calipers { position:absolute; inset:0; pointer-events:none }
+.caliper { position:absolute; width:0; border-left:2px solid var(--ink); margin-left:-1px; pointer-events:none }
+.caliper:before,.caliper:after { content:""; position:absolute; left:-7px; width:12px; border-top:2px solid var(--ink) }
+.caliper:before { top:-1px } .caliper:after { bottom:-1px }
+.caliper b { position:absolute; top:50%; transform:translateY(-50%); padding:2px 7px; border-radius:3px; background:var(--ink); color:var(--surface); font-size:13px; line-height:18px; font-weight:600; white-space:nowrap }
+.caliper.right b { left:12px } .caliper.left b { right:12px }
+.caliper.foot b { top:auto; bottom:0; transform:none }
+.caliper.above b { top:auto; bottom:calc(100% + 7px); left:-1px; transform:translateX(-50%) }
+.caliper.edge b { left:auto; right:-14px; transform:none }
+.caliper.cost { border-color:var(--cost) } .caliper.cost:before,.caliper.cost:after { border-color:var(--cost) }
+.caliper.cost b { background:var(--cost) }
 .tooltip { position:absolute; z-index:2; top:14px; width:max-content; min-width:180px; max-width:240px; padding:9px 12px; background:var(--surface); border:1px solid var(--line-2); border-radius:var(--radius); font-size:13px; line-height:1.6; color:var(--ink-2); pointer-events:none }
 .tooltip b { font-weight:400; color:var(--ink-3) }
 .tooltip div { display:flex; justify-content:space-between; gap:16px }
