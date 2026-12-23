@@ -22,6 +22,7 @@ import { connectSizes } from './size-history.js'
 import { ledger, research, luckTest, resultPanel, strategyControls } from './proof-view.js'
 import { risk, trader } from './portfolio-view.js'
 import { replay, orderRuler } from './desk.js'
+import { connectDrop } from './drop.js'
 import { openDialog, fields, requirements, syncImport } from './dialogs.js'
 import { checkFiles, verificationResult } from './record-view.js'
 
@@ -243,25 +244,8 @@ async function textFile(file) {
   return decode(await file.arrayBuffer())
 }
 // Dropping files only fills the normal review form. Submit remains explicit.
-function isFileDrag(event) {
-  return event.dataTransfer?.types.includes('Files')
-}
-window.addEventListener('dragover',event=>{
-  if(!isFileDrag(event)||dialog.open||ctx.view!=='signals')return
-  event.preventDefault()
-  const over=event.target instanceof Element&&event.target.closest('.stage')
-  document.querySelector('.stage')?.classList.toggle('receiving',!!over)
-  if(event.dataTransfer)event.dataTransfer.dropEffect=over?'copy':'none'
-})
-window.addEventListener('dragleave',event=>{
-  if(!event.relatedTarget)document.querySelector('.receiving')?.classList.remove('receiving')
-})
-window.addEventListener('drop',async event=>{
-  if(!isFileDrag(event)||dialog.open||ctx.view!=='signals')return
-  event.preventDefault()
-  document.querySelector('.receiving')?.classList.remove('receiving')
-  if(!(event.target instanceof Element)||!event.target.closest('.stage'))return
-  const files=Array.from(event.dataTransfer.files)
+connectDrop(window,{ready:()=>!dialog.open&&ctx.view==='signals',receive:receiveFiles})
+async function receiveFiles(files) {
   openDialog(dialog,'import',ctx,current,0)
   const form=el('import-form')
   const ticket=++generation
@@ -281,7 +265,7 @@ window.addEventListener('drop',async event=>{
   }finally{
     form.inert=false
   }
-})
+}
 async function load(event) {
   event.preventDefault()
   const form=event.target

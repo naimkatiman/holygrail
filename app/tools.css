@@ -45,7 +45,8 @@
 /* The luck test qualifies the figure above it. Room for its longest sentence
    is reserved, so a cost change never moves the controls. */
 .drop-hint { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:48px; border-top:1px solid var(--line); font-size:15px; color:var(--ink-2) }
-.drop-hint:hover { background:var(--hover); color:var(--ink) }
+.drop-hint:hover,.drop-hint.receiving { background:var(--hover); color:var(--ink) }
+.drop-hint.receiving { outline:2px dashed var(--brand); outline-offset:-4px }
 .luck { display:grid; align-content:start; gap:4px; min-height:140px; padding:16px var(--pad) 18px; border-top:1px solid var(--line-2) }
 .luck h3 { font-size:14px; font-weight:400; color:var(--ink-2) }
 .luck p { max-width:64ch; font-size:20px; line-height:1.4; color:var(--ink) }
