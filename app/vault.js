@@ -37,7 +37,7 @@ export function vaultPanel(ctx,r) {
   return `<section class="panel split vault" id="exposure">
     <div class="vault-model">
       <div class="card-head"><h2>Balance and equity at one snapshot</h2></div>
-      <div class="vault-pair" role="img" aria-label="Observed account values on one fixed scale">
+      <div class="vault-pair" role="group" aria-label="Observed account values on one fixed scale">
         <div class="vault-row"><span>Balance</span><div data-bar="balance"></div><b data-balance></b></div>
         <div class="vault-row"><span>Equity</span><div data-bar="equity"></div><b data-equity></b></div>
         <div class="vault-row gap-row"><span data-gap-name>Gap</span><div data-bar="gap"></div><b data-gap></b></div>
