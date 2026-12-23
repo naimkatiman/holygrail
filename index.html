@@ -7,37 +7,25 @@
   <meta name="description" content="Replay trading signals, test costs, inspect account history and practise on hidden prices in a local research workspace.">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
-  <title>HolyGrail · Trading research</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2212%22%20fill%3D%22%23b8efae%22%2F%3E%3Cpath%20d%3D%22M8%2010h24l-4.8%2012a7.75%207.75%200%200%201-14.4%200ZM18%2024h4v5h5v3H13v-3h5Z%22%20fill%3D%22%23153a32%22%2F%3E%3Cpath%20d%3D%22m10%2019%206-4%205%204%208-6%22%20fill%3D%22none%22%20stroke%3D%22%23b8efae%22%20stroke-width%3D%222.4%22%2F%3E%3C%2Fsvg%3E" type="image/svg+xml">
+  <title>HolyGrail · Trading research workbench</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2040%22%20fill%3D%22none%22%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%225%22%20fill%3D%22%230d5c46%22%2F%3E%3Cpath%20d%3D%22M10%2010h20l-3%209.5a7.3%207.3%200%200%201-14%200L10%2010Z%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.4%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M20%2025v5m-6%201h12%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E" type="image/svg+xml">
   <link rel="stylesheet" href="./app/base.css">
-  <link rel="stylesheet" href="./app/workspace.css">
-  <link rel="stylesheet" href="./app/responsive.css">
-  <link rel="stylesheet" href="./app/stage.css">
-  <link rel="stylesheet" href="./app/inspect.css">
-  <link rel="stylesheet" href="./app/landscape.css">
-  <link rel="stylesheet" href="./app/paths.css">
-  <link rel="stylesheet" href="./app/week.css">
-  <link rel="stylesheet" href="./app/review.css">
-  <link rel="stylesheet" href="./app/vault.css">
-  <link rel="stylesheet" href="./app/recovery.css">
-  <link rel="stylesheet" href="./app/desk.css">
-  <link rel="stylesheet" href="./app/attempt.css">
-  <link rel="stylesheet" href="./app/navigation.css">
-  <link rel="stylesheet" href="./app/verification.css">
-  <link rel="stylesheet" href="./app/scorecard.css">
-  <link rel="stylesheet" href="./app/lite.css">
-  <link rel="stylesheet" href="./app/changes.css">
-  <link rel="stylesheet" href="./app/workbench.css">
+  <link rel="stylesheet" href="./app/parts.css">
+  <link rel="stylesheet" href="./app/tools.css">
+  <link rel="stylesheet" href="./app/dialogs.css">
+  <link rel="stylesheet" href="./app/print.css">
   <script type="module" src="./app/main.js"></script>
 </head>
 <body>
   <a href="#page" class="skip">Skip navigation</a>
-  <aside id="rail" aria-label="Workspace tools">
-    <div class="brand"><img alt="" src="./app/mark.svg" width="36" height="36">HolyGrail</div>
-  </aside>
+  <header id="masthead">
+    <button type="button" id="menu" class="small" data-action="menu" aria-label="Open navigation" aria-controls="rail" aria-expanded="false"><svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    <div class="brand"><img alt="" src="./app/mark.svg" width="28" height="28"><b>HolyGrail</b><span>Trading research workbench</span></div>
+    <div id="topbar"></div>
+  </header>
+  <aside id="rail" aria-label="Workspace tools"></aside>
   <button type="button" id="backdrop" aria-label="Close navigation" data-action="menu" hidden></button>
   <div id="shell">
-    <header id="topbar"></header>
     <main id="page" tabindex="-1">
       <noscript>This local research workspace requires JavaScript.</noscript>
       <div id="heading"></div>

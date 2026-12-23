@@ -1,6 +1,5 @@
 import { toggleExperiment,restoreExperiment,editExperiment,arrangeFiles } from './experiment.js'
 import { navigation,updateTools,toolKeys } from './navigation.js'
-import { clearCandles } from './candle-scene.js'
 import { connectRecovery } from './recovery.js'
 import { connectVault } from './vault.js'
 import { connectPattern } from './position-review.js'
@@ -9,8 +8,8 @@ import { connectPaths, pathSlot } from './paths.js'
 import { splitPanel,splitContent,connectDivider } from './periods.js'
 import { mountLandscape, landscapeSlot } from './landscape.js'
 import { bindSignalMap } from './outcome-map.js'
-import { connectDial } from './dial.js'
-import { releaseRelief } from './relief.js'
+import { canExtrude, chartData, connectProbe, plot } from './charts.js'
+import { mountLevels } from './levels.js'
 import { defaults, verifySignals } from '../lib/proof.js'
 import { summary } from '../lib/research.js'
 import { analyze, available, loadFiles, views } from '../lib/workspace.js'
@@ -18,8 +17,7 @@ import { decode, FILE_LIMIT } from '../lib/files.js'
 import { example, template } from '../lib/examples.js'
 import { advance, begin } from '../lib/practice.js'
 import { report, checkReport, rowCSV } from '../lib/reports.js'
-import { escape, icon, small, button, names, badge, date } from './ui.js'
-import { chartData, plot } from './charts.js'
+import { escape, icon, button, mirror, names, badge, date } from './ui.js'
 import { ledger, research, resultPanel, strategyControls } from './proof-view.js'
 import { risk, trader } from './portfolio-view.js'
 import { replay, orderRuler } from './desk.js'
@@ -33,12 +31,18 @@ function inputById(id) {
   if (!(input instanceof HTMLInputElement)) throw Error('Missing input '+id)
   return input
 }
-const titles = { signals:'SignalProof', lab:'Strategy Lab', journal:'TraderDNA', risk:'CopyRisk', replay:'MarketReplay' }
+const questions = {
+  signals:'Which signals had an entry after publication, and which are uncertain?',
+  lab:'Do the results hold up in a later period, after costs or in another market regime?',
+  journal:'How often did position size increase after a loss?',
+  risk:'Did the closed balance hide open losses?',
+  replay:'What would I do before the next observation?'
+}
 const hashView = () => views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals'
 const ctx = {
   lite:new URLSearchParams(location.search).get('lite')==='1',
-  data:example(), view:hashView(), controls:null, chart:'3d', page:0, filter:'all', query:'', flagged:false,
-  snapshot:null,episode:0,riskMode:'balance',flatBalance:false,journalMode:'week', pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, flatRisk:false, flatSurface:false, scenarioIndex:null, practice:null, playing:false, speed:1,orderExpanded:false,flatPractice:false,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
+  data:example(), view:hashView(), controls:null, chart:'result', views:{levels:{},surface:{},paths:{},week:{}}, page:0, filter:'all', query:'', flagged:false,
+  snapshot:null,episode:0,riskMode:'balance',journalMode:'week', pattern:null, record:null, segment:null, subset:null, offset:0, labPane:'cost', rank:499, limit:15, depth:{surface:false,paths:false,week:false}, scenarioIndex:null, practice:null, playing:false, speed:1,orderExpanded:false,candles:null, experiment:null, comparison:null, practiceStop:30, practiceReward:1.5, advanced:false
 }
 let current, timer, notice, generation=0
 
@@ -59,68 +63,70 @@ function intervalText(market) {
   if (!market.step) return 'Bid/ask ticks'
   return (market.step%60000?market.step/1000+'s':market.step/60000+'m')+' candles'
 }
+const painted=new WeakMap()
+function setHTML(node,html) {
+  // Leave unchanged markup alone, so focus survives a practice step.
+  if(painted.get(node)===html)return
+  node.innerHTML=html
+  painted.set(node,html)
+}
 function header() {
   const { data:d, view }=ctx
   const m=d.market
-  const source=view==='risk'||view==='journal'?'Account':m?.symbol??'Account'
+  const account=view==='risk'||view==='journal'
+  const source=account?'Account':m?.symbol??'Account'
   if(!el('rail').querySelector('nav')) {
-    el('rail').querySelector('.brand').insertAdjacentHTML('beforeend',small('menu','Close menu','close'))
     el('rail').insertAdjacentHTML('beforeend',`<nav aria-label="Tools">${navigation()}</nav>
     <div class="rail-bottom">
-      ${button('records','Public records','signals','rail-link')}
+      ${button('records','Public records','file','rail-link')}
       ${button('guide','Guide & methods','book','rail-link')}
+      <button type="button" id="lite" class="rail-link" data-action="lite" title="Use flat charts across the workspace">${icon('chart')}<span>Lite<small>Flat charts only</small></span><i class="switch"></i></button>
       <a class="rail-link source-link" href="https://github.com/naimkatiman/holygrail" target="_blank" rel="noopener noreferrer">${icon('code')}Source on GitHub</a>
       ${button('clear','Clear workspace','trash','rail-link')}
       <div class="privacy">${icon('lock',16)}<div><b>Local only</b><small>Files stay on this device</small></div></div>
     </div>`)
   }
   updateTools(ctx)
+  el('lite').setAttribute('aria-pressed',String(ctx.lite))
   el('rail').querySelector('button[data-action="clear"]').toggleAttribute('hidden',d.demo)
   document.body.dataset.view=view
   document.body.classList.toggle("lite",ctx.lite)
   const invite=view==='signals'?'Test my signals':view==='journal'?'Import trades':view==='risk'?'Import equity':'Import data'
-  const key=JSON.stringify([source,d.demo,Boolean(current),invite])
-  if (key!==el('topbar').dataset.key) el('topbar').innerHTML=`${small('menu','Open navigation','menu')}
-    <button class="asset" data-action="source" aria-label="Select dataset. Current ${escape(source)}">
-      <span class="asset-symbol">${icon(source.startsWith('BTC')?'btc':source.includes('XAU')?'gold':'stack',20)}</span>
-      <b>${escape(source)}</b> ${icon('down',15)}
-      ${badge(d.demo?'Synthetic data':'Local files',d.demo?'sample':'positive')}
-    </button>
-    <span class="spacer"></span>
-    <button class="btn" data-action="export" aria-label="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export</span></button>
-    <button class="btn primary" data-action="import">${icon('import')}<span>${invite}${view==='signals'?'<small>Price CSV + signals</small>':''}</span></button>`
-  el('topbar').dataset.key=key
-  document.title=names[view]+' · HolyGrail'
+  setHTML(el('topbar'),`<button class="btn" data-action="export" aria-label="Export report" ${current?'':'disabled'}>${icon('export')}<span>Export</span></button>
+    <button class="btn primary" data-action="import" aria-label="${invite}">${icon('import')}<span>${invite}</span></button>`)
+  document.title='HolyGrail · '+names[view]
   const rows=view==='journal'?d.trades:view==='risk'?d.equity:m?.bars
   const count={ journal:d.trades.length+' positions',risk:d.equity.length+' snapshots',replay:'Practice session',
     signals:d.signals.length+' signals', lab:(current?.rows?.length??0)+' candidates' }[view]
-  const sub=[names[view]===titles[view]?'':names[view],count,!['journal','risk'].includes(view)&&m?intervalText(m):'','UTC'].filter(Boolean)
   const last=view==='replay'&&ctx.practice?ctx.practice.cursor-1:rows?.length-1
   const start=rows?.length?date(rows[0].t):'',end=rows?.length?date(rows[last].t):''
-  const period=start?`<span class="period">${icon('calendar',16)} ${start}${end===start?'':' – '+end}</span>`:''
-  const privacy=view==='signals'?'<span class="on-device">'+icon('lock',13)+'Local only</span>':''
-  const lite=`<button type="button" id="lite" data-action="lite" aria-pressed="${ctx.lite}"
-    title="Use flat charts across the workspace without WebGL" aria-label="Lite view, use flat charts">
-    <i></i>Lite${ctx.lite?' on':''}</button>`
-  el('heading').innerHTML=`<div><h1><span class="phone-brand">HolyGrail</span>${titles[view]}</h1><div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}${privacy}</div></div><div class="view-tools">${period}${lite}</div>`
+  const sub=[count,!account&&m?intervalText(m):'',start?start+(end===start?'':' – '+end):'','UTC',ctx.lite?'Lite, flat charts':''].filter(Boolean)
+  setHTML(el('heading'),`<div class="tool-name"><h1>${names[view]}</h1><p>${questions[view]}</p></div>
+    <div class="dataset"><button class="asset" type="button" data-action="source" aria-label="Select dataset. Current ${escape(source)}">
+      <b>${escape(source)}</b>${badge(d.demo?'Synthetic data':'Local files',d.demo?'sample':'local')}${icon('down',15)}</button>
+    <div class="sub">${sub.map(x=>'<span>'+x+'</span>').join('')}</div></div>`)
 }
 
 function refreshChart(r=current) {
-  const node=document.querySelector('.plot')
-  releaseRelief()
-  clearCandles()
-  if (!node || !r) return
+  const node=document.querySelector('.plot'),space=document.getElementById('levels')
+  if (!r) return
   const openRow = id => {
     const i=r.rows.findIndex(r=>r.id===id)
     if(i>=0) openDialog(dialog,'detail',ctx,r,i)
   }
-  plot(node,chartData(ctx,r),['lab','signals'].includes(ctx.view)?openRow:null,!ctx.lite&&ctx.chart==='3d',ctx.view==='replay'?ctx:null)
+  const data=chartData(ctx,r)
+  if(space) {
+    const moved={}
+    const probe=canExtrude(data)?connectProbe(space.closest('.plot-panel'),data.points,openRow,i=>moved.to?.(i)):null
+    moved.to=mountLevels(space,ctx,r,probe)
+    probe?.set(probe.index)
+  } else if(node) plot(node,data,['lab','signals'].includes(ctx.view)?openRow:null,ctx.view==='replay'?ctx:null)
 }
 function labPanel(r) {
-  const modes=[['cost','Cost surface','lab'],['periods','Holdout','history'],['paths','Stress','bars']]
-  const tabs=modes.map(([key,label,ico])=>`<button id="mode-${key}" type="button" data-action="study" data-key="${key}" aria-pressed="${ctx.labPane===key}">${icon(ico,16)}${label}</button>`).join('')
+  const modes=[['cost','Cost surface'],['periods','Holdout'],['paths','Stress']]
+  const tabs=modes.map(([key,label])=>`<button id="mode-${key}" type="button" data-action="study" data-key="${key}" aria-pressed="${ctx.labPane===key}">${label}</button>`).join('')
   const experiment=ctx.labPane==='cost'?landscapeSlot():ctx.labPane==='periods'?splitPanel(r.rows,ctx.controls.fraction):pathSlot(r)
-  return `<div class="lab-modes" role="group" aria-label="Research view">${tabs}</div>`+experiment+strategyControls(ctx)
+  return `<div class="lab-modes" role="group" aria-label="Research view">${tabs}</div>`+experiment
 }
 
 function render(focus='') {
@@ -132,8 +138,8 @@ function render(focus='') {
     try {
       current=analyze(ctx.view,ctx.data,ctx.controls,ctx.practice)
       if (ctx.view==='signals'||ctx.view==='lab') {
-        html=(ctx.view==='lab'?labPanel(current):'')+resultPanel(ctx,current)+
-          (ctx.view==='lab'?research(current):'')+ledger(ctx,current)
+        const lab=ctx.view==='lab'
+        html=(lab?strategyControls(ctx):'')+resultPanel(ctx,current)+(lab?labPanel(current)+research(current):'')+ledger(ctx,current)
       } else html=({journal:trader,risk,replay})[ctx.view](ctx,current)
     } catch(err) {
       if(ctx.experiment){
@@ -149,7 +155,6 @@ function render(focus='') {
   header()
   el('content').innerHTML=html
   refreshChart()
-  connectDial(ctx.lite)
   connectDivider()
   connectPaths(ctx,current)
   connectWeek(ctx,current,render)
@@ -180,7 +185,7 @@ function clearFilters() {
   ctx.subset=null
   ctx.scenarioIndex=null
   ctx.comparison=null
-  Object.assign(ctx,{filter:'all',query:'',flagged:false,page:0,chart:'3d'})
+  Object.assign(ctx,{filter:'all',query:'',flagged:false,page:0,chart:'result'})
 }
 function replace(data) {
   generation++
@@ -224,8 +229,9 @@ function menu(show) {
   el('backdrop').hidden=!show
   el('rail').classList.toggle('open',show)
   el('shell').inert=show
-  if(show) el('rail').querySelector('button').focus()
-  else el('topbar').querySelector('button')?.focus({preventScroll:true})
+  el('menu').setAttribute('aria-expanded',String(show))
+  if(show) (el('rail').querySelector('nav a[aria-current]')??el('rail').querySelector('a')).focus()
+  else el('menu').focus({preventScroll:true})
 }
 async function textFile(file) {
   if (file.size>FILE_LIMIT) throw Error('Limit each file to 24 MiB.')
@@ -365,16 +371,37 @@ function play() {
   },1000/ctx.speed)
 }
 
-function nudge(direction) {
-  const input=inputById('ctrl-spread')
+// Step buttons commit one step at a time through the same events as a drag.
+function nudge(id,direction,trigger) {
+  const input=inputById(id)
   const before=input.value
   if(direction>0) input.stepUp()
   else input.stepDown()
   if(input.value===before)return
+  mirror(input,true)
   input.dispatchEvent(new Event('input',{bubbles:true}))
   input.dispatchEvent(new Event('change',{bubbles:true}))
-  const trigger=document.querySelector('[data-action="'+(direction>0?'increase':'decrease')+'"]')
-  if(trigger instanceof HTMLElement)trigger.focus({preventScroll:true})
+  el(trigger)?.focus({preventScroll:true})
+}
+
+// A typed number drives its range input. The range enforces limits and step.
+function typeNumber(field,commit) {
+  const range=inputById(field.dataset.range)
+  const value=Number(field.value)
+  if(field.value===''||!Number.isFinite(value)) {
+    if(commit)field.value=range.value
+    return
+  }
+  const old=range.value
+  range.value=field.value
+  if(range.value!==old)range.dispatchEvent(new Event('input',{bubbles:true}))
+  if(!commit)return
+  if(value<Number(range.min)||value>Number(range.max))toast(range.getAttribute('aria-label')+': enter '+range.min+' to '+range.max+'.')
+  field.value=range.value
+  const id=field.id
+  const next=document.activeElement
+  range.dispatchEvent(new Event('change',{bubbles:true}))
+  if(next===field)el(id)?.focus({preventScroll:true})
 }
 
 async function action(btn) {
@@ -422,7 +449,7 @@ async function action(btn) {
   if(a==='save') return download('holygrail-'+ctx.view+'.json',JSON.stringify(await activeReport(),null,2),'application/json')
   if(a==='rows') return download('holygrail-results.csv',rowCSV(current.rows),'text/csv')
   if(a==='print') {dialog.close();window.print();return}
-  if(a==='increase'||a==='decrease') return nudge(a==='increase'?1:-1)
+  if(a==='nudge') return nudge(btn.dataset.for,Number(btn.dataset.dir),btn.id)
   if(a==='risk-mode'){
     ctx.riskMode=btn.dataset.riskMode
     render(btn.id)
@@ -477,14 +504,8 @@ async function action(btn) {
     return
   }
   if(a==='inspect-tile') {
-    const selected=document.querySelector('.trade-tile[aria-current]')
-    if(selected) openDialog(dialog,'detail',ctx,current,Number(selected.getAttribute('data-row')))
-    return
-  }
-  if(a==='latest-exit'&&current?.summary?.n) {
-    const id=current.summary.series.at(-1).id
-    const i=current.rows.findIndex(row=>row.id===id)
-    if(i>=0)openDialog(dialog,'detail',ctx,current,i)
+    const selected=document.querySelector('.trade-tile[aria-selected="true"]')
+    if(selected) openDialog(dialog,'detail',ctx,current,Number(selected.getAttribute('data-signal')))
     return
   }
   if(a==='unscored') {
@@ -579,6 +600,7 @@ function restoreCost() {
 document.addEventListener('input',event=>{
   const input=event.target
   if (!(input instanceof HTMLInputElement)) return
+  if(input.dataset.range) return typeNumber(input,false)
   if(input.form?.id==='records-form') {
     generation++
     el('verification').replaceChildren()
@@ -592,8 +614,7 @@ document.addEventListener('input',event=>{
     inputById('query').setSelectionRange(pos,pos)
   }
   if(input.type==='range' && input.dataset.field) {
-    input.style.setProperty('--pct',100*(+input.value-Number(input.min))/(+input.max-Number(input.min))+'%')
-    input.parentElement.querySelector('output').textContent=input.value+input.dataset.unit
+    mirror(input)
     if(input.dataset.field==='fraction' && el('periods')){
       el('periods').querySelector('.era-result').innerHTML=splitContent(current.rows,Number(input.value)/100)
     }
@@ -610,6 +631,7 @@ document.addEventListener('input',event=>{
   }
 })
 async function change(input) {
+  if(input.dataset.range) return typeNumber(input,true)
   if(input.id==='use-case'||input.id.startsWith('file-')) {
     if(input.id.startsWith('file-') && input.closest('[data-slot]').hidden) {
       input.form.querySelector('#use-case').value='all'
@@ -649,7 +671,7 @@ async function change(input) {
 }
 document.addEventListener('change',event=>change(event.target).catch(problem))
 window.addEventListener('resize',()=>{
-  if(window.innerWidth>=960&&!el('backdrop').hidden)menu(false)
+  if(window.innerWidth>=1000&&!el('backdrop').hidden)menu(false)
   const plan=document.querySelector('.plan-order')
   if(plan instanceof HTMLDetailsElement)plan.open=window.innerWidth>850||ctx.orderExpanded
   refreshChart()

@@ -45,7 +45,6 @@ export function replay(ctx,r) {
         <span>Revealed <b data-revealed="${r.cursor}">${r.cursor}</b> of ${total}</span>
       </div>
       <select aria-label="Visible observations" id="desk-window"></select>
-      <div class="segmented"><button type="button" data-depth>3D</button><button type="button" data-paper>2D</button></div>
     </div>
     <div class="desk-chart" data-proof="replay-plot">${frame}</div>
     <div class="desk-playbar" data-running="${Boolean(ctx.playing)}">${transport}</div>

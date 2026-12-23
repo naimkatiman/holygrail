@@ -2,17 +2,17 @@ import { recoveryPanel } from './recovery.js'
 import { vaultPanel } from './vault.js'
 import { patternPanel } from './position-review.js'
 import { weekPanel,filteredPositions } from './week.js'
-import { icon, small, badge, escape, metric, card, note, tone, percent, amount, stamp, statsTable, tr } from './ui.js'
+import { small, badge, escape, metric, card, note, tone, percent, amount, stamp, statsTable, tr } from './ui.js'
 import { direction, pager } from './proof-view.js'
 import { frame, legend, chartData } from './charts.js'
 import { flagLabels } from '../lib/portfolio.js'
 
 export function trader(ctx,r) {
   const pane=ctx.journalMode||'week'
-  const options=[['week','Trading week','clock'],['pattern','Trade sequence','bars']]
-  const switches='<div class="lab-modes journal-modes">'+options.map(([key,name,ico])=>
+  const options=[['week','Trading week'],['pattern','Trade sequence']]
+  const switches='<div class="lab-modes" role="group" aria-label="Choose a view">'+options.map(([key,name])=>
     `<button type="button" data-journal-mode="${key}" data-action="journal-mode" id="journal-${key}"
-      aria-pressed="${key===pane}">${icon(ico,16)}${name}</button>`).join('')+'</div>'
+      aria-pressed="${key===pane}">${name}</button>`).join('')+'</div>'
   const visual=pane==='pattern'?patternPanel(ctx,r):weekPanel(ctx,r.rows)
   const m = metric('Reported net',amount(r.net),'Account currency',tone(r.net))+
     metric('Win rate',percent(r.rate),r.wins+' of '+r.rows.length+' positions')+
@@ -35,7 +35,7 @@ export function trader(ctx,r) {
   ])).join('')
   const table=card('Position journal',filter+(rows?statsTable(['Opened','Closed','Market','Side','Lots','Net','Flags','Review'],rows):'<p class="empty">No matching positions.</p>')+pager(ctx,chosen.length),
     '<label class="checkbox"><input type="checkbox" id="flagged" '+(ctx.flagged?'checked':'')+'> Flagged only</label>','journal-table')
-  return switches+visual+`<div class="metrics">${m}</div><div class="pair">${graph+flags}</div>${sessions+table}`
+  return `<div class="metrics lead">${m}</div><div class="pair">${graph+flags}</div>`+switches+visual+sessions+table
 }
 
 export function risk(ctx,r) {
@@ -56,10 +56,10 @@ export function risk(ctx,r) {
     list.slice(10*ctx.page,10*ctx.page+10).map(x=>tr([`<button type="button" data-snapshot="${x.index}">${stamp(x.t)}</button>`,amount(x.raw.balance),amount(x.raw.equity),amount(x.raw.flow),amount(x.floating),percent(x.dd)])).join(''))+pager(ctx,list.length))
   const warning=r.lossOfCapital||r.unknownBalance?note('Capital reached zero or less, or an external flow exhausted the observed balance. Returns stop at that point.'):''
   const pane=ctx.riskMode||'balance'
-  const modes=[['balance','Snapshot','stack'],['recovery','Recovery','trend']]
-  const switches='<div class="lab-modes journal-modes">'+modes.map(([key,name,ico])=>
+  const modes=[['balance','Snapshot'],['recovery','Recovery']]
+  const switches='<div class="lab-modes" role="group" aria-label="Choose a view">'+modes.map(([key,name])=>
     `<button type="button" data-risk-mode="${key}" data-action="risk-mode" id="risk-${key}"
-      aria-pressed="${key===pane}">${icon(ico,16)}${name}</button>`).join('')+'</div>'
+      aria-pressed="${key===pane}">${name}</button>`).join('')+'</div>'
   const visual=pane==='recovery'?recoveryPanel(ctx,r):vaultPanel(ctx,r)
-  return switches+visual+`<div class="metrics">${m}</div>${warning}<div class="pair">${graph+flags}</div>${table}`
+  return `<div class="metrics lead">${m}</div>${warning}<div class="pair">${graph+flags}</div>`+switches+visual+table
 }
