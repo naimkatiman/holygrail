@@ -1,102 +1,59 @@
 import { cardInfo,cardLabel } from './card-data.js'
 
-const pale='#effff7',mint='#91f0cb',gold='#ffd492',muted='#c0dcd4'
+const ink='#17201c',soft='#5d6964',hair='#dfe3df',brand='#0d5c46',cost='#87540f'
 
 // All coordinates refer to the exported 1440 by 960 PNG. CSS scales a
 // single canvas, so the review and the file contain identical pixels.
 export function drawCard(canvas,info) {
   const c=canvas.getContext('2d')
-  const background=c.createLinearGradient(0,0,1410,960)
-  background.addColorStop(0,'#123e38')
-  background.addColorStop(.8,'#082624')
-  background.addColorStop(1,'#102e30')
-  c.fillStyle=background
+  c.fillStyle='#fff'
   c.fillRect(0,0,1440,960)
-  const glow=c.createRadialGradient(1130,280,25,1130,280,465)
-  glow.addColorStop(0,'#54bd993d')
-  glow.addColorStop(1,'#54bd9900')
-  c.fillStyle=glow
-  c.fillRect(630,0,810,790)
-  function text(s,x,y,size,color=pale,weight=520,width=750,align='left'){
+  function text(s,x,y,size,color=ink,weight=400,width=750,align='left'){
     c.fillStyle=color
     c.textAlign=align
     c.textBaseline='middle'
     c.font=weight+' '+size+'px "Segoe UI", system-ui, sans-serif'
     c.fillText(String(s),x,y,width)
   }
-  function line(x,y,x2,y2,color,w=2){
-    c.beginPath()
-    c.moveTo(x,y)
-    c.lineTo(x2,y2)
-    c.lineWidth=w
-    c.strokeStyle=color
-    c.stroke()
-  }
-  // A geometric cup keeps the mark local, even when working offline.
-  c.fillStyle='#b6f5b5'
+  function block(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+  // The mark is drawn here, so the file needs no image request.
+  c.fillStyle=brand
   c.beginPath()
-  c.roundRect(68,56,86,86,23)
+  c.roundRect(68,60,80,80,10)
   c.fill()
   c.beginPath()
-  c.moveTo(85,79);c.lineTo(137,79);c.lineTo(123,106)
-  c.lineTo(99,106);c.closePath()
-  c.fillStyle='#143c32';c.fill()
-  line(111,105,111,119,'#143c32',8)
-  line(93,119,129,119,'#143c32',7)
-  line(91,85,106,97,'#b6f5b5',5)
-  line(104,97,129,79,'#b6f5b5',5)
-  text('HolyGrail',180,99,53,pale,700,265)
-  text('/',457,100,48,'#72b7a3',400)
-  text(info.tool,500,101,47,muted,600,405)
-  c.fillStyle=info.sample?'#4e3a1e':'#214a43'
+  c.moveTo(88,80);c.lineTo(128,80);c.lineTo(122,99)
+  c.bezierCurveTo(118,114,98,114,94,99);c.closePath()
+  c.moveTo(108,110);c.lineTo(108,120)
+  c.moveTo(96,122);c.lineTo(120,122)
+  c.lineWidth=4.8;c.lineCap=c.lineJoin='round';c.strokeStyle='#fff';c.stroke()
+  text('HolyGrail',172,100,48,ink,600,270)
+  block(414,72,2,56,'#bfc7c2')
+  text(info.tool,440,100,42,soft,400,450)
+  c.fillStyle=info.sample?'#f1e2c8':'#e7f0ec'
   c.beginPath()
-  c.roundRect(1000,59,374,80,40)
+  c.roundRect(1032,66,340,68,8)
   c.fill()
-  text(info.sample?'Synthetic data':'Local data',1187,98,40,info.sample?gold:mint,650,326,'center')
-  line(68,188,1372,188,'#588a7e',2)
-  text(info.title,69,309,54,muted,550,790)
-  text(info.value,60,454,148,info.negative?'#ffae91':mint,720,800)
-  const cx=1122,cy=416
-  const start=-Math.PI/2
-  const full=2*Math.PI
+  text(info.sample?'Synthetic data':'Local data',1202,99,38,info.sample?'#6a400a':'#084433',600,310,'center')
+  block(68,184,1304,2,hair)
+  text(info.title,68,262,46,'#434e49',400,1300)
+  text(info.value,60,390,150,info.negative?'#ad382a':brand,600,1300)
+  // One bar on a true zero: the counted part of the total.
   const fraction=info.total?info.part/info.total:0
-  const caution=info.tool==='CopyRisk'
-  const arc=(dy,r,angle,color,w)=>{
-    if(angle<=0)return
-    c.beginPath()
-    c.ellipse(cx,cy+dy,r,r*.87,0,start,start+angle)
-    c.lineWidth=w;c.strokeStyle=color;c.stroke()
-  }
-  for(let i=14;i>0;i--){
-    arc(i,177,full,'#082321',54)
-    arc(i,177,full*fraction,caution?'#955429':'#2c7c68',54)
-  }
-  arc(0,177,full,'#385e56',54)
-  const face=c.createLinearGradient(cx-200,cy-50,cx+170,cy+100)
-  face.addColorStop(0,caution?'#f8b674':'#79d8b7')
-  face.addColorStop(.52,caution?'#ffecb5':'#c3ffe6')
-  face.addColorStop(1,caution?'#eb8c41':'#40cfa2')
-  arc(0,177,full*fraction,face,54)
-  for(let i=0;i<50;i++){
-    const t=start+i*full/50,p=i%5===0
-    const point=(r)=>[cx+r*Math.cos(t),cy+r*.87*Math.sin(t)]
-    const [x,y]=point(217),[x2,y2]=point(p?233:224)
-    line(x,y,x2,y2,p?'#f5ce7e':'#749d90',p?4:2)
-  }
-  text(info.total?info.part+' / '+info.total:'–',cx,cy-22,52,pale,680,244,'center')
-  text(info.gauge,cx,cy+38,35,muted,500,225,'center')
-  c.fillStyle='#ffffff0e'
-  c.beginPath()
-  c.roundRect(56,645,1328,185,27)
-  c.fill()
+  text(info.gauge,68,530,38,'#434e49',400,800)
+  text(info.total?info.part+' / '+info.total:'–',1372,530,44,ink,600,440,'right')
+  block(68,566,1304,18,hair)
+  if(fraction)block(68,566,Math.max(3,1304*fraction),18,info.tool==='CopyRisk'?cost:brand)
+  block(68,656,1304,2,hair)
   info.details.forEach(([k,v],i)=>{
-    const x=95+438*i
-    if(i)line(x-35,681,x-35,792,'#446b61')
-    text(k,x,699,40,muted,550,384)
-    text(v,x,769,58,pale,660,382)
+    const x=68+446*i
+    if(i)block(x-32,690,2,116,hair)
+    text(k,x,710,38,soft,400,390)
+    text(v,x,777,56,ink,600,390)
   })
-  text(info.foot,68,893,37,muted,500,1006)
-  text('Research only',1370,893,37,gold,640,270,'right')
+  block(68,840,1304,2,hair)
+  text(info.foot,68,893,36,soft,400,1006)
+  text('Research only',1372,893,36,ink,600,270,'right')
   canvas.setAttribute('aria-label',cardLabel(info))
 }
 
