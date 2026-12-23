@@ -31,7 +31,7 @@ Four views have a 3D option beside the flat one. In each of them depth is data, 
 
 | View | Across | Depth | Height |
 | --- | --- | --- | --- |
-| 3D by cost, SignalProof and Strategy Lab | Time | Multiple of your spread and slippage, 0× to 2× | Cumulative R |
+| 3D by cost, SignalProof and Strategy Lab | Time | Multiple of your spread and slippage, 0× to 2×. With bid/ask ticks, slippage only | Cumulative R |
 | Cost surface | Spread | Entry delay | Average R per signal |
 | Stress, 3D curves | Trade number | Drawdown rank | Change in capital |
 | Trading week | Weekday | Entry window | Net result |

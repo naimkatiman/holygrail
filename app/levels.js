@@ -6,6 +6,7 @@ import { exact, multiple } from './ui.js'
 
 // The cumulative result, replayed at five cost levels. Depth is the multiple of
 // spread and slippage. Fee, delay and the holding limit stay as they are set.
+// Bid and ask quotes carry their own spread, so there only slippage changes.
 export const steps=[0,.5,1,1.5,2]
 const LIMITS={spread:20,slip:10,signals:2500}
 
@@ -65,9 +66,15 @@ export function levelScene(levels,start,time) {
     z:levels.map(l=>[l.step/2,l.step+'×'])}}
 }
 
-export const levelsSlot=`<div class="space-view" id="levels">
+export function levelName(step,ticks) {
+  if(step===1)return 'Your costs'
+  if(!step)return ticks?'No slippage':'No spread or slippage'
+  return step+(ticks?'× slippage':'× costs')
+}
+
+export const levelsSlot=ticks=>`<div class="space-view" id="levels">
   <div class="space" tabindex="0" role="group" aria-label="Cumulative result at each cost level. Left and right arrows move through the exits."></div>
-  ${spaceTools('turn-levels','Depth = multiple of your spread and slippage. Fee and delay stay fixed.')}
+  ${spaceTools('turn-levels',ticks?'Depth = multiple of your slippage. Recorded spread, fee and delay stay fixed.':'Depth = multiple of your spread and slippage. Fee and delay stay fixed.')}
   <div class="level-readout" aria-live="polite"></div></div>`
 
 // The exit slider below the chart moves the marker, as in the flat chart.
@@ -80,17 +87,18 @@ export function mountLevels(host,ctx,r,probe) {
     readout.replaceChildren()
     return null
   }
+  const ticks=!ctx.data.market.step
   const series=r.summary.series,start=Math.min(series[0].t,r.rows[0].t)
   let index=probe?.index??series.length
   const time=()=>series[Math.max(1,Math.min(series.length,index))-1].t
   const paint=view=>{
     const scene=levelScene(data.levels,start,time())
     const marks=series.map((p,i)=>[...view.at(scene.x(p.t),scene.y(p.net),.5),i+1])
-    return {svg:box(view,{...scene.axes,titles:{z:'Costs'}})+slices(view,scene.sets,scene.zero),marks}
+    return {svg:box(view,{...scene.axes,titles:{z:ticks?'Slippage':'Costs'}})+slices(view,scene.sets,scene.zero),marks}
   }
   const describe=()=>{
     readout.innerHTML=`<span>${exact(time()).replace('.000','').replace(/:00 UTC$/,' UTC')}</span>`+data.levels.map(l=>
-      `<span class="${l.step===1?'now':''}">${l.step===1?'Your costs':l.step===0?'No spread or slippage':l.step+'× costs'} <b>${multiple(valueAt(l.series,time()))}</b></span>`).join('')+
+      `<span class="${l.step===1?'now':''}">${levelName(l.step,ticks)} <b>${multiple(valueAt(l.series,time()))}</b></span>`).join('')+
       (data.cut?'<span>Higher levels exceed the slider limits.</span>':'')
   }
   const draw=connectSpace(stage,{tools,state:ctx.views.levels,paint,pad:{right:92},

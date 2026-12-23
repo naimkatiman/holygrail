@@ -122,7 +122,7 @@ export function resultPanel(ctx,r,rules='') {
   </div>`:'<div class="price-probe" hidden></div>'
   const signal=ctx.view==='signals'
   const title=ctx.chart==='drawdown'?'Net drawdown':active==='3d'?'Cumulative result by cost level':'Cumulative result'
-  const chart=`<div class="result-chart">${active==='3d'?levelsSlot:frame}${probe}</div>`
+  const chart=`<div class="result-chart">${active==='3d'?levelsSlot(!ctx.data.market.step):frame}${probe}</div>`
   const plot=card(title,`<div class="result-body">${outcomeLine(ctx,r)}${chart}</div>`+(signal?luckTest(r):''),
     `<div class="segmented" role="group" aria-label="Chart view">${buttons}</div>`,'plot-panel'+(signal?' instrument':''))
   // Strategy Lab leads with its own holdout, so its controls come first here.
