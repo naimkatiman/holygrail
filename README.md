@@ -54,6 +54,8 @@ Save a PNG for a visual summary or choose Save JSON for a reproducible report. C
     node audit.js --demo XAUUSD --verify holygrail-signals.json
     node audit.js --help
 
+Add `--require-edge` to return exit code 3 unless the after-cost result is unlikely to be luck, and `--trials 20` if you tried 20 versions and kept the best. A strategy with no edge ends above zero about half the time, so a positive total alone is not proof. `node scripts/calibrate-edge.js` measures how often it approves a simulated strategy with no edge: at most 0.7% when checked once, and 3.3% when checked again after every signal. The limit is 5%.
+
 The verification command returns exit code 2 on a mismatch. Windows PowerShell users saving output should use UTF-8 to preserve JSON text. The browser download is ready to verify directly.
 
 Check existing public records
