@@ -39,7 +39,7 @@ const words=(p,text,anchor,cls='')=>`<text x="${p[0].toFixed(1)}" y="${p[1].toFi
 // Floor, back walls and labelled axes. ticks are [position, label] pairs.
 export function box(view,{x=[],y=[],z=[],titles={}}) {
   const {at,turn,width}=view,aside=width<560?30:62
-  const back=turn<0?0:1,front=1-back
+  const back=turn<=0?0:1,front=1-back
   const out=[`<path class="space-floor" d="${trace([at(0,0,0),at(1,0,0),at(1,0,1),at(0,0,1)])}Z"/>`]
   for(const [v,,strong] of y)out.push(`<path class="space-grid${strong?' zero':''}" d="${trace([at(front,v,0),at(back,v,0),at(back,v,1)])}"/>`)
   for(const [v] of x)out.push(`<path class="space-grid" d="${trace([at(v,0,1),at(v,0,0)])}"/>`)
@@ -56,6 +56,16 @@ export function box(view,{x=[],y=[],z=[],titles={}}) {
   for(const [v,label] of z)if(label){
     const p=at(front,0,v)
     out.push(words([p[0]+(front?9:-9),p[1]+5],label,front?'start':'end'))
+  }
+  if(titles.x){
+    const p=at(.5,0,1)
+    out.push(words([p[0],Math.max(p[1],at(front,0,1)[1])+40],titles.x,'middle','space-title'))
+  }
+  if(titles.y){
+    // Clear the top edge, which rises behind the words when the view is turned.
+    const p=at(0,1,edge),q=at(0,1,1-edge),run=q[0]-p[0]
+    const lift=run>0&&q[1]<p[1]?(p[1]-q[1])*Math.min(1,100/run):0
+    out.push(words([p[0]-40,p[1]-16-lift],titles.y,'start','space-title'))
   }
   if(titles.z){
     const p=at(front,0,.5)
@@ -111,10 +121,10 @@ export function connectSpace(host,{tools,state,paint,select,move,pad}) {
   function draw(){
     const width=host.clientWidth,height=host.clientHeight
     if(!width||!height)return
-    const view=projector({width,height,turn:state.turn,pad:width<560?{left:44,right:62,top:20}:pad})
+    const view=projector({width,height,turn:state.turn,pad:width<560?{left:44,right:62,top:20,...pad?.small}:pad})
     const scene=paint(view)
     marks=scene.marks??[]
-    host.innerHTML=`<svg width="100%" height="100%" viewBox="0 0 ${width} ${height}" aria-hidden="true">${scene.svg}</svg>`
+    host.innerHTML=`<svg width="100%" height="100%" viewBox="0 0 ${width} ${height}" aria-hidden="true">${scene.svg}</svg>${scene.html??''}`
     slider.value=String(state.turn)
     slider.style.setProperty('--pct',50+50*state.turn/TURN_LIMIT+'%')
     slider.setAttribute('aria-valuetext',state.turn+' degrees')

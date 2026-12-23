@@ -6,13 +6,14 @@
   --gain:#0f7551; --gain-weak:#dfeee6; --gain-mid:#9ccdb6; --gain-strong:#2f8f6b;
   --loss:#ad382a; --loss-weak:#f8e6e2; --loss-mid:#e3a99e; --loss-strong:#c8604e;
   --cost:#87540f; --cost-weak:#f1e2c8; --band:#d9a033; --area:#d3e8de; --gap:#dc8a7b; --second:#5b6671; --axis:#7d8883; --none:#b9c0bc; --focus:#1d5fc4;
-  --space:16px; --pad:22px; --edge:32px; --rail:228px; --bar:56px; --hit:34px; --radius:6px;
+  --space:16px; --pad:22px; --edge:32px; --rail:238px; --bar:56px; --hit:34px; --radius:6px;
   font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
   --display:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
   color:var(--ink); background:var(--page); font-variant-numeric:tabular-nums lining-nums;
   -webkit-text-size-adjust:100%; text-size-adjust:100%;
 }
 @media(max-width:999px),(pointer:coarse) { :root { --hit:44px } }
+@media(max-width:1180px) { :root { --rail:212px; --edge:24px } }
 @media(max-width:999px) { :root { --edge:20px; --rail:0px } }
 @media(max-width:699px) { :root { --edge:12px; --pad:14px; --space:12px } }
 
@@ -121,8 +122,16 @@ footer { margin-top:24px; font-size:13px; color:var(--ink-3) }
 #toast { position:fixed; z-index:12; right:20px; bottom:20px; max-width:min(440px,calc(100vw - 24px)); padding:12px 16px; background:var(--ink); color:#fff; font-size:14px; border-radius:var(--radius) }
 #tools { display:none }
 
+/* Beside three controls the question needs a line of its own. */
+@media(min-width:1000px) and (max-width:1180px) {
+  .tool-name { display:contents }
+  .tool-name h1 { grid-area:1/1 } .tool-name p { grid-area:2/1/3/4; margin:0 }
+  .sub { grid-area:3/1/4/4; justify-content:flex-start }
+  #masthead { padding-inline:12px } .brand { column-gap:9px } .brand span { font-size:11.5px }
+}
 @media(max-width:999px) {
   #menu { display:grid }
+  .asset { grid-area:1/2/2/4; justify-self:end }
   #masthead { position:sticky; width:auto; height:var(--bar); padding:0 var(--edge) 0 6px; gap:4px }
   .brand { gap:0 9px } .brand img { width:28px; height:28px } .brand b { font-size:19px }
   .brand span { grid-area:1/3; padding-left:4px } .brand img { grid-row:1 }
@@ -148,6 +157,7 @@ footer { margin-top:24px; font-size:13px; color:var(--ink-3) }
   #pagehead { grid-template-columns:minmax(0,1fr) auto; gap:2px 8px; margin-bottom:10px }
   .tool-name p { display:none }
   .tool-name { grid-row:1; align-self:center }
+  .asset { grid-area:1/2 }
   .sub { grid-area:2/1/3/3; justify-content:flex-start; font-size:12.5px }
   .sub span:not(:last-child):after { margin:0 5px }
   .asset { padding-inline:10px 6px; gap:8px; font-size:14px }
@@ -165,4 +175,5 @@ footer { margin-top:24px; font-size:13px; color:var(--ink-3) }
   #topbar { position:absolute }
 }
 @media(prefers-reduced-motion:reduce) { *,*:before,*:after { transition:none!important; animation:none!important; scroll-behavior:auto!important } }
+@media(max-width:379px) { h1 { font-size:20px; white-space:nowrap } #pagehead .sub { font-size:12px } .sub span:not(:last-child):after { margin:0 2px } }
 @media(max-width:349px) { .brand img { display:none } }

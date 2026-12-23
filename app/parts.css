@@ -23,7 +23,7 @@
 .btn.primary { background:var(--on); color:var(--on-ink) }
 .btn.primary:enabled:hover { background:var(--brand-dark); color:var(--surface) }
 .btn.primary:disabled { background:var(--hover); color:var(--ink-3) }
-#topbar .btn:not(.primary) { background:var(--surface) }
+@media(min-width:1000px) { #topbar .btn:not(.primary) { background:var(--surface) } }
 .btn.full { width:100% }
 .small { display:grid; place-items:center; width:max(36px,var(--hit)); height:max(36px,var(--hit)); color:var(--ink-2); flex:none }
 .tag { display:inline-flex; align-items:center; gap:6px; padding:2px 7px; font-size:13px; line-height:1.4; border-radius:3px; background:var(--hover); color:var(--ink-2); font-weight:400; white-space:nowrap }
@@ -145,7 +145,7 @@ svg .price-label.gain { fill:var(--gain) } svg .price-label.loss { fill:var(--lo
 .exit-pointer { border-left-style:dashed }
 .exit-pointer i { position:absolute; left:-.5px; width:9px; height:9px; border-radius:50%; background:var(--brand); border:1.5px solid var(--surface); transform:translate(-50%,-50%) }
 /* The caliper, one mark for every tool: true distance, square jaws, a name. */
-.calipers { position:absolute; inset:0; pointer-events:none }
+.calipers { position:absolute; z-index:1; inset:0; pointer-events:none }
 .caliper { position:absolute; width:0; border-left:2px solid var(--ink); margin-left:-1px; pointer-events:none }
 .caliper:before,.caliper:after { content:""; position:absolute; left:-7px; width:12px; border-top:2px solid var(--ink) }
 .caliper:before { top:-1px } .caliper:after { bottom:-1px }
@@ -189,12 +189,14 @@ svg .price-label.gain { fill:var(--gain) } svg .price-label.loss { fill:var(--lo
 .column.selected path { stroke:var(--ink); stroke-width:1.25 }
 .patch path { stroke-width:.6 }
 .patch .patch-edge { fill:none; stroke:#17201c; stroke-opacity:.28; stroke-width:.75 }
-.patch .zero-line { stroke:var(--ink); stroke-width:2.25; fill:none; stroke-linecap:round }
+.patch .zero-line { stroke:var(--ink); stroke-width:3.5; fill:none; stroke-linecap:round }
 .node { fill:#17201c; fill-opacity:.55 }
-.drop { stroke:var(--ink); stroke-dasharray:3 3 }
+svg .even-label { font-size:14px; font-weight:700; fill:var(--ink); paint-order:stroke; stroke:var(--surface); stroke-width:5px; stroke-linejoin:round }
+#cost-surface .space { height:clamp(420px,58vh,540px) }
+.caliper.lift b { bottom:calc(100% + 13px) }
 .pick { fill:var(--surface); stroke:var(--ink); stroke-width:2 }
 svg .pick-label { font-size:14px; font-weight:600; fill:var(--ink); paint-order:stroke; stroke:var(--surface); stroke-width:5px; stroke-linejoin:round }
-.space-tools { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:4px var(--pad); border-top:1px solid var(--line); font-size:14px }
+.space-tools { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:8px var(--pad); border-top:1px solid var(--line); font-size:14px }
 .space-tools input { width:150px }
 .space-tools output { min-width:36px; text-align:right }
 .space-tools button { min-height:var(--hit); padding:0 12px; background:var(--fill); font-size:14px }
@@ -207,6 +209,9 @@ svg .pick-label { font-size:14px; font-weight:600; fill:var(--ink); paint-order:
 .value-grid>span { display:flex; align-items:center; justify-content:center; font-size:13px; color:var(--ink-3); min-height:26px; white-space:nowrap }
 .value-grid>span:nth-child(8n+1) { justify-content:start }
 .value-grid button { min-height:46px; text-align:center; font-size:14px; border-radius:2px; background:var(--sunk) }
+.value-grid button { position:relative }
+.value-grid .turn-left:before,.value-grid .turn-top:after { content:""; position:absolute; background:var(--ink); pointer-events:none }
+.value-grid .turn-left:before { inset:-3px auto -1px -3px; width:4px } .value-grid .turn-top:after { inset:-3px -1px auto -3px; height:4px }
 .value-grid button:hover { outline:1px solid var(--ink-3); outline-offset:-1px }
 .value-grid button:focus-visible { outline:2px solid var(--focus); outline-offset:1px }
 .value-grid button[aria-pressed=true] { box-shadow:inset 0 0 0 2px var(--ink); font-weight:600 }
@@ -224,7 +229,7 @@ svg .pick-label { font-size:14px; font-weight:600; fill:var(--ink); paint-order:
   .card-head { padding-block:8px; min-height:52px }
   .plot { height:230px; margin-inline:6px 8px }
   .pair .plot { height:230px }
-  .space { height:330px }
+  .space { height:330px } #cost-surface .space { height:370px }
   .space-tools { flex-wrap:wrap }
   .space-tools input { flex:1; width:60px }
   .space-tools label,.space-tools button { white-space:nowrap }

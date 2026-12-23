@@ -15,7 +15,17 @@ Each screen opens with one dark green panel that answers its own question. Table
 
 Flat charts are the default. In SignalProof and TraderDNA, arrow keys, a slider and a finger or pointer all move the same marker. In Strategy Lab they move the split between the samples.
 
-A caliper marks where a headline figure was read: the cost at the last exit, the deepest decline and the snapshot with the largest floating loss.
+One mark is shared by every tool: the caliper, in app/caliper.js. It spans two values at their true distance and names it.
+
+| Screen | The caliper measures |
+| --- | --- |
+| SignalProof | The cost at the chosen exit, or the deepest decline |
+| Strategy Lab | The change from the earlier to the later average, and 0R to the chosen scenario on the cost surface |
+| TraderDNA | From the prior median, 1×, to the size of the chosen position |
+| CopyRisk | Balance down to equity at the largest floating loss |
+| MarketReplay | 1R: the stop distance around the last price, or from entry to stop |
+
+The space between two lines is ruled with one upright per observation, so it stays exact and does not outweigh the result. In Strategy Lab a dense row of results is named only when at least five targets or stops end within one narrow band. The cost grid and the cost surface both draw the break-even line.
 
 Four views have a 3D option beside the flat one. In each of them depth is data, never decoration:
 

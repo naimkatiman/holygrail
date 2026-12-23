@@ -150,8 +150,8 @@ export function plot(el,data,openRow=null,practice=null) {
   const {min,max,ticks:rows}=niceScale(low,high,height<220?4:5,candle?.01:1)
   const costs=format==='r'&&lines.length===2
   const axis=(candle?Math.min(100,Math.max(52,price(high).length*7.6+12)):format==='r'?46:58)
-  const room=candle?(levels?74:planned?36:14):narrow?22:lines[0][0]==='drawdown'?12:costs?116:74
-  const left=axis,right=width-room,top=14,bottom=height-28,size=right-left
+  const room=candle?(levels?74:planned?36:14):narrow?22:lines[0][0]==='drawdown'?12:costs?130:76
+  const left=axis,right=width-room,top=planned&&!levels?32:14,bottom=height-28,size=right-left
   const unit=size/(points.length-(candle?0:1)||1)
   const x=i=>left+(i+(candle?0.5:0))*unit
   const y=v=>bottom-(v-min)/(max-min||1)*(bottom-top)

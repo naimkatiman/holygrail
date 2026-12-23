@@ -95,8 +95,10 @@
 
 /* Strategy Lab studies */
 .scale-key { display:flex; align-items:center; gap:10px; padding:0 var(--pad) 16px; font-size:13px; color:var(--ink-2) }
+.scale-key { flex-wrap:wrap }
 .space-tools+.scale-key { padding-top:8px }
-.scale-key i { width:140px; height:8px }
+.scale-key i { width:160px; height:10px; border-radius:2px }
+.even-key { display:inline-flex; align-items:center; gap:8px; margin-left:auto; color:var(--ink) } .even-key i { width:22px; height:4px; border-radius:0; background:var(--ink) }
 .scenario-controls { display:grid; align-content:start; gap:12px }
 .scenario-score { display:grid; font-size:14px; color:var(--ink-2) }
 .scenario-score strong { font-size:32px; line-height:1.2 }
@@ -125,7 +127,7 @@
 .share-head { display:grid; grid-template-columns:1fr 1fr; align-content:end; padding-bottom:5px; text-align:center; font-size:13px; line-height:1.4; color:var(--ink-2) }
 .share-head b { grid-column:1/-1; color:var(--ink) }
 .share-scale { position:relative; height:24px; font-size:13px; color:var(--ink-3) } .share-scale span { position:absolute; top:4px; transform:translateX(-50%) } .share-scale span:first-child { transform:none } .share-scale span:last-child { transform:translateX(-100%) }
-.row-name { position:absolute; left:8px; padding:0 5px; font-size:13px; line-height:18px; font-weight:600; color:var(--ink); background:var(--sunk) } .row-name i { font-style:normal; font-weight:400 }
+.row-name { white-space:nowrap; position:absolute; left:8px; padding:0 5px; font-size:13px; line-height:18px; font-weight:600; color:var(--ink); background:var(--sunk) } .row-name i { font-style:normal; font-weight:400 }
 .row-name.over { transform:translateY(calc(-100% - 6px)) } .row-name.under { transform:translateY(6px) }
 .share-plot em { position:absolute; inset:0 5px auto; top:50%; transform:translateY(-50%); font-style:normal; font-size:12.5px; line-height:1; font-weight:600; color:#0b3127 }
 .share-plot .later em { text-align:right }
@@ -312,7 +314,9 @@
   .price-probe { grid-template-columns:minmax(0,1fr) auto }
   .probe-controls { grid-column:1/-1 }
   .era-body { grid-template-columns:310px minmax(0,1fr); column-gap:16px }
-  .era-chart { grid-template-columns:36px minmax(0,1fr) 140px; column-gap:8px }
+  .era-chart { grid-template-columns:36px minmax(0,1fr) 140px; grid-template-rows:auto auto minmax(300px,1fr) auto; column-gap:8px }
+  .era-chart>.legend { grid-column:1/-1; gap:4px 14px; padding:0 0 6px } .share-head { grid-column:3 } .row-name i { display:none }
+  .probe-detail output span { margin-right:10px } .probe-detail output span+span:before { content:none }
   .era-info table { font-size:14px } .era-info :is(th,td):first-child { width:74px } .era-info .averages b { font-size:27px }
   .share-scale span:nth-child(even) { display:none }
 }

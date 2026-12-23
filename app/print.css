@@ -1,6 +1,7 @@
 @page { margin:12mm }
 @media print {
   :root { --rail:0px; --edge:0; --pad:10px; --space:10px; --page:#fff; font-size:12px }
+  *,*:before,*:after { transition:none!important }
   body { print-color-adjust:exact; -webkit-print-color-adjust:exact }
   #masthead { position:static; height:40px; padding:0 }
   #menu,#topbar,#rail,#tools,#toast,#backdrop,.skip,dialog,.pages button,.transport,.segmented,.lab-modes,.presets,.table-controls,.stepper button,.price-probe,.space-tools,
