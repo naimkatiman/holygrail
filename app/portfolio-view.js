@@ -15,7 +15,7 @@ export function trader(ctx,r) {
     `<button type="button" data-journal-mode="${key}" data-action="journal-mode" id="journal-${key}"
       aria-pressed="${key===pane}">${name}</button>`).join('')+'</div>'
   const visual=pane==='pattern'?patternPanel(ctx,r):weekPanel(ctx,r.rows)
-  const m = metric('Reported net',cash(r.net),'The file names no currency',tone(r.net))+
+  const m = metric('Reported net',cash(r.net),'Currency not read from file',tone(r.net))+
     metric('Win rate',percent(r.rate),r.wins+' of '+r.rows.length+' positions')+
     metric('Flagged positions',r.flagged+' of '+r.rows.length,'Each counted once')+
     metric('Max drawdown',cash(-r.drawdown||0),'Closed positions only',r.drawdown?'down':'')
@@ -39,7 +39,7 @@ export function risk(ctx,r) {
   // A floating loss is stored as a size, so it is shown with its minus sign.
   const loss=n=>n==null?'–':cash(-n||0)
   const summary=readout({label:'Largest floating loss',value:loss(r.worstFloat),cls:r.worstFloat?'down':'',
-    notes:'<p class="headline-note">The file names no currency</p>',terms:[
+    notes:'<p class="headline-note">Currency not read from file</p>',terms:[
     {label:'Equity drawdown',value:change(-r.maxDD||0),detail:'Largest observed decline'},
     {label:'Balance drawdown',value:change(-r.balanceDD||0),detail:'Closed balance only'},
     {label:'Equity change',value:change(r.equityReturn),cls:tone(r.equityReturn),detail:'Adjusted for cash flows'}]})
