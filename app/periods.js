@@ -31,7 +31,8 @@ function compareChart(samples,split,boundary) {
   const before=scored(samples,false),after=scored(samples,true)
   let low=0,high=0
   for(const p of [...before,...after]){ low=Math.min(low,p.net); high=Math.max(high,p.net) }
-  const scale=niceScale(low,high,6)
+  // A tenth of headroom at each end keeps the row names inside the plot.
+  const room=(high-low)*.1,scale=niceScale(low-(low<0?room:0),high+(high>0?room:0),6)
   const y=v=>+(100*(scale.max-v)/(scale.max-scale.min)).toFixed(3)
   const spots=new Map(samples.map((p,i)=>[p,+(1000*(i+.5)/samples.length).toFixed(2)]))
   const dots=list=>list.map(p=>`M${spots.get(p)} ${y(p.net)}h.01`).join('')

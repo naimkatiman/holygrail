@@ -122,7 +122,7 @@ input::file-selector-button { min-height:calc(var(--hit) - 4px); margin-right:12
 
 /* Public records */
 .record-switch,.tour-source { display:grid; grid-template-columns:1fr 1fr; gap:2px; padding:3px; border-radius:8px; background:var(--fill) }
-:is(.record-switch,.tour-source) button { display:flex; align-items:center; justify-content:center; gap:8px; min-height:max(38px,var(--hit)); font-size:14px; border-radius:0 }
+:is(.record-switch,.tour-source) button { display:flex; align-items:center; justify-content:center; gap:8px; min-height:max(38px,var(--hit)); font-size:14px; border-radius:5px }
 :is(.record-switch,.tour-source) button[aria-pressed=true] { background:var(--on); color:var(--on-ink); font-weight:600 }
 .record-tour,#records-form { margin-top:18px }
 #records-form { display:grid; gap:12px }
@@ -159,7 +159,7 @@ input::file-selector-button { min-height:calc(var(--hit) - 4px); margin-right:12
 /* Report */
 .report-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px }
 .card-mode { display:inline-flex; gap:2px; padding:3px; border-radius:8px; background:var(--fill) }
-.card-mode button { min-height:var(--hit); padding:0 14px; font-size:14px; border-radius:0 }
+.card-mode button { min-height:var(--hit); padding:0 14px; font-size:14px; border-radius:5px }
 .card-mode button[aria-pressed=true] { background:var(--on); color:var(--on-ink); font-weight:600 }
 .card-window { aspect-ratio:3/2; overflow:hidden; border:1px solid var(--line-2); cursor:zoom-in }
 .card-window.large { overflow:auto; cursor:zoom-out; overscroll-behavior:contain }
@@ -185,3 +185,5 @@ input::file-selector-button { min-height:calc(var(--hit) - 4px); margin-right:12
   .order-bars button { min-width:0 }
 }
 @media(max-width:379px) { .fill-equation { grid-template-columns:1fr 1fr } .fill-equation span:nth-child(even) { text-align:right } .report-toolbar h3 { font-size:14px } .card-mode button { padding-inline:10px } }
+/* Restart */
+label:has(>#start-at) { display:flex; align-items:center; gap:10px }
