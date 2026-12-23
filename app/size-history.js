@@ -1,10 +1,10 @@
 import { flagLabels } from '../lib/portfolio.js'
-import { cash, icon, multiple, price, small, stamp } from './ui.js'
+import { cash, icon, price, small, stamp } from './ui.js'
 import { readout } from './proof-view.js'
 import { niceScale } from './scale.js'
 
 const WINDOW=160
-const times=n=>multiple(n,false).replace(/R$/,'×')
+const times=n=>+n.toPrecision(3)+'×'
 
 // Every position as a multiple of the median size just before it. The scale
 // starts at zero and both reference lines are the ones the flags use.
@@ -66,8 +66,8 @@ export function connectSizes(r) {
     const {row,ratio}=shown[i]
     slider.value=String(i)
     slider.style.setProperty('--pct',100*i/(shown.length-1||1)+'%')
-    const facts=[ratio==null?'No prior median':times(ratio)+' prior median',price(row.lots)+' lots','Net '+cash(row.net)]
-    root.querySelector('.probe-detail span').textContent='Opened '+stamp(row.open)+' UTC'+(row.flags.includes('quick')?' · larger after a loss':'')
+    const facts=[ratio==null?'No prior median':times(ratio)+' prior median',price(row.lots)+' lots','Net '+cash(row.net),...row.flags.includes('quick')?['After a loss']:[]]
+    root.querySelector('.probe-detail span').textContent='Opened '+stamp(row.open)+' UTC'
     root.querySelector('output').innerHTML=facts.map(x=>'<span>'+x+'</span>').join(' ')
     slider.setAttribute('aria-valuetext',stamp(row.open)+', '+facts.join(', '))
     const review=root.querySelector('#size-review')

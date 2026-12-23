@@ -191,7 +191,8 @@ svg .pick-label { font-size:14px; font-weight:600; fill:var(--ink); paint-order:
 
 /* Value grids: cost by delay, and weekday by hour. */
 .value-grid { display:grid; grid-template-columns:58px repeat(7,minmax(0,1fr)); gap:2px; padding:0 var(--pad) 14px }
-.value-grid>span { display:grid; align-items:center; justify-content:center; font-size:13px; color:var(--ink-3); min-height:26px; white-space:nowrap }
+.value-grid i { font-style:normal; white-space:pre } .value-grid .corner small { display:none }
+.value-grid>span { display:flex; align-items:center; justify-content:center; font-size:13px; color:var(--ink-3); min-height:26px; white-space:nowrap }
 .value-grid>span:nth-child(8n+1) { justify-content:start }
 .value-grid button { min-height:46px; text-align:center; font-size:14px; border-radius:2px; background:var(--sunk) }
 .value-grid button:hover { outline:1px solid var(--ink-3); outline-offset:-1px }
@@ -218,6 +219,7 @@ svg .pick-label { font-size:14px; font-weight:600; fill:var(--ink); paint-order:
   .space-tools input { flex:1; width:60px }
   .space-tools label,.space-tools button { white-space:nowrap }
   .space-tools small { margin:0; width:100%; padding-bottom:6px }
+  .terrain .value-grid i { display:none } .value-grid .corner { flex-direction:column; align-items:start!important; line-height:1.15 } .value-grid .corner small { display:block }
   .value-grid { grid-template-columns:32px repeat(7,minmax(0,1fr)); gap:1px; padding-inline:4px }
   .value-grid>span,.value-grid button { font-size:12.5px }
   .week-main .value-grid>span:nth-child(8n+1) { justify-content:center }
@@ -236,6 +238,11 @@ svg .pick-label { font-size:14px; font-weight:600; fill:var(--ink); paint-order:
 /* Too narrow for a label column: each row label sits above its seven cells. */
 @media(max-width:379px) {
   .value-grid { grid-template-columns:repeat(7,minmax(0,1fr)) }
-  .value-grid>.corner { display:none }
+  .value-grid>.corner { display:none } .terrain .value-grid i { display:inline }
   .value-grid>span:nth-child(8n+9),.week-main .value-grid>span:nth-child(8n+9) { grid-column:1/-1; justify-content:start; min-height:22px; padding-left:4px }
+}
+@media(max-width:699px) {
+  .value-grid.long { grid-template-columns:repeat(7,minmax(0,1fr)) }
+  .value-grid.long>.corner { display:none }
+  .value-grid.long>span:nth-child(8n+9) { grid-column:1/-1; min-height:22px; padding-left:4px }
 }

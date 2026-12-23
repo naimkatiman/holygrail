@@ -54,9 +54,9 @@ export function splitPanel(rows,fraction,verdict='') {
   return `<section class="panel split-panel instrument" id="periods">
     <div class="card-head"><h2>Average result, earlier vs later</h2><span>Net R per signal</span></div>
     <div class="era-result">${splitContent(rows,fraction)}</div>
+    ${verdict}
     <div class="era-control">${control({id:'ctrl-fraction',label:'Later share',hint:'Or drag the divider',min:15,max:50,step:5,value:Math.round(100*fraction),unit:'%',attrs:'data-field="fraction"'})}
     <p class="helper">Changing a rule after seeing these outcomes makes the later sample exploratory. Test again on new observations.</p></div>
-    ${verdict}
   </section>`
 }
 

@@ -37,9 +37,9 @@ export function escape(value) {
 }
 
 const num = new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
-export const amount = n => !Number.isFinite(n) ? '–' : num.format(n)
+export const amount = n => !Number.isFinite(n) ? '–' : num.format(n).replace('-','−')
 export const multiple = (n, sign=true) => !Number.isFinite(n) ? '–' : (sign && n>0 ? '+' : '') + amount(n) + 'R'
-export const percent = n => !Number.isFinite(n) ? '–' : (n*100).toFixed(1) + '%'
+export const percent = n => !Number.isFinite(n) ? '–' : (n*100).toFixed(1).replace('-','−') + '%'
 // Money and returns that are a gain or a loss always carry a sign.
 export const cash = n => (n>0?'+':'')+amount(n)
 export const change = n => (n>0?'+':'')+percent(n)

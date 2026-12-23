@@ -16,9 +16,11 @@ export function shade(value,range) {
 
 function flatGrid(grid,range) {
   const cols=grid.columns
-  return `<div class="value-grid" role="group" aria-label="Mean net return in R, by cost in basis points and delay">
-    <span class="corner">Delay</span>${cols.map(v=>`<span>${v}${v===cols.at(-1)?' bps':''}</span>`).join('')}
-    ${grid.cells.map((cell,k)=>`${cell.i===0?'<span>'+delayLabel(cell.delay)+'</span>':''}
+  // One shared unit moves to the heading on a phone. Mixed units stay on every row.
+  const minutes=grid.rows.every(n=>n%60===0)
+  return `<div class="value-grid${minutes?'':' long'}" role="group" aria-label="Mean net return in R, by cost in basis points and delay">
+    <span class="corner">Delay${minutes?'<small>min</small>':''}</span>${cols.map(v=>`<span>${v}${v===cols.at(-1)?' bps':''}</span>`).join('')}
+    ${grid.cells.map((cell,k)=>`${cell.i===0?'<span>'+(minutes?cell.delay/60+'<i> min</i>':delayLabel(cell.delay))+'</span>':''}
     <button type="button" style="${cell.n?'background:'+shade(cell.avg,range):''}" data-cell="${k}"
       aria-label="${cell.delay} seconds, ${cell.cost} basis points, ${cell.n?multiple(cell.avg):'no score'}">
       ${cell.n?signedCell(cell.avg):'–'}</button>`).join('')}
