@@ -96,7 +96,10 @@ export function model(ctx,r) {
 // The verdict on chance stands with the result it qualifies.
 export function luckTest(r) {
   const luck=edgeSentence(edgeTest(asBets(r.rows)))
-  return `<p class="luck"><b>Luck test.</b> <strong>${luck}</strong> <span>This assumes one version was tried. If you tried 20 settings and kept the best, it needs 20 times the evidence.</span></p>`
+  // The sentence opens with its verdict. Both stay in order and word for word.
+  const end=luck.indexOf(':')+1||luck.length
+  return `<div class="luck"><div><b>Luck test</b> <strong>${luck.slice(0,end)}</strong></div>
+    <div><span>${luck.slice(end).trim()}</span> <small>This assumes one version was tried. If you tried 20 settings and kept the best, it needs 20 times the evidence.</small></div></div>`
 }
 
 export function resultPanel(ctx,r,rules='') {

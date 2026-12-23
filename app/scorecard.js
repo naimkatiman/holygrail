@@ -1,7 +1,7 @@
 import { cardInfo,cardLabel } from './card-data.js'
 
 // The same deep green panel and inks as the result on screen.
-const paper='#0b3127',ink='#f4f8f5',soft='#a5bdb2',hair='#2c5548',brand='#86dcb3',cost='#f3c268',loss='#ffab9a'
+const paper='#0b3127',ink='#f4f8f5',soft='#a5bdb2',hair='#2c5548',brand='#86dcb3',cost='#ffc857',loss='#ffab9a'
 
 // All coordinates refer to the exported 1440 by 960 PNG. CSS scales a
 // single canvas, so the review and the file contain identical pixels.

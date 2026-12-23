@@ -59,7 +59,7 @@ input[type=range]:hover::-webkit-slider-thumb { background:var(--brand-weak) }
   .instrument {
     --surface:#0b3127; --sunk:#0f3a2f; --hover:#174a3c; --ink:#f4f8f5; --ink-2:#cbdbd3; --ink-3:#a5bdb2; --line:#23493d; --line-2:#4a7365;
     --brand:#86dcb3; --brand-dark:#effaf4; --brand-weak:#1d5545; --gain:#86dcb3; --gain-weak:#1d5545; --gain-mid:#4d9a7a; --loss:#ffab9a; --loss-weak:#5b332b; --loss-mid:#c4705f;
-    --cost:#f3c268; --cost-weak:#5a4315; --band:#c58f33; --gap:#b45545; --second:#dfe9e4; --axis:#8fa89d; --none:#5f7d71; --focus:#a9cbff;
+    --cost:#ffc857; --cost-weak:#5a4315; --band:#f2b134; --gap:#e0705c; --second:#dfe9e4; --axis:#8fa89d; --none:#5f7d71; --focus:#a9cbff;
     background:var(--surface); border-color:var(--surface); color:var(--ink);
   }
 }
@@ -90,6 +90,7 @@ input[type=range]:hover::-webkit-slider-thumb { background:var(--brand-weak) }
 #rail nav a[aria-current]:before { content:""; position:absolute; inset:0 auto 0 0; width:3px; background:var(--brand) }
 #rail :focus-visible { outline-offset:-2px }
 .rail-bottom { margin-top:12px; padding-top:8px; border-top:1px solid var(--line) }
+.rail-device { margin-top:8px; padding-top:8px; border-top:1px solid var(--line) }
 .rail-link small { display:block; line-height:1.3 }
 .switch { margin-left:auto; flex:none; width:30px; height:18px; border-radius:9px; border:1px solid var(--ink-3); padding:3px }
 .switch:before { content:""; display:block; width:10px; height:10px; border-radius:50%; background:var(--ink-3); transition:transform .14s }

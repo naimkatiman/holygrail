@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import { cash, change, amount } from '../app/ui.js'
 import { sizeHistory } from '../app/size-history.js'
 import { risk, trader } from '../app/portfolio-view.js'
+import { luckTest } from '../app/proof-view.js'
+import { edgeTest, edgeSentence, asBets } from '../lib/edge.js'
+import { chartData } from '../app/charts.js'
 import { analyze } from '../lib/workspace.js'
 import { example } from '../lib/examples.js'
 
@@ -30,4 +33,20 @@ test('the size chart uses the prior median and the counts of the flags',()=>{
   const flag=r.flags.find(x=>x.key==='quick')
   assert.ok(trader(ctx('journal'),r).includes(`${flag.n} <small>of ${flag.coverage}</small>`))
   assert.equal(sizeHistory(Array.from({length:500},()=>r.rows[0])).shown.length,160)
+})
+test('the luck test keeps every word of its verdict, sentence and caveat',()=>{
+  const caveat=' This assumes one version was tried. If you tried 20 settings and kept the best, it needs 20 times the evidence.'
+  const row=(net,i)=>({id:'s'+i,t:1000*i,at:1000*i+500,net,risked:1,state:'time'})
+  const lots=analyze('signals',data).rows
+  for(const rows of [[],[row(-1,1)],[row(1,1),row(-.5,2),row(1,3)],lots]) {
+    const text=luckTest({rows}).replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim()
+    assert.equal(text,('Luck test '+edgeSentence(edgeTest(asBets(rows)))+caveat).trim())
+  }
+})
+test('a caliper marks the snapshot and exit that hold the headline figure',()=>{
+  const r=analyze('risk',data),mark=chartData(ctx('risk'),r).measure
+  assert.equal(r.series[mark.index].floating,r.worstFloat)
+  const s=analyze('signals',data),fall=chartData({...ctx('signals'),chart:'drawdown'},s)
+  assert.equal(fall.points[fall.measure.index].drawdown,-s.summary.drawdown)
+  assert.equal(fall.measure.to,-s.summary.drawdown)
 })

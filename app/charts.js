@@ -13,7 +13,9 @@ export function chartData(ctx,r) {
       lines:[], levels:r.position?.signal, fill:r.position?.entry, step:ctx.data.market.step }
   }
   if (ctx.view === 'risk') {
-    return { points:r.series, format:'pct',gap:r.series.every(p=>Number.isFinite(p.equity)&&Number.isFinite(p.balance)),lines:[['equity','Equity','ink-main'],['balance','Balance','ink-second']] }
+    const at=r.worstFloat>0?r.series.findIndex(p=>p.floating===r.worstFloat):-1,worst=r.series[at]
+    const measure=worst&&Number.isFinite(worst.equity)&&Number.isFinite(worst.balance)?{index:at,from:worst.balance,to:worst.equity,name:'Largest floating loss'}:null
+    return { points:r.series, format:'pct',measure,gap:r.series.every(p=>Number.isFinite(p.equity)&&Number.isFinite(p.balance)),lines:[['equity','Equity','ink-main'],['balance','Balance','ink-second']] }
   }
   if (ctx.view === 'journal') {
     return { points:r.series, format:'money',lines:[['net','Net P&L','ink-main']] }
@@ -23,7 +25,9 @@ export function chartData(ctx,r) {
   const orders=new Map(r.rows.map(row=>[row.id,row]))
   const points=[{t:Math.min(series[0].t,r.rows[0].t),net:0,gross:0,drawdown:0},
     ...series.map(p=>({...p,order:orders.get(p.id)}))]
+  const worst=r.summary.drawdown,at=worst>0?points.findIndex(p=>p.drawdown===worst):-1
   if (ctx.chart === 'drawdown') return { points:points.map(p=>({...p, drawdown:-p.drawdown})),
+    measure:at<0?null:{index:at,from:0,to:-worst,name:'Deepest decline'},
     format:'r', lines:[['drawdown','Drawdown','ink-loss']] }
   return { points,format:'r',lines:[['net','After costs','ink-main'],['gross','Before costs','ink-second']] }
 }
@@ -88,7 +92,8 @@ export function connectProbe(panel,points,openRow,onMove,drawdown=false) {
     track.setAttribute('aria-valuetext',index+' · '+exact(p.t)+' · '+values)
     probe.querySelector('[data-probe-index]').textContent=index
     probe.querySelector('time').textContent=exact(p.t).replace('.000','').replace(/:00 UTC$/,' UTC')
-    probe.querySelector('output').innerHTML=values.split(' · ').map(v=>'<span>'+v+'</span>').join(' ')
+    // At rest the figures above already show these values, so they appear once moved.
+    probe.querySelector('output').innerHTML=index===points.length-1?'':values.split(' · ').map(v=>'<span>'+v+'</span>').join(' ')
     const details=probe.querySelector('.open-probe')
     const name='Inspect '+p.id+' · This signal '+multiple(p.order.net)
     details.setAttribute('aria-label',name)
@@ -138,7 +143,7 @@ export function plot(el,data,openRow=null,practice=null) {
   const {min,max,ticks:rows}=niceScale(low,high,height<220?4:5,candle?.01:1)
   const costs=format==='r'&&lines.length===2
   const axis=(candle?Math.min(100,Math.max(52,price(high).length*7.6+12)):format==='r'?46:58)
-  const room=candle?(levels?54:14):(narrow&&!costs)||lines[0][0]==='drawdown'?16:costs?84:78
+  const room=candle?(levels?54:14):narrow||lines[0][0]==='drawdown'?16:costs?84:78
   const left=axis,right=width-room,top=14,bottom=height-28,size=right-left
   const unit=size/(points.length-(candle?0:1)||1)
   const x=i=>left+(i+(candle?0.5:0))*unit
@@ -189,10 +194,17 @@ export function plot(el,data,openRow=null,practice=null) {
       svg.push('<path class="line '+ink+'" d="'+shape(points,key,x,y,size)+'"/>')
       if(Number.isFinite(last[key])) svg.push('<circle class="end '+ink+'" cx="'+x(points.length-1)+'" cy="'+y(last[key])+'" r="3.5"/>')
     }
+    // A caliper marks the headline figure at the place it was read.
+    if(data.measure) {
+      const {index:at,from:a,to:b,name}=data.measure
+      const px=x(at),flip=px>left+size*.6,words=(narrow?'':name+' · ')+(singleDay?time(points[at].t):day(points[at].t))
+      svg.push('<path class="caliper" d="M'+(px-5)+' '+y(a)+'h10m-5 0V'+y(b)+'m-5 0h10"/><text class="measure" x="'+(px+(flip?-13:13))+
+        '" y="'+Math.min(bottom-6,y(b)+4)+'" text-anchor="'+(flip?'end':'start')+'">'+words+'</text>')
+    }
     // Direct labels at the last value, spread apart when the lines are close.
     // The figures above the chart name the lines, so only the values stand here.
     const gap=17
-    const tags=((narrow&&!costs)||main==='drawdown'?[]:lines).filter(([key])=>Number.isFinite(last[key])).map(([key,,ink])=>({ink,value:signed[format](last[key]),at:y(last[key])})).sort((a,b)=>a.at-b.at)
+    const tags=(narrow||main==='drawdown'?[]:lines).filter(([key])=>Number.isFinite(last[key])).map(([key,,ink])=>({ink,value:signed[format](last[key]),at:y(last[key])})).sort((a,b)=>a.at-b.at)
     const total=(tags.length-1)*gap
     let from=tags.length?Math.max(top+6,Math.min(bottom-total,tags.reduce((s,t)=>s+t.at,0)/tags.length-total/2)):0
     for(const tag of tags){

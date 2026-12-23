@@ -81,10 +81,10 @@ function header() {
     <div class="rail-bottom">
       ${button('records','Public records','file','rail-link')}
       ${button('guide','Guide & methods','book','rail-link')}
-      <button type="button" id="lite" class="rail-link" data-action="lite" title="Use flat charts across the workspace">${icon('chart')}<span>Lite<small>Flat charts only</small></span><i class="switch"></i></button>
       <a class="rail-link source-link" href="https://github.com/naimkatiman/holygrail" target="_blank" rel="noopener noreferrer">${icon('code')}Source on GitHub</a>
       ${button('clear','Clear workspace','trash','rail-link')}
-      <div class="privacy">${icon('lock',16)}<div><b>Local only</b><small>Files stay on this device</small></div></div>
+      <div class="rail-device"><button type="button" id="lite" class="rail-link" data-action="lite" title="Use flat charts across the workspace">${icon('chart')}<span>Lite<small>Flat charts only</small></span><i class="switch"></i></button>
+      <div class="privacy">${icon('lock',16)}<div><b>Local only</b><small>Files stay on this device</small></div></div></div>
     </div>`)
   }
   updateTools(ctx)

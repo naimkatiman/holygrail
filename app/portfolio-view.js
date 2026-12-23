@@ -15,10 +15,10 @@ export function trader(ctx,r) {
     `<button type="button" data-journal-mode="${key}" data-action="journal-mode" id="journal-${key}"
       aria-pressed="${key===pane}">${name}</button>`).join('')+'</div>'
   const visual=pane==='pattern'?patternPanel(ctx,r):weekPanel(ctx,r.rows)
-  const m = metric('Reported net',cash(r.net),'Account currency',tone(r.net))+
+  const m = metric('Reported net',cash(r.net),'The file names no currency',tone(r.net))+
     metric('Win rate',percent(r.rate),r.wins+' of '+r.rows.length+' positions')+
     metric('Flagged positions',r.flagged+' of '+r.rows.length,'Each counted once')+
-    metric('Max drawdown',cash(-r.drawdown||0),'Account currency · closed positions only',r.drawdown?'down':'')
+    metric('Max drawdown',cash(-r.drawdown||0),'Closed positions only',r.drawdown?'down':'')
   const graph = card('Cumulative P&L',legend(chartData(ctx,r))+frame)
   const sessions=card('Entry time · UTC',statsTable(['Entry window','Positions','Avg. net','Total net'],
     r.sessions.map(x=>tr([String(x.hour).padStart(2,'0')+':00 – '+String(x.hour+8).padStart(2,'0')+':00',x.n,x.n?cash(x.avg):'–',x.n?cash(x.net):'–'])).join('')))
@@ -38,8 +38,8 @@ export function trader(ctx,r) {
 export function risk(ctx,r) {
   // A floating loss is stored as a size, so it is shown with its minus sign.
   const loss=n=>n==null?'–':cash(-n||0)
-  const summary=readout({label:'Largest floating loss',key:'gap',value:loss(r.worstFloat),cls:r.worstFloat?'down':'',
-    notes:'<p class="headline-note">Account currency</p>',terms:[
+  const summary=readout({label:'Largest floating loss',value:loss(r.worstFloat),cls:r.worstFloat?'down':'',
+    notes:'<p class="headline-note">The file names no currency</p>',terms:[
     {label:'Equity drawdown',value:change(-r.maxDD||0),detail:'Largest observed decline'},
     {label:'Balance drawdown',value:change(-r.balanceDD||0),detail:'Closed balance only'},
     {label:'Equity change',value:change(r.equityReturn),cls:tone(r.equityReturn),detail:'Adjusted for cash flows'}]})
@@ -48,7 +48,7 @@ export function risk(ctx,r) {
   const exposure=card('Exposure review',`<div class="metrics">${
     metric('Peak floating loss / balance',r.floatRate==null?'–':change(-r.floatRate||0),'At its worst snapshot')+
     metric('Equity below balance',r.under+' of '+r.series.length,'Snapshots')+
-    metric('Net cash flow',cash(r.flow),'Account currency')+
+    metric('Net cash flow',cash(r.flow),'Deposits less withdrawals')+
     metric('Longest gap',amount(r.interval)+' h','Between snapshots')}</div>
     <p class="panel-note">Losses between observations can be larger. Balance and equity by themselves cannot establish position sizing or future risk.</p>`)
   const data=ctx.data.equity
