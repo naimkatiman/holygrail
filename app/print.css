@@ -4,7 +4,7 @@
   body { print-color-adjust:exact; -webkit-print-color-adjust:exact }
   #masthead { position:static; height:40px; padding:0 }
   #menu,#topbar,#rail,#tools,#toast,#backdrop,.skip,dialog,.pages button,.transport,.segmented,.lab-modes,.presets,.table-controls,.stepper button,.price-probe,.space-tools,
-  .cost-lab,.small,.net-note,.map-bottom,.map-run button,.observation .probe-controls,.depth-navigation,.desk-orders,.slider>input[type=range],.asset .icon,.open-probe,.map-filters,#timezone,.slot-controls,.slot-details .btn,.vault-shortcuts,.checkbox,.search,.drop-hint { display:none!important }
+  .cost-lab,.small,.net-note,.map-bottom,.map-run button,.observation .probe-controls,.depth-navigation,.desk-orders,.slider>input[type=range],.asset .icon,.open-probe,.map-filters,#timezone,.slot-controls,.slot-details .btn,.vault-shortcuts,.checkbox,.search,.drop-hint,.fee-span { display:none!important }
   .brand span { display:inline }
   #shell { padding:0 }
   #page { padding:10px 0; max-width:none }
@@ -13,6 +13,7 @@
   .entries,.journal-table { break-inside:auto }
   .plot,.pair .plot,.desk-chart .plot { height:210px }
   .pair,.grid-two,.split,.practice-desk { grid-template-columns:minmax(0,1fr) }
+  .luck { min-height:0 }
   .table-scroll { overflow:visible }
   table { font-size:10px } td { height:auto } td,th { padding:4px 6px }
   a,td button { text-decoration:none }

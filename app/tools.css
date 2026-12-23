@@ -314,6 +314,7 @@
   .result-chart .probe-controls input { height:48px }
   .probe-detail output span { margin-right:9px } .probe-detail output span+span:before { content:none }
   /* The pressed button names the chart, so the heading gives its room to the result. */
+  #sizes .card-head { flex-wrap:nowrap }
   .instrument.plot-panel .card-head h2 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
   .plot-panel .terms { grid-template-columns:repeat(3,auto); grid-auto-rows:auto; justify-content:space-between }
   .plot-panel .term { display:block; border:0; padding:4px 0; font-size:13px }
