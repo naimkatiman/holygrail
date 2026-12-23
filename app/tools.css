@@ -296,6 +296,7 @@
 .desk-orders .btn { min-height:44px; font-size:15px }
 .practice-history .tag { font-size:13px }
 
+@media(min-width:1121px) { #sizes .price-probe { grid-template-columns:minmax(160px,1fr) 372px auto } }
 @media(max-width:1120px) {
   .result-body { grid-template-columns:230px minmax(0,1fr); column-gap:20px }
   .headline strong { font-size:50px }
